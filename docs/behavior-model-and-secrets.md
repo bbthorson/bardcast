@@ -1,8 +1,8 @@
-# Voice model, emergent contradictions and secrets
+# Behavior model, emergent contradictions and secrets
 
 **Status: proposed 2026-12-05.** Nothing here is built. It is Bardcast's half of
-a shared design; the schema half (the voice model, trait axes as evidence, dated
-secrets) is Pinakes' [`design/voice-model-and-secrets.md`](https://github.com/bbthorson/pinakes/blob/main/design/voice-model-and-secrets.md).
+a shared design; the schema half (the behavior model, trait axes as evidence,
+dated secrets) is Pinakes' [`design/behavior-model-and-secrets.md`](https://github.com/bbthorson/pinakes/blob/main/design/behavior-model-and-secrets.md).
 It sets what M5 (chapter generation) is built on, so it should be decided before
 M5 starts.
 
@@ -17,13 +17,19 @@ M5 starts.
    genre owes its listener (a tone ceiling, what counts as fair, the trait axes
    that make sense at this kind of table) is declared in the campaign's
    `pinakes.yaml` by Bardcast staff, like the rest of world canon.
-3. **A character is a voice model, not a trait list.** `traits.ts` becomes a
-   measuring instrument: it produces evidence, and the voice model is built from
-   the evidence.
+3. **A character is a behavior model, not a trait list.** `traits.ts` becomes
+   a measuring instrument: it produces evidence, and the behavior model is built
+   from the evidence. This grows the existing `BehaviorModel`
+   (`packages/domain/src/character.ts`) rather than adding a rival. It is not
+   called a voice model because "voice" here means audio: the player's
+   `voice.profile` and the cloned voice ElevenLabs renders.
 4. **Contradictions are emergent.** Bardcast infers them from play; the player
    does not author or edit them.
 5. **Secrets are revealed over a campaign.** The story engine proposes a
    reveal to the DM; the DM decides; the player who holds the secret can veto.
+6. **A player may absorb an inferred contradiction** into their own sheet when
+   they bring progress home (§4). It is offered, never applied.
+7. **A player may start a secret** by whispering to the DM unprompted (§5.1).
 
 ## 1. Why `traits.ts` isn't enough
 
@@ -85,8 +91,13 @@ observations accrue. Both numbers are tuned on real play; there are no
 defaults, because a number nobody chose would look like data.
 
 - **It lives on the seat.** It describes how the character played at this
-  table. Whether it comes home with the character (as levels do, decision 9 of
-  [`character-creation.md`](character-creation.md)) is open (§7 q1).
+  table.
+- **The player may take it home.** When a seat closes and the player brings
+  progress home (decision 9 of [`character-creation.md`](character-creation.md)),
+  each standing inferred contradiction is offered alongside levels and gear.
+  Accepted, it joins the next sheet version, still marked inferred and now
+  confirmed by the player, so it is permanent from then on. Declined, it stays
+  with the closed seat, and the next table starts fresh.
 - **It is revisable.** Unlike a sheet version, an inferred contradiction can
   fade: if later observations close the gap, it is withdrawn. The observations
   stay; the inference is recomputed.
@@ -111,6 +122,13 @@ managing-app policy as the campaign space. Its key and type are sealed into
 every URI in it, so it must be decided before any recording is kept, along with
 the open question in `use-cases/space-access.ts` about which clients may read
 campaign audio. See [`spaces-beta-readiness.md`](spaces-beta-readiness.md).
+
+**A player can whisper first.** Secrets don't only come from DM whispers: a
+player may tell the DM something about their character unprompted. Antiphony
+requires every reply to name the prompt it answers, so the cheapest way is a
+**standing whisper prompt**: one open prompt per player in their whisper space,
+created with the space, that the player can answer at any time. It needs no
+change to Antiphony; a new prompt-less post type would.
 
 ### 5.2 What a secret is
 
@@ -147,19 +165,14 @@ rendered.
    (§2–3). Small, and useful even without the rest.
 2. The whisper space (§5.1). Before any kept campaign.
 3. Projection of seats, observations and secrets into a Pinakes universe, on the
-   Pinakes version that ships the voice model.
+   Pinakes version that ships the behavior model.
 4. M5 on `sceneRun`, with the leak gate (§5.4).
 5. Emergent contradictions (§4) and reveal proposals (§5.3), once there is real
    play to tune them on.
 
 ## 7. Open questions
 
-1. **Does an inferred contradiction come home?** If yes, it joins the
-   player's sheet, which is immutable and published, so the inference becomes
-   permanent. If no, every table rediscovers the character.
-2. **Observations: Pinakes record type or app state?** Same trade-off as above:
-   auditable and portable, or private and revisable.
-3. **Can a player start a secret**, by whispering to the DM unprompted, or
-   are secrets only answers to DM whispers?
-4. **Partial reveals.** Is "one other character finds out" enough, or does the
+1. **Observations: Pinakes record type or app state?** A record is auditable
+   and portable; app state is private and revisable.
+2. **Partial reveals.** Is "one other character finds out" enough, or does the
    engine need a glimpse the listener catches before it's named?
