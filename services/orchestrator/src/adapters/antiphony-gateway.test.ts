@@ -225,12 +225,12 @@ describe("ClientAntiphonyGateway (XRPC via @antiphony/client + ES256 service-aut
     expect(authorSegmentOfUri(prompt.uri)).toBe("did:plc:dm");
     expect(prompt.audioUrl).toBe("https://signed.antiphony.test/p1.mp3");
 
-    // Verify ES256 JWT claims on putSpace (sent in x-antiphony-service-auth on @antiphony/client 0.2.0)
+    // Verify ES256 JWT claims on putSpace (sent in Authorization: Bearer on @antiphony/client 0.3.0)
     const putSpaceCall = captured.find((c) => c.path === `/xrpc/${XRPC_NSID.PutSpace}`);
-    expect(putSpaceCall?.headers["authorization"]).toBe("Bearer svc-token");
-    const serviceJwt = putSpaceCall?.headers["x-antiphony-service-auth"];
-    expect(serviceJwt).toMatch(/^[^.]+\.[^.]+\.[^.]+$/);
-    const putJwt = decodeJwtPayload(serviceJwt!);
+    const authHeader = putSpaceCall?.headers["authorization"] ?? "";
+    expect(authHeader).toMatch(/^Bearer [^.]+\.[^.]+\.[^.]+$/);
+    const serviceJwt = authHeader.slice("Bearer ".length);
+    const putJwt = decodeJwtPayload(serviceJwt);
     expect(putJwt.header).toMatchObject({ alg: "ES256", kid: "atproto" });
     expect(putJwt.payload).toMatchObject({ iss: APP_DID, aud: ANTIPHONY_DID, lxm: XRPC_NSID.PutSpace });
 
