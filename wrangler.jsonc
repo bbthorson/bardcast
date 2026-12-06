@@ -54,9 +54,12 @@
   }
   // Secrets (dashboard → Worker → Settings → Variables and Secrets, or
   // `npx wrangler secret put <NAME>`):
-  //   SESSION_SECRET           required for sign-in; any random string of 32+ chars
-  //   ANTIPHONY_SERVICE_TOKEN  optional; Antiphony calls fail without it
-  //   ELEVENLABS_API_KEY       optional; stubs voice and audio without it
+  //   SESSION_SECRET               required for sign-in; any random string of 32+ chars
+  //   BARDCAST_DID                 Bardcast's app DID (iss for Antiphony service-auth & checkAccess; not a secret, can go in "vars")
+  //   ANTIPHONY_SERVICE_AUTH_KEY   ES256 P-256 private key (PKCS#8 PEM or JWK) matching #atproto in BARDCAST_DID's DID doc
+  //   ANTIPHONY_SERVICE_DID        optional; target Antiphony service DID (defaults to did:web:api.antiphony.dev)
+  //   ANTIPHONY_SERVICE_AUTH_KID   optional; key fragment in BARDCAST_DID's DID doc (defaults to atproto)
+  //   ELEVENLABS_API_KEY           optional; stubs voice and audio without it
   //   CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_TOKEN  optional; stubs trait inference without them
   //   ANTHROPIC_API_KEY        optional; Claude writes session zero's questions and card (stubbed without it)
   //   NARRATIVE_MODEL          optional; defaults to claude-opus-5-5

@@ -12,9 +12,6 @@ const antiphonyBaseUrl =
 const antiphonyServiceAuthKey = process.env["ANTIPHONY_SERVICE_AUTH_KEY"];
 const antiphonyServiceDid = process.env["ANTIPHONY_SERVICE_DID"];
 const antiphonyServiceAuthKid = process.env["ANTIPHONY_SERVICE_AUTH_KID"];
-const antiphonyServiceToken =
-  process.env["ANTIPHONY_SERVICE_TOKEN"] ??
-  process.env["VOXPOP_SERVICE_TOKEN"];
 
 const databaseUrl = process.env["DATABASE_URL"];
 
@@ -46,7 +43,6 @@ const svc = buildServices({
   ...(antiphonyServiceAuthKey !== undefined ? { antiphonyServiceAuthKey } : {}),
   ...(antiphonyServiceDid !== undefined ? { antiphonyServiceDid } : {}),
   ...(antiphonyServiceAuthKid !== undefined ? { antiphonyServiceAuthKid } : {}),
-  ...(antiphonyServiceToken !== undefined ? { antiphonyServiceToken } : {}),
   ...(databaseUrl !== undefined ? { databaseUrl } : {}),
   ...(elevenLabsApiKey !== undefined ? { elevenLabsApiKey } : {}),
   ...(defaultNarratorVoiceId !== undefined ? { defaultNarratorVoiceId } : {}),

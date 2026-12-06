@@ -205,7 +205,6 @@ describe("ClientAntiphonyGateway (XRPC via @antiphony/client + ES256 service-aut
         appDid: APP_DID,
         serviceAuthKey: jwk,
         antiphonyServiceDid: ANTIPHONY_DID,
-        legacyServiceToken: "svc-token",
       },
       fetch: createMockFetch(),
     });
@@ -264,7 +263,7 @@ describe("ClientAntiphonyGateway (XRPC via @antiphony/client + ES256 service-aut
     uploadedElsewhere = { type: "game.bardcast.space.campaign", skey: "campaign.other" };
     const client = buildAntiphonyClient({
       baseUrl: BASE_URL,
-      auth: { legacyServiceToken: "dev-token" },
+      auth: {},
       fetch: createMockFetch(),
     });
     const gw = new ClientAntiphonyGateway(client);
@@ -285,7 +284,7 @@ describe("ClientAntiphonyGateway (XRPC via @antiphony/client + ES256 service-aut
     ignoresSpaceAuthor = true;
     const client = buildAntiphonyClient({
       baseUrl: BASE_URL,
-      auth: { legacyServiceToken: "dev-token" },
+      auth: {},
       fetch: createMockFetch(),
     });
     const gw = new ClientAntiphonyGateway(client);
@@ -303,7 +302,7 @@ describe("ClientAntiphonyGateway (XRPC via @antiphony/client + ES256 service-aut
   it("wraps AntiphonyClientError as AntiphonyError on REPLY_CID_MISMATCH", async () => {
     const client = buildAntiphonyClient({
       baseUrl: BASE_URL,
-      auth: { legacyServiceToken: "dev-token" },
+      auth: {},
       fetch: createMockFetch(),
     });
     const gw = new ClientAntiphonyGateway(client);

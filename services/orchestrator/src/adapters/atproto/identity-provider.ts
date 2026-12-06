@@ -22,12 +22,6 @@ export interface AtprotoConfig {
    * `OAUTH_PRIVATE_KEY` Worker secret. Without one, Bardcast is a public client.
    */
   privateKeys?: string[];
-  /**
-   * Bearer Bardcast presents to its own Antiphony deployment.
-   */
-  antiphonyServiceToken?: string;
-  /** @deprecated use antiphonyServiceToken */
-  voxPopServiceToken?: string;
 }
 
 /**
@@ -42,7 +36,7 @@ export interface AtprotoConfig {
 export class AtprotoIdentityProvider implements IdentityProvider {
   readonly auth: AtprotoAuth;
 
-  constructor(private readonly config: AtprotoConfig) {
+  constructor(config: AtprotoConfig) {
     this.auth = createAtprotoAuth({
       appName: config.appName,
       store: config.store,
@@ -70,7 +64,7 @@ export class AtprotoIdentityProvider implements IdentityProvider {
   }
 
   async tokenForPlayer(did: string): Promise<string> {
-    return this.config.antiphonyServiceToken ?? this.config.voxPopServiceToken ?? `bardcast-did:${did}`;
+    return `bardcast-did:${did}`;
   }
 
   // --- OAuth HTTP routes (mounted at /atproto) -------------------------------

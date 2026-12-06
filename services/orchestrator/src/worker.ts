@@ -32,8 +32,6 @@ export interface Env {
   ANTIPHONY_SERVICE_DID?: string;
   /** Key fragment in Bardcast's DID doc for Antiphony service-auth (defaults to `atproto`). */
   ANTIPHONY_SERVICE_AUTH_KID?: string;
-  /** Legacy static bearer token fallback when `ANTIPHONY_SERVICE_AUTH_KEY` is not set. */
-  ANTIPHONY_SERVICE_TOKEN?: string;
   ELEVENLABS_API_KEY?: string;
   ELEVENLABS_NARRATOR_VOICE_ID?: string;
   CLOUDFLARE_ACCOUNT_ID?: string;
@@ -83,7 +81,6 @@ function appFor(origin: string, env: Env): Hono {
       ...(env.ANTIPHONY_SERVICE_AUTH_KID !== undefined
         ? { antiphonyServiceAuthKid: env.ANTIPHONY_SERVICE_AUTH_KID }
         : {}),
-      ...(env.ANTIPHONY_SERVICE_TOKEN !== undefined ? { antiphonyServiceToken: env.ANTIPHONY_SERVICE_TOKEN } : {}),
       ...(env.ELEVENLABS_API_KEY !== undefined ? { elevenLabsApiKey: env.ELEVENLABS_API_KEY } : {}),
       ...(env.ELEVENLABS_NARRATOR_VOICE_ID !== undefined
         ? { defaultNarratorVoiceId: env.ELEVENLABS_NARRATOR_VOICE_ID }
