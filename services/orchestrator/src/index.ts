@@ -9,6 +9,9 @@ const antiphonyBaseUrl =
   process.env["VOXPOP_BASE_URL"] ??
   "http://localhost:8080";
 
+const antiphonyServiceAuthKey = process.env["ANTIPHONY_SERVICE_AUTH_KEY"];
+const antiphonyServiceDid = process.env["ANTIPHONY_SERVICE_DID"];
+const antiphonyServiceAuthKid = process.env["ANTIPHONY_SERVICE_AUTH_KID"];
 const antiphonyServiceToken =
   process.env["ANTIPHONY_SERVICE_TOKEN"] ??
   process.env["VOXPOP_SERVICE_TOKEN"];
@@ -40,6 +43,9 @@ const svc = buildServices({
   orchestratorBaseUrl: process.env["ORCHESTRATOR_BASE_URL"] ?? `http://localhost:${port}`,
   auth: process.env["AUTH_MODE"] === "atproto" ? "atproto" : "stub",
   ...(process.env["APP_NAME"] !== undefined ? { appName: process.env["APP_NAME"] } : {}),
+  ...(antiphonyServiceAuthKey !== undefined ? { antiphonyServiceAuthKey } : {}),
+  ...(antiphonyServiceDid !== undefined ? { antiphonyServiceDid } : {}),
+  ...(antiphonyServiceAuthKid !== undefined ? { antiphonyServiceAuthKid } : {}),
   ...(antiphonyServiceToken !== undefined ? { antiphonyServiceToken } : {}),
   ...(databaseUrl !== undefined ? { databaseUrl } : {}),
   ...(elevenLabsApiKey !== undefined ? { elevenLabsApiKey } : {}),

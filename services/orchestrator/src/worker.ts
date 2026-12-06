@@ -26,6 +26,13 @@ export interface Env {
   OAUTH_PRIVATE_KEY?: string;
   APP_NAME?: string;
   ANTIPHONY_BASE_URL?: string;
+  /** ES256 P-256 private key (PEM or JWK) for AT Protocol signed service-auth JWTs to Antiphony. */
+  ANTIPHONY_SERVICE_AUTH_KEY?: string;
+  /** Target Antiphony service DID (`aud`, defaults to `did:web:api.antiphony.dev`). */
+  ANTIPHONY_SERVICE_DID?: string;
+  /** Key fragment in Bardcast's DID doc for Antiphony service-auth (defaults to `atproto`). */
+  ANTIPHONY_SERVICE_AUTH_KID?: string;
+  /** Legacy static bearer token fallback when `ANTIPHONY_SERVICE_AUTH_KEY` is not set. */
   ANTIPHONY_SERVICE_TOKEN?: string;
   ELEVENLABS_API_KEY?: string;
   ELEVENLABS_NARRATOR_VOICE_ID?: string;
@@ -69,6 +76,13 @@ function appFor(origin: string, env: Env): Hono {
       ...(env.SESSION_SECRET !== undefined ? { sessionSecret: env.SESSION_SECRET } : {}),
       ...(env.APP_NAME !== undefined ? { appName: env.APP_NAME } : {}),
       ...(env.OAUTH_PRIVATE_KEY !== undefined ? { oauthPrivateKey: env.OAUTH_PRIVATE_KEY } : {}),
+      ...(env.ANTIPHONY_SERVICE_AUTH_KEY !== undefined
+        ? { antiphonyServiceAuthKey: env.ANTIPHONY_SERVICE_AUTH_KEY }
+        : {}),
+      ...(env.ANTIPHONY_SERVICE_DID !== undefined ? { antiphonyServiceDid: env.ANTIPHONY_SERVICE_DID } : {}),
+      ...(env.ANTIPHONY_SERVICE_AUTH_KID !== undefined
+        ? { antiphonyServiceAuthKid: env.ANTIPHONY_SERVICE_AUTH_KID }
+        : {}),
       ...(env.ANTIPHONY_SERVICE_TOKEN !== undefined ? { antiphonyServiceToken: env.ANTIPHONY_SERVICE_TOKEN } : {}),
       ...(env.ELEVENLABS_API_KEY !== undefined ? { elevenLabsApiKey: env.ELEVENLABS_API_KEY } : {}),
       ...(env.ELEVENLABS_NARRATOR_VOICE_ID !== undefined

@@ -37,7 +37,7 @@ import {
   RpgActorImportError,
   syncCharacterToRpgActor,
 } from "./use-cases/index.js";
-import { AntiphonyError } from "@bardcast/antiphony-client";
+import { AntiphonyError } from "./ports/antiphony-gateway.js";
 import { RpgActorWriteError, ServiceAuthError } from "./ports/index.js";
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";

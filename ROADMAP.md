@@ -158,9 +158,9 @@ The player makes and owns their characters; a campaign seats them. Design and de
 - [ ] **Pick the real NSID root** to replace the placeholder `game.bardcast` (`packages/domain/src/nsid.ts`)
       before the first kept campaign: the space type is sealed into every campaign URI. Listed with
       the other open cross-repo items in Antiphony's `specs/xrpc-surface.md` §7.
-- [ ] At Antiphony 1.0, move from REST to XRPC through the generated client (Antiphony's
+- [x] At Antiphony 1.0, move from REST to XRPC through the generated client (Antiphony's
       `specs/xrpc-surface.md`, rollout phase C).
-- [ ] Move onto the shared `@antiphony/client` when Antiphony publishes it, replacing
+- [x] Move onto the shared `@antiphony/client` when Antiphony publishes it, replacing
       `packages/antiphony-client` (Antiphony's `specs/cross-repo-design.md` §5).
 - [x] Adopt `@antiphony/shared` 0.9.0 (pinned exactly), and drop the local space shapes in
       `packages/antiphony-client/src/types.ts` for its `SpaceKeySchema`, `SpacePolicySchema` and

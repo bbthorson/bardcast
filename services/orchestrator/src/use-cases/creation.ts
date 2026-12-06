@@ -34,7 +34,7 @@ import {
   type SrdClass,
   type StrongRef,
 } from "@bardcast/domain";
-import { AntiphonyError } from "@bardcast/antiphony-client";
+import { AntiphonyError } from "../ports/antiphony-gateway.js";
 import { getClass, getFeature } from "@bardcast/srd";
 import type { CoreServices } from "../ports/index.js";
 import type { ChoiceQuestion, ScoreQuestion } from "../ports/decision-model.js";
