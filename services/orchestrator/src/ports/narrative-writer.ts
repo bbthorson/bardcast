@@ -1,10 +1,15 @@
 import type {
+  AbilityScore,
+  ActionEffect,
+  ActionKind,
   BehaviorModel,
   Campaign,
+  CampaignAction,
   CampaignSeat,
   CharacterCard,
   CharacterProfile,
   CreationAttribute,
+  RollMode,
   RpgActorEquipmentItem,
   ScriptLine,
 } from "@bardcast/domain";
@@ -29,6 +34,32 @@ export interface WriteChapterInput {
   directorNote?: string;
 }
 
+/**
+ * A mechanical check proposed by the narrative writer for the Resolve stage
+ * (docs/story-engine.md §2–3). `generateChapter` resolves each check
+ * deterministically with `abilityCheck` against the chapter's master seed and
+ * commits the resulting action once the chapter is ready.
+ */
+export interface ProposedCheck {
+  /** Character id attempting the check (used to read their sheet modifier). */
+  characterId: string;
+  /** What is being attempted, e.g. "disarm the trap". */
+  label: string;
+  /** Which SRD 5.2 ability supplies the modifier. */
+  ability: AbilityScore;
+  /** Difficulty Class (e.g. DC.easy, DC.medium, DC.hard). */
+  dc: number;
+  mode?: RollMode;
+  /** Action log kind; defaults to "check". */
+  kind?: ActionKind;
+  /** True when the character had a real alternative (backtrack target). */
+  decisionNode?: boolean;
+  /** Optional mechanical effects applied on success / critical-success. */
+  onSuccess?: ActionEffect[];
+  /** Optional mechanical effects applied on failure / critical-failure. */
+  onFailure?: ActionEffect[];
+}
+
 export interface WrittenChapter {
   title: string;
   transcript: string;
@@ -37,6 +68,10 @@ export interface WrittenChapter {
   storyDate?: string;
   /** Per-character beats to project into character.stateEvent records. */
   beats: Array<{ characterId: string; state: string; storyDate: string }>;
+  /** Optional mechanical checks to resolve against the chapter's seed and commit to the action log. */
+  checks?: ProposedCheck[];
+  /** Optional non-roll mechanical actions (rest, item gained, healing, …) to commit once ready. */
+  actions?: Array<Omit<CampaignAction, "campaign" | "chapter" | "createdAt">>;
 }
 
 /** Session zero so far: what the narrator asked and what the player said, in order. */

@@ -26,11 +26,11 @@ export interface Table extends CampaignSummary {
  */
 export function useTables(did: string): { tables: Table[]; loading: boolean } {
   const [tables, setTables] = useState<Table[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadedDid, setLoadedDid] = useState<string | null>(null);
+  const loading = loadedDid !== did;
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     (async () => {
       const list = await fetchUserCampaigns(did);
       const withPrompts = await Promise.all(
@@ -53,7 +53,7 @@ export function useTables(did: string): { tables: Table[]; loading: boolean } {
       );
       if (!cancelled) {
         setTables(withPrompts);
-        setLoading(false);
+        setLoadedDid(did);
       }
     })();
     return () => {

@@ -25,6 +25,8 @@ import {
  * The candle rule: "Answer as <character>" on the DM's question is the single
  * lit action on this screen.
  */
+const EMPTY_PROMPTS: Prompt[] = [];
+
 export function CampaignProgress({
   campaignId,
   player,
@@ -34,62 +36,66 @@ export function CampaignProgress({
   player: Player;
   onOpenCharacter: (id: string) => void;
 }) {
-  const [campaignData, setCampaignData] = useState<CampaignDetail | null>(null);
-  const [prompts, setPrompts] = useState<Prompt[]>([]);
-  const [readiness, setReadiness] = useState<PartyReadiness | null>(null);
-  const [load, setLoad] = useState<"loading" | "ready" | "missing">("loading");
+  const cId = campaignId || campaign.id;
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const [loadedState, setLoadedState] = useState<{
+    campaignData: CampaignDetail | null;
+    prompts: Prompt[];
+    readiness: PartyReadiness | null;
+    load: "loading" | "ready" | "missing";
+  }>({ campaignData: null, prompts: EMPTY_PROMPTS, readiness: null, load: "loading" });
+  const isCurrent = loadedFor === cId;
+  const campaignData = isCurrent ? loadedState.campaignData : null;
+  const prompts = isCurrent ? loadedState.prompts : EMPTY_PROMPTS;
+  const readiness = isCurrent ? loadedState.readiness : null;
+  const load = isCurrent ? loadedState.load : "loading";
   const [answering, setAnswering] = useState(false);
   const [answeredBanner, setAnsweredBanner] = useState<string | null>(null);
   const isSample = !campaignId || campaignId === campaign.id;
 
-  const loadCampaign = useCallback(async (cId: string) => {
-    const detail = await fetchCampaignDetail(cId);
+  const loadCampaign = useCallback(async (targetId: string) => {
+    const detail = await fetchCampaignDetail(targetId);
     if (!detail) {
-      setLoad("missing");
+      setLoadedFor(targetId);
+      setLoadedState({ campaignData: null, prompts: [], readiness: null, load: "missing" });
       return;
     }
-    setCampaignData(detail);
-    setLoad("ready");
+    setLoadedFor(targetId);
+    setLoadedState((prev) => ({ ...prev, campaignData: detail, load: "ready" }));
     const charIds = detail.party.map((p) => p.id);
     const [promptList, ready] = await Promise.all([
-      fetchCampaignPrompts(cId),
-      charIds.length > 0 ? fetchPartyReadiness(cId, charIds) : Promise.resolve(null),
+      fetchCampaignPrompts(targetId),
+      charIds.length > 0 ? fetchPartyReadiness(targetId, charIds) : Promise.resolve(null),
     ]);
-    setPrompts(promptList);
-    setReadiness(ready);
+    setLoadedState({ campaignData: detail, prompts: promptList, readiness: ready, load: "ready" });
   }, []);
 
   useEffect(() => {
     let cancelled = false;
-    const cId = campaignId || campaign.id;
-    setCampaignData(null);
-    setPrompts([]);
-    setReadiness(null);
-    setAnswering(false);
-    setAnsweredBanner(null);
-    setLoad("loading");
     fetchCampaignDetail(cId).then(async (detail) => {
       if (cancelled) return;
+      setAnswering(false);
+      setAnsweredBanner(null);
       if (!detail) {
-        setLoad("missing");
+        setLoadedFor(cId);
+        setLoadedState({ campaignData: null, prompts: [], readiness: null, load: "missing" });
         return;
       }
-      setCampaignData(detail);
-      setLoad("ready");
+      setLoadedFor(cId);
+      setLoadedState({ campaignData: detail, prompts: [], readiness: null, load: "ready" });
       const charIds = detail.party.map((p) => p.id);
       const [promptList, ready] = await Promise.all([
         fetchCampaignPrompts(cId),
         charIds.length > 0 ? fetchPartyReadiness(cId, charIds) : Promise.resolve(null),
       ]);
       if (!cancelled) {
-        setPrompts(promptList);
-        setReadiness(ready);
+        setLoadedState({ campaignData: detail, prompts: promptList, readiness: ready, load: "ready" });
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [campaignId]);
+  }, [cId]);
 
   const partyList: PartyMember[] = useMemo(() => {
     if (!campaignData?.party || campaignData.party.length === 0) {
@@ -352,22 +358,17 @@ function InlinePromptRecorder({
     maxDurationMs: 180_000,
   });
   const blob = recording?.blob;
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const previewUrl = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob]);
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!blob) {
-      setPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(blob);
-    setPreviewUrl(url);
+    if (!previewUrl) return;
     return () => {
-      URL.revokeObjectURL(url);
+      URL.revokeObjectURL(previewUrl);
     };
-  }, [blob]);
+  }, [previewUrl]);
 
   if (!promptUri) {
     return (

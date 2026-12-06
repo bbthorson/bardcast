@@ -6,10 +6,10 @@ import { RepoPermission, RpcPermission, SpacePermission } from "@atproto/oauth-s
  * What Bardcast asks a player's PDS for at sign-in.
  *
  * Built from the NSID constants, so they follow `NSID_ROOT` when the
- * placeholder is swapped, and printed by `@atproto/oauth-scopes` (pinned to the
- * Spaces alpha) rather than spelled by hand: the library writes each scope in
- * its canonical form, with the Spaces beta's parameter names (`spaceType`, not
- * `type`), and `scopes.test.ts` checks every one parses and grants what Bardcast
+ * placeholder is swapped, and printed by `@atproto/oauth-scopes` (0.6.0+)
+ * rather than spelled by hand: the library writes each scope in its canonical
+ * form, with the Spaces beta's parameter names (`spaceType`, not `type`), and
+ * `scopes.test.ts` checks every one parses and grants what Bardcast
  * needs. Changing a scope asks every player to consent again at their next
  * sign-in.
  */
@@ -71,8 +71,8 @@ export const BARDCAST_CONDITIONAL_SCOPES: ConditionalScope[] = [
       anyHost("fyi.opensocial.requestJoin"),
       anyHost("fyi.opensocial.leaveGroup"),
       new SpacePermission(
-        "fyi.opensocial.members",
         "*",
+        "fyi.opensocial.members",
         "*",
         ["fyi.opensocial.acceptance"],
         ["read", "create", "update", "delete"],

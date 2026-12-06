@@ -106,14 +106,9 @@ export function App() {
 
   const activeThresholds = playtestMode ? PLAYTEST_THRESHOLDS : undefined;
 
-  // Refresh current campaign data
-  const refreshCampaign = useCallback(
+  const fetchCampaignState = useCallback(
     async (cId: string) => {
-      if (!cId) return;
-      setStatus("Refreshing campaign state…");
       const detail = await fetchCampaignDetail(cId);
-      setCampaignDetail(detail);
-
       const charIds = detail?.party.map((p) => p.id) ?? [];
       if (charIds.length > 0) {
         const [r, p, s] = await Promise.all([
@@ -121,27 +116,46 @@ export function App() {
           fetchPrompts(cId),
           fetchSuggestedPrompts(cId, charIds),
         ]);
-        setReadiness(r);
-        setPrompts(p);
-        setSuggestions(s);
-      } else {
-        setReadiness(null);
-        const p = await fetchPrompts(cId);
-        setPrompts(p);
-        setSuggestions([]);
+        return { detail, readiness: r, prompts: p, suggestions: s };
       }
-      setStatus("");
+      const p = await fetchPrompts(cId);
+      return { detail, readiness: null, prompts: p, suggestions: [] };
     },
     [activeThresholds],
   );
 
+  // Refresh current campaign data
+  const refreshCampaign = useCallback(
+    async (cId: string) => {
+      if (!cId) return;
+      setStatus("Refreshing campaign state…");
+      const next = await fetchCampaignState(cId);
+      setCampaignDetail(next.detail);
+      setReadiness(next.readiness);
+      setPrompts(next.prompts);
+      setSuggestions(next.suggestions);
+      setStatus("");
+    },
+    [fetchCampaignState],
+  );
+
   useEffect(() => {
-    if (selectedCampaignId) {
+    if (!selectedCampaignId) return;
+    let cancelled = false;
+    void fetchCampaignState(selectedCampaignId).then((next) => {
+      if (cancelled) return;
       setInviteCode(null);
       setCopiedInvite(false);
-      void refreshCampaign(selectedCampaignId);
-    }
-  }, [selectedCampaignId, refreshCampaign]);
+      setCampaignDetail(next.detail);
+      setReadiness(next.readiness);
+      setPrompts(next.prompts);
+      setSuggestions(next.suggestions);
+      setStatus("");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedCampaignId, fetchCampaignState]);
 
   const party = useMemo(() => campaignDetail?.party ?? [], [campaignDetail]);
   const characterIds = useMemo(() => party.map((p) => p.id), [party]);

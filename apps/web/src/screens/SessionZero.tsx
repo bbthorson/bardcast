@@ -59,8 +59,22 @@ export function SessionZero({
   );
 
   useEffect(() => {
-    void run("loading", () => creations.get(did, id));
-  }, [did, id, run]);
+    let cancelled = false;
+    creations
+      .get(did, id)
+      .then((next) => {
+        if (!cancelled) {
+          setView(next);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setError((err as Error).message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [did, id]);
 
   const creation = view?.creation;
   const last = creation?.turns.at(-1);

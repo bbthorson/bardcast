@@ -1,5 +1,19 @@
-import { newMasterSeed, type Chapter, type CharacterStateEvent, type ReadinessThresholds } from "@bardcast/domain";
+import {
+  abilityCheck,
+  isFailure,
+  modifierFor,
+  newMasterSeed,
+  playSeat,
+  type CampaignAction,
+  type Chapter,
+  type ChapterBeat,
+  type CharacterStateEvent,
+  type PlayedSheet,
+  type ReadinessThresholds,
+  type RollLogEntry,
+} from "@bardcast/domain";
 import type { CoreServices, NarrativeCharacter } from "../ports/index.js";
+import { commitChapterActions } from "./actions.js";
 import { checkReadiness } from "./check-readiness.js";
 import { resolveCharacterVoice } from "./voice.js";
 
@@ -20,10 +34,11 @@ export class NotReadyError extends Error {
 
 /**
  * Step 4 of the loop: generate a chapter. Enforces the readiness gate, then
- * walks the pipeline — writing → rendering → ready — persisting the Chapter at
- * each transition so the DM sees "audio is processing" (status writing|rendering)
- * and then the finished audio. Emits character.stateEvent beats as a side effect
- * (the derived, backdated arc).
+ * walks the pipeline — writing → resolve → rendering → ready — persisting the
+ * Chapter at each transition so the DM sees "audio is processing" (status
+ * writing|rendering) and then the finished audio. Commits resolved mechanical
+ * actions to the campaign action log once the chapter is ready, and emits
+ * character.stateEvent beats as a side effect (the derived, backdated arc).
  *
  * Returned `events` are the beats to project into stateEvent records.
  */
@@ -48,6 +63,7 @@ export async function generateChapter(
 
   // Assemble the ready party for the writer.
   const characters: NarrativeCharacter[] = [];
+  const playedByCharacter = new Map<string, PlayedSheet | null>();
   const voiceRefs: Record<string, string> = {};
   for (const id of input.characterIds) {
     const profile = await svc.store.getCharacter(id);
@@ -68,6 +84,7 @@ export async function generateChapter(
       behavior,
       ...(keepsakes && keepsakes.length > 0 ? { keepsakes } : {}),
     });
+    playedByCharacter.set(id, seat ? playSeat(seat) : null);
     if (voice?.modelRef) voiceRefs[id] = voice.modelRef;
   }
 
@@ -76,13 +93,14 @@ export async function generateChapter(
   const narratorVoiceRef = dmVoice?.consent && dmVoice.modelRef ? dmVoice.modelRef : undefined;
 
   // --- writing ---
+  const seed = newMasterSeed();
   let chapter: Chapter = {
     campaign: `at://${input.campaignId}`,
     index,
     title: `Chapter ${index}`,
     script: [],
     status: "writing",
-    seed: newMasterSeed(),
+    seed,
     rollLog: [],
     beats: [],
     createdAt: now(),
@@ -96,12 +114,56 @@ export async function generateChapter(
     ...(input.directorNote !== undefined ? { directorNote: input.directorNote } : {}),
   });
 
+  // --- resolve ---
+  // Deterministically resolve proposed checks against the chapter's master seed
+  // using each character's played sheet modifier. Actions are staged here and
+  // committed to the campaign log only after the chapter reaches `ready`.
+  const rollLog: RollLogEntry[] = [];
+  const chapterBeats: ChapterBeat[] = [];
+  const pendingActions: Array<Omit<CampaignAction, "campaign" | "chapter" | "createdAt">> = [];
+
+  for (const [beatIndex, check] of (written.checks ?? []).entries()) {
+    const played = playedByCharacter.get(check.characterId) ?? null;
+    const modifier = modifierFor(played, check.ability);
+    const label = `${check.characterId}: ${check.label}`;
+    const roll = abilityCheck({
+      masterSeed: seed,
+      label,
+      dc: check.dc,
+      modifier,
+      ability: check.ability,
+      ...(check.mode !== undefined ? { mode: check.mode } : {}),
+    });
+    rollLog.push(roll);
+    chapterBeats.push({
+      index: beatIndex,
+      summary: label,
+      decisionNode: check.decisionNode ?? false,
+      outcome: roll.outcome,
+      createdAt: now(),
+    });
+    pendingActions.push({
+      beat: beatIndex,
+      actor: `at://${check.characterId}`,
+      kind: check.kind ?? "check",
+      label,
+      roll,
+      effects: isFailure(roll.outcome) ? (check.onFailure ?? []) : (check.onSuccess ?? []),
+    });
+  }
+
+  for (const action of written.actions ?? []) {
+    pendingActions.push(action);
+  }
+
   // --- rendering ---
   chapter = {
     ...chapter,
     title: written.title,
     transcript: written.transcript,
     script: written.script ?? [],
+    rollLog,
+    beats: chapterBeats,
     ...(written.storyDate !== undefined ? { storyDate: written.storyDate } : {}),
     status: "rendering",
   };
@@ -119,6 +181,15 @@ export async function generateChapter(
   // --- ready ---
   chapter = { ...chapter, audioRef: rendered.audioRef, status: "ready" };
   await svc.store.putChapter(chapterId, chapter);
+
+  // Actions land on the append-only campaign log only once the chapter is finished.
+  if (pendingActions.length > 0) {
+    await commitChapterActions(svc, {
+      campaignId: input.campaignId,
+      chapter: `at://${chapterId}`,
+      actions: pendingActions,
+    });
+  }
 
   const events: CharacterStateEvent[] = written.beats.map((b) => ({
     subject: `at://${b.characterId}`,

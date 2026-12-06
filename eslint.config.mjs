@@ -55,11 +55,10 @@ export default tseslint.config(
       globals: { ...globals.browser },
     },
     rules: {
-      // The classic two. The React Compiler rules in the plugin's
-      // `recommended` preset (set-state-in-effect, refs, …) aren't on yet:
-      // the apps don't pass them, and fixing them changes rendering.
       "react-hooks/rules-of-hooks": "error",
       "react-hooks/exhaustive-deps": "error",
+      "react-hooks/set-state-in-effect": "error",
+      "react-hooks/refs": "error",
     },
   },
   {

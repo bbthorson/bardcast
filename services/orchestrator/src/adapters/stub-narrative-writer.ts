@@ -1,4 +1,4 @@
-import { playerQuoteFrom, type CharacterCard } from "@bardcast/domain";
+import { DC, playerQuoteFrom, type CharacterCard } from "@bardcast/domain";
 import type {
   NarrativeWriter,
   ReviseCardLineInput,
@@ -41,6 +41,12 @@ export class StubNarrativeWriter implements NarrativeWriter {
         characterId: c.id,
         state: `${c.profile.displayName} takes a first step into the unknown.`,
         storyDate: "the 1st of Firstmoon",
+      })),
+      checks: input.characters.map((c) => ({
+        characterId: c.id,
+        label: "read the road ahead",
+        ability: "wisdom",
+        dc: DC.easy,
       })),
     };
   }

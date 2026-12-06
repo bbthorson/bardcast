@@ -66,7 +66,6 @@ instead, so the client reads every member's post back and refuses one without th
 - **The authority is still Bardcast's DID** in every URI. Table DIDs wait on choosing a group host,
   and on that host running the Spaces beta protocol (`opensocial.fyi` served the November 12
   method names by 2026-11-22).
-- **The join flow doesn't yet say chapters stay with the table** when a player leaves.
 - **Creation recordings are still in a space under Bardcast's DID**, not one under the player's.
 
 ## Visibility
