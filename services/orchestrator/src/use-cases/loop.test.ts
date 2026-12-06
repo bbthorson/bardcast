@@ -208,6 +208,107 @@ describe("the Bardcast loop", () => {
     expect(after?.brought?.advancements).toHaveLength(1); // reset to level 2
     expect(after?.sourceReplies).toContain("at://reply/0");
   });
+
+  it("resolves proposed checks with the sheet's modifier and commits actions once ready", async () => {
+    const svc = services(fakeGateway(Array.from({ length: 8 }, (_, i) => `decision ${i}`)));
+    await seedCharacter(svc);
+    const sheet = CharacterSheet.parse({
+      character: `at://${CHAR}`,
+      class: "fighter",
+      abilities: { strength: 18, dexterity: 12, constitution: 14, intelligence: 8, wisdom: 14, charisma: 10 },
+      createdAt: "2026-01-01T00:00:00Z",
+    });
+    const sheetRef = await writeSheetVersion(svc, CHAR, sheet);
+    const seat = joinCampaign({
+      campaign: `at://${CAMPAIGN}`,
+      sheet,
+      sheetRef,
+      startingLevel: 1,
+      createdAt: "2026-01-01T00:00:00Z",
+    });
+    await svc.store.putSeat(CAMPAIGN, CHAR, {
+      ...seat,
+      traits: Array.from({ length: 5 }, (_, i) => ({ name: `t${i}`, confidence: 80 })),
+    });
+    await ingestReplies(svc, {
+      campaignId: CAMPAIGN,
+      characterId: CHAR,
+      antiphonyPromptUri: "at://prompt/1",
+      intent: "story",
+    });
+
+    const baseWriter = new StubNarrativeWriter();
+    svc.narrative = {
+      ...baseWriter,
+      writeQuestion: (i) => baseWriter.writeQuestion(i),
+      writeCard: (i) => baseWriter.writeCard(i),
+      reviseCardLine: (i) => baseWriter.reviseCardLine(i),
+      async writeChapter(input) {
+        const base = await baseWriter.writeChapter(input);
+        return {
+          ...base,
+          checks: [
+            {
+              characterId: CHAR,
+              label: "force the iron gate",
+              ability: "strength",
+              dc: 10,
+              decisionNode: true,
+              onSuccess: [{ target: `at://${CHAR}`, conditionsAdded: ["bold"], conditionsRemoved: [], itemsGained: [], itemsLost: [], itemsChanged: [] }],
+              onFailure: [{ target: `at://${CHAR}`, hitPoints: -3, conditionsAdded: ["bruised"], conditionsRemoved: [], itemsGained: [], itemsLost: [], itemsChanged: [] }],
+            },
+          ],
+        };
+      },
+    };
+
+    const { chapter } = await generateChapter(svc, { campaignId: CAMPAIGN, characterIds: [CHAR] });
+    expect(chapter.rollLog).toHaveLength(1);
+    expect(chapter.rollLog[0]?.ability).toBe("strength");
+    expect(chapter.rollLog[0]?.modifier).toBe(4); // STR 18 → +4
+    expect(chapter.beats).toHaveLength(1);
+    expect(chapter.beats[0]?.decisionNode).toBe(true);
+    expect(chapter.beats[0]?.outcome).toBe(chapter.rollLog[0]?.outcome);
+
+    const actions = await svc.store.listActions(CAMPAIGN);
+    expect(actions).toHaveLength(1);
+    expect(actions[0]?.action.roll).toEqual(chapter.rollLog[0]);
+
+    const updatedSeat = await svc.store.getSeat(CAMPAIGN, CHAR);
+    const failed = chapter.rollLog[0]?.outcome === "failure" || chapter.rollLog[0]?.outcome === "critical-failure";
+    expect(updatedSeat?.state?.conditions).toEqual(failed ? ["bruised"] : ["bold"]);
+  });
+
+  it("does not commit actions if audio rendering fails before the chapter is ready", async () => {
+    const svc = services(fakeGateway(Array.from({ length: 8 }, (_, i) => `decision ${i}`)));
+    await seedCharacter(svc);
+    await svc.store.putSeat(CAMPAIGN, CHAR, {
+      campaign: `at://${CAMPAIGN}`,
+      character: `at://${CHAR}`,
+      traits: Array.from({ length: 5 }, (_, i) => ({ name: `t${i}`, confidence: 80 })),
+      sourceReplies: [],
+      startingLevel: 1,
+      startingItems: [],
+      advancements: [],
+      createdAt: "2026-01-01T00:00:00Z",
+    });
+    await ingestReplies(svc, {
+      campaignId: CAMPAIGN,
+      characterId: CHAR,
+      antiphonyPromptUri: "at://prompt/1",
+      intent: "story",
+    });
+    const baseAudio = new StubAudioRenderer();
+    svc.audio = {
+      async render() {
+        throw new Error("render boom");
+      },
+      renderLine: (i) => baseAudio.renderLine(i),
+    };
+
+    await expect(generateChapter(svc, { campaignId: CAMPAIGN, characterIds: [CHAR] })).rejects.toThrow("render boom");
+    expect(await svc.store.listActions(CAMPAIGN)).toHaveLength(0);
+  });
 });
 
 describe("publishing into a space", () => {

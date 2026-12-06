@@ -337,7 +337,18 @@ function useNight(reduce: boolean) {
     };
   }, [measure, update]);
 
-  return { refs: { wrap, hero, heroText, fire, heroBtn, ctaSeat, ctaBtn, cardRefs }, geo, frame };
+  return {
+    wrapRef: wrap,
+    heroRef: hero,
+    heroTextRef: heroText,
+    fireRef: fire,
+    heroBtnRef: heroBtn,
+    ctaSeatRef: ctaSeat,
+    ctaBtnRef: ctaBtn,
+    cardRefs,
+    geo,
+    frame,
+  };
 }
 
 /** "Thu · 10:00 pm", to the nearest five minutes. */
@@ -354,7 +365,7 @@ function clockOf(hour: number): string {
 
 export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; onOpenData: () => void }) {
   const reduce = useReducedMotion();
-  const { refs, geo, frame } = useNight(reduce);
+  const { wrapRef, heroRef, heroTextRef, fireRef, heroBtnRef, ctaSeatRef, ctaBtnRef, cardRefs, geo, frame } = useNight(reduce);
   const paths = useMemo(() => (geo ? buildStrands(geo) : null), [geo]);
   const seals = useMemo(
     () => ({
@@ -395,7 +406,7 @@ export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; 
 
   const card = (i: number) => frame?.cards[i] ?? { transform: `rotate(${TILT[i]}deg)`, opacity: 1 };
   const cardRef = (i: number) => (el: HTMLLIElement | null) => {
-    refs.cardRefs.current[i] = el;
+    cardRefs.current[i] = el;
   };
 
   return (
@@ -446,7 +457,7 @@ export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; 
       <div style={{ height: geo ? geo.H - geo.extra : "600vh" }} />
 
       <div
-        ref={refs.wrap}
+        ref={wrapRef}
         style={{
           position: "fixed",
           left: 0,
@@ -482,7 +493,7 @@ export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; 
 
         {/* Thursday, 8pm: the hearth. */}
         <section
-          ref={refs.hero}
+          ref={heroRef}
           style={{
             position: "relative",
             zIndex: 2,
@@ -497,12 +508,12 @@ export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; 
             textAlign: "center",
           }}
         >
-          <div ref={refs.heroText} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16, maxWidth: 560, position: "relative", zIndex: 2 }}>
+          <div ref={heroTextRef} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16, maxWidth: 560, position: "relative", zIndex: 2 }}>
             <h1 style={{ ...styles.h1, fontSize: "clamp(36px,6vw,60px)", lineHeight: 1.06, margin: 0 }}>{voice.tagline}</h1>
             <p style={styles.lede}>
               Your character, in your words, told back as a podcast for the whole party. Answer out loud whenever you have thirty seconds. Nobody has to find a free Saturday.
             </p>
-            <button ref={refs.heroBtn} style={{ ...styles.candle, marginTop: 6, padding: "0 40px" }} onClick={onOpenLogin}>
+            <button ref={heroBtnRef} style={{ ...styles.candle, marginTop: 6, padding: "0 40px" }} onClick={onOpenLogin}>
               {voice.cta}
             </button>
             <SignInHint />
@@ -525,7 +536,7 @@ export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; 
           <div aria-hidden style={{ position: "relative", zIndex: 1, width: "min(100%,380px)", height: Math.round(300 * fireScale), marginBottom: -10 }}>
             <div style={{ position: "absolute", left: 0, top: 0, width: "100%", height: 300, transformOrigin: "50% 0", transform: `scale(${fireScale.toFixed(3)})` }}>
               <div style={{ position: "absolute", left: "50%", top: 120, width: 420, height: 240, transform: "translateX(-50%)", background: `radial-gradient(ellipse at center, ${scene.glow}, transparent 65%)`, pointerEvents: "none" }} />
-              <div ref={refs.fire} style={{ position: "absolute", left: "50%", top: 20, width: 200, height: 220, transform: "translateX(-50%)" }}>
+              <div ref={fireRef} style={{ position: "absolute", left: "50%", top: 20, width: 200, height: 220, transform: "translateX(-50%)" }}>
                 <Fire motion={!reduce} />
               </div>
               {heroSeals.map((s, i) => (
@@ -605,12 +616,12 @@ export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; 
         <section
           style={{ position: "relative", zIndex: 2, minHeight: "100svh", boxSizing: "border-box", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 20, padding: "120px 24px 26vh", textAlign: "center" }}
         >
-          <div ref={refs.ctaSeat} aria-hidden style={{ width: 128, height: 128, borderRadius: 999, border: `2px dashed ${scene.seat}`, display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box" }}>
+          <div ref={ctaSeatRef} aria-hidden style={{ width: 128, height: 128, borderRadius: 999, border: `2px dashed ${scene.seat}`, display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box" }}>
             <span style={{ fontFamily: font.mono, fontSize: 11, color: color.chalkDim, background: scene.seatLabel, padding: "3px 6px", borderRadius: shape.radius.chip }}>your seal</span>
           </div>
           <h2 style={{ fontFamily: font.display, fontWeight: 400, fontSize: "clamp(32px,5vw,48px)", lineHeight: 1.08, margin: "8px 0 0", maxWidth: 520, textWrap: "pretty" }}>There's an open seat at the table.</h2>
           <p style={{ ...styles.lede, maxWidth: 440 }}>Bring a character, or just a name and a bad idea. The party gathers again Thursday night.</p>
-          <button ref={refs.ctaBtn} style={{ ...styles.candle, marginTop: 6, padding: "0 40px" }} onClick={onOpenLogin}>
+          <button ref={ctaBtnRef} style={{ ...styles.candle, marginTop: 6, padding: "0 40px" }} onClick={onOpenLogin}>
             {voice.cta}
           </button>
           <SignInHint />

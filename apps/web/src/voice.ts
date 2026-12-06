@@ -29,16 +29,14 @@ async function readError(res: Response, fallback: string): Promise<string> {
 
 export function useVoiceClone(did: string) {
   const [profile, setProfile] = useState<VoiceProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loadedDid, setLoadedDid] = useState<string | null>(null);
+  const loading = loadedDid !== did;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError(null);
-    setNotice(null);
     fetch(`${ORCHESTRATOR}/api/voice`, {
       headers: headersFor(did),
       credentials: "include",
@@ -52,7 +50,9 @@ export function useVoiceClone(did: string) {
       .then((loaded) => {
         if (!cancelled) {
           setProfile(loaded);
-          setLoading(false);
+          setError(null);
+          setNotice(null);
+          setLoadedDid(did);
         }
       });
     return () => {

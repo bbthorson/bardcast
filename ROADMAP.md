@@ -42,8 +42,9 @@ No external dependencies; can start immediately.
       (`services/orchestrator/src/app.ts`).
 - [x] Handle cross-origin cookie posture (`SameSite=None; Secure` in prod, `Lax` in dev) with CORS credentials
       support for the web app talking to the orchestrator on a separate origin.
-- [ ] Identity prod-hardening: mint a real signed (service-JWT) assertion over the DID; replace the
-      single-instance OAuth lock with a cross-instance one.
+- [ ] Identity prod-hardening: replace the single-instance OAuth refresh lock with a cross-instance
+      Durable Object lock before the first PDS write (`docs/hosting.md`). (ES256 signed service-auth
+      JWTs to Antiphony shipped in PR #42.)
 
 ## M2 — Persistence
 
@@ -148,11 +149,13 @@ The player makes and owns their characters; a campaign seats them. Design and de
 - [x] **Lint** (2026-11-14): ESLint across every workspace (`eslint.config.mjs`), in CI with zero
       warnings. Beyond the recommended sets it enforces two CLAUDE.md rules: record URIs only
       through `space-uri.ts`, and no vendor imports in use-cases.
-- [ ] Turn on the React Compiler rules of `eslint-plugin-react-hooks` (`set-state-in-effect`,
-      `refs`): 13 findings in `apps/web` and `apps/dm`, each a rendering change to make carefully.
-- [ ] **Before the first kept recording: the space URI format.** It may become
-      `at:space/{authority}/…` before the beta. Update `space-uri.ts` (and test fixtures) once it
-      is announced.
+- [x] Turn on the React Compiler rules of `eslint-plugin-react-hooks` (`set-state-in-effect`,
+      `refs`): fixed all 14 findings across `apps/web` and `apps/dm` and enabled both rules in
+      `eslint.config.mjs`.
+- [x] **Before the first kept recording: the space URI format.** Switched to `at:space/{authority}/…`
+      in `space-uri.ts` and test fixtures, and graduated the four Spaces packages off
+      `0.0.0-spaces-alpha-*` onto their stable releases (`@atproto/syntax` 0.8.0,
+      `@atproto/oauth-scopes` 0.6.0, `@atproto/crypto` 0.5.9, `@atproto-labs/did-resolver` 0.4.0).
 - [x] **Join consent:** the join flow (`JoinInvite.tsx`) says chapters belong to the table and stay after a player
       leaves (G3).
 - [ ] **Pick the real NSID root** to replace the placeholder `game.bardcast` (`packages/domain/src/nsid.ts`)
@@ -192,9 +195,9 @@ The player makes and owns their characters; a campaign seats them. Design and de
 
 - [ ] Real `NarrativeWriter` adapter (canon + character state → chapter script with dice
       checkpoints).
-- [ ] Wire the Resolve stage: run beats through `abilityCheck` (today it's only called in tests;
-      chapters are written with an empty `rollLog`) and commit the chapter's actions with
-      `commitChapterActions` once it's ready.
+- [x] Wire the Resolve stage: `generateChapter` runs proposed checks through `abilityCheck` with
+      each character's played sheet modifier (`playSeat`, `modifierFor`), persists `rollLog` and
+      `beats`, and commits actions with `commitChapterActions` once the chapter is `ready`.
 - [x] Trait inference from reply transcripts in `ingest-replies`, through the `DecisionModel` port
       (Clef-flash on Workers AI) over a closed trait vocabulary. Independent of the `NarrativeWriter`.
 - [ ] Drive inference from reply transcripts (onto the durable `CharacterProfile`).
@@ -207,7 +210,8 @@ The player makes and owns their characters; a campaign seats them. Design and de
       which proxies to Antiphony and triggers character signal ingestion. Inline prompt answering and chapter
       playback are also wired directly in `apps/web` (`CampaignProgress.tsx`).
 - [ ] Web Push (VAPID) in the PWA engagement adapter so players hear about new prompts/chapters.
-- [ ] Share one recorder hook between `apps/web` and `apps/player` instead of the current copies.
+- [x] Share one recorder hook between `apps/web` and `apps/player`: both now use `useAudioRecorder`
+      from `@antiphony/capture-kit`.
 
 ## M7 — DM console + first episode
 

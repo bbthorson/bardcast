@@ -80,16 +80,15 @@ which matches on `id` alone.
 
 ## Space URIs
 
-Today: `at://{spaceDid}/space/{spaceType}/{skey}/{authorDid}/{collection}/{rkey}`. Possibly from
-the beta: `at:space/{spaceDid}/{spaceType}/{skey}/{authorDid}/{collection}/{rkey}`, in which case
-Antiphony switches outright in contract 0.11, with no overlap. As of 2026-11-21 it's undecided,
-and the answer is expected with the beta. **Keep no recording until it's announced; revisit
-around 2026-12-05.**
+Adopted in the Spaces public beta: `at:space/{spaceDid}/{spaceType}/{skey}/{authorDid}/{collection}/{rkey}`
+(Antiphony contract `0.11.0` / `@antiphony/shared` `0.16.0+`). Bardcast updated `space-uri.ts` and
+its test fixtures to `at:space/…` and graduated the four Spaces packages off `0.0.0-spaces-alpha-*`
+onto their stable releases (`@atproto/syntax` `0.8.0`, `@atproto/oauth-scopes` `0.6.0`,
+`@atproto/crypto` `0.5.9`, `@atproto-labs/did-resolver` `0.4.0`).
 
-Every read and build of a record URI is in `packages/domain/src/space-uri.ts`, which now goes
-through `@atproto/syntax` (`AtUri`, `SpaceRef`) instead of splitting strings. A format change
-arrives with the pin bump, and the tests that spell today's form out fail until they're updated
-(one test asserts the candidate form is refused today). Where each use stands:
+Every read and build of a record URI is in `packages/domain/src/space-uri.ts`, which goes through
+`@atproto/syntax` (`AtUri`, `SpaceRef`) instead of splitting strings, and explicitly rejects the
+retired `at://{authority}/space/…` spelling. Where each use stands:
 
 | Where | What it reads | Now |
 | :--- | :--- | :--- |
@@ -161,5 +160,7 @@ planning that move:
 
 ## Still open
 
-- **Join consent.** The join flow (`apps/web/src/screens/JoinInvite.tsx`) doesn't yet say that
-  chapters stay with the table when a player leaves. Still open in `ROADMAP.md`.
+- **Join consent (done):** `apps/web/src/screens/JoinInvite.tsx` now states that chapters stay
+  with the table when a player leaves.
+- **Turn on `checkAccess`:** publish `#bardcast_spaces` in Bardcast's DID document and set
+  `BARDCAST_DID` on the Worker.

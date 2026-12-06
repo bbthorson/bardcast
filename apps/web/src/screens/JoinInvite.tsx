@@ -55,9 +55,31 @@ export function JoinInvite({
 
   // A code in the link: go straight to choosing.
   useEffect(() => {
-    if (initialCode) void look(initialCode);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialCode]);
+    const clean = initialCode?.trim().toUpperCase();
+    if (!clean) return;
+    let cancelled = false;
+    Promise.all([fetchInvite(clean, player.did), fetchMyCharacters(player.did)])
+      .then(([found, characters]) => {
+        if (cancelled) return;
+        if (!found) {
+          setError("That code isn't one we know. Double-check it with your DM.");
+          return;
+        }
+        setInvite({ ...found, code: clean });
+        setMine(characters);
+        setChosen(characters[0]?.id ?? null);
+        setError(null);
+      })
+      .catch((err) => {
+        if (!cancelled) setError((err as Error).message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialCode, player.did]);
 
   async function join() {
     if (!invite || !chosen) return;

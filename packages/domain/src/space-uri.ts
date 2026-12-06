@@ -4,11 +4,10 @@ import { AtUri, SpaceRef, type DidString, type NsidString, type RecordKeyString 
  * The one place Bardcast reads or builds an atproto record URI.
  *
  * Bardcast doesn't spell URIs itself: everything here goes through
- * `@atproto/syntax` (`AtUri`, `SpaceRef`), pinned to the Spaces alpha
- * Antiphony runs. A record in a space is named by
- * `at:space/{authority}/{spaceType}/{skey}/{author}/{collection}/{rkey}`
- * (adopted in the 2026-11-24 Spaces alpha and Antiphony contract 0.11.0 /
- * `@antiphony/shared` 0.16.0).
+ * `@atproto/syntax` (`AtUri`, `SpaceRef`), which supports the Spaces public
+ * beta `at:space/{authority}/{spaceType}/{skey}/{author}/{collection}/{rkey}`
+ * format (adopted in Antiphony contract 0.11.0 / `@antiphony/shared` 0.16.0
+ * and graduated to `@atproto/syntax` 0.8.0).
  *
  * Bardcast does not mint space URIs itself: Antiphony mints them for the posts
  * it holds, and Bardcast only reads the space and author off them.
@@ -37,7 +36,7 @@ function parse(s: string): AtUri | null {
 export function isRecordUri(s: string): boolean {
   const u = parse(s);
   if (u?.isSpace) return parseSpaceRecordUri(s) !== null || parseSpaceRef(s) !== null;
-  if (u?.toString() === s) return true;
+  if (u?.toString() === s && !u.pathname.startsWith("/space/")) return true;
   return isLocalPlaceholder(s);
 }
 
