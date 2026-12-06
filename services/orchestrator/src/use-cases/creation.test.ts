@@ -1,6 +1,6 @@
 import { playerSpace, sheetAtLevel, STANDARD_ARRAY, type SpaceKey } from "@bardcast/domain";
 import { PwaEngagementChannel } from "@bardcast/engagement";
-import { AntiphonyError, type AntiphonyReply } from "@bardcast/antiphony-client";
+import { AntiphonyError, type AntiphonyReply } from "../ports/antiphony-gateway.js";
 import { describe, expect, it } from "vitest";
 import { InMemoryStore } from "../adapters/in-memory-store.js";
 import { StubAudioRenderer } from "../adapters/stub-audio-renderer.js";

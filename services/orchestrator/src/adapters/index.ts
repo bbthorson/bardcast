@@ -1,5 +1,4 @@
 import { PwaEngagementChannel } from "@bardcast/engagement";
-import { AntiphonyClient } from "@bardcast/antiphony-client";
 import type { CoreServices, Store, SqlClient } from "../ports/index.js";
 import type { IdentityProvider } from "../ports/identity-provider.js";
 import { AtprotoIdentityProvider } from "./atproto/identity-provider.js";
@@ -10,7 +9,7 @@ import { StubNarrativeWriter } from "./stub-narrative-writer.js";
 import { StubVoiceCloner } from "./stub-voice-cloner.js";
 import { StubDecisionModel } from "./stub-decision-model.js";
 import { WorkersAiDecisionModel } from "./workers-ai-decision-model.js";
-import { ClientAntiphonyGateway } from "./antiphony-gateway.js";
+import { buildAntiphonyClient, ClientAntiphonyGateway } from "./antiphony-gateway.js";
 import { PostgresStore } from "./postgres/postgres-store.js";
 import { neonSqlClient, pgSqlClient } from "./postgres/client.js";
 import { D1Store } from "./d1/d1-store.js";
@@ -58,7 +57,13 @@ export interface BuildServicesConfig {
   appName?: string;
   /** ES256 private JWK (JSON) that makes sign-in a confidential OAuth client. The `OAUTH_PRIVATE_KEY` secret. */
   oauthPrivateKey?: string;
-  /** Bearer Bardcast presents to its own Antiphony deployment. */
+  /** ES256 P-256 private key (PEM or JWK) for AT Protocol signed service-auth JWTs to Antiphony. */
+  antiphonyServiceAuthKey?: string;
+  /** Target Antiphony service DID (`aud`, defaults to `did:web:api.antiphony.dev`). */
+  antiphonyServiceDid?: string;
+  /** Key fragment in Bardcast's DID doc for Antiphony service-auth (defaults to `atproto`). */
+  antiphonyServiceAuthKid?: string;
+  /** Legacy static bearer token fallback when `antiphonyServiceAuthKey` is not set. */
   antiphonyServiceToken?: string;
   /** @deprecated use antiphonyServiceToken */
   voxPopServiceToken?: string;
@@ -150,10 +155,17 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
     });
   }
 
-  // Antiphony is headless: the only credential is Bardcast's app service token
-  const antiphony = new AntiphonyClient({
+  // Antiphony is headless: authenticate with ES256 signed service-auth JWTs
+  // (falling back to a static service token for local dev).
+  const antiphony = buildAntiphonyClient({
     baseUrl,
-    getServiceToken: () => serviceToken ?? "",
+    auth: {
+      appDid: config.appDid,
+      serviceAuthKey: config.antiphonyServiceAuthKey,
+      serviceAuthKid: config.antiphonyServiceAuthKid,
+      antiphonyServiceDid: config.antiphonyServiceDid,
+      legacyServiceToken: serviceToken,
+    },
   });
 
   const engagement = new PwaEngagementChannel({

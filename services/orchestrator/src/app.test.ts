@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AntiphonyError } from "@bardcast/antiphony-client";
+import { AntiphonyError } from "./ports/antiphony-gateway.js";
 import { campaignSpace } from "@bardcast/domain";
 import { createApp } from "./app.js";
 import { InMemoryStore } from "./adapters/in-memory-store.js";

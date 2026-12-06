@@ -1,9 +1,50 @@
 import type { AtUri, SpaceKey } from "@bardcast/domain";
-import type { AntiphonyPrompt, AntiphonyReply, SpaceAuthor } from "@bardcast/antiphony-client";
+
+/** Whose DID a post carries in its space URI's author segment (Antiphony 0.10.1+). */
+export type SpaceAuthor = "authority" | "actor";
+
+/** Error raised by the Antiphony gateway (wraps `@antiphony/client`'s `AntiphonyClientError` and domain placement guards). */
+export class AntiphonyError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = "AntiphonyError";
+  }
+}
+
+/** A prompt (a post with no reply), as the loop consumes it. */
+export interface AntiphonyPrompt {
+  /** at:// or at:space/ uri. The authority is Bardcast's app DID; in a space the author segment is per `spaceAuthor`. */
+  uri: string;
+  /** The stored record's CID. Keep it with `uri`: every reply must name it. */
+  cid: string;
+  /** Storage id (rkey) — the id thread queries are keyed on; = last uri segment. */
+  postId: string;
+  title?: string;
+  audioUrl?: string;
+  createdAt: string;
+}
+
+/** A reply (a post whose `reply.root` is the prompt), as the loop consumes it. */
+export interface AntiphonyReply {
+  uri: string;
+  cid: string;
+  /** at:// or at:space/ uri of the prompt this answers. */
+  promptUri: string;
+  /** The authoring player: Antiphony's authorId (Bardcast asserts the DID). */
+  author: string;
+  authorDid?: string;
+  audioUrl?: string;
+  transcript?: string;
+  createdAt: string;
+}
 
 /**
- * The loop's view of the Antiphony engine. Wraps @bardcast/antiphony-client so
- * use-cases depend on this small interface, not the concrete HTTP client —
+ * The loop's view of the Antiphony engine. Wraps `@antiphony/client` so
+ * use-cases depend on this small interface, not the concrete XRPC client —
  * keeps them unit-testable and the engine swappable.
  *
  * `actingDid` is the player the post is attributed to: Antiphony stamps it onto
@@ -54,7 +95,7 @@ export interface AntiphonyGateway {
    * `promptCid` is the prompt's real CID (`AntiphonyPrompt.cid`, stored on the
    * Prompt as `antiphonyPromptCid`): it is sealed into the reply, and Antiphony
    * refuses one that doesn't match (`REPLY_CID_MISMATCH`). Returns the reply's
-   * at:// uri.
+   * uri.
    */
   createReply(input: {
     promptUri: AtUri;

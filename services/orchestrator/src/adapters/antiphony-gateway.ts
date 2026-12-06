@@ -1,11 +1,138 @@
-import type { AtUri, SpaceKey } from "@bardcast/domain";
-import { AntiphonyClient, postIdFromUri, type AntiphonyPrompt, type AntiphonyReply, type SpaceAuthor } from "@bardcast/antiphony-client";
-import type { AntiphonyGateway } from "../ports/antiphony-gateway.js";
+import {
+  AntiphonyClientError,
+  createAntiphonyClient,
+  type AntiphonyClient,
+} from "@antiphony/client";
+import {
+  createServiceAuthSigner,
+  importPrivateKeyJwk,
+  importPrivateKeyPkcs8,
+  type ServiceAuthSigner,
+} from "@antiphony/client/service-auth";
+import { EMBED_NSID } from "@antiphony/shared";
+import { parseSpaceRecordUri, rkeyOfRecordUri, type AtUri, type SpaceKey } from "@bardcast/domain";
+import {
+  AntiphonyError,
+  type AntiphonyGateway,
+  type AntiphonyPrompt,
+  type AntiphonyReply,
+  type SpaceAuthor,
+} from "../ports/antiphony-gateway.js";
+
+/** postId (rkey) is the last segment of a post's record URI. */
+export function postIdFromUri(uri: string): string {
+  return rkeyOfRecordUri(uri);
+}
 
 /**
- * Default AntiphonyGateway adapter: wraps the real @bardcast/antiphony-client
- * (Antiphony Core API). The gateway is the narrow port the use-cases see; the
- * client is the HTTP detail.
+ * The DID in a space post URI's author segment, or null for a flat or malformed
+ * URI. Read via `@atproto/syntax` (`parseSpaceRecordUri`).
+ */
+export function authorSegmentOfUri(uri: string): string | null {
+  const author = parseSpaceRecordUri(uri)?.author;
+  return author?.startsWith("did:") ? author : null;
+}
+
+function sameSpace(
+  a: { type: string; skey: string } | null | undefined,
+  b: { type: string; skey: string } | null | undefined,
+): boolean {
+  return a?.type === b?.type && a?.skey === b?.skey;
+}
+
+/**
+ * A post created with `spaceAuthor: "actor"` must carry the acting player's DID
+ * in its author segment. An Antiphony older than 0.10.1 ignores the field and
+ * seals Bardcast's DID there instead: refuse that loudly rather than keep it.
+ */
+function assertAuthorSegment(uri: string, spaceAuthor: SpaceAuthor | undefined, actingDid: string): void {
+  if (spaceAuthor !== "actor" || authorSegmentOfUri(uri) === actingDid) return;
+  throw new AntiphonyError(
+    `${uri} doesn't carry ${actingDid} as its author segment: Antiphony must be 0.10.1 or later`,
+    502,
+    "SPACE_AUTHOR_IGNORED",
+  );
+}
+
+function toAntiphonyError(err: unknown): never {
+  if (err instanceof AntiphonyError) throw err;
+  if (err instanceof AntiphonyClientError) {
+    throw new AntiphonyError(err.message, err.status, err.code);
+  }
+  throw err;
+}
+
+export interface AntiphonyServiceAuthConfig {
+  /** Bardcast's app DID (`iss`, e.g. `did:web:bardcast.app`). */
+  appDid?: `did:${string}` | undefined;
+  /** ES256 P-256 private key (PKCS#8 PEM or JSON JWK string) matching `#kid` in `appDid`'s DID doc. */
+  serviceAuthKey?: string | undefined;
+  /** Key fragment in `appDid`'s DID doc (defaults to `"atproto"`). */
+  serviceAuthKid?: string | undefined;
+  /** Target Antiphony service DID (`aud`, defaults to `"did:web:api.antiphony.dev"`). */
+  antiphonyServiceDid?: string | undefined;
+  /** Legacy static bearer token fallback for local dev when no ES256 signing key is configured. */
+  legacyServiceToken?: string | undefined;
+}
+
+type JwkInput = Parameters<typeof importPrivateKeyJwk>[0];
+
+function isoDate(value: string | Date | undefined): string {
+  if (value instanceof Date) return value.toISOString();
+  return value ?? new Date().toISOString();
+}
+
+/**
+ * Build a `ServiceAuthSigner` for `@antiphony/client` when `serviceAuthKey` + `appDid`
+ * are configured: mints short-lived ES256 AT Protocol service-auth JWTs bound to each
+ * XRPC method (`lxm`).
+ */
+export function buildAntiphonyServiceAuthSigner(
+  config: AntiphonyServiceAuthConfig,
+): ServiceAuthSigner | undefined {
+  if (config.serviceAuthKey && config.appDid) {
+    const rawKey = config.serviceAuthKey.trim();
+    let signerPromise: Promise<ServiceAuthSigner> | undefined;
+    const getSigner = (): Promise<ServiceAuthSigner> => {
+      if (!signerPromise) {
+        signerPromise = (async () => {
+          const privateKey = rawKey.startsWith("{")
+            ? await importPrivateKeyJwk(JSON.parse(rawKey) as JwkInput)
+            : await importPrivateKeyPkcs8(rawKey);
+          return createServiceAuthSigner({
+            iss: config.appDid!,
+            aud: config.antiphonyServiceDid ?? "did:web:api.antiphony.dev",
+            kid: config.serviceAuthKid ?? "atproto",
+            privateKey,
+          });
+        })();
+      }
+      return signerPromise;
+    };
+    return async (operation) => (await getSigner())(operation);
+  }
+
+  return undefined;
+}
+
+export function buildAntiphonyClient(config: {
+  baseUrl: string;
+  auth: AntiphonyServiceAuthConfig;
+  fetch?: typeof fetch;
+}): AntiphonyClient {
+  const signServiceAuth = buildAntiphonyServiceAuthSigner(config.auth);
+  return createAntiphonyClient({
+    baseUrl: config.baseUrl,
+    ...(config.auth.legacyServiceToken ? { serviceToken: config.auth.legacyServiceToken } : {}),
+    ...(signServiceAuth ? { signServiceAuth } : {}),
+    ...(config.fetch ? { fetch: config.fetch } : {}),
+  });
+}
+
+/**
+ * Default AntiphonyGateway adapter: wraps the published `@antiphony/client`
+ * XRPC client with AT Protocol ES256 service-auth and Bardcast's space/author
+ * placement guards.
  */
 export class ClientAntiphonyGateway implements AntiphonyGateway {
   /** Spaces already put by this instance; the PUT is idempotent, so this only saves round trips. */
@@ -16,10 +143,45 @@ export class ClientAntiphonyGateway implements AntiphonyGateway {
   async ensureSpace(space: SpaceKey): Promise<void> {
     const id = `${space.type}/${space.skey}`;
     if (this.ensured.has(id)) return;
-    // Bardcast is the managing app of every space it makes: it decides who
-    // hears what, and hands out the signed links accordingly.
-    await this.client.putSpace(space, { readPolicy: "managing-app", writePolicy: "managing-app" });
-    this.ensured.add(id);
+    try {
+      // Bardcast is the managing app of every space it makes: it decides who
+      // hears what, and hands out the signed links accordingly.
+      await this.client.putSpace({
+        type: space.type,
+        skey: space.skey,
+        readPolicy: "managing-app",
+        writePolicy: "managing-app",
+      });
+      this.ensured.add(id);
+    } catch (err) {
+      toAntiphonyError(err);
+    }
+  }
+
+  private async uploadToSpace(audio: Blob, actingDid: string, space: SpaceKey) {
+    const bytes = new Uint8Array(await audio.arrayBuffer());
+    const contentType = audio.type || "audio/webm";
+    const result = await this.client.uploadAudio(
+      {
+        bytes,
+        contentType,
+        spaceType: space.type,
+        skey: space.skey,
+      },
+      {
+        actor: actingDid,
+        actorDid: actingDid,
+        idempotencyKey: crypto.randomUUID(),
+      },
+    );
+    if (!sameSpace(result.space, space)) {
+      throw new AntiphonyError(
+        `audio is stored ${result.space ? `in ${result.space.type}/${result.space.skey}` : "publicly"}, not in ${space.type}/${space.skey}: the same recording was uploaded elsewhere first`,
+        409,
+        "AUDIO_PLACEMENT",
+      );
+    }
+    return result.blob;
   }
 
   async createPrompt(input: {
@@ -31,25 +193,78 @@ export class ClientAntiphonyGateway implements AntiphonyGateway {
     spaceAuthor: SpaceAuthor;
   }): Promise<AntiphonyPrompt> {
     await this.ensureSpace(input.space);
-    // The DM's scene text becomes the post body; the prompt is a post with no reply.
-    return this.client.createPrompt(
-      {
-        title: input.title,
-        ...(input.scene !== undefined ? { text: input.scene } : {}),
-        ...(input.audio ? { audio: { blob: input.audio, filename: "prompt.mp3" } } : {}),
-        space: input.space,
-        spaceAuthor: input.spaceAuthor,
-      },
-      input.actingDid,
-    );
+    try {
+      const audioBlob = input.audio
+        ? await this.uploadToSpace(input.audio, input.actingDid, input.space)
+        : undefined;
+
+      const created = await this.client.createPost(
+        {
+          text: input.scene ?? "",
+          title: input.title,
+          ...(audioBlob ? { embed: { $type: EMBED_NSID.Audio, audio: audioBlob } } : {}),
+          space: input.space,
+          spaceAuthor: input.spaceAuthor,
+        },
+        {
+          actor: input.actingDid,
+          actorDid: input.actingDid,
+          idempotencyKey: crypto.randomUUID(),
+        },
+      );
+
+      assertAuthorSegment(created.uri, input.spaceAuthor, input.actingDid);
+      const postId = postIdFromUri(created.uri);
+
+      // Hydrate when audio is attached so callers can read the fresh signed playback URL if needed.
+      const view = audioBlob ? await this.client.getPost(postId) : undefined;
+      return {
+        uri: created.uri,
+        cid: created.cid,
+        postId,
+        title: view?.record.title ?? input.title,
+        ...(view?.embed?.url ? { audioUrl: view.embed.url } : {}),
+        createdAt: isoDate(view?.record.createdAt),
+      };
+    } catch (err) {
+      toAntiphonyError(err);
+    }
   }
 
   async listReplies(promptUri: AtUri): Promise<AntiphonyReply[]> {
-    return this.client.listReplies({ prompt: promptUri });
+    const postId = postIdFromUri(promptUri);
+    const out: AntiphonyReply[] = [];
+    let cursor: string | undefined;
+    try {
+      for (let guard = 0; guard < 50; guard++) {
+        const page = await this.client.getThread({ id: postId, ...(cursor ? { cursor } : {}) });
+        for (const item of page.replies) {
+          out.push({
+            uri: item.uri,
+            cid: item.cid,
+            promptUri,
+            author: item.authorId,
+            ...(item.authorDid ? { authorDid: item.authorDid } : {}),
+            ...(item.embed?.url ? { audioUrl: item.embed.url } : {}),
+            ...(item.embed?.transcript?.text ? { transcript: item.embed.transcript.text } : {}),
+            createdAt: isoDate(item.record.createdAt),
+          });
+        }
+        if (!page.cursor) break;
+        cursor = page.cursor;
+      }
+      return out;
+    } catch (err) {
+      toAntiphonyError(err);
+    }
   }
 
   async playbackUrl(postUri: AtUri): Promise<string | undefined> {
-    return (await this.client.getPost(postIdFromUri(postUri))).embed?.url ?? undefined;
+    try {
+      return (await this.client.getPost(postIdFromUri(postUri))).embed?.url ?? undefined;
+    } catch (err) {
+      toAntiphonyError(err);
+    }
   }
 
   async createReply(input: {
@@ -61,15 +276,28 @@ export class ClientAntiphonyGateway implements AntiphonyGateway {
     spaceAuthor: SpaceAuthor;
     text?: string;
   }): Promise<string> {
-    return this.client.createReply(
-      {
-        prompt: { uri: input.promptUri, cid: input.promptCid },
-        space: input.space,
-        audio: { blob: input.audioBlob },
-        spaceAuthor: input.spaceAuthor,
-        ...(input.text !== undefined ? { text: input.text } : {}),
-      },
-      input.actingDid,
-    );
+    try {
+      const audioRef = await this.uploadToSpace(input.audioBlob, input.actingDid, input.space);
+      const created = await this.client.createPost(
+        {
+          text: input.text ?? "",
+          embed: { $type: EMBED_NSID.Audio, audio: audioRef },
+          reply: {
+            root: { uri: input.promptUri, cid: input.promptCid },
+            parent: { uri: input.promptUri, cid: input.promptCid },
+          },
+          spaceAuthor: input.spaceAuthor,
+        },
+        {
+          actor: input.actingDid,
+          actorDid: input.actingDid,
+          idempotencyKey: crypto.randomUUID(),
+        },
+      );
+      assertAuthorSegment(created.uri, input.spaceAuthor, input.actingDid);
+      return created.uri;
+    } catch (err) {
+      toAntiphonyError(err);
+    }
   }
 }
