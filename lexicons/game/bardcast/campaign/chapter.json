@@ -42,7 +42,11 @@
             "required": ["speaker", "text"],
             "properties": {
                 "speaker": { "type": "string", "maxLength": 120, "description": "Character id, or 'narrator'." },
-                "text": { "type": "string", "maxLength": 10000 }
+                "text": { "type": "string", "maxLength": 10000 },
+                "direction": { "type": "string", "maxLength": 500, "description": "Optional delivery note rendered as a bracket tag on Eleven v4/v3." },
+                "spoken": { "type": "boolean", "description": "False for headings or scene breaks: covered by the script, emitted as silence rather than TTS." },
+                "pauseAfterMs": { "type": "integer", "minimum": 0, "maximum": 30000, "description": "Optional explicit silence after this line in milliseconds." },
+                "paragraph": { "type": "integer", "minimum": 0, "description": "Optional source paragraph index for timing alignment." }
             }
         }
     }

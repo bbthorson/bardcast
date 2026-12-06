@@ -46,6 +46,14 @@ export const PROCESSING_STATUSES: ReadonlySet<ChapterStatus> = new Set(["writing
 export const ScriptLine = z.object({
   speaker: z.string().max(120),
   text: z.string().max(10000),
+  /** Optional delivery note rendered as a bracket tag on Eleven v4/v3. */
+  direction: z.string().max(500).optional(),
+  /** False for headings or scene breaks: covered by the script, emitted as silence rather than TTS. */
+  spoken: z.boolean().optional(),
+  /** Explicit silence to insert after this line, in milliseconds. */
+  pauseAfterMs: z.number().int().min(0).max(30_000).optional(),
+  /** Optional source paragraph index so timing manifests map back to prose. */
+  paragraph: z.number().int().min(0).optional(),
 });
 export type ScriptLine = z.infer<typeof ScriptLine>;
 
