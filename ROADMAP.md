@@ -85,20 +85,23 @@ The player makes and owns their characters; a campaign seats them. Design and de
       sheet version, or asks the player when histories diverged.
 - [x] **SRD 5.2 data** (`packages/srd`): generated from a pinned 5e-bits commit, validated,
       spot-checked, attributed (CC-BY-4.0).
-- [ ] AC and attack math from equipped gear (SRD armor and weapons).
+- [x] AC and attack math from equipped gear (SRD armor and weapons): `armorClassOf` and
+      `attacksOf` in `packages/domain/src/combat.ts`, surfaced on `PlayedSeat` via `playSeat`.
 - [x] Character creation, session-zero use-cases: the Bardcast narrator talks with the player one
       attribute at a time until Clef reads it as settled or the player picks; each follow-up is
       written and voiced for that player (`use-cases/creation.ts`, `/api/creations`).
 - [x] A real `NarrativeWriter` for session zero: Claude writes the narrator's follow-up questions
       and the reveal card (`adapters/anthropic/narrative-writer.ts`, with `ANTHROPIC_API_KEY`).
       Chapters stay on the stub until M5.
-- [ ] Starting kits and the origin feat on the first sheet.
+- [x] Starting kits and the origin feat on the first sheet (`startingKitFor`, `originFeatOf` in
+      `packages/domain/src/starting-kit.ts`, wired in `confirmCharacter`).
 - [x] Character creation screens: session zero (record or type, hear the narrator, tap to pick,
       confirm the name) and the reveal card (front with "not quite", back with score placement and
       background increases), from the You tab.
 - [x] The invite flow's character picker: joining with a character branches a seat from its sheet
       (`use-cases/seats.ts`); make someone new for a table and take the seat when saved.
-- [ ] The seal press from the player's voice; the table's starting kit on a new seat.
+- [ ] The seal press from the player's voice. (The table's starting kit on a new seat is now wired
+      via `startingKitFor` in `use-cases/seats.ts`.)
 - [x] The web app stops keying a joined character by the player's DID: a table's party shows the
       character each player brought. (Players who joined before choosing are still keyed by DID.)
 - [x] Update the authority table in Antiphony's `specs/atproto-authority-model.md`: D2 says sheets
@@ -117,10 +120,11 @@ The player makes and owns their characters; a campaign seats them. Design and de
       prompt's space, read off the prompt's URI; an upload that lands anywhere else is refused
       before posting. Playback URLs are used at once and never stored (`AntiphonyPrompt.audioUrl`,
       `AntiphonyReply.audioUrl`).
-- [ ] Character-creation recordings into `playerSpace(did)` when the voice-driven session zero is
-      built (`docs/character-creation.md`); `ensureSpace` is ready for it.
-- [ ] Episodes into the campaign's space, so `/your-data`'s "for the party only" is true for them
-      too, once chapters are published to Antiphony.
+- [x] Character-creation recordings into `playerSpace(did)` (`use-cases/creation.ts` ensures
+      `playerSpace(did)` and posts narrator questions and player replies into it).
+- [x] Episodes into the campaign's space: `generateChapter` publishes rendered episode audio into
+      `campaignSpace(campaignId)` (`spaceAuthor: "authority"`) and stores `antiphonyPostUri` on
+      `Chapter`, with DM/party-gated playback fallback in `/api/campaigns/:id/chapters/:id/audio`.
 - [x] **Before the first kept recording:** pass the prompt's real CID on every reply, and confirm
       Antiphony has switched space records' author segment to Bardcast's DID (Antiphony D8, decided
       2026-10-11; `docs/integration-with-core.md`). A published Prompt now keeps

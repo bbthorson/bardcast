@@ -1,4 +1,4 @@
-import { joinCampaign, type CampaignSeat, type CharacterProfile } from "@bardcast/domain";
+import { joinCampaign, startingKitFor, type CampaignSeat, type CharacterProfile } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
 import { currentSheet } from "./sheets.js";
 
@@ -86,8 +86,7 @@ export async function takeSeat(
     sheetRef: current.ref,
     startingLevel: campaign.startingLevel ?? 1,
     ...(campaign.gearPolicy ? { gearPolicy: campaign.gearPolicy } : {}),
-    // TODO(bardcast): the table's starting kit, from the class and background kits in @bardcast/srd.
-    startingKit: [],
+    startingKit: startingKitFor(current.sheet.class, current.sheet.background, "start"),
     createdAt: svc.clock().toISOString(),
   });
   await svc.store.putSeat(input.campaignId, input.characterId, seat);

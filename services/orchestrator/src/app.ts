@@ -846,21 +846,28 @@ export function createApp(svc: CoreServices): Hono {
     if (!isParty) {
       return c.json({ error: "forbidden", message: "Only the DM and party may listen to this chapter." }, 403);
     }
-    if (!svc.audioStorage) {
-      return c.json({ error: "not_found", message: "Chapter audio storage is not configured." }, 404);
+    if (svc.audioStorage) {
+      const audio = await svc.audioStorage.get(chapterAudioKey(campaignId, chapterId));
+      if (audio) {
+        const body = audio.body instanceof Uint8Array ? audio.body.slice().buffer : audio.body;
+        return new Response(body, {
+          status: 200,
+          headers: {
+            "content-type": audio.contentType,
+            "cache-control": "private, max-age=3600",
+          },
+        });
+      }
     }
-    const audio = await svc.audioStorage.get(chapterAudioKey(campaignId, chapterId));
-    if (!audio) {
-      return c.json({ error: "not_found", message: "Chapter audio not found." }, 404);
+    const chapters = await svc.store.listChapters(campaignId);
+    const chapter = chapters.find((ch) => `chapter.${campaignId}.${ch.index}` === chapterId);
+    if (chapter?.antiphonyPostUri) {
+      const signed = await svc.antiphony.playbackUrl(chapter.antiphonyPostUri);
+      if (signed) {
+        return c.redirect(signed, 302);
+      }
     }
-    const body = audio.body instanceof Uint8Array ? audio.body.slice().buffer : audio.body;
-    return new Response(body, {
-      status: 200,
-      headers: {
-        "content-type": audio.contentType,
-        "cache-control": "private, max-age=3600",
-      },
-    });
+    return c.json({ error: "not_found", message: "Chapter audio not found." }, 404);
   });
 
   // --- Character creation: session zero (docs/character-creation.md) ---------

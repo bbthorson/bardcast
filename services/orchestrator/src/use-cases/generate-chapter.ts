@@ -1,5 +1,6 @@
 import {
   abilityCheck,
+  campaignSpace,
   isFailure,
   modifierFor,
   newMasterSeed,
@@ -178,8 +179,35 @@ export async function generateChapter(
     chapterId,
   });
 
+  // Publish finished episode audio into the campaign's Antiphony space so
+  // `/your-data`'s "for the party only" promise holds for episodes too.
+  // Chapters belong to the table (authority), not an individual player.
+  let antiphonyPostUri: string | undefined;
+  if (rendered.bytes && rendered.bytes.byteLength > 0) {
+    try {
+      const space = campaignSpace(input.campaignId);
+      await svc.antiphony.ensureSpace(space);
+      const posted = await svc.antiphony.createPrompt({
+        title: written.title,
+        ...(written.storyDate !== undefined ? { scene: written.storyDate } : {}),
+        audio: new Blob([rendered.bytes.slice().buffer], { type: "audio/mpeg" }),
+        actingDid: campaign.dm as `did:${string}`,
+        space,
+        spaceAuthor: "authority",
+      });
+      antiphonyPostUri = posted.uri;
+    } catch (err) {
+      console.warn(`[generate-chapter] could not publish episode to Antiphony space:`, err);
+    }
+  }
+
   // --- ready ---
-  chapter = { ...chapter, audioRef: rendered.audioRef, status: "ready" };
+  chapter = {
+    ...chapter,
+    audioRef: rendered.audioRef,
+    ...(antiphonyPostUri !== undefined ? { antiphonyPostUri } : {}),
+    status: "ready",
+  };
   await svc.store.putChapter(chapterId, chapter);
 
   // Actions land on the append-only campaign log only once the chapter is finished.

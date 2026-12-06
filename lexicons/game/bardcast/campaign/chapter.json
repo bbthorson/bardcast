@@ -26,6 +26,7 @@
                         "maxSize": 524288000,
                         "description": "Rendered chapter audio in the players' cloned voices. Up to 500 MB."
                     },
+                    "antiphonyPostUri": { "type": "string", "format": "at-uri", "description": "AT-URI of the rendered episode audio post in the campaign's Antiphony space." },
                     "storyDate": { "type": "string", "maxLength": 80, "description": "In-world date the chapter takes place on (plain string)." },
                     "seed": { "type": "integer", "description": "Master seed for the generation run — reproducibility + branch replay." },
                     "status": {
