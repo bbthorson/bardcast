@@ -71,8 +71,6 @@ export interface AntiphonyServiceAuthConfig {
   serviceAuthKid?: string | undefined;
   /** Target Antiphony service DID (`aud`, defaults to `"did:web:api.antiphony.dev"`). */
   antiphonyServiceDid?: string | undefined;
-  /** Legacy static bearer token fallback for local dev when no ES256 signing key is configured. */
-  legacyServiceToken?: string | undefined;
 }
 
 type JwkInput = Parameters<typeof importPrivateKeyJwk>[0];
@@ -85,7 +83,7 @@ function isoDate(value: string | Date | undefined): string {
 /**
  * Build a `ServiceAuthSigner` for `@antiphony/client` when `serviceAuthKey` + `appDid`
  * are configured: mints short-lived ES256 AT Protocol service-auth JWTs bound to each
- * XRPC method (`lxm`).
+ * XRPC method (`lxm`), sent as `Authorization: Bearer <jwt>`.
  */
 export function buildAntiphonyServiceAuthSigner(
   config: AntiphonyServiceAuthConfig,
@@ -123,7 +121,6 @@ export function buildAntiphonyClient(config: {
   const signServiceAuth = buildAntiphonyServiceAuthSigner(config.auth);
   return createAntiphonyClient({
     baseUrl: config.baseUrl,
-    ...(config.auth.legacyServiceToken ? { serviceToken: config.auth.legacyServiceToken } : {}),
     ...(signServiceAuth ? { signServiceAuth } : {}),
     ...(config.fetch ? { fetch: config.fetch } : {}),
   });

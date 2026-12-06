@@ -14,7 +14,7 @@ name: Deploy
 # 3. Optional: the repo variable BARDCAST_URL (e.g. https://bardcast.example),
 #    which turns on the smoke check after each deploy.
 #
-# Worker secrets (SESSION_SECRET, ANTIPHONY_SERVICE_TOKEN, ...) stay where they
+# Worker secrets (SESSION_SECRET, ANTIPHONY_SERVICE_AUTH_KEY, ...) stay where they
 # are, set with `wrangler secret put`; `wrangler deploy` doesn't touch them.
 
 on:

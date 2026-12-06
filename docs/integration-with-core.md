@@ -11,17 +11,20 @@ design review across Antiphony, Vox Pop and Bardcast. The platform side is in An
 Antiphony is a **headless** store for AT-Protocol-shaped audio posts. It holds no user data and
 does no user sign-in: AT-Proto OAuth is Bardcast's job (`@bbthorson/atproto-cf-auth`).
 
-- **One credential: an app service token.** Bardcast authenticates with
-  `Authorization: Bearer <service-token>`, which also establishes its tenancy (`originAppId`).
+- **One credential: AT Protocol ES256 signed service-auth JWTs.** Bardcast authenticates every
+  XRPC call with `Authorization: Bearer <jwt>`, signed per request with its P-256 key
+  (`ANTIPHONY_SERVICE_AUTH_KEY`), `iss: BARDCAST_DID`, `aud: ANTIPHONY_SERVICE_DID`, and
+  `lxm` bound to the called XRPC method (`@antiphony/client` `0.3.0`). That also establishes its
+  tenancy (`originAppId`). Static `ANTIPHONY_SERVICE_TOKEN` bearers are retired.
 - **The acting player is asserted per request.** Writes carry `X-Antiphony-Acting-Actor` and
   `X-Antiphony-Acting-Actor-Did`, both the player's DID. Antiphony stamps it on the post as
   `authorId` / `authorDid`. This is how every post is tied to its player.
 - **One post record.** `dev.antiphony.audio.post`: no `reply` makes it a prompt, a `reply`
   (root and parent StrongRefs) makes it a reply. Audio is uploaded first
-  (`POST /api/v1/audio/upload`), then referenced as a `dev.antiphony.embed.audio`.
-- **One way in.** Bardcast reaches Antiphony only through `packages/antiphony-client`, behind the
-  `AntiphonyGateway` port. The client imports the canonical codecs and NSIDs from
-  `@antiphony/shared`.
+  (`dev.antiphony.audio.uploadAudio`), then referenced as a `dev.antiphony.embed.audio`.
+- **One way in.** Bardcast reaches Antiphony only through `@antiphony/client` behind the
+  `AntiphonyGateway` port (`services/orchestrator/src/adapters/antiphony-gateway.ts`). The client
+  imports the canonical codecs and NSIDs from `@antiphony/shared`.
 
 ## Who keeps what
 
@@ -82,12 +85,14 @@ Bardcast content never appears in another app's surfaces: posts are isolated by 
 
 ## Setup (one-time per deployment)
 
-1. **Register Bardcast as an app** in the Antiphony deployment's `ANTIPHONY_APP_TOKENS`
-   (`appId:token`). The token is Bardcast's `ANTIPHONY_SERVICE_TOKEN`.
-2. **Pin Bardcast's DID** in `ANTIPHONY_APP_DIDS`. Its DID document must name Antiphony as space
-   host (`#atproto_space_host`). Bardcast is not yet a tenant in production.
-3. **The deployment needs `ANTIPHONY_PLAYBACK_SECRET`**, or creating a space fails and so does
-   publishing a prompt (see `docs/hosting.md`).
+1. **Publish Bardcast's P-256 signing key and space services** in `BARDCAST_DID`'s DID document:
+   `#atproto` (or `ANTIPHONY_SERVICE_AUTH_KID`) for verifying ES256 service-auth JWTs,
+   `#atproto_space_host` pointing at Antiphony, and `#bardcast_spaces` pointing at Bardcast's origin.
+2. **Set `BARDCAST_DID` and `ANTIPHONY_SERVICE_AUTH_KEY`** on the Bardcast Worker (plus
+   `ANTIPHONY_SERVICE_DID` if targeting a non-default Antiphony DID), and register Bardcast's DID
+   as a tenant on Antiphony (`ANTIPHONY_APP_DIDS` / `dev.antiphony.tenant.registerTenant`).
+3. **The Antiphony deployment needs `ANTIPHONY_PLAYBACK_SECRET`**, or creating a space fails and so
+   does publishing a prompt (see `docs/hosting.md`).
 
 ## Open
 

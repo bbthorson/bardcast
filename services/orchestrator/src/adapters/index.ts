@@ -63,10 +63,6 @@ export interface BuildServicesConfig {
   antiphonyServiceDid?: string;
   /** Key fragment in Bardcast's DID doc for Antiphony service-auth (defaults to `atproto`). */
   antiphonyServiceAuthKid?: string;
-  /** Legacy static bearer token fallback when `antiphonyServiceAuthKey` is not set. */
-  antiphonyServiceToken?: string;
-  /** @deprecated use antiphonyServiceToken */
-  voxPopServiceToken?: string;
   /** Anthropic API key for the NarrativeWriter (Claude). Without it, the writer is a stub. */
   anthropicApiKey?: string;
   /** Claude model for the NarrativeWriter; defaults to Claude Opus 5.5. */
@@ -125,7 +121,6 @@ export interface BuildServicesConfig {
  * the use-cases run against.
  */
 export function buildServices(config: BuildServicesConfig): CoreServices {
-  const serviceToken = config.antiphonyServiceToken ?? config.voxPopServiceToken;
   const baseUrl = config.antiphonyBaseUrl ?? config.voxPopBaseUrl ?? "http://localhost:8080";
 
   let sql: SqlClient | undefined = config.sqlClient;
@@ -151,12 +146,10 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
       secret: config.sessionSecret ?? randomSecret(),
       origin: config.orchestratorBaseUrl,
       ...(config.oauthPrivateKey !== undefined ? { privateKeys: [config.oauthPrivateKey] } : {}),
-      ...(serviceToken !== undefined ? { antiphonyServiceToken: serviceToken } : {}),
     });
   }
 
-  // Antiphony is headless: authenticate with ES256 signed service-auth JWTs
-  // (falling back to a static service token for local dev).
+  // Antiphony is headless: authenticate with AT Protocol ES256 signed service-auth JWTs.
   const antiphony = buildAntiphonyClient({
     baseUrl,
     auth: {
@@ -164,7 +157,6 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
       serviceAuthKey: config.antiphonyServiceAuthKey,
       serviceAuthKid: config.antiphonyServiceAuthKid,
       antiphonyServiceDid: config.antiphonyServiceDid,
-      legacyServiceToken: serviceToken,
     },
   });
 
