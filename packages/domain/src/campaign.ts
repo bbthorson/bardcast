@@ -82,6 +82,8 @@ export const Chapter = z.object({
   transcript: z.string().max(100000).optional(),
   /** Set once rendered. The blob ref/URL to chapter audio in cloned voices. */
   audioRef: z.string().max(2000).optional(),
+  /** Set when the rendered episode audio is published into the campaign's Antiphony space. */
+  antiphonyPostUri: AtUri.optional(),
   storyDate: StoryDate.optional(),
   status: ChapterStatus,
   /** Master seed for this run — reproducibility + branch replay. */

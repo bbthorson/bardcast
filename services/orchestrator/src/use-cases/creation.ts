@@ -16,11 +16,13 @@ import {
   nextStep,
   OPENER_QUESTION,
   optionLabel,
+  originFeatOf,
   placeStandardArray,
   playerQuoteFrom,
   playerSpace,
   playerWords,
   settles,
+  startingKitFor,
   unsettledAttributes,
   UNCLEAR_TRAIT_VALUE,
   type AbilityScore,
@@ -354,21 +356,24 @@ export async function confirmCharacter(
   };
   await svc.store.putCharacter(characterId, profile);
 
+  const originFeat = originFeatOf(background);
+  const features = levelOneFeatures(cls);
+  if (originFeat && !features.includes(originFeat)) features.push(originFeat);
+
   const sheet: CharacterSheet = {
     character: `at://${input.did}/${Collections.characterProfile}/${rkey}`,
     class: cls,
     species: creation.settled.species!.value,
     background,
     abilities,
-    features: levelOneFeatures(cls),
+    features,
     advancements: [],
     traits: CREATION_ATTRIBUTES.filter(isPersonality).flatMap((axis) => {
       const s = creation.settled[axis];
       return s ? [{ name: axis, value: s.value }] : [];
     }),
     quirks: card.quirks,
-    // TODO(bardcast): the class and background starting kits, and the background's origin feat.
-    equipment: [],
+    equipment: startingKitFor(cls, background, "start"),
     createdAt: now,
   };
   const ref = await writeSheetVersion(svc, characterId, sheet);

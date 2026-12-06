@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { SeatState } from "./action.js";
 import { Trait } from "./character.js";
+import { armorClassOf, attacksOf, type WeaponAttack } from "./combat.js";
 import { AtUri, IsoDateTime, StrongRef } from "./ids.js";
 import { equipmentAfter, Item, sameItems, type GearPolicy } from "./items.js";
 import {
@@ -111,6 +112,10 @@ export interface PlayedSeat extends PlayedSheet {
   pendingLevels: number;
   /** Current hit points (never above the maximum). */
   hitPoints: number;
+  /** Armor Class from equipped SRD armor/shield (or unarmored / Unarmored Defense). */
+  armorClass: number;
+  /** Attacks from equipped SRD weapons. */
+  attacks: WeaponAttack[];
   conditions: string[];
   items: Item[];
 }
@@ -119,12 +124,15 @@ export function playSeat(seat: CampaignSeat): PlayedSeat | null {
   const sheet = seatSheet(seat);
   if (!sheet) return null;
   const played = playSheet(sheet);
+  const items = seat.state?.items ?? seat.startingItems;
   return {
     ...played,
     pendingLevels: Math.max(0, seat.startingLevel - played.level),
     hitPoints: Math.min(seat.state?.hitPoints ?? played.maxHitPoints, played.maxHitPoints),
+    armorClass: armorClassOf(played, items).value,
+    attacks: attacksOf(played, items),
     conditions: seat.state?.conditions ?? [],
-    items: seat.state?.items ?? seat.startingItems,
+    items,
   };
 }
 

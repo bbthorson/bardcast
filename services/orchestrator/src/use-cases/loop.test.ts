@@ -309,6 +309,61 @@ describe("the Bardcast loop", () => {
     await expect(generateChapter(svc, { campaignId: CAMPAIGN, characterIds: [CHAR] })).rejects.toThrow("render boom");
     expect(await svc.store.listActions(CAMPAIGN)).toHaveLength(0);
   });
+
+  it("publishes rendered episode audio into the campaign's Antiphony space as authority", async () => {
+    const published: Array<Parameters<AntiphonyGateway["createPrompt"]>[0]> = [];
+    const gateway: AntiphonyGateway = {
+      ...fakeGateway(Array.from({ length: 8 }, (_, i) => `decision ${i}`)),
+      async createPrompt(input) {
+        published.push(input);
+        return {
+          uri: `at:space/did:web:bardcast.app/game.bardcast.space.campaign/${CAMPAIGN}/did:web:bardcast.app/dev.antiphony.audio.post/ep1`,
+          cid: "bafyep1",
+          postId: "ep1",
+          title: input.title,
+          createdAt: "2026-01-01T00:00:00Z",
+        };
+      },
+    };
+    const svc = services(gateway);
+    await seedCharacter(svc);
+    await svc.store.putSeat(CAMPAIGN, CHAR, {
+      campaign: `at://${CAMPAIGN}`,
+      character: `at://${CHAR}`,
+      traits: Array.from({ length: 5 }, (_, i) => ({ name: `t${i}`, confidence: 80 })),
+      sourceReplies: [],
+      startingLevel: 1,
+      startingItems: [],
+      advancements: [],
+      createdAt: "2026-01-01T00:00:00Z",
+    });
+    await ingestReplies(svc, {
+      campaignId: CAMPAIGN,
+      characterId: CHAR,
+      antiphonyPromptUri: "at://prompt/1",
+      intent: "story",
+    });
+    const baseAudio = new StubAudioRenderer();
+    svc.audio = {
+      async render(input) {
+        const res = await baseAudio.render(input);
+        return { ...res, bytes: new Uint8Array([0xff, 0xfb, 0x90, 0x00]) };
+      },
+      renderLine: (i) => baseAudio.renderLine(i),
+    };
+
+    const { chapter } = await generateChapter(svc, { campaignId: CAMPAIGN, characterIds: [CHAR] });
+    expect(published).toHaveLength(1);
+    expect(published[0]).toMatchObject({
+      space: { type: "game.bardcast.space.campaign", skey: CAMPAIGN },
+      spaceAuthor: "authority",
+      actingDid: "did:example:dm",
+    });
+    expect(published[0]?.audio).toBeInstanceOf(Blob);
+    expect(chapter.antiphonyPostUri).toBe(
+      `at:space/did:web:bardcast.app/game.bardcast.space.campaign/${CAMPAIGN}/did:web:bardcast.app/dev.antiphony.audio.post/ep1`,
+    );
+  });
 });
 
 describe("publishing into a space", () => {

@@ -19,6 +19,8 @@ export * from "./voice.js";
 export * from "./readiness.js";
 export * from "./dice.js";
 export * from "./resolution.js";
+export * from "./combat.js";
+export * from "./starting-kit.js";
 export * from "./traits.js";
 export * from "./creation.js";
 export * from "./rpg-actor.js";
