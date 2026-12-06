@@ -224,5 +224,89 @@ describe("ElevenLabs Adapters", () => {
 
       expect(result.audioRef).toMatch(/^data:audio\/mpeg;base64,/);
     });
+
+    it("defaults to eleven_v4, applies IPA pronunciations, bracket tags, quotes, caching, pauses, and timings", async () => {
+      const calls: Array<{ url: string; body: any }> = [];
+      // Valid 1-frame MPEG-1 Layer III 44100 Hz 128 kbps frame (417 bytes, ~26ms)
+      const validMp3Frame = new Uint8Array(417);
+      validMp3Frame[0] = 0xff;
+      validMp3Frame[1] = 0xfb;
+      validMp3Frame[2] = 0x90;
+      validMp3Frame[3] = 0xc4;
+
+      const mockFetch: typeof fetch = async (input, init) => {
+        calls.push({ url: String(input), body: JSON.parse(init?.body as string) });
+        return new Response(validMp3Frame, { status: 200, headers: { "content-type": "audio/mpeg" } });
+      };
+
+      const memCache = new Map<string, Uint8Array>();
+      const cache = {
+        async get(key: string) { return memCache.get(key) ?? null; },
+        async set(key: string, audio: Uint8Array) { memCache.set(key, audio); },
+      };
+
+      const renderer = new ElevenLabsAudioRenderer({
+        apiKey: "xi_key",
+        defaultNarratorVoiceId: "v_narrator",
+        fetchImpl: mockFetch,
+      });
+
+      const input = {
+        transcript: "",
+        script: [
+          { speaker: "narrator", text: "## Meal One", spoken: false, paragraph: 0 },
+          {
+            speaker: "lavande-chef",
+            text: "\"If you want to cook *your* food at Bistro Lavande, open *your* restaurant,\"",
+            direction: "cold, clipped, contemptuous",
+            paragraph: 1,
+          },
+          { speaker: "narrator", text: " he'd spat.", paragraph: 1 },
+          { speaker: "narrator", text: "---", spoken: false, paragraph: 2 },
+          { speaker: "emma", text: "\"Sure. Thanks for the advice.\"", direction: "flat and polite", paragraph: 3 },
+        ],
+        voices: {
+          "lavande-chef": { voiceId: "v_chef", modelId: "eleven_v4", stability: 0.4, similarityBoost: 0.8 },
+          emma: { voiceId: "v_emma", modelId: "eleven_v3" },
+        },
+        pronunciations: {
+          Lavande: "/la.vɑ̃d/",
+        },
+        pauses: { turnMs: 100, paragraphMs: 200, sceneBreakMs: 500 },
+        stripDialogueQuotes: true,
+        emphasis: "upper" as const,
+        cache,
+      };
+
+      // 1. Dry-run plan makes zero network calls
+      const plan = await renderer.plan(input);
+      expect(calls).toHaveLength(0);
+      expect(plan.spokenCount).toBe(3);
+      expect(plan.segments[0]?.spoken).toBe(false);
+      expect(plan.segments[0]?.pauseAfterMs).toBe(0); // heading adds no silence
+      expect(plan.segments[1]?.preparedText).toBe(
+        "[cold, clipped, contemptuous] If you want to cook YOUR food at Bistro /la.vɑ̃d/, open YOUR restaurant,",
+      );
+      expect(plan.segments[1]?.pauseAfterMs).toBe(100); // same paragraph turn pause
+      expect(plan.segments[3]?.pauseAfterMs).toBe(500); // scene break pause
+      expect(plan.segments[4]?.preparedText).toBe("[flat and polite] Sure. Thanks for the advice.");
+
+      // 2. First render calls ElevenLabs for all 3 spoken segments
+      const first = await renderer.render(input);
+      expect(calls).toHaveLength(3);
+      expect(calls[0]?.body.model_id).toBe("eleven_v4");
+      expect(calls[0]?.body.voice_settings).toEqual({ stability: 0.4, similarity_boost: 0.8 });
+      expect(calls[1]?.body.model_id).toBe("eleven_v4");
+      expect(calls[2]?.body.model_id).toBe("eleven_v3");
+      expect(first.timings?.filter((t) => t.spoken)).toHaveLength(3);
+      expect(first.timings?.every((t) => t.endMs > t.startMs)).toBe(true);
+      expect(first.durationMs).toBeGreaterThan(500);
+      expect(first.bytes?.length).toBeGreaterThan(validMp3Frame.length * 3);
+
+      // 3. Second render hits cache for every segment — zero new API calls
+      const second = await renderer.render(input);
+      expect(calls).toHaveLength(3);
+      expect(second.timings?.filter((t) => t.spoken).every((t) => t.cacheHit)).toBe(true);
+    });
   });
 });

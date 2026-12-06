@@ -8,7 +8,7 @@ import { StubDecisionModel } from "./adapters/stub-decision-model.js";
 import { StubIdentityProvider } from "./adapters/stub-identity-provider.js";
 import { StubNarrativeWriter } from "./adapters/stub-narrative-writer.js";
 import type { AntiphonyGateway } from "./ports/antiphony-gateway.js";
-import type { AudioRenderer } from "./ports/audio-renderer.js";
+import type { AudioRenderer, RenderChapterInput } from "./ports/audio-renderer.js";
 import type { CoreServices } from "./ports/index.js";
 import type { VoiceCloner } from "./ports/voice-cloner.js";
 import { writeSheetVersion } from "./use-cases/sheets.js";
@@ -25,7 +25,7 @@ function createTestHarness() {
   const playbackByUri = new Map<string, string>();
   const ivcCalls: Array<{ characterId: string; sampleAudioUrls: string[] }> = [];
   const revokedRefs: string[] = [];
-  const renderedInputs: Array<{ voices: Record<string, string>; narratorVoiceRef?: string | undefined }> = [];
+  const renderedInputs: Array<Pick<RenderChapterInput, "voices" | "narratorVoiceRef">> = [];
 
   const antiphony: AntiphonyGateway = {
     async ensureSpace() {},

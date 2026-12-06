@@ -35,6 +35,8 @@ export * from "./d1/d1-store.js";
 export * from "./r2-audio-storage.js";
 export * from "./elevenlabs/voice-cloner.js";
 export * from "./elevenlabs/audio-renderer.js";
+export * from "./elevenlabs/text-prep.js";
+export * from "./elevenlabs/mp3.js";
 export * from "./workers-ai-decision-model.js";
 export * from "./stub-decision-model.js";
 export * from "./ai-gateway.js";
