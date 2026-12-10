@@ -14,7 +14,12 @@ import { PostgresStore } from "./postgres/postgres-store.js";
 import { neonSqlClient, pgSqlClient } from "./postgres/client.js";
 import { D1Store } from "./d1/d1-store.js";
 import type { D1Database } from "./d1/d1.js";
-import { d1Store, memoryStore } from "@bbthorson/atproto-cf-auth/server";
+import {
+  d1Store,
+  durableObjectLock,
+  memoryStore,
+  type DurableObjectNamespaceLike,
+} from "@bbthorson/atproto-cf-auth/server";
 import { ElevenLabsVoiceCloner } from "./elevenlabs/voice-cloner.js";
 import { ElevenLabsAudioRenderer, type AudioStorageAdapter } from "./elevenlabs/audio-renderer.js";
 import { ClaudeNarrativeWriter } from "./anthropic/narrative-writer.js";
@@ -57,6 +62,11 @@ export interface BuildServicesConfig {
   appName?: string;
   /** ES256 private JWK (JSON) that makes sign-in a confidential OAuth client. The `OAUTH_PRIVATE_KEY` secret. */
   oauthPrivateKey?: string;
+  /**
+   * The `AUTH_LOCK` Durable Object namespace (class `AuthLock`), so a player's
+   * session refreshes queue at one place across isolates. Workers only.
+   */
+  authLock?: DurableObjectNamespaceLike;
   /** ES256 P-256 private key (PEM or JWK) for AT Protocol signed service-auth JWTs to Antiphony. */
   antiphonyServiceAuthKey?: string;
   /** Target Antiphony service DID (`aud`, defaults to `did:web:api.antiphony.dev`). */
@@ -146,6 +156,7 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
       secret: config.sessionSecret ?? randomSecret(),
       origin: config.orchestratorBaseUrl,
       ...(config.oauthPrivateKey !== undefined ? { privateKeys: [config.oauthPrivateKey] } : {}),
+      ...(config.authLock !== undefined ? { requestLock: durableObjectLock(config.authLock) } : {}),
     });
   }
 

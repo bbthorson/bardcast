@@ -42,8 +42,8 @@ No external dependencies; can start immediately.
       (`services/orchestrator/src/app.ts`).
 - [x] Handle cross-origin cookie posture (`SameSite=None; Secure` in prod, `Lax` in dev) with CORS credentials
       support for the web app talking to the orchestrator on a separate origin.
-- [ ] Identity prod-hardening: replace the single-instance OAuth refresh lock with a cross-instance
-      Durable Object lock before the first PDS write (`docs/hosting.md`). (ES256 signed service-auth
+- [x] Identity prod-hardening: replace the single-instance OAuth refresh lock with a cross-instance
+      Durable Object lock (`AuthLock`, `docs/hosting.md`). (ES256 signed service-auth
       JWTs to Antiphony shipped in PR #42.)
 
 ## M2 — Persistence
@@ -233,5 +233,5 @@ The player makes and owns their characters; a campaign seats them. Design and de
 - Swapping the placeholder `game.bardcast.*` NSID root — required before *publishing* records, not
   before the loop works. It blocks the next item, since OAuth repo scopes name the NSID.
 - Writing records to players' repos (profile, sheet versions) and the campaign space: needs OAuth
-  repo scopes and a Durable Object refresh lock (`docs/hosting.md`). State lives in the `Store`
+  repo scopes (the Durable Object refresh lock is in, `docs/hosting.md`). State lives in the `Store`
   until then, per the state-drives-records rule.

@@ -69,7 +69,7 @@ the package Brad's Bluesky apps share. Its README covers how it works. In Bardca
 - **Outside a request.** `auth.restore(did)` returns a stored session for background work; the
   Worker sets the package's `origin` to the request's origin.
 - **Workers.** Workers refuse `redirect: "error"`, which AT-Proto's identity lookups ask for.
-  The package (0.2.1 and later; Bardcast is on 0.5.2) resolves handles and DIDs without it; before that every sign-in
+  The package (0.2.1 and later; Bardcast is on 0.7.0) resolves handles and DIDs without it; before that every sign-in
   failed with "We couldn't find that handle".
 - **Browser.** `apps/web/src/session.ts` uses the package's headless client, and reads a
   failed sign-in back from `?auth_error=`.
@@ -81,11 +81,13 @@ the package Brad's Bluesky apps share. Its README covers how it works. In Bardca
   points at `http://127.0.0.1:8787`.
 - **`X-Acting-Did`** is honoured only with the stub identity provider (local dev and
   tests). With real sign-in on, only the session cookie names the caller.
-- **Lock.** The package's default refresh lock is per-isolate. Bardcast does not yet call
-  a player's PDS with their OAuth session, so nothing contends for it.
-  TODO(bardcast): pass a Durable Object `requestLock` before the first PDS write. That
-  first write will be a character's profile and sheet versions; sign-in already asks for
-  their repo scopes (`docs/character-creation.md`, "Prerequisites").
+- **Lock.** A refresh token can be used once, so two isolates refreshing one player's session at
+  the same moment would leave one holding a spent token and sign the player out. The Worker
+  binds the `AuthLock` Durable Object as `AUTH_LOCK` (root `wrangler.jsonc`, exported from
+  `worker.ts`) and passes `durableObjectLock(env.AUTH_LOCK)` as the package's `requestLock`, so
+  every restore of a DID's session queues at one place. It costs two Durable Object requests per
+  restore. If the Durable Object can't be reached, the restore goes ahead without it (logged),
+  rather than signing anyone out. Local Node dev has no binding and uses the per-process lock.
 
 ## Target for the pieces not yet deployed
 

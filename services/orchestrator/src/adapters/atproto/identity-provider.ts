@@ -1,5 +1,10 @@
 import type { Player } from "@bardcast/domain";
-import { createAtprotoAuth, type AtprotoAuth, type AuthStore } from "@bbthorson/atproto-cf-auth/server";
+import {
+  createAtprotoAuth,
+  type AtprotoAuth,
+  type AtprotoAuthOptions,
+  type AuthStore,
+} from "@bbthorson/atproto-cf-auth/server";
 import { Hono } from "hono";
 import type { IdentityProvider } from "../../ports/identity-provider.js";
 import { BARDCAST_CONDITIONAL_SCOPES, BARDCAST_SCOPE } from "./scopes.js";
@@ -22,6 +27,13 @@ export interface AtprotoConfig {
    * `OAUTH_PRIVATE_KEY` Worker secret. Without one, Bardcast is a public client.
    */
   privateKeys?: string[];
+  /**
+   * Serialises session restores per DID across isolates, so two requests
+   * can't both spend the same refresh token and sign the player out. On
+   * Workers, `durableObjectLock(env.AUTH_LOCK)`; without one (local Node dev)
+   * restores are serialised within the one process.
+   */
+  requestLock?: AtprotoAuthOptions["requestLock"];
 }
 
 /**
@@ -47,6 +59,7 @@ export class AtprotoIdentityProvider implements IdentityProvider {
       conditionalScopes: BARDCAST_CONDITIONAL_SCOPES,
       ...(config.origin !== undefined ? { origin: config.origin } : {}),
       ...(config.privateKeys?.length ? { privateKeys: config.privateKeys } : {}),
+      ...(config.requestLock !== undefined ? { requestLock: config.requestLock } : {}),
     });
   }
 
