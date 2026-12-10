@@ -81,6 +81,10 @@ export function App() {
   const session = useSession();
   const router = useRouter();
   const [showLogin, setShowLogin] = useState(false);
+  // A sign-in that failed at the PDS comes back as ?auth_error=: the dialog
+  // opens by itself so the player sees why, until they close it.
+  const [errorSeen, setErrorSeen] = useState(false);
+  const loginOpen = showLogin || (session.error !== null && !errorSeen);
 
   // Only the one-time session resolution shows the full-page splash. A sign-in
   // in flight is reflected in the dialog's button instead.
@@ -101,12 +105,15 @@ export function App() {
           // The landing page brings its own bar: logo, the travelling candle, and Sign in.
           <Landing onOpenLogin={() => setShowLogin(true)} onOpenData={() => router.navigate(path.data)} />
         )}
-        {showLogin && (
+        {loginOpen && (
           <LoginDialog
             onSignIn={session.signIn}
-            loading={session.loading}
-            error={session.error}
-            onClose={() => setShowLogin(false)}
+            onSignUp={session.signUp}
+            error={errorSeen ? null : session.error}
+            onClose={() => {
+              setShowLogin(false);
+              setErrorSeen(true);
+            }}
           />
         )}
       </main>

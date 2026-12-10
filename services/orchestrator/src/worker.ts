@@ -1,6 +1,10 @@
+import type { DurableObjectNamespaceLike } from "@bbthorson/atproto-cf-auth/server";
 import type { Hono } from "hono";
 import { buildServices, migrateD1, type D1Database, type R2Bucket } from "./adapters/index.js";
 import { createApp } from "./app.js";
+
+// The Durable Object behind sign-in's refresh lock (`AUTH_LOCK` in wrangler.jsonc).
+export { AuthLock } from "@bbthorson/atproto-cf-auth/server";
 
 /**
  * Cloudflare Workers entry. The `bardcast` Worker serves the apps/web assets
@@ -24,6 +28,12 @@ export interface Env {
    * `wrangler secret put OAUTH_PRIVATE_KEY`; see docs/hosting.md.
    */
   OAUTH_PRIVATE_KEY?: string;
+  /**
+   * Durable Object namespace for class `AuthLock`: one lock per player DID, so
+   * isolates in any location never refresh the same session at once (a
+   * refresh token is single-use; the loser would be signed out).
+   */
+  AUTH_LOCK?: DurableObjectNamespaceLike;
   APP_NAME?: string;
   ANTIPHONY_BASE_URL?: string;
   /** ES256 P-256 private key (PEM or JWK) for AT Protocol signed service-auth JWTs to Antiphony. */
@@ -74,6 +84,7 @@ function appFor(origin: string, env: Env): Hono {
       ...(env.SESSION_SECRET !== undefined ? { sessionSecret: env.SESSION_SECRET } : {}),
       ...(env.APP_NAME !== undefined ? { appName: env.APP_NAME } : {}),
       ...(env.OAUTH_PRIVATE_KEY !== undefined ? { oauthPrivateKey: env.OAUTH_PRIVATE_KEY } : {}),
+      ...(env.AUTH_LOCK !== undefined ? { authLock: env.AUTH_LOCK } : {}),
       ...(env.ANTIPHONY_SERVICE_AUTH_KEY !== undefined
         ? { antiphonyServiceAuthKey: env.ANTIPHONY_SERVICE_AUTH_KEY }
         : {}),

@@ -69,10 +69,21 @@ the package Brad's Bluesky apps share. Its README covers how it works. In Bardca
 - **Outside a request.** `auth.restore(did)` returns a stored session for background work; the
   Worker sets the package's `origin` to the request's origin.
 - **Workers.** Workers refuse `redirect: "error"`, which AT-Proto's identity lookups ask for.
-  The package (0.2.1 and later; Bardcast is on 0.5.2) resolves handles and DIDs without it; before that every sign-in
+  The package (0.2.1 and later; Bardcast is on 0.7.1) resolves handles and DIDs without it; before that every sign-in
   failed with "We couldn't find that handle".
 - **Browser.** `apps/web/src/session.ts` uses the package's headless client, and reads a
-  failed sign-in back from `?auth_error=`.
+  failed sign-in back from `?auth_error=` (the sign-in dialog then opens by itself to show it).
+  `LoginDialog` runs on the package's sign-in controller with Bardcast's own markup:
+  - **Remembered accounts.** After a real sign-in the account is remembered on the device
+    (`createRecentAccounts`, localStorage, no tokens), and the dialog offers "Continue as" cards
+    with a ✕ to forget one. Remembering looks the profile up on Bluesky's public API (the DID only).
+    The newest card is the dialog's candle; without one, the submit is.
+  - **Sign-up.** "Create one on Bluesky" calls `signUp()`: the host's sign-up page opens (the
+    server's default `signUpServers`, `https://bsky.social`), and the new account comes back
+    signed in through the same callback. A sign-up asks for the base scopes only; the space
+    scopes need an existing PDS to check, so they come at a later sign-in.
+  - **No typeahead.** The controller can suggest handles as you type, but that sends every
+    keystroke to Bluesky's public API, so it is off.
 - **One origin.** The web app and the orchestrator share an origin, so the `bsky_sid`
   session cookie is first-party (`SameSite=Lax`), and the web build calls the API with
   relative URLs. `VITE_ORCHESTRATOR_URL` overrides that.
@@ -81,11 +92,13 @@ the package Brad's Bluesky apps share. Its README covers how it works. In Bardca
   points at `http://127.0.0.1:8787`.
 - **`X-Acting-Did`** is honoured only with the stub identity provider (local dev and
   tests). With real sign-in on, only the session cookie names the caller.
-- **Lock.** The package's default refresh lock is per-isolate. Bardcast does not yet call
-  a player's PDS with their OAuth session, so nothing contends for it.
-  TODO(bardcast): pass a Durable Object `requestLock` before the first PDS write. That
-  first write will be a character's profile and sheet versions; sign-in already asks for
-  their repo scopes (`docs/character-creation.md`, "Prerequisites").
+- **Lock.** A refresh token can be used once, so two isolates refreshing one player's session at
+  the same moment would leave one holding a spent token and sign the player out. The Worker
+  binds the `AuthLock` Durable Object as `AUTH_LOCK` (root `wrangler.jsonc`, exported from
+  `worker.ts`) and passes `durableObjectLock(env.AUTH_LOCK)` as the package's `requestLock`, so
+  every restore of a DID's session queues at one place. It costs two Durable Object requests per
+  restore. If the Durable Object can't be reached, the restore goes ahead without it (logged),
+  rather than signing anyone out. Local Node dev has no binding and uses the per-process lock.
 
 ## Target for the pieces not yet deployed
 

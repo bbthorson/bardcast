@@ -49,6 +49,14 @@
       "bucket_name": "bardcast-audio"
     }
   ],
+  // Sign-in's refresh lock: one AuthLock instance per player DID, so two
+  // isolates never spend the same single-use refresh token (the loser would be
+  // signed out). Exported from services/orchestrator/src/worker.ts. It keeps
+  // nothing in storage; SQLite-backed because the Free plan allows no other kind.
+  "durable_objects": {
+    "bindings": [{ "name": "AUTH_LOCK", "class_name": "AuthLock" }]
+  },
+  "migrations": [{ "tag": "atproto-cf-auth-lock-v1", "new_sqlite_classes": ["AuthLock"] }],
   "vars": {
     "APP_NAME": "Bardcast"
   }
