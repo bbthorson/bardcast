@@ -1,5 +1,11 @@
 import type { Player } from "@bardcast/domain";
-import { AuthError, createAuthClient, takeAuthError, type User } from "@bbthorson/atproto-cf-auth/client";
+import {
+  AuthError,
+  createAuthClient,
+  createRecentAccounts,
+  takeAuthError,
+  type User,
+} from "@bbthorson/atproto-cf-auth/client";
 import { useCallback, useEffect, useState } from "react";
 
 /**
@@ -12,8 +18,13 @@ import { useCallback, useEffect, useState } from "react";
  *  - `signIn(handle)` cleans up the handle, POSTs to `/atproto/login` and sends
  *    the browser to the player's PDS. After consent `/atproto/callback` sets an
  *    httpOnly session cookie and redirects back here.
+ *  - `signUp()` is for someone without an account: the host's sign-up page
+ *    (bsky.social by default) opens, and they come back signed in through the
+ *    same callback. A sign-up gets the base scopes only, not the space scopes,
+ *    which are asked of an existing PDS.
  *  - On load we ask `/atproto/session` who we are (the cookie is httpOnly, so
- *    JS can't read the DID directly).
+ *    JS can't read the DID directly). A real session is remembered on this
+ *    device (`recentAccounts`), so the next sign-in is one tap.
  *
  * Dev fallback: when no orchestrator is reachable (running this app on its own),
  * sign-in drops into a *simulated* session so the whole front door is walkable
@@ -33,11 +44,10 @@ export interface SessionState {
   player: Player | null;
   /** True only during the one-time session resolution on mount (drives the full-page splash). */
   initializing: boolean;
-  /** True while a sign-in is in flight (drives the button, not the splash). */
-  loading: boolean;
   /** True when the current session is the offline dev stub, not a real PDS login. */
   simulated: boolean;
-  error: string | null;
+  /** A sign-in that failed at the PDS, read once from `?auth_error=` on load. */
+  error: AuthError | null;
 }
 
 function loadSimulated(): Player | null {
@@ -61,53 +71,72 @@ function simulatedPlayer(handle: string): Player {
 }
 
 /** Bardcast's sign-in routes, via the shared package's browser client. */
-const auth = createAuthClient({
+export const auth = createAuthClient({
   basePath: `${ORCHESTRATOR}/atproto`,
   // Cross-origin in `vite dev` (web and orchestrator on different ports).
   fetch: (input, init) => fetch(input, { ...init, credentials: "include" }),
 });
 
+/**
+ * Accounts this browser has signed in with, for "Continue as" cards in the
+ * sign-in dialog. On this device only (localStorage), no tokens: DID, handle,
+ * display name and avatar URL. Remembering one looks its profile up on
+ * Bluesky's public API, sending only the DID. Signing out keeps it; the ✕ on
+ * its card forgets it.
+ */
+export const recentAccounts = createRecentAccounts();
+
 function toPlayer(user: User): Player {
   return { did: user.did, createdAt: user.signedInAt, ...(user.handle ? { handle: user.handle } : {}) };
 }
+
+/**
+ * A sign-in that failed at the PDS comes back as `?auth_error=`. Read once, when
+ * the module loads: `takeAuthError` also removes it from the URL, so reading it
+ * in an effect loses it to StrictMode's second run.
+ */
+const redirectError = takeAuthError();
 
 export function useSession() {
   const [state, setState] = useState<SessionState>({
     player: null,
     initializing: true,
-    loading: false,
     simulated: false,
     error: null,
   });
 
   // On load: prefer a real orchestrator session; fall back to a simulated one
-  // left in localStorage from a previous offline sign-in. A sign-in that failed
-  // at the PDS comes back as ?auth_error=, which takeAuthError reads once.
+  // left in localStorage from a previous offline sign-in.
   useEffect(() => {
     let cancelled = false;
-    const redirectError = takeAuthError()?.message ?? null;
     (async () => {
       const sim = loadSimulated();
       try {
         const user = await auth.getUser();
         if (cancelled) return;
         if (user) {
-          setState({ player: toPlayer(user), initializing: false, loading: false, simulated: false, error: null });
+          setState({ player: toPlayer(user), initializing: false, simulated: false, error: null });
+          // Best-effort: a missing profile only means no card next time.
+          void recentAccounts.remember(user).catch(() => undefined);
           return;
         }
       } catch {
         // Orchestrator unreachable — stay on whatever simulated session we have.
       }
       if (cancelled) return;
-      setState({ player: sim, initializing: false, loading: false, simulated: sim !== null, error: redirectError });
+      setState({ player: sim, initializing: false, simulated: sim !== null, error: redirectError });
     })();
     return () => {
       cancelled = true;
     };
   }, []);
 
+  /**
+   * Start a sign-in for a normalised handle or DID (the sign-in dialog's
+   * controller normalises and checks it first). Navigates to the player's PDS,
+   * or throws an `AuthError` for the dialog to show.
+   */
   const signIn = useCallback(async (handle: string) => {
-    setState((s) => ({ ...s, loading: true, error: null }));
     try {
       // Navigates to the player's PDS on success; we come back via /atproto/callback.
       await auth.signIn(handle);
@@ -122,17 +151,16 @@ export function useSession() {
         } catch {
           /* private mode — session lives only in memory this tab */
         }
-        setState({ player, initializing: false, loading: false, simulated: true, error: null });
+        setState({ player, initializing: false, simulated: true, error: null });
         return;
       }
-      setState({
-        player: null,
-        initializing: false,
-        loading: false,
-        simulated: false,
-        error: err instanceof AuthError ? err.message : "Sign-in failed. Try again in a moment.",
-      });
+      throw err;
     }
+  }, []);
+
+  /** Create an account at the default host, then come back signed in. Throws an `AuthError`. */
+  const signUp = useCallback(async () => {
+    await auth.signUp();
   }, []);
 
   const signOut = useCallback(async () => {
@@ -143,8 +171,8 @@ export function useSession() {
     }
     // Best-effort: clear the real cookie too if an orchestrator is there.
     await auth.signOut().catch(() => undefined);
-    setState({ player: null, initializing: false, loading: false, simulated: false, error: null });
+    setState({ player: null, initializing: false, simulated: false, error: null });
   }, []);
 
-  return { ...state, signIn, signOut };
+  return { ...state, signIn, signUp, signOut };
 }
