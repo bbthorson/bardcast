@@ -14,7 +14,7 @@ does no user sign-in: AT-Proto OAuth is Bardcast's job (`@bbthorson/atproto-cf-a
 - **One credential: AT Protocol ES256 signed service-auth JWTs.** Bardcast authenticates every
   XRPC call with `Authorization: Bearer <jwt>`, signed per request with its P-256 key
   (`ANTIPHONY_SERVICE_AUTH_KEY`), `iss: BARDCAST_DID`, `aud: ANTIPHONY_SERVICE_DID`, and
-  `lxm` bound to the called XRPC method (`@antiphony/client` `0.4.0`). That also establishes its
+  `lxm` bound to the called XRPC method (`@antiphony/client` `0.5.0`). That also establishes its
   tenancy (`originAppId`). Static `ANTIPHONY_SERVICE_TOKEN` bearers are retired.
 - **The acting player is asserted per request.** Writes carry `X-Antiphony-Acting-Actor` and
   `X-Antiphony-Acting-Actor-Did`, both the player's DID. Antiphony stamps it on the post as
@@ -91,8 +91,9 @@ Bardcast content never appears in another app's surfaces: posts are isolated by 
 2. **Set `BARDCAST_DID` and `ANTIPHONY_SERVICE_AUTH_KEY`** on the Bardcast Worker (plus
    `ANTIPHONY_SERVICE_DID` if targeting a non-default Antiphony DID), and register Bardcast's DID
    as a tenant on Antiphony (`ANTIPHONY_APP_DIDS` / `dev.antiphony.tenant.registerTenant`).
-3. **The Antiphony deployment needs `ANTIPHONY_PLAYBACK_SECRET`**, or creating a space fails and so
-   does publishing a prompt (see `docs/hosting.md`).
+3. **The Antiphony deployment needs its service identity key configured** (used to sign space
+   playback URLs since Antiphony 0.12.2; `ANTIPHONY_PLAYBACK_SECRET` was retired in 0.12.3), or
+   creating a space fails and so does publishing a prompt (see `docs/hosting.md`).
 
 ## Open
 
