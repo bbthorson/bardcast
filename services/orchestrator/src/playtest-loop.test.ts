@@ -327,6 +327,7 @@ describe("playtest loop: voice lifecycle, multi-player sync, R2 audio, and worke
     // Readiness resolves Alice's DID-keyed voice profile for char.wren (with playtest thresholds)
     const readinessRes = await app.request(
       `/api/campaigns/${campaignId}/readiness?character=char.wren&minTraits=0&minExemplars=1&requireVoice=true`,
+      { headers: dm },
     );
     expect(readinessRes.status).toBe(200);
     const readiness = (await readinessRes.json()) as { ready: boolean; perCharacter: Record<string, { voice: { ready: boolean } }> };

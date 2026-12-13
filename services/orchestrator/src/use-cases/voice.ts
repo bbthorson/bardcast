@@ -38,6 +38,16 @@ export async function resolveCharacterVoice(svc: CoreServices, characterId: stri
   return svc.store.getVoice(characterId);
 }
 
+/**
+ * The provider model to speak a character in, or nothing. A clone is used only
+ * while its player consents and it is an active IVC/PVC: revoking consent stops
+ * every new chapter from using it, whatever is still stored.
+ */
+export function usableVoiceRef(voice: VoiceProfile | null | undefined): string | undefined {
+  if (!voice?.consent || !voice.modelRef) return undefined;
+  return voice.status === "ivc" || voice.status === "pvc" ? voice.modelRef : undefined;
+}
+
 /** Storage key for a character's voice profile (the player's DID when known). */
 export async function voiceKeyForCharacter(svc: CoreServices, characterId: string): Promise<string> {
   const profile = await svc.store.getCharacter(characterId);

@@ -53,8 +53,11 @@ export class InMemoryStore implements Store {
     return list;
   }
 
-  async createInvite(code: string, campaignId: string, createdBy: string) {
-    this.invites.set(code, { code, campaignId, createdBy });
+  async createInvite(code: string, campaignId: string, createdBy: string, createdAt?: string) {
+    if (this.invites.has(code)) {
+      throw new Error(`Invite code ${code} already exists`);
+    }
+    this.invites.set(code, { code, campaignId, createdBy, createdAt: createdAt ?? new Date().toISOString() });
   }
   async getInvite(code: string) {
     return this.invites.get(code) ?? null;
@@ -142,6 +145,10 @@ export class InMemoryStore implements Store {
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
   async putPrompt(id: string, prompt: Prompt) {
+    const existing = this.prompts.get(id);
+    if (existing && existing.campaign !== prompt.campaign) {
+      throw new Error(`Prompt ${id} belongs to another campaign`);
+    }
     this.prompts.set(id, prompt);
   }
   async getPrompt(id: string) {

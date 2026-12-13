@@ -1,4 +1,5 @@
 import { color, font } from "@bardcast/brand";
+import { MAX_AUDIO_DURATION_MS } from "@bardcast/domain";
 import { useAudioRecorder } from "@antiphony/capture-kit";
 import { useMemo, useState } from "react";
 
@@ -21,7 +22,7 @@ export function App() {
   const promptScene = query.get("scene") ?? "The party makes camp. Firelight catches an old mark on your skin.";
 
   const { status, elapsedMs, start, stop, recording, reset, error, errorKind } = useAudioRecorder({
-    maxDurationMs: 120_000,
+    maxDurationMs: MAX_AUDIO_DURATION_MS,
   });
   const blob = recording?.blob;
   const [sending, setSending] = useState(false);

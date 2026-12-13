@@ -105,7 +105,7 @@ function appFor(origin: string, env: Env): Hono {
       ...(env.AI_GATEWAY_TOKEN !== undefined ? { aiGatewayToken: env.AI_GATEWAY_TOKEN } : {}),
       ...(env.BARDCAST_DID?.startsWith("did:") ? { appDid: env.BARDCAST_DID as `did:${string}` } : {}),
     });
-    app = createApp(svc);
+    app = createApp(svc, { allowedOrigins: [origin] });
     apps.set(origin, app);
   }
   return app;
@@ -154,8 +154,8 @@ export default {
       });
       await migrated;
     } catch (err) {
-      // Most often a missing SESSION_SECRET. Say so instead of a bare 500.
-      return Response.json({ error: "server_not_configured", detail: String(err) }, { status: 503 });
+      console.error("[worker] failed to initialize orchestrator:", err);
+      return Response.json({ error: "server_not_configured", message: "Service temporarily unavailable." }, { status: 503 });
     }
     // Hono's fetch takes (request, env, executionCtx).
     return app.fetch(request, env, ctx as never);

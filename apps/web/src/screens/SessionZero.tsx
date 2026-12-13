@@ -1,6 +1,6 @@
 import { useAudioRecorder } from "@antiphony/capture-kit";
 import { color, font, voiceColor } from "@bardcast/brand";
-import { isPersonality, optionLabel, type CreationAttribute, type CreationTurn } from "@bardcast/domain";
+import { isPersonality, MAX_AUDIO_DURATION_MS, optionLabel, type CreationAttribute, type CreationTurn } from "@bardcast/domain";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { joinCampaignApi } from "../api.js";
 import { creations, type CreationView } from "../creations.js";
@@ -9,8 +9,8 @@ import { RevealCard } from "./RevealCard.js";
 
 /** How often to check back while the narrator listens to an answer. */
 const POLL_MS = 4000;
-/** Long enough for a real answer, short enough to stay a conversation. */
-const MAX_ANSWER_MS = 3 * 60_000;
+/** Matches Antiphony's 90-second audio post cap. */
+const MAX_ANSWER_MS = MAX_AUDIO_DURATION_MS;
 
 /**
  * Session zero (docs/character-creation.md): the narrator asks, the player

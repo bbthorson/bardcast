@@ -29,8 +29,8 @@ export {
   type ConfirmCharacterInput,
   type CreationView,
 } from "./creation.js";
-export { checkSpaceAccess, type SpaceAccess } from "./space-access.js";
-export { charactersOf, partyOf, SeatError, seatOf, takeSeat, type PartyMember } from "./seats.js";
+export { campaignRole, checkSpaceAccess, type CampaignRole, type SpaceAccess } from "./space-access.js";
+export { charactersOf, partyOf, SeatError, seatOf, tableCharacterIds, takeSeat, type PartyMember } from "./seats.js";
 export {
   getVoiceProfile,
   grantVoiceConsent,
@@ -38,6 +38,7 @@ export {
   resolveCharacterVoice,
   revokeVoice,
   trainVoiceIvc,
+  usableVoiceRef,
   VoiceError,
   voiceKeyForCharacter,
   type TrainVoiceIvcResult,

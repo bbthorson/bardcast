@@ -26,6 +26,7 @@ export interface CampaignInvite {
   code: string;
   campaignId: string;
   createdBy: string;
+  createdAt?: string;
 }
 
 /**
@@ -42,7 +43,7 @@ export interface Store {
   listCampaigns(filter?: { did?: string }): Promise<Array<{ id: string; campaign: Campaign }>>;
 
   // campaign invites
-  createInvite(code: string, campaignId: string, createdBy: string): Promise<void>;
+  createInvite(code: string, campaignId: string, createdBy: string, createdAt?: string): Promise<void>;
   getInvite(code: string): Promise<CampaignInvite | null>;
   deleteInvite(code: string): Promise<void>;
 
