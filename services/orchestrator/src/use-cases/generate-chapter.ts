@@ -16,7 +16,7 @@ import {
 import type { CoreServices, NarrativeCharacter } from "../ports/index.js";
 import { commitChapterActions } from "./actions.js";
 import { checkReadiness } from "./check-readiness.js";
-import { resolveCharacterVoice } from "./voice.js";
+import { resolveCharacterVoice, usableVoiceRef } from "./voice.js";
 
 export interface GenerateChapterInput {
   campaignId: string;
@@ -86,12 +86,13 @@ export async function generateChapter(
       ...(keepsakes && keepsakes.length > 0 ? { keepsakes } : {}),
     });
     playedByCharacter.set(id, seat ? playSeat(seat) : null);
-    if (voice?.modelRef) voiceRefs[id] = voice.modelRef;
+    const voiceRef = usableVoiceRef(voice);
+    if (voiceRef) voiceRefs[id] = voiceRef;
   }
 
   // If the DM linked a narrator voice clone, let ElevenLabs narrate in it.
   const dmVoice = await svc.store.getVoice(campaign.dm);
-  const narratorVoiceRef = dmVoice?.consent && dmVoice.modelRef ? dmVoice.modelRef : undefined;
+  const narratorVoiceRef = usableVoiceRef(dmVoice);
 
   // --- writing ---
   const seed = newMasterSeed();

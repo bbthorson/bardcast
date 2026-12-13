@@ -50,22 +50,28 @@ export class PostgresStore implements Store {
     return rows.map((r) => ({ id: r.id, campaign: r.data }));
   }
 
-  async createInvite(code: string, campaignId: string, createdBy: string): Promise<void> {
+  async createInvite(code: string, campaignId: string, createdBy: string, createdAt?: string): Promise<void> {
     await this.sql.query(
       `INSERT INTO campaign_invites (code, campaign_id, created_by, created_at)
-       VALUES ($1, $2, $3, NOW())
-       ON CONFLICT (code) DO UPDATE SET campaign_id = $2, created_by = $3`,
-      [code, campaignId, createdBy],
+       VALUES ($1, $2, $3, $4)`,
+      [code, campaignId, createdBy, createdAt ?? new Date().toISOString()],
     );
   }
 
   async getInvite(code: string): Promise<CampaignInvite | null> {
-    const rows = await this.sql.query<{ code: string; campaignId: string; createdBy: string }>(
-      `SELECT code, campaign_id as "campaignId", created_by as "createdBy"
+    const rows = await this.sql.query<{ code: string; campaignId: string; createdBy: string; createdAt: string | Date }>(
+      `SELECT code, campaign_id as "campaignId", created_by as "createdBy", created_at as "createdAt"
        FROM campaign_invites WHERE code = $1`,
       [code],
     );
-    return rows[0] ?? null;
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      code: row.code,
+      campaignId: row.campaignId,
+      createdBy: row.createdBy,
+      createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : row.createdAt,
+    };
   }
 
   async deleteInvite(code: string): Promise<void> {
@@ -237,10 +243,17 @@ export class PostgresStore implements Store {
 
   async putPrompt(id: string, prompt: Prompt): Promise<void> {
     const campaignId = prompt.campaign.replace(/^at:\/\//, "");
+    const existing = await this.sql.query<{ campaign_id: string }>(
+      "SELECT campaign_id FROM prompts WHERE id = $1",
+      [id],
+    );
+    if (existing[0] && existing[0].campaign_id !== campaignId) {
+      throw new Error(`Prompt ${id} belongs to another campaign`);
+    }
     await this.sql.query(
       `INSERT INTO prompts (id, campaign_id, data, created_at)
        VALUES ($1, $2, $3::jsonb, $4)
-       ON CONFLICT (id) DO UPDATE SET data = $3::jsonb`,
+       ON CONFLICT (id) DO UPDATE SET data = $3::jsonb WHERE prompts.campaign_id = $2`,
       [id, campaignId, JSON.stringify(prompt), prompt.createdAt],
     );
   }

@@ -1,5 +1,21 @@
-import { SpaceTypes, type SpaceRefParts } from "@bardcast/domain";
+import { SpaceTypes, type Campaign, type SpaceRefParts } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
+
+/** Who an account is in a campaign's space: its DM, a party member, or nobody. */
+export type CampaignRole = "dm" | "member";
+
+/**
+ * A campaign is an atproto space (`campaignSpace`), and this is its membership
+ * rule: the DM and the party. It is the ONE rule. The space host's
+ * `checkAccess` callback and every one of Bardcast's own campaign routes ask
+ * it, so what a member may do through Bardcast never drifts from what their
+ * PDS would let them do in the space.
+ */
+export function campaignRole(campaign: Campaign, did: string | undefined): CampaignRole | null {
+  if (!did) return null;
+  if (campaign.dm === did) return "dm";
+  return campaign.party.includes(`at://${did}` as never) ? "member" : null;
+}
 
 /** `com.atproto.managedspace.checkAccess`'s answer. */
 export interface SpaceAccess {
@@ -44,7 +60,7 @@ export async function checkSpaceAccess(
     case SpaceTypes.campaign: {
       const campaign = await svc.store.getCampaign(space.skey);
       if (!campaign) return NONE;
-      return campaign.dm === repo || campaign.party.includes(`at://${repo}`) ? MEMBER : NONE;
+      return campaignRole(campaign, repo) ? MEMBER : NONE;
     }
     case SpaceTypes.player:
       return space.skey === repo ? MEMBER : NONE;

@@ -75,21 +75,20 @@ export class D1Store implements Store {
     });
   }
 
-  async createInvite(code: string, campaignId: string, createdBy: string): Promise<void> {
+  async createInvite(code: string, campaignId: string, createdBy: string, createdAt?: string): Promise<void> {
     await this.exec(
-      `INSERT INTO campaign_invites (code, campaign_id, created_by, created_at) VALUES (?1, ?2, ?3, ?4)
-       ON CONFLICT (code) DO UPDATE SET campaign_id = ?2, created_by = ?3`,
+      `INSERT INTO campaign_invites (code, campaign_id, created_by, created_at) VALUES (?1, ?2, ?3, ?4)`,
       code,
       campaignId,
       createdBy,
-      new Date().toISOString(),
+      createdAt ?? new Date().toISOString(),
     );
   }
 
   async getInvite(code: string): Promise<CampaignInvite | null> {
     return this.db
       .prepare(
-        `SELECT code, campaign_id AS campaignId, created_by AS createdBy FROM campaign_invites WHERE code = ?1`,
+        `SELECT code, campaign_id AS campaignId, created_by AS createdBy, created_at AS createdAt FROM campaign_invites WHERE code = ?1`,
       )
       .bind(code)
       .first<CampaignInvite>();
@@ -264,11 +263,19 @@ export class D1Store implements Store {
   }
 
   async putPrompt(id: string, prompt: Prompt): Promise<void> {
+    const campaignId = prompt.campaign.replace(/^at:\/\//, "");
+    const existing = await this.db
+      .prepare("SELECT campaign_id FROM prompts WHERE id = ?1")
+      .bind(id)
+      .first<{ campaign_id: string }>();
+    if (existing && existing.campaign_id !== campaignId) {
+      throw new Error(`Prompt ${id} belongs to another campaign`);
+    }
     await this.exec(
       `INSERT INTO prompts (id, campaign_id, data, created_at) VALUES (?1, ?2, ?3, ?4)
-       ON CONFLICT (id) DO UPDATE SET data = ?3`,
+       ON CONFLICT (id) DO UPDATE SET data = ?3 WHERE prompts.campaign_id = ?2`,
       id,
-      prompt.campaign.replace(/^at:\/\//, ""),
+      campaignId,
       JSON.stringify(prompt),
       prompt.createdAt,
     );

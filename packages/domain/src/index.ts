@@ -15,6 +15,7 @@ export * from "./seat.js";
 export * from "./items.js";
 export * from "./action.js";
 export * from "./campaign.js";
+export * from "./audio.js";
 export * from "./voice.js";
 export * from "./readiness.js";
 export * from "./dice.js";

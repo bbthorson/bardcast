@@ -57,6 +57,15 @@ export async function partyOf(svc: CoreServices, campaignId: string): Promise<Pa
 }
 
 /**
+ * The ids of the characters at this table: one per party member, the one on
+ * their seat (or their DID, for a member who joined before choosing one).
+ * Anything a client names by character id inside a campaign must be in here.
+ */
+export async function tableCharacterIds(svc: CoreServices, campaignId: string): Promise<Set<string>> {
+  return new Set((await partyOf(svc, campaignId)).map((m) => m.id));
+}
+
+/**
  * Sit `characterId` down at the table. The player joins the party if they
  * weren't in it. One seat per player per table: bringing the same character
  * again is a no-op, bringing a different one is refused.

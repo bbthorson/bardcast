@@ -31,15 +31,19 @@ import {
   takeSeat,
   publishPrompt,
   suggestPrompts,
+  campaignRole,
   checkSpaceAccess,
+  tableCharacterIds,
   lookupRpgActor,
   importRpgActorCharacter,
   RpgActorImportError,
   syncCharacterToRpgActor,
+  type CampaignRole,
 } from "./use-cases/index.js";
 import { AntiphonyError } from "./ports/antiphony-gateway.js";
 import { RpgActorWriteError, ServiceAuthError } from "./ports/index.js";
 import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { z } from "zod";
 import {
@@ -48,8 +52,9 @@ import {
   BackgroundIncreases,
   campaignSpace,
   Did,
-  isRecordUri,
+  isAllowedAudioMimeType,
   managingAppRef,
+  MAX_AUDIO_UPLOAD_BYTES,
   parseSpaceRef,
   ReadinessThresholds,
   SrdClass,
@@ -71,8 +76,17 @@ const PublishPromptSchema = z.object({
   audience: z.array(z.string()).default([]),
   audienceDids: z.array(z.string()).default([]),
   intent: z.enum(["sheet", "behavior", "voice", "story"]).default("story"),
-  promptId: z.string().optional(),
-  dmDid: z.string().optional(),
+});
+
+const ReplyFieldsSchema = z.object({
+  promptUri: AtUri,
+  intent: z.enum(["sheet", "behavior", "voice", "story"]).default("story"),
+  text: z.string().max(5000).optional(),
+});
+
+const ReplyJsonSchema = ReplyFieldsSchema.extend({
+  audioBase64: z.string().min(1).max(Math.ceil(MAX_AUDIO_UPLOAD_BYTES * 1.4)),
+  mimeType: z.string().max(120).optional(),
 });
 
 const IngestRepliesSchema = z.object({
@@ -173,27 +187,100 @@ function couldNotDecide(c: Context, err: unknown) {
   return xrpcError(c, 500, "InternalServerError", "could not decide");
 }
 
+/** Invite codes expire after 14 days. */
+const INVITE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+
+/** 64-bit random uppercase hex invite code (16 chars). */
+function mintInviteCode(): string {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase();
+}
+
+function isInviteExpired(invite: { createdAt?: string }, nowMs: number): boolean {
+  if (!invite.createdAt) return false;
+  const created = Date.parse(invite.createdAt);
+  return Number.isFinite(created) && nowMs - created > INVITE_TTL_MS;
+}
+
+/** Validate an uploaded audio blob against the 90-second / 5 MiB bound and MIME allowlist. */
+function validateAudioBlob(blob: Blob): string | null {
+  if (blob.size <= 0) return "audio file must not be empty";
+  if (blob.size > MAX_AUDIO_UPLOAD_BYTES) {
+    return `audio file exceeds maximum size of ${MAX_AUDIO_UPLOAD_BYTES} bytes (90-second cap)`;
+  }
+  if (!isAllowedAudioMimeType(blob.type)) {
+    return `unsupported audio content-type: ${blob.type}`;
+  }
+  return null;
+}
+
+/**
+ * Gate a campaign route on membership in the campaign's AT-Protocol space.
+ * Uses the exact same `campaignRole` rule that `com.atproto.managedspace.checkAccess`
+ * answers to space hosts.
+ */
+async function requireCampaignMember(
+  c: Context,
+  svc: CoreServices,
+  campaignId: string,
+  opts: { dmOnly?: boolean } = {},
+): Promise<{ player: Player; campaign: Campaign; role: CampaignRole } | Response> {
+  const player = await resolvePlayer(c, svc);
+  if (!player) {
+    return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+  }
+  const campaign = await svc.store.getCampaign(campaignId);
+  if (!campaign) {
+    return c.json({ error: "not_found", message: `Campaign ${campaignId} not found` }, 404);
+  }
+  const role = campaignRole(campaign, player.did);
+  if (!role) {
+    return c.json({ error: "forbidden", message: "Only members of this campaign space can access it." }, 403);
+  }
+  if (opts.dmOnly && role !== "dm") {
+    return c.json({ error: "forbidden", message: "Only the campaign DM can perform this action." }, 403);
+  }
+  return { player, campaign, role };
+}
+
+export interface CreateAppOptions {
+  /** Origins allowed to make credentialed cross-origin requests. */
+  allowedOrigins?: string[];
+}
+
 /**
  * The orchestrator's HTTP surface. One thin handler per use-case — validate,
  * delegate, serialize. No vendor SDKs directly; ports and adapters throughout.
  */
-export function createApp(svc: CoreServices): Hono {
+export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono {
   const app = new Hono();
+  const allowedOrigins = new Set(opts.allowedOrigins ?? []);
+
+  const audioBodyLimit = bodyLimit({
+    maxSize: Math.ceil(MAX_AUDIO_UPLOAD_BYTES * 1.4),
+    onError: (c) =>
+      c.json(
+        { error: "payload_too_large", message: "Audio upload exceeds the 90-second / 5 MB limit." },
+        413,
+      ),
+  });
 
   app.onError((err, c) => {
     console.error("[orchestrator]", c.req.method, c.req.path, err);
     if (err instanceof AntiphonyError) {
       return c.json({ error: err.code ?? "antiphony_error", message: err.message }, 502);
     }
-    const message = err instanceof Error && err.message ? err.message : "Internal server error.";
-    return c.json({ error: "internal_error", message }, 500);
+    return c.json({ error: "internal_error", message: "Internal server error." }, 500);
   });
 
-  // CORS middleware for web and player PWAs
+  // CORS middleware for configured web/player origins only (never reflect arbitrary origins with credentials).
   app.use(
     "*",
     cors({
-      origin: (origin) => origin || "*",
+      origin: (origin) => (origin && allowedOrigins.has(origin) ? origin : ""),
       credentials: true,
       allowHeaders: ["Content-Type", "Authorization", "X-Acting-Did", "Cookie"],
       allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
@@ -261,14 +348,17 @@ export function createApp(svc: CoreServices): Hono {
 
   // --- Campaign Lifecycle Endpoints ------------------------------------------
 
-  // List campaigns (filtered by user DID if authenticated)
+  // List campaigns the signed-in player is a space member of (DM or party).
   app.get("/api/campaigns", async (c) => {
     const player = await resolvePlayer(c, svc);
-    const campaigns = await svc.store.listCampaigns(player ? { did: player.did } : undefined);
+    if (!player) {
+      return c.json({ error: "unauthorized", message: "Sign-in required to list campaigns." }, 401);
+    }
+    const campaigns = await svc.store.listCampaigns({ did: player.did });
     return c.json({ campaigns });
   });
 
-  // Create a new campaign (creator becomes DM)
+  // Create a new campaign (creator becomes DM) and provision its AT-Protocol space.
   app.post("/api/campaigns", async (c) => {
     const player = await resolvePlayer(c, svc);
     if (!player) {
@@ -293,44 +383,32 @@ export function createApp(svc: CoreServices): Hono {
       createdAt: now,
     };
 
+    await svc.antiphony.ensureSpace(campaignSpace(id));
     await svc.store.putCampaign(id, campaign);
     return c.json({ id, campaign }, 201);
   });
 
-  // Get campaign details, party, and chapters
+  // Get campaign details, party, and chapters (space members only)
   app.get("/api/campaigns/:campaignId", async (c) => {
     const campaignId = c.req.param("campaignId");
-    const campaign = await svc.store.getCampaign(campaignId);
-    if (!campaign) {
-      return c.json({ error: "not_found", message: `Campaign ${campaignId} not found` }, 404);
-    }
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
 
     const chapters = await svc.store.listChapters(campaignId);
     // Each player and the character they brought (found through their seat).
     const party = (await partyOf(svc, campaignId)).map(({ player, id, profile }) => ({ player, id, profile }));
 
-    return c.json({ id: campaignId, campaign, chapters, party });
+    return c.json({ id: campaignId, campaign: access.campaign, chapters, party });
   });
 
   // Generate an invite code for a campaign
   app.post("/api/campaigns/:campaignId/invites", async (c) => {
-    const player = await resolvePlayer(c, svc);
-    if (!player) {
-      return c.json({ error: "unauthorized", message: "Sign-in required to generate an invite." }, 401);
-    }
-
     const campaignId = c.req.param("campaignId");
-    const campaign = await svc.store.getCampaign(campaignId);
-    if (!campaign) {
-      return c.json({ error: "not_found", message: `Campaign ${campaignId} not found` }, 404);
-    }
+    const access = await requireCampaignMember(c, svc, campaignId, { dmOnly: true });
+    if (access instanceof Response) return access;
 
-    if (campaign.dm !== player.did) {
-      return c.json({ error: "forbidden", message: "Only the campaign DM can create invites." }, 403);
-    }
-
-    const code = crypto.randomUUID().slice(0, 6).toUpperCase();
-    await svc.store.createInvite(code, campaignId, player.did);
+    const code = mintInviteCode();
+    await svc.store.createInvite(code, campaignId, access.player.did, svc.clock().toISOString());
     return c.json({ code, campaignId }, 201);
   });
 
@@ -347,9 +425,9 @@ export function createApp(svc: CoreServices): Hono {
       return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
     }
 
-    const invite = await svc.store.getInvite(parsed.data.code);
-    if (!invite) {
-      return c.json({ error: "invalid_invite", message: "Invite code not found." }, 404);
+    const invite = await svc.store.getInvite(parsed.data.code.trim().toUpperCase());
+    if (!invite || isInviteExpired(invite, svc.clock().getTime())) {
+      return c.json({ error: "invalid_invite", message: "Invite code not found or expired." }, 404);
     }
 
     const campaign = await svc.store.getCampaign(invite.campaignId);
@@ -385,8 +463,8 @@ export function createApp(svc: CoreServices): Hono {
     const player = await resolvePlayer(c, svc);
     if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
     const invite = await svc.store.getInvite(c.req.param("code").trim().toUpperCase());
-    const campaign = invite ? await svc.store.getCampaign(invite.campaignId) : null;
-    if (!invite || !campaign) return c.json({ error: "invalid_invite", message: "Invite code not found." }, 404);
+    const campaign = invite && !isInviteExpired(invite, svc.clock().getTime()) ? await svc.store.getCampaign(invite.campaignId) : null;
+    if (!invite || !campaign) return c.json({ error: "invalid_invite", message: "Invite code not found or expired." }, 404);
     return c.json({
       campaignId: invite.campaignId,
       title: campaign.title,
@@ -501,6 +579,14 @@ export function createApp(svc: CoreServices): Hono {
     const campaignId = c.req.param("campaignId");
     const characterId = c.req.param("characterId");
 
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
+
+    const seated = await tableCharacterIds(svc, campaignId);
+    if (!seated.has(characterId)) {
+      return c.json({ error: "not_found", message: `Character ${characterId} is not in this campaign.` }, 404);
+    }
+
     const [profile, sheet, seat, behavior, voice] = await Promise.all([
       svc.store.getCharacter(characterId),
       currentSheet(svc, characterId).then((v) => v?.sheet ?? null),
@@ -585,24 +671,17 @@ export function createApp(svc: CoreServices): Hono {
   // --- Step 1: List and publish prompts -------------------------------------
   app.get("/api/campaigns/:campaignId/prompts", async (c) => {
     const campaignId = c.req.param("campaignId");
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
+
     const prompts = await svc.store.listPrompts(campaignId);
     return c.json({ prompts });
   });
 
   app.post("/api/campaigns/:campaignId/prompts", async (c) => {
-    const player = await resolvePlayer(c, svc);
-    if (!player) {
-      return c.json({ error: "unauthorized", message: "Sign-in required to publish a prompt." }, 401);
-    }
-
     const campaignId = c.req.param("campaignId");
-    const campaign = await svc.store.getCampaign(campaignId);
-    if (!campaign) {
-      return c.json({ error: "not_found", message: `Campaign ${campaignId} not found` }, 404);
-    }
-    if (campaign.dm !== player.did) {
-      return c.json({ error: "forbidden", message: "Only the campaign DM can publish prompts." }, 403);
-    }
+    const access = await requireCampaignMember(c, svc, campaignId, { dmOnly: true });
+    if (access instanceof Response) return access;
 
     const raw = await c.req.json().catch(() => null);
     const parsed = PublishPromptSchema.safeParse(raw);
@@ -610,8 +689,8 @@ export function createApp(svc: CoreServices): Hono {
       return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
     }
 
-    const dmDid = player.did as `did:${string}`;
-    const promptId = parsed.data.promptId ?? `prompt.${campaignId}.${crypto.randomUUID().slice(0, 8)}`;
+    const dmDid = access.player.did as `did:${string}`;
+    const promptId = `prompt.${campaignId}.${crypto.randomUUID().slice(0, 8)}`;
     const prompt = await publishPrompt(svc, {
       campaignId,
       promptId,
@@ -627,38 +706,28 @@ export function createApp(svc: CoreServices): Hono {
 
   // --- Step 2: Ingest replies into derived signal -----------------------------
   app.post("/api/campaigns/:campaignId/sync", async (c) => {
-    const player = await resolvePlayer(c, svc);
-    if (!player) {
-      return c.json({ error: "unauthorized", message: "Sign-in required to sync replies." }, 401);
-    }
     const campaignId = c.req.param("campaignId");
-    const campaign = await svc.store.getCampaign(campaignId);
-    if (!campaign) {
-      return c.json({ error: "not_found", message: `Campaign ${campaignId} not found` }, 404);
-    }
-    if (campaign.dm !== player.did) {
-      return c.json({ error: "forbidden", message: "Only the campaign DM can sync campaign replies." }, 403);
-    }
+    const access = await requireCampaignMember(c, svc, campaignId, { dmOnly: true });
+    if (access instanceof Response) return access;
+
     const result = await syncCampaignReplies(svc, { campaignId });
     return c.json(result);
   });
 
   app.post("/api/campaigns/:campaignId/characters/:characterId/ingest", async (c) => {
-    const player = await resolvePlayer(c, svc);
-    if (!player) {
-      return c.json({ error: "unauthorized", message: "Sign-in required to ingest replies." }, 401);
-    }
     const campaignId = c.req.param("campaignId");
     const characterId = c.req.param("characterId");
-    const [campaign, profile] = await Promise.all([
-      svc.store.getCampaign(campaignId),
-      svc.store.getCharacter(characterId),
-    ]);
-    if (!campaign) {
-      return c.json({ error: "not_found", message: `Campaign ${campaignId} not found` }, 404);
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
+
+    const seated = await tableCharacterIds(svc, campaignId);
+    if (!seated.has(characterId)) {
+      return c.json({ error: "not_found", message: `Character ${characterId} is not in this campaign.` }, 404);
     }
-    const isOwner = profile?.player ? profile.player === player.did : characterId === player.did;
-    if (campaign.dm !== player.did && !isOwner) {
+
+    const profile = await svc.store.getCharacter(characterId);
+    const isOwner = profile?.player ? profile.player === access.player.did : characterId === access.player.did;
+    if (access.role !== "dm" && !isOwner) {
       return c.json({ error: "forbidden", message: "Only the DM or the character's player can ingest replies." }, 403);
     }
 
@@ -678,24 +747,28 @@ export function createApp(svc: CoreServices): Hono {
   });
 
   // --- Step 2b: Player sends an audio reply to a prompt -----------------------
-  app.post("/api/campaigns/:campaignId/characters/:characterId/reply", async (c) => {
+  app.post("/api/campaigns/:campaignId/characters/:characterId/reply", audioBodyLimit, async (c) => {
     const campaignId = c.req.param("campaignId");
     const characterId = c.req.param("characterId");
 
-    const player = await resolvePlayer(c, svc);
-    if (!player) {
-      return c.json({ error: "unauthorized", message: "Sign-in required to post a reply." }, 401);
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
+
+    const seated = await tableCharacterIds(svc, campaignId);
+    if (!seated.has(characterId)) {
+      return c.json({ error: "not_found", message: `Character ${characterId} is not in this campaign.` }, 404);
     }
 
     const profile = await svc.store.getCharacter(characterId);
-    if (profile?.player && profile.player !== player.did) {
+    const isOwner = profile?.player ? profile.player === access.player.did : characterId === access.player.did;
+    if (!isOwner) {
       return c.json({ error: "forbidden", message: "That character belongs to another player." }, 403);
     }
 
     const contentType = c.req.header("content-type") || "";
     let audioBlob: Blob | null = null;
-    let promptUri = "";
-    let intent: "sheet" | "behavior" | "voice" | "story" = "story";
+    let promptUri: string;
+    let intent: "sheet" | "behavior" | "voice" | "story";
     let text: string | undefined;
 
     if (contentType.includes("multipart/form-data")) {
@@ -704,36 +777,40 @@ export function createApp(svc: CoreServices): Hono {
       if (file instanceof Blob) {
         audioBlob = file;
       }
-      promptUri = (form.get("promptUri") as string) || "";
-      const rawIntent = form.get("intent") as string | null;
-      if (rawIntent === "sheet" || rawIntent === "behavior" || rawIntent === "voice" || rawIntent === "story") {
-        intent = rawIntent;
+      const rawPromptUri = form.get("promptUri");
+      const rawIntent = form.get("intent");
+      const rawText = form.get("text");
+      const parsed = ReplyFieldsSchema.safeParse({
+        promptUri: typeof rawPromptUri === "string" ? rawPromptUri : "",
+        intent: typeof rawIntent === "string" && rawIntent ? rawIntent : undefined,
+        text: typeof rawText === "string" && rawText ? rawText : undefined,
+      });
+      if (!parsed.success) {
+        return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
       }
-      text = (form.get("text") as string) || undefined;
+      promptUri = parsed.data.promptUri;
+      intent = parsed.data.intent;
+      text = parsed.data.text;
     } else {
-      const body = (await c.req.json().catch(() => null)) as {
-        promptUri?: string;
-        intent?: "sheet" | "behavior" | "voice" | "story";
-        text?: string;
-        audioBase64?: string;
-        mimeType?: string;
-      } | null;
-      if (body) {
-        promptUri = body.promptUri || "";
-        intent = body.intent || "story";
-        text = body.text;
-        if (body.audioBase64) {
-          const buffer = Buffer.from(body.audioBase64, "base64");
-          audioBlob = new Blob([buffer], { type: body.mimeType || "audio/webm" });
-        }
+      const raw = await c.req.json().catch(() => null);
+      const parsed = ReplyJsonSchema.safeParse(raw);
+      if (!parsed.success) {
+        return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
       }
+      promptUri = parsed.data.promptUri;
+      intent = parsed.data.intent;
+      text = parsed.data.text;
+      const buffer = Buffer.from(parsed.data.audioBase64, "base64");
+      audioBlob = new Blob([buffer], { type: parsed.data.mimeType || "audio/webm" });
     }
 
     if (!audioBlob) {
       return c.json({ error: "validation_failed", message: "audio file is required" }, 400);
     }
-    if (!promptUri || !isRecordUri(promptUri)) {
-      return c.json({ error: "validation_failed", message: "promptUri must be an atproto record URI" }, 400);
+    const audioErr = validateAudioBlob(audioBlob);
+    if (audioErr) {
+      const status = audioBlob.size > MAX_AUDIO_UPLOAD_BYTES ? 413 : 400;
+      return c.json({ error: status === 413 ? "payload_too_large" : "validation_failed", message: audioErr }, status);
     }
 
     // The reply seals the prompt's CID, and Antiphony refuses a wrong one: take
@@ -749,7 +826,7 @@ export function createApp(svc: CoreServices): Hono {
       promptCid: prompt.antiphonyPromptCid,
       space: campaignSpace(campaignId),
       audioBlob,
-      actingDid: player.did as `did:${string}`,
+      actingDid: access.player.did as `did:${string}`,
       // A player's reply is their own record at the table.
       spaceAuthor: "actor",
       ...(text ? { text } : {}),
@@ -769,6 +846,9 @@ export function createApp(svc: CoreServices): Hono {
   // --- Step 3: Readiness gate query ------------------------------------------
   app.get("/api/campaigns/:campaignId/readiness", async (c) => {
     const campaignId = c.req.param("campaignId");
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
+
     const characterIds = c.req.queries("character") ?? [];
     const minTraits = c.req.query("minTraits");
     const minExemplars = c.req.query("minExemplars");
@@ -785,29 +865,24 @@ export function createApp(svc: CoreServices): Hono {
       }
       thresholds = parsed.data;
     }
-    const readiness = await checkReadiness(svc, {
-      campaignId,
-      characterIds,
-      ...(thresholds ? { thresholds } : {}),
-    });
-    return c.json(readiness);
+    try {
+      const readiness = await checkReadiness(svc, {
+        campaignId,
+        characterIds,
+        ...(thresholds ? { thresholds } : {}),
+      });
+      return c.json(readiness);
+    } catch (err) {
+      if (err instanceof SeatError) return c.json({ error: err.code, message: err.message }, SEAT_ERROR_STATUS[err.code]);
+      throw err;
+    }
   });
 
   // --- Step 4: Generate a chapter & stream its rendered audio ----------------
   app.post("/api/campaigns/:campaignId/chapters", async (c) => {
-    const player = await resolvePlayer(c, svc);
-    if (!player) {
-      return c.json({ error: "unauthorized", message: "Sign-in required to generate a chapter." }, 401);
-    }
-
     const campaignId = c.req.param("campaignId");
-    const campaign = await svc.store.getCampaign(campaignId);
-    if (!campaign) {
-      return c.json({ error: "not_found", message: `Campaign ${campaignId} not found` }, 404);
-    }
-    if (campaign.dm !== player.did) {
-      return c.json({ error: "forbidden", message: "Only the campaign DM can generate chapters." }, 403);
-    }
+    const access = await requireCampaignMember(c, svc, campaignId, { dmOnly: true });
+    if (access instanceof Response) return access;
 
     const raw = await c.req.json().catch(() => null);
     const parsed = GenerateChapterSchema.safeParse(raw);
@@ -824,6 +899,9 @@ export function createApp(svc: CoreServices): Hono {
       });
       return c.json(result, 201);
     } catch (err) {
+      if (err instanceof SeatError) {
+        return c.json({ error: err.code, message: err.message }, SEAT_ERROR_STATUS[err.code]);
+      }
       if (err instanceof NotReadyError) {
         return c.json({ error: "not_ready", blocking: err.blocking }, 409);
       }
@@ -832,20 +910,11 @@ export function createApp(svc: CoreServices): Hono {
   });
 
   app.get("/api/campaigns/:campaignId/chapters/:chapterId/audio", async (c) => {
-    const player = await resolvePlayer(c, svc);
-    if (!player) {
-      return c.json({ error: "unauthorized", message: "Sign-in required to listen to chapters." }, 401);
-    }
     const campaignId = c.req.param("campaignId");
     const chapterId = c.req.param("chapterId");
-    const campaign = await svc.store.getCampaign(campaignId);
-    if (!campaign) {
-      return c.json({ error: "not_found", message: `Campaign ${campaignId} not found` }, 404);
-    }
-    const isParty = campaign.dm === player.did || campaign.party.includes(`at://${player.did}` as never);
-    if (!isParty) {
-      return c.json({ error: "forbidden", message: "Only the DM and party may listen to this chapter." }, 403);
-    }
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
+
     if (svc.audioStorage) {
       const audio = await svc.audioStorage.get(chapterAudioKey(campaignId, chapterId));
       if (audio) {
@@ -899,6 +968,7 @@ export function createApp(svc: CoreServices): Hono {
   // The answer to the current prompt: multipart `audio` (and optional `text`), or JSON { text } as the typed fallback.
   app.post(
     "/api/creations/:id/answer",
+    audioBodyLimit,
     asPlayer(async (c, did) => {
       let audio: Blob | undefined;
       let text: string | undefined;
@@ -906,10 +976,21 @@ export function createApp(svc: CoreServices): Hono {
         const form = await c.req.formData();
         const file = form.get("audio");
         if (file instanceof Blob) audio = file;
-        text = (form.get("text") as string | null) || undefined;
+        const rawText = form.get("text");
+        if (typeof rawText === "string" && rawText) text = rawText;
       } else {
         const body = (await c.req.json().catch(() => null)) as { text?: unknown } | null;
         if (typeof body?.text === "string") text = body.text;
+      }
+      if (text && text.length > 5000) {
+        return c.json({ error: "validation_failed", message: "text answer exceeds 5000 characters" }, 400);
+      }
+      if (audio) {
+        const audioErr = validateAudioBlob(audio);
+        if (audioErr) {
+          const status = audio.size > MAX_AUDIO_UPLOAD_BYTES ? 413 : 400;
+          return c.json({ error: status === 413 ? "payload_too_large" : "validation_failed", message: audioErr }, status);
+        }
       }
       return c.json(await answerCreation(svc, { id: c.req.param("id")!, did, ...(audio ? { audio } : {}), ...(text ? { text } : {}) }));
     }),
@@ -970,9 +1051,17 @@ export function createApp(svc: CoreServices): Hono {
   // --- Step 5: Suggest prompts -----------------------------------------------
   app.get("/api/campaigns/:campaignId/suggested-prompts", async (c) => {
     const campaignId = c.req.param("campaignId");
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
+
     const characterIds = c.req.queries("character") ?? [];
-    const suggestions = await suggestPrompts(svc, { campaignId, characterIds });
-    return c.json({ suggestions });
+    try {
+      const suggestions = await suggestPrompts(svc, { campaignId, characterIds });
+      return c.json({ suggestions });
+    } catch (err) {
+      if (err instanceof SeatError) return c.json({ error: err.code, message: err.message }, SEAT_ERROR_STATUS[err.code]);
+      throw err;
+    }
   });
 
   return app;

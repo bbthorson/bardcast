@@ -5,6 +5,7 @@ import {
   type ReadinessThresholds,
 } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
+import { SeatError, tableCharacterIds } from "./seats.js";
 import { resolveCharacterVoice } from "./voice.js";
 
 /**
@@ -17,6 +18,13 @@ export async function checkReadiness(
   svc: CoreServices,
   input: { campaignId: string; characterIds: string[]; thresholds?: ReadinessThresholds },
 ): Promise<PartyReadiness> {
+  const allowed = await tableCharacterIds(svc, input.campaignId);
+  for (const id of input.characterIds) {
+    if (!allowed.has(id)) {
+      throw new SeatError(`Character ${id} is not at this table.`, "forbidden");
+    }
+  }
+
   const party: Record<string, CharacterSignal> = {};
 
   for (const id of input.characterIds) {

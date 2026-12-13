@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AntiphonyError } from "./ports/antiphony-gateway.js";
-import { campaignSpace } from "@bardcast/domain";
+import { campaignSpace, MAX_AUDIO_UPLOAD_BYTES } from "@bardcast/domain";
 import { createApp } from "./app.js";
 import { InMemoryStore } from "./adapters/in-memory-store.js";
 import { StubDecisionModel } from "./adapters/stub-decision-model.js";
@@ -11,6 +11,7 @@ import { StubAudioRenderer } from "./adapters/stub-audio-renderer.js";
 import { PwaEngagementChannel } from "@bardcast/engagement";
 import type { CoreServices } from "./ports/index.js";
 import type { AntiphonyGateway } from "./ports/antiphony-gateway.js";
+import { takeSeat } from "./use-cases/seats.js";
 import { writeSheetVersion } from "./use-cases/sheets.js";
 
 type ReplyInput = Parameters<AntiphonyGateway["createReply"]>[0];
@@ -161,12 +162,26 @@ describe("Orchestrator HTTP App", () => {
     });
     const { id: campaignId } = (await createRes.json()) as { id: string };
 
-    // Seed a character in the store
+    // Seed a player-owned character and seat them at the table
+    const samDid = "did:example:player-sam" as const;
     await svc.store.putCharacter("char.sam", {
+      player: samDid,
       displayName: "Sam",
       drives: ["Protect the valley"],
       createdAt: "2026-01-01T00:00:00Z",
     });
+    await writeSheetVersion(svc, "char.sam", {
+      character: "at://did:example:player-sam/game.bardcast.character.profile/sam",
+      class: "fighter",
+      abilities: { strength: 15, dexterity: 12, constitution: 14, intelligence: 8, wisdom: 13, charisma: 10 },
+      features: [],
+      advancements: [],
+      traits: [],
+      quirks: [],
+      equipment: [],
+      createdAt: "2026-01-01T00:00:00Z",
+    });
+    await takeSeat(svc, { campaignId, did: samDid, characterId: "char.sam" });
 
     // Unauthenticated prompt fails with 401
     const unauthPrompt = await app.request(`/api/campaigns/${campaignId}/prompts`, {
@@ -330,7 +345,9 @@ describe("Orchestrator HTTP App", () => {
     expect(joined.status).toBe(200);
     expect(await joined.json()).toMatchObject({ campaignId: "campaign.thornwood", characterId: "char.wren" });
 
-    const detail = (await (await app.request("/api/campaigns/campaign.thornwood")).json()) as { party: unknown[] };
+    const detail = (await (await app.request("/api/campaigns/campaign.thornwood", { headers: alice })).json()) as {
+      party: unknown[];
+    };
     expect(detail.party).toMatchObject([{ player: "did:plc:alice", id: "char.wren", profile: { displayName: "Wren" } }]);
 
     const mallory = { "X-Acting-Did": "did:plc:mallory", "content-type": "application/json" };
@@ -361,5 +378,176 @@ describe("Orchestrator HTTP App", () => {
       error: "PLAYBACK_SECRET_MISSING",
       message: "missing ANTIPHONY_PLAYBACK_SECRET",
     });
+  });
+
+  it("enforces campaign-space membership on reads and isolates characters across campaigns", async () => {
+    const svc = mockServices();
+    const app = createApp(svc);
+    const T = "2026-01-01T00:00:00Z";
+    const dmA = { "X-Acting-Did": "did:plc:dma", "content-type": "application/json" };
+    const dmB = { "X-Acting-Did": "did:plc:dmb", "content-type": "application/json" };
+    const alice = { "X-Acting-Did": "did:plc:alice", "content-type": "application/json" };
+    const outsider = { "X-Acting-Did": "did:plc:outsider", "content-type": "application/json" };
+
+    // Create two separate campaigns
+    const { id: campA } = (await (
+      await app.request("/api/campaigns", { method: "POST", headers: dmA, body: JSON.stringify({ title: "Table A" }) })
+    ).json()) as { id: string };
+    const { id: campB } = (await (
+      await app.request("/api/campaigns", { method: "POST", headers: dmB, body: JSON.stringify({ title: "Table B" }) })
+    ).json()) as { id: string };
+
+    // Seed Alice's character in Table B only
+    await svc.store.putCharacter("char.alice", { player: "did:plc:alice", displayName: "Alice", drives: [], createdAt: T });
+    await writeSheetVersion(svc, "char.alice", {
+      character: "at://did:plc:alice/game.bardcast.character.profile/alice",
+      class: "rogue",
+      abilities: { strength: 10, dexterity: 16, constitution: 12, intelligence: 13, wisdom: 10, charisma: 14 },
+      features: [],
+      advancements: [],
+      traits: [],
+      quirks: [],
+      equipment: [],
+      createdAt: T,
+    });
+    await takeSeat(svc, { campaignId: campB, did: "did:plc:alice", characterId: "char.alice" });
+
+    // Unauthenticated campaign list is 401
+    expect((await app.request("/api/campaigns")).status).toBe(401);
+
+    // Unauthenticated and non-member reads on Table B are rejected
+    for (const path of [
+      `/api/campaigns/${campB}`,
+      `/api/campaigns/${campB}/prompts`,
+      `/api/campaigns/${campB}/characters/char.alice`,
+      `/api/campaigns/${campB}/readiness?character=char.alice`,
+      `/api/campaigns/${campB}/suggested-prompts?character=char.alice`,
+    ]) {
+      expect((await app.request(path)).status).toBe(401);
+      expect((await app.request(path, { headers: outsider })).status).toBe(403);
+      expect((await app.request(path, { headers: alice })).status).toBe(200);
+    }
+
+    // DM A cannot reach Alice's character (seated in Table B) via Table A
+    expect((await app.request(`/api/campaigns/${campA}/characters/char.alice`, { headers: dmA })).status).toBe(404);
+    expect((await app.request(`/api/campaigns/${campA}/readiness?character=char.alice`, { headers: dmA })).status).toBe(403);
+    expect(
+      (
+        await app.request(`/api/campaigns/${campA}/chapters`, {
+          method: "POST",
+          headers: dmA,
+          body: JSON.stringify({ characterIds: ["char.alice"] }),
+        })
+      ).status,
+    ).toBe(403);
+  });
+
+  it("never passes an unconsented voice clone to the audio renderer", async () => {
+    const svc = mockServices();
+    let capturedVoiceRefs: Record<string, unknown> = {};
+    svc.audio = {
+      async render(input) {
+        capturedVoiceRefs = { ...input.voices };
+        return { audioRef: "/api/audio/test", durationSeconds: 10 };
+      },
+      async renderLine() {
+        return { audio: new Blob([new Uint8Array([1, 2, 3])], { type: "audio/mpeg" }) };
+      },
+    };
+    const app = createApp(svc);
+    const T = "2026-01-01T00:00:00Z";
+    const dm = { "X-Acting-Did": "did:plc:dm", "content-type": "application/json" };
+
+    const { id: camp } = (await (
+      await app.request("/api/campaigns", { method: "POST", headers: dm, body: JSON.stringify({ title: "Voice Gate" }) })
+    ).json()) as { id: string };
+
+    await svc.store.putCharacter("char.alice", { player: "did:plc:alice", displayName: "Alice", drives: [], createdAt: T });
+    await writeSheetVersion(svc, "char.alice", {
+      character: "at://did:plc:alice/game.bardcast.character.profile/alice",
+      class: "bard",
+      abilities: { strength: 10, dexterity: 14, constitution: 12, intelligence: 10, wisdom: 12, charisma: 16 },
+      features: [],
+      advancements: [],
+      traits: [],
+      quirks: [],
+      equipment: [],
+      createdAt: T,
+    });
+    await takeSeat(svc, { campaignId: camp, did: "did:plc:alice", characterId: "char.alice" });
+    // Revoked / unconsented voice profile still holding a stale modelRef
+    await svc.store.putVoice("did:plc:alice", {
+      modelRef: "stale-elevenlabs-voice-id",
+      status: "ivc",
+      consent: false,
+      createdAt: T,
+    });
+
+    const gen = await app.request(`/api/campaigns/${camp}/chapters`, {
+      method: "POST",
+      headers: dm,
+      body: JSON.stringify({
+        characterIds: ["char.alice"],
+        thresholds: { minConfidentTraits: 0, minTraitConfidence: 60, minBehaviorExemplars: 0, requireVoice: false },
+      }),
+    });
+    expect(gen.status).toBe(201);
+    expect(capturedVoiceRefs).toEqual({});
+  });
+
+  it("enforces invite code entropy, expiry, and audio upload limits, and restricts CORS and 500 errors", async () => {
+    let now = new Date("2026-01-01T00:00:00Z");
+    const svc = mockServices();
+    svc.clock = () => now;
+    const app = createApp(svc, { allowedOrigins: ["https://bardcast.example"] });
+    const dm = { "X-Acting-Did": "did:plc:dm", "content-type": "application/json" };
+    const alice = { "X-Acting-Did": "did:plc:alice", "content-type": "application/json" };
+
+    // CORS allows configured origin and refuses arbitrary origins
+    const okCors = await app.request("/healthz", { headers: { Origin: "https://bardcast.example" } });
+    expect(okCors.headers.get("access-control-allow-origin")).toBe("https://bardcast.example");
+    const badCors = await app.request("/healthz", { headers: { Origin: "https://evil.example" } });
+    expect(badCors.headers.get("access-control-allow-origin")).toBeNull();
+
+    // Invite codes are 16 hex chars and expire after 14 days
+    const { id: camp } = (await (
+      await app.request("/api/campaigns", { method: "POST", headers: dm, body: JSON.stringify({ title: "Invites" }) })
+    ).json()) as { id: string };
+    const { code } = (await (await app.request(`/api/campaigns/${camp}/invites`, { method: "POST", headers: dm })).json()) as {
+      code: string;
+    };
+    expect(code).toMatch(/^[0-9A-F]{16}$/);
+
+    // Duplicate invite code throws rather than silently hijacking
+    await expect(svc.store.createInvite(code, "campaign.other", "did:plc:other")).rejects.toThrow();
+
+    // Advance 15 days -> expired
+    now = new Date("2026-01-16T00:00:00Z");
+    expect((await app.request(`/api/invites/${code}`, { headers: alice })).status).toBe(404);
+    expect(
+      (await app.request("/api/campaigns/join", { method: "POST", headers: alice, body: JSON.stringify({ code }) })).status,
+    ).toBe(404);
+
+    // Oversized audio upload is rejected with 413 on session-zero answer
+    const started = await app.request("/api/creations", { method: "POST", headers: alice });
+    const { id: creationId } = (await started.json()) as { id: string };
+    const bigForm = new FormData();
+    bigForm.append("audio", new Blob([new Uint8Array(MAX_AUDIO_UPLOAD_BYTES + 1)], { type: "audio/webm" }), "too-big.webm");
+    const bigRes = await app.request(`/api/creations/${creationId}/answer`, {
+      method: "POST",
+      headers: { "X-Acting-Did": "did:plc:alice" },
+      body: bigForm,
+    });
+    expect(bigRes.status).toBe(413);
+
+    // Internal errors do not leak raw exception details
+    svc.store.listCampaigns = async () => {
+      throw new Error("secret-db-connection-string");
+    };
+    const errRes = await app.request("/api/campaigns", { headers: dm });
+    expect(errRes.status).toBe(500);
+    const errBody = (await errRes.json()) as { message: string };
+    expect(errBody.message).toBe("Internal server error.");
+    expect(errBody.message).not.toContain("secret-db");
   });
 });

@@ -34,11 +34,18 @@ const anthropicApiKey = process.env["ANTHROPIC_API_KEY"];
 const narrativeModel = process.env["NARRATIVE_MODEL"];
 const aiGatewayToken = process.env["AI_GATEWAY_TOKEN"];
 
+const appBaseUrl = process.env["APP_BASE_URL"] ?? "http://localhost:5173";
+const orchestratorBaseUrl = process.env["ORCHESTRATOR_BASE_URL"] ?? `http://localhost:${port}`;
+const auth = process.env["AUTH_MODE"] === "atproto" ? "atproto" : "stub";
+if (process.env["NODE_ENV"] === "production" && auth !== "atproto") {
+  throw new Error("AUTH_MODE=atproto is required when NODE_ENV=production");
+}
+
 const svc = buildServices({
   antiphonyBaseUrl,
-  appBaseUrl: process.env["APP_BASE_URL"] ?? "http://localhost:5173",
-  orchestratorBaseUrl: process.env["ORCHESTRATOR_BASE_URL"] ?? `http://localhost:${port}`,
-  auth: process.env["AUTH_MODE"] === "atproto" ? "atproto" : "stub",
+  appBaseUrl,
+  orchestratorBaseUrl,
+  auth,
   ...(process.env["APP_NAME"] !== undefined ? { appName: process.env["APP_NAME"] } : {}),
   ...(antiphonyServiceAuthKey !== undefined ? { antiphonyServiceAuthKey } : {}),
   ...(antiphonyServiceDid !== undefined ? { antiphonyServiceDid } : {}),
@@ -56,7 +63,20 @@ const svc = buildServices({
   ...(process.env["BARDCAST_DID"]?.startsWith("did:") ? { appDid: process.env["BARDCAST_DID"] as `did:${string}` } : {}),
 });
 
-const app = createApp(svc);
+const extraOrigins = (process.env["CORS_ORIGINS"] ?? "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+const allowedOrigins = [
+  new URL(appBaseUrl).origin,
+  new URL(orchestratorBaseUrl).origin,
+  ...(process.env["NODE_ENV"] === "production"
+    ? []
+    : ["http://localhost:5173", "http://localhost:5174", "http://localhost:5175"]),
+  ...extraOrigins,
+];
+
+const app = createApp(svc, { allowedOrigins });
 
 serve({ fetch: app.fetch, port }, (info) => {
   console.log(`bardcast-orchestrator listening on http://localhost:${info.port}`);
