@@ -29,8 +29,11 @@ does no user sign-in: AT-Proto OAuth is Bardcast's job (`@bbthorson/atproto-cf-a
 ## Who keeps what
 
 **Decided 2026-11-01** (Antiphony's [`specs/audio-service-and-groups.md`](https://github.com/bbthorson/antiphony/blob/master/specs/audio-service-and-groups.md)): **members own what they write, and work Bardcast
-generates belongs to the table.** A table (the friends who play together) is an atmospheric group
-with its own DID. Each campaign is a space under the table's DID, keyed by the campaign.
+generates belongs to the table.** A standalone campaign runs directly in a campaign space under
+`BARDCAST_DID` (`did:web:bardcast.app`). When a table wants to share identity and membership across
+multiple campaigns (or carry the group across apps), it can optionally link an Atmosphere Group
+(`org.atgrp.*`, `campaign.groupDid`) with its own DID, with each campaign as a space under that
+table's DID.
 
 | Records | `at://` authority | Author segment (in a space) | Kept by |
 | :--- | :--- | :--- | :--- |
@@ -66,11 +69,12 @@ This needs Antiphony 0.10.1. An older one ignores the field and would seal Bardc
 instead, so the client reads every member's post back and refuses one without the member's DID
 (`SPACE_AUTHOR_IGNORED`). Not built yet:
 
-- **The authority is still Bardcast's DID** in every Antiphony URI. Campaigns can now link an
-  Atmosphere Group DID (`campaign.groupDid`, `org.atgrp.*`, `https://tangled.org/atmospheregroups.org/spec`)
-  and players can resolve/join/leave/confirm membership through `GroupHostGateway`; creating groups
-  (`prompt=create`) and provisioning campaign modality spaces under the group DID wait on
-  group-account OAuth support.
+- **The authority is still Bardcast's DID** in every Antiphony URI. Standalone campaigns run
+  directly under `BARDCAST_DID` (`did:web:bardcast.app`). Tables running multiple campaigns (or
+  wanting portable cross-app identity) can optionally link an Atmosphere Group DID
+  (`campaign.groupDid`, `org.atgrp.*`, `https://tangled.org/atmospheregroups.org/spec`) and
+  resolve/join/leave/confirm membership through `GroupHostGateway`; creating groups (`prompt=create`)
+  and provisioning campaign modality spaces under the group DID wait on group-account OAuth support.
 - **Creation recordings are still in a space under Bardcast's DID**, not one under the player's.
 
 ## Visibility
@@ -95,8 +99,9 @@ Bardcast content never appears in another app's surfaces: posts are isolated by 
    `ANTIPHONY_SERVICE_AUTH_KEY` at runtime.
 2. **Set `ANTIPHONY_SERVICE_AUTH_KEY`** on the Bardcast Worker (`BARDCAST_DID` is in `wrangler.jsonc`
    `vars`, plus optional `ANTIPHONY_SERVICE_DID` if targeting a non-default Antiphony DID), and
-   register Bardcast's DID as a tenant on Antiphony (`ANTIPHONY_APP_DIDS` /
-   `dev.antiphony.tenant.registerTenant`).
+   allowlist Bardcast's DID in Antiphony's `ANTIPHONY_ALLOWED_APP_DIDS`. `ClientAntiphonyGateway`
+   calls `dev.antiphony.tenant.register` automatically on the first request if the DID is
+   allowlisted but not yet registered.
 3. **The Antiphony deployment needs its service identity key configured** (used to sign space
    playback URLs since Antiphony 0.12.2; `ANTIPHONY_PLAYBACK_SECRET` was retired in 0.12.3), or
    creating a space fails and so does publishing a prompt (see `docs/hosting.md`).

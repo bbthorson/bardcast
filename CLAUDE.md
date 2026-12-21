@@ -47,16 +47,17 @@ kit, not the private repo.
   signed links that expire within the hour: read one when you need it, never store it.
 - **Space URIs are spelled in one file.** Build, parse and validate record URIs only through
   `packages/domain/src/space-uri.ts` (and the `AtUri` schema, which uses it): no
-  `startsWith("at://")`, no hand-split paths. The space URI format may change before the Spaces
-  public beta (`at:space/…` for `at://…/space/…`), so keep no recording until it is announced.
-  See `docs/spaces-beta-readiness.md`.
+  `startsWith("at://")`, no hand-split paths. Bardcast uses the Spaces beta `at:space/…` format
+  (see `docs/spaces-beta-readiness.md`).
 - **Members own what they write; the table owns what Bardcast generates.** Decided 2026-11-01
-  (`docs/integration-with-core.md`). A table is an **Atmosphere Group** (`org.atgrp.*`,
-  `https://tangled.org/atmospheregroups.org/spec`) with its own DID (`campaign.groupDid`), and a
-  campaign is a modality space under it. A player's replies and creation recordings are authored under
-  the player's DID. Chapters, seats and the action log are the table's. Every Antiphony post names its
-  author with `spaceAuthor` (`actor` for a member's own record, `authority` for Bardcast's). The
-  authority is still Bardcast's DID until group-account OAuth is wired (`ROADMAP.md`).
+  (`docs/integration-with-core.md`). A standalone campaign needs only a space under `BARDCAST_DID`
+  (`did:web:bardcast.app`). When a table wants to share identity and membership across multiple
+  campaigns (or carry the group across apps), it can optionally link an **Atmosphere Group**
+  (`org.atgrp.*`, `https://tangled.org/atmospheregroups.org/spec`) via `campaign.groupDid`. A player's
+  replies and creation recordings are authored under the player's DID; chapters, seats and the action
+  log belong to the table. Every Antiphony post names its author with `spaceAuthor` (`actor` for a
+  member's own record, `authority` for Bardcast's). The authority is still Bardcast's DID until
+  group-account OAuth is wired (`ROADMAP.md`).
 - **Fantasy time vs. real time.** In-world dates (fantasy calendars) are a plain **string** field. Each
   record's `createdAt` carries a real ISO timestamp for ordering, so a timeline can be scrubbed. Never
   put a 5-digit fantasy year in `createdAt`.

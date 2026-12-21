@@ -62,6 +62,14 @@ function toAntiphonyError(err: unknown): never {
   throw err;
 }
 
+function isUnregisteredTenantError(err: unknown): boolean {
+  return (
+    err instanceof AntiphonyClientError &&
+    err.status === 403 &&
+    err.message.includes("dev.antiphony.tenant.register")
+  );
+}
+
 export interface AntiphonyServiceAuthConfig {
   /** Bardcast's app DID (`iss`, e.g. `did:web:bardcast.app`). */
   appDid?: `did:${string}` | undefined;
@@ -134,8 +142,34 @@ export function buildAntiphonyClient(config: {
 export class ClientAntiphonyGateway implements AntiphonyGateway {
   /** Spaces already put by this instance; the PUT is idempotent, so this only saves round trips. */
   private readonly ensured = new Set<string>();
+  private registering: Promise<void> | undefined;
 
-  constructor(private readonly client: AntiphonyClient) {}
+  constructor(
+    private readonly client: AntiphonyClient,
+    private readonly displayName = "Bardcast",
+  ) {}
+
+  private async registerTenantOnce(): Promise<void> {
+    if (!this.registering) {
+      this.registering = this.client
+        .registerTenant({ displayName: this.displayName })
+        .then(() => undefined)
+        .finally(() => {
+          this.registering = undefined;
+        });
+    }
+    await this.registering;
+  }
+
+  private async withTenantRegistration<T>(fn: () => Promise<T>): Promise<T> {
+    try {
+      return await fn();
+    } catch (err) {
+      if (!isUnregisteredTenantError(err)) throw err;
+      await this.registerTenantOnce();
+      return await fn();
+    }
+  }
 
   async ensureSpace(space: SpaceKey): Promise<void> {
     const id = `${space.type}/${space.skey}`;
@@ -143,12 +177,14 @@ export class ClientAntiphonyGateway implements AntiphonyGateway {
     try {
       // Bardcast is the managing app of every space it makes: it decides who
       // hears what, and hands out the signed links accordingly.
-      await this.client.putSpace({
-        type: space.type,
-        skey: space.skey,
-        readPolicy: "managing-app",
-        writePolicy: "managing-app",
-      });
+      await this.withTenantRegistration(() =>
+        this.client.putSpace({
+          type: space.type,
+          skey: space.skey,
+          readPolicy: "managing-app",
+          writePolicy: "managing-app",
+        }),
+      );
       this.ensured.add(id);
     } catch (err) {
       toAntiphonyError(err);
@@ -158,18 +194,21 @@ export class ClientAntiphonyGateway implements AntiphonyGateway {
   private async uploadToSpace(audio: Blob, actingDid: string, space: SpaceKey) {
     const bytes = new Uint8Array(await audio.arrayBuffer());
     const contentType = audio.type || "audio/webm";
-    const result = await this.client.uploadAudio(
-      {
-        bytes,
-        contentType,
-        spaceType: space.type,
-        skey: space.skey,
-      },
-      {
-        actor: actingDid,
-        actorDid: actingDid,
-        idempotencyKey: crypto.randomUUID(),
-      },
+    const idempotencyKey = crypto.randomUUID();
+    const result = await this.withTenantRegistration(() =>
+      this.client.uploadAudio(
+        {
+          bytes,
+          contentType,
+          spaceType: space.type,
+          skey: space.skey,
+        },
+        {
+          actor: actingDid,
+          actorDid: actingDid,
+          idempotencyKey,
+        },
+      ),
     );
     if (!sameSpace(result.space, space)) {
       throw new AntiphonyError(
@@ -195,26 +234,31 @@ export class ClientAntiphonyGateway implements AntiphonyGateway {
         ? await this.uploadToSpace(input.audio, input.actingDid, input.space)
         : undefined;
 
-      const created = await this.client.createPost(
-        {
-          text: input.scene ?? "",
-          title: input.title,
-          ...(audioBlob ? { embed: { $type: EMBED_NSID.Audio, audio: audioBlob } } : {}),
-          space: input.space,
-          spaceAuthor: input.spaceAuthor,
-        },
-        {
-          actor: input.actingDid,
-          actorDid: input.actingDid,
-          idempotencyKey: crypto.randomUUID(),
-        },
+      const idempotencyKey = crypto.randomUUID();
+      const created = await this.withTenantRegistration(() =>
+        this.client.createPost(
+          {
+            text: input.scene ?? "",
+            title: input.title,
+            ...(audioBlob ? { embed: { $type: EMBED_NSID.Audio, audio: audioBlob } } : {}),
+            space: input.space,
+            spaceAuthor: input.spaceAuthor,
+          },
+          {
+            actor: input.actingDid,
+            actorDid: input.actingDid,
+            idempotencyKey,
+          },
+        ),
       );
 
       assertAuthorSegment(created.uri, input.spaceAuthor, input.actingDid);
       const postId = postIdFromUri(created.uri);
 
       // Hydrate when audio is attached so callers can read the fresh signed playback URL if needed.
-      const view = audioBlob ? await this.client.getPost(postId) : undefined;
+      const view = audioBlob
+        ? await this.withTenantRegistration(() => this.client.getPost(postId))
+        : undefined;
       return {
         uri: created.uri,
         cid: created.cid,
@@ -234,7 +278,9 @@ export class ClientAntiphonyGateway implements AntiphonyGateway {
     let cursor: string | undefined;
     try {
       for (let guard = 0; guard < 50; guard++) {
-        const page = await this.client.getThread({ id: postId, ...(cursor ? { cursor } : {}) });
+        const page = await this.withTenantRegistration(() =>
+          this.client.getThread({ id: postId, ...(cursor ? { cursor } : {}) }),
+        );
         for (const item of page.replies) {
           out.push({
             uri: item.uri,
@@ -258,7 +304,8 @@ export class ClientAntiphonyGateway implements AntiphonyGateway {
 
   async playbackUrl(postUri: AtUri): Promise<string | undefined> {
     try {
-      return (await this.client.getPost(postIdFromUri(postUri))).embed?.url ?? undefined;
+      return (await this.withTenantRegistration(() => this.client.getPost(postIdFromUri(postUri))))
+        .embed?.url ?? undefined;
     } catch (err) {
       toAntiphonyError(err);
     }
@@ -275,21 +322,24 @@ export class ClientAntiphonyGateway implements AntiphonyGateway {
   }): Promise<string> {
     try {
       const audioRef = await this.uploadToSpace(input.audioBlob, input.actingDid, input.space);
-      const created = await this.client.createPost(
-        {
-          text: input.text ?? "",
-          embed: { $type: EMBED_NSID.Audio, audio: audioRef },
-          reply: {
-            root: { uri: input.promptUri, cid: input.promptCid },
-            parent: { uri: input.promptUri, cid: input.promptCid },
+      const idempotencyKey = crypto.randomUUID();
+      const created = await this.withTenantRegistration(() =>
+        this.client.createPost(
+          {
+            text: input.text ?? "",
+            embed: { $type: EMBED_NSID.Audio, audio: audioRef },
+            reply: {
+              root: { uri: input.promptUri, cid: input.promptCid },
+              parent: { uri: input.promptUri, cid: input.promptCid },
+            },
+            spaceAuthor: input.spaceAuthor,
           },
-          spaceAuthor: input.spaceAuthor,
-        },
-        {
-          actor: input.actingDid,
-          actorDid: input.actingDid,
-          idempotencyKey: crypto.randomUUID(),
-        },
+          {
+            actor: input.actingDid,
+            actorDid: input.actingDid,
+            idempotencyKey,
+          },
+        ),
       );
       assertAuthorSegment(created.uri, input.spaceAuthor, input.actingDid);
       return created.uri;
