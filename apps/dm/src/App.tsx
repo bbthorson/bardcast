@@ -53,6 +53,7 @@ export function App() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [playtestMode, setPlaytestMode] = useState(true);
+  const [directorNote, setDirectorNote] = useState("");
 
   // Invite panel state
   const [inviteCode, setInviteCode] = useState<string | null>(null);
@@ -214,9 +215,11 @@ export function App() {
     setStatus("Writing chapter and synthesizing audio…");
     try {
       const { chapter } = await generateChapterApi(selectedCampaignId, characterIds, {
+        ...(directorNote.trim() ? { directorNote: directorNote.trim() } : {}),
         ...(activeThresholds ? { thresholds: activeThresholds } : {}),
         ...(session?.did ? { actingDid: session.did } : {}),
       });
+      setDirectorNote("");
       setStatus(`Chapter created: “${chapter.title}” (${chapter.status})`);
       await refreshCampaign(selectedCampaignId);
     } catch (err) {
@@ -440,12 +443,35 @@ export function App() {
             </div>
           </div>
 
+          {isOwner && selectedCampaignId && (
+            <div style={{ marginBottom: 14, display: "flex", flexDirection: "column", gap: 6 }}>
+              <label htmlFor="director-note" style={styles.label}>
+                Director note (optional)
+              </label>
+              <input
+                id="director-note"
+                type="text"
+                placeholder="Optional steering note for the chapter (e.g. end on a cliffhanger at the bridge)…"
+                value={directorNote}
+                onChange={(e) => setDirectorNote(e.target.value)}
+                disabled={isGenerating}
+                style={styles.input}
+              />
+            </div>
+          )}
+
           {characterIds.length === 0 ? (
             <p style={styles.muted}>No characters enrolled in this campaign yet. Mint an invite code above and send it to your players.</p>
           ) : readiness ? (
             <div style={styles.grid}>
               {Object.entries(readiness.perCharacter).map(([id, r]) => (
-                <CharacterCard key={id} id={id} displayName={nameById[id] ?? id} r={r} />
+                <CharacterCard
+                  key={id}
+                  id={id}
+                  campaignId={selectedCampaignId}
+                  displayName={nameById[id] ?? id}
+                  r={r}
+                />
               ))}
             </div>
           ) : (
@@ -590,11 +616,33 @@ export function App() {
 
           {campaignDetail?.chapters && campaignDetail.chapters.length > 0 ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              {campaignDetail.chapters.map((ch: Chapter) => (
+              {campaignDetail.chapters.map((ch: Chapter) => {
+                const badgeTone =
+                  ch.status === "ready"
+                    ? { background: color.moss, color: color.felt }
+                    : ch.status === "writing" || ch.status === "rendering"
+                      ? { background: color.feltWorn, color: color.chalk }
+                      : ch.status === "awaiting_input"
+                        ? { background: color.hearthSoft, color: color.felt }
+                        : ch.status === "failed"
+                          ? { background: color.hearth, color: color.chalk }
+                          : { background: color.feltLine, color: color.chalkDim };
+                const unpairedRolls = (ch.rollLog ?? []).slice(ch.beats?.length ?? 0);
+                return (
                 <article key={ch.index} style={styles.chapterCard}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
                     <div>
-                      <span style={styles.eyebrow}>Chapter {ch.index}</span>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                        <span style={styles.eyebrow}>
+                          Chapter {ch.index}
+                          {ch.storyDate ? ` · ${ch.storyDate}` : ""}
+                        </span>
+                        {ch.seed !== undefined && (
+                          <span style={{ ...styles.muted, fontFamily: font.mono, fontSize: "0.7rem" }}>
+                            seed {ch.seed}
+                          </span>
+                        )}
+                      </div>
                       <h3 style={{ margin: "2px 0 6px", fontFamily: font.display, fontSize: "1.3rem" }}>
                         {ch.title}
                       </h3>
@@ -602,8 +650,7 @@ export function App() {
                     <span
                       style={{
                         ...styles.tag,
-                        background: ch.status === "ready" ? color.moss : color.hearthSoft,
-                        color: color.felt,
+                        ...badgeTone,
                       }}
                     >
                       {ch.status}
@@ -621,14 +668,30 @@ export function App() {
                     </p>
                   )}
 
-                  {/* Beats preview */}
-                  {ch.beats && ch.beats.length > 0 && (
+                  {/* Beats & dice rolls */}
+                  {((ch.beats && ch.beats.length > 0) || unpairedRolls.length > 0) && (
                     <div style={{ marginTop: 8 }}>
-                      <span style={{ ...styles.muted, fontSize: "0.8rem" }}>Story Beats:</span>
-                      <ul style={{ margin: "4px 0 0", paddingLeft: 18, color: color.chalkDim, fontSize: "0.85rem" }}>
-                        {ch.beats.map((b, bi) => (
-                          <li key={bi} style={{ marginBottom: 2 }}>
-                            {b.summary}
+                      <span style={{ ...styles.muted, fontSize: "0.8rem" }}>Story Beats & Dice Rolls:</span>
+                      <ul style={{ margin: "6px 0 0", paddingLeft: 18, color: color.chalkDim, fontSize: "0.85rem", display: "flex", flexDirection: "column", gap: 6 }}>
+                        {(ch.beats ?? []).map((b, bi) => {
+                          const roll = ch.rollLog?.[bi];
+                          const formatted = formatBeatLabel(b.summary, nameById);
+                          return (
+                            <li key={bi}>
+                              <span>{formatted}</span>
+                              {b.decisionNode && (
+                                <span style={{ ...styles.tag, marginLeft: 6, borderColor: color.feltWorn, color: color.chalkDim }}>
+                                  decision
+                                </span>
+                              )}
+                              {roll && <RollBadge roll={roll} />}
+                            </li>
+                          );
+                        })}
+                        {unpairedRolls.map((roll, ri) => (
+                          <li key={`roll-${ri}`}>
+                            <span>{formatBeatLabel(roll.label, nameById)}</span>
+                            <RollBadge roll={roll} />
                           </li>
                         ))}
                       </ul>
@@ -642,17 +705,42 @@ export function App() {
                         View script excerpt ({ch.script.length} lines)
                       </summary>
                       <div style={styles.scriptBox}>
-                        {ch.script.map((line, li) => (
-                          <div key={li} style={{ marginBottom: 6 }}>
-                            <span style={{ fontWeight: 600, color: color.chalk }}>{nameById[line.speaker] ?? line.speaker}: </span>
-                            <span style={{ color: color.chalkDim }}>{line.text}</span>
-                          </div>
-                        ))}
+                        {ch.script.map((line, li) =>
+                          line.spoken === false ? (
+                            <div
+                              key={li}
+                              style={{
+                                marginBottom: 6,
+                                paddingTop: li > 0 ? 6 : 0,
+                                borderTop: li > 0 ? `1px solid ${color.feltLine}` : undefined,
+                                fontStyle: "italic",
+                                fontFamily: font.mono,
+                                fontSize: "0.75rem",
+                                color: color.chalkDim,
+                              }}
+                            >
+                              {line.text}
+                            </div>
+                          ) : (
+                            <div key={li} style={{ marginBottom: 6 }}>
+                              <span style={{ fontWeight: 600, color: color.chalk }}>
+                                {line.speaker === "narrator" ? "Narrator" : (nameById[line.speaker] ?? line.speaker)}:{" "}
+                              </span>
+                              {line.direction && (
+                                <span style={{ color: color.chalkDim, fontStyle: "italic", marginRight: 4 }}>
+                                  [{line.direction}]
+                                </span>
+                              )}
+                              <span style={{ color: color.chalkDim }}>{line.text}</span>
+                            </div>
+                          ),
+                        )}
                       </div>
                     </details>
                   )}
                 </article>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <p style={styles.muted}>No chapters have been generated for this campaign yet.</p>
@@ -663,25 +751,79 @@ export function App() {
   );
 }
 
-function CharacterCard({ id, displayName, r }: { id: string; displayName: string; r: CharacterReadiness }) {
+function formatBeatLabel(label: string, nameById: Record<string, string>): string {
+  for (const [id, name] of Object.entries(nameById)) {
+    const prefix = `${id}: `;
+    if (label.startsWith(prefix)) {
+      return `${name}: ${label.slice(prefix.length)}`;
+    }
+  }
+  return label;
+}
+
+function RollBadge({ roll }: { roll: NonNullable<Chapter["rollLog"]>[number] }) {
+  const mod = roll.modifier >= 0 ? `+${roll.modifier}` : String(roll.modifier);
+  const toneColor =
+    roll.outcome === "critical-success"
+      ? color.moss
+      : roll.outcome === "failure" || roll.outcome === "critical-failure"
+        ? color.hearthSoft
+        : color.chalk;
+  return (
+    <span
+      style={{
+        display: "inline-block",
+        marginLeft: 8,
+        fontFamily: font.mono,
+        fontSize: "0.72rem",
+        padding: "1px 6px",
+        borderRadius: shape.radius.chip,
+        border: `1px solid ${color.feltLine}`,
+        color: toneColor,
+      }}
+    >
+      {roll.ability ? `${roll.ability} ` : ""}d20:{roll.d20} ({mod}) = {roll.total} vs DC {roll.dc} · {roll.outcome}
+    </span>
+  );
+}
+
+function CharacterCard({
+  id,
+  campaignId,
+  displayName,
+  r,
+}: {
+  id: string;
+  campaignId: string;
+  displayName: string;
+  r: CharacterReadiness;
+}) {
   return (
     <article style={{ ...styles.card, borderColor: r.ready ? color.moss : color.feltLine }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "0.6rem" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "0.6rem", gap: 8 }}>
         <div>
           <h3 style={{ margin: 0, fontFamily: font.display, fontSize: "1.1rem" }}>{displayName}</h3>
           {displayName !== id && (
             <span style={{ fontFamily: font.mono, fontSize: "0.7rem", color: color.chalkDim }}>{id}</span>
           )}
         </div>
-        <span
-          style={{
-            fontFamily: font.mono,
-            fontSize: "0.75rem",
-            color: r.ready ? color.moss : color.chalkDim,
-          }}
-        >
-          {r.ready ? "ready" : "gathering"}
-        </span>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <a
+            href={`/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(id)}`}
+            style={{ fontFamily: font.mono, fontSize: "0.72rem", color: color.chalkDim, textDecoration: "none" }}
+          >
+            Sheet ›
+          </a>
+          <span
+            style={{
+              fontFamily: font.mono,
+              fontSize: "0.75rem",
+              color: r.ready ? color.moss : color.chalkDim,
+            }}
+          >
+            {r.ready ? "ready" : "gathering"}
+          </span>
+        </div>
       </div>
       <Axis label="Sheet" pct={r.sheet.progress} detail={r.sheet.detail} />
       <Axis label="Behavior" pct={r.behavior.progress} detail={r.behavior.detail} />

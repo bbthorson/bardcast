@@ -495,6 +495,106 @@ describe("Orchestrator HTTP App", () => {
     expect(capturedVoiceRefs).toEqual({});
   });
 
+  it("returns derived played stats and filtered campaign actions on character detail", async () => {
+    const svc = mockServices();
+    const T = "2026-01-01T00:00:00Z";
+    const baseNarrative = svc.narrative;
+    svc.narrative = {
+      ...baseNarrative,
+      async writeChapter(input) {
+        const res = await baseNarrative.writeChapter(input);
+        return {
+          ...res,
+          title: "The Watchtower",
+          storyDate: "14 Midwinter",
+          checks: [
+            {
+              characterId: "char.alice",
+              label: "spot the lantern",
+              ability: "wisdom",
+              dc: 12,
+              decisionNode: true,
+              kind: "check",
+              onSuccess: [{ target: "at://char.alice", conditionsAdded: [], conditionsRemoved: [], itemsGained: [], itemsLost: [], itemsChanged: [] }],
+              onFailure: [{ target: "at://char.alice", hitPoints: -3, conditionsAdded: ["chilled"], conditionsRemoved: [], itemsGained: [], itemsLost: [], itemsChanged: [] }],
+            },
+          ],
+        };
+      },
+    };
+    const app = createApp(svc);
+    const dm = { "X-Acting-Did": "did:plc:dm", "content-type": "application/json" };
+
+    const { id: camp } = (await (
+      await app.request("/api/campaigns", { method: "POST", headers: dm, body: JSON.stringify({ title: "Chronicle" }) })
+    ).json()) as { id: string };
+
+    await svc.store.putCharacter("char.alice", { player: "did:plc:alice", displayName: "Alice", drives: ["Keep watch"], createdAt: T });
+    await writeSheetVersion(svc, "char.alice", {
+      character: "at://did:plc:alice/app.bardcast.character.profile/alice",
+      class: "fighter",
+      abilities: { strength: 16, dexterity: 12, constitution: 14, intelligence: 10, wisdom: 12, charisma: 8 },
+      features: [],
+      advancements: [],
+      traits: [],
+      quirks: [],
+      equipment: [],
+      createdAt: T,
+    });
+    await takeSeat(svc, { campaignId: camp, did: "did:plc:alice", characterId: "char.alice" });
+
+    const gen = await app.request(`/api/campaigns/${camp}/chapters`, {
+      method: "POST",
+      headers: dm,
+      body: JSON.stringify({
+        characterIds: ["char.alice"],
+        thresholds: { minConfidentTraits: 0, minTraitConfidence: 60, minBehaviorExemplars: 0, requireVoice: false },
+      }),
+    });
+    expect(gen.status).toBe(201);
+
+    const detailRes = await app.request(`/api/campaigns/${camp}/characters/char.alice`, { headers: dm });
+    expect(detailRes.status).toBe(200);
+    const detail = (await detailRes.json()) as {
+      played: {
+        level: number;
+        armorClass: number;
+        hitPoints: number;
+        maxHitPoints: number;
+        abilities: Record<string, number>;
+        attacks: unknown[];
+        items: unknown[];
+      } | null;
+      actions: Array<{
+        uri: string;
+        action: { label: string; roll?: { outcome: string } };
+        chapterTitle?: string;
+        storyDate?: string;
+      }>;
+    };
+
+    expect(detail.played).not.toBeNull();
+    expect(detail.played?.level).toBe(1);
+    expect(detail.played?.maxHitPoints).toBeGreaterThan(0);
+    expect(detail.played?.hitPoints).toBeLessThanOrEqual(detail.played?.maxHitPoints ?? 0);
+    expect(detail.played?.armorClass).toBeGreaterThan(0);
+    expect(Object.keys(detail.played?.abilities ?? {})).toEqual([
+      "strength",
+      "dexterity",
+      "constitution",
+      "intelligence",
+      "wisdom",
+      "charisma",
+    ]);
+    expect(Array.isArray(detail.played?.attacks)).toBe(true);
+    expect(Array.isArray(detail.played?.items)).toBe(true);
+    expect(detail.actions).toHaveLength(1);
+    expect(detail.actions[0]?.chapterTitle).toBe("The Watchtower");
+    expect(detail.actions[0]?.storyDate).toBe("14 Midwinter");
+    expect(detail.actions[0]?.action.label).toContain("spot the lantern");
+    expect(detail.actions[0]?.action.roll?.outcome).toBeDefined();
+  });
+
   it("enforces invite code entropy, expiry, and audio upload limits, and restricts CORS and 500 errors", async () => {
     let now = new Date("2026-01-01T00:00:00Z");
     const svc = mockServices();

@@ -1,9 +1,11 @@
 import type {
   Campaign,
+  CampaignAction,
   CharacterProfile,
   CampaignSeat,
   CharacterSheet,
   BehaviorModel,
+  PlayedSeat,
   VoiceProfile,
   Prompt,
   PartyReadiness,
@@ -38,6 +40,13 @@ export interface CampaignDetail {
   party: Array<{ player: string; id: string; profile: CharacterProfile | null }>;
 }
 
+export interface CharacterActionEntry {
+  uri: string;
+  action: CampaignAction;
+  chapterTitle?: string;
+  storyDate?: string;
+}
+
 export interface CharacterDetailResponse {
   characterId: string;
   profile: CharacterProfile;
@@ -45,8 +54,12 @@ export interface CharacterDetailResponse {
   sheet: CharacterSheet | null;
   /** This campaign's seat: the sheet as played here, and what replies here taught us. */
   seat: CampaignSeat | null;
+  /** Derived combat/sheet numbers as played at this table. */
+  played?: PlayedSeat | null;
   behavior: BehaviorModel | null;
   voice: VoiceProfile | null;
+  /** Append-only campaign actions involving this character. */
+  actions?: CharacterActionEntry[];
 }
 
 export async function fetchUserCampaigns(actingDid?: string): Promise<CampaignSummary[]> {

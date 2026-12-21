@@ -1,4 +1,4 @@
-import { DEFAULT_THRESHOLDS, type Register, type VoiceStatus } from "@bardcast/domain";
+import { DEFAULT_THRESHOLDS, type ChapterStatus, type Register, type ScriptLine, type VoiceStatus } from "@bardcast/domain";
 import { color, voiceColor, type SpeakerSegment } from "@bardcast/brand";
 
 /**
@@ -68,12 +68,13 @@ export function speakerColor(ground: "felt" | "vellum"): (speaker: string) => st
   };
 }
 
-export type Roll = { value: number; tone: "fail" | "success" | "crit"; label: string; rotate: number };
+export type Roll = { value: number; tone: "fail" | "success" | "crit"; label: string; rotate: number; detail?: string };
 export interface Beat {
   /** Who the beat happened to — its dot is in their voice colour. */
   who: string;
   text: string;
   roll?: Roll;
+  decisionNode?: boolean;
 }
 
 export interface ChapterView {
@@ -90,6 +91,12 @@ export interface ChapterView {
   /** Playable URL / ref for a rendered chapter (same-origin R2 stream or data URI). */
   audioRef?: string;
   beats?: Beat[];
+  /** Speaker-tagged script lines for readable transcript display. */
+  script?: ScriptLine[];
+  /** Optional status note for in-flight or failed pipeline states. */
+  statusNote?: string;
+  /** Raw chapter pipeline status when backed by the orchestrator. */
+  pipelineStatus?: ChapterStatus;
   /** The DM's margin note, in chalk. */
   dmNote?: string;
 }

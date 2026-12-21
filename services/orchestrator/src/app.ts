@@ -53,6 +53,8 @@ import { cors } from "hono/cors";
 import { z } from "zod";
 import {
   AbilityScores,
+  armorClassOf,
+  attacksOf,
   AtUri,
   BackgroundIncreases,
   campaignSpace,
@@ -61,9 +63,12 @@ import {
   managingAppRef,
   MAX_AUDIO_UPLOAD_BYTES,
   parseSpaceRef,
+  playSeat,
+  playSheet,
   ReadinessThresholds,
   SrdClass,
   type Campaign,
+  type PlayedSeat,
   type Player,
 } from "@bardcast/domain";
 import { AtprotoIdentityProvider } from "./adapters/atproto/identity-provider.js";
@@ -717,19 +722,57 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
       return c.json({ error: "not_found", message: `Character ${characterId} is not in this campaign.` }, 404);
     }
 
-    const [profile, sheet, seat, behavior, voice] = await Promise.all([
+    const [profile, sheet, seat, behavior, voice, allActions, chapters] = await Promise.all([
       svc.store.getCharacter(characterId),
       currentSheet(svc, characterId).then((v) => v?.sheet ?? null),
       svc.store.getSeat(campaignId, characterId),
       svc.store.getBehavior(characterId),
       resolveCharacterVoice(svc, characterId),
+      svc.store.listActions(campaignId),
+      svc.store.listChapters(campaignId),
     ]);
 
     if (!profile) {
       return c.json({ error: "not_found", message: `Character ${characterId} not found` }, 404);
     }
 
-    return c.json({ characterId, profile, sheet, seat, behavior, voice });
+    let played: PlayedSeat | null = seat ? playSeat(seat) : null;
+    if (!played && sheet) {
+      const ps = playSheet(sheet);
+      played = {
+        ...ps,
+        pendingLevels: 0,
+        hitPoints: ps.maxHitPoints,
+        armorClass: armorClassOf(ps, sheet.equipment).value,
+        attacks: attacksOf(ps, sheet.equipment),
+        conditions: [],
+        items: sheet.equipment,
+      };
+    }
+
+    const chapterByUri = new Map(
+      chapters.map((ch) => [
+        `at://chapter.${campaignId}.${ch.index}`,
+        { title: ch.title, storyDate: ch.storyDate },
+      ]),
+    );
+    const charUris = new Set([`at://${characterId}`, ...(seat ? [seat.character] : [])]);
+    const actions = allActions
+      .filter(
+        ({ action }) =>
+          charUris.has(action.actor) || action.effects.some((effect) => charUris.has(effect.target)),
+      )
+      .map(({ uri, action }) => {
+        const ch = chapterByUri.get(action.chapter);
+        return {
+          uri,
+          action,
+          ...(ch?.title ? { chapterTitle: ch.title } : {}),
+          ...(ch?.storyDate ? { storyDate: ch.storyDate } : {}),
+        };
+      });
+
+    return c.json({ characterId, profile, sheet, seat, played, behavior, voice, actions });
   });
 
   // --- Voice clone lifecycle (keyed by signed-in player DID) -----------------

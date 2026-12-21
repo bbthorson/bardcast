@@ -192,6 +192,7 @@ export function EpisodeWave({
   segments,
   played,
   colorOf,
+  onSeek,
 }: {
   seed: string;
   bars: number;
@@ -201,11 +202,34 @@ export function EpisodeWave({
   segments: readonly SpeakerSegment[];
   played: number;
   colorOf: (speaker: string) => string;
+  onSeek?: (fraction: number) => void;
 }) {
   const data = useMemo(() => episodeWaveform(seed, bars, step, height, segments, played), [seed, bars, step, height, segments, played]);
   const width = (bars - 1) * step + barWidth;
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden style={{ flex: "1 1 auto", minWidth: 0, maxWidth: width }}>
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+      aria-hidden={!onSeek}
+      role={onSeek ? "slider" : undefined}
+      aria-label={onSeek ? "Episode progress" : undefined}
+      aria-valuemin={onSeek ? 0 : undefined}
+      aria-valuemax={onSeek ? 100 : undefined}
+      aria-valuenow={onSeek ? Math.round(played * 100) : undefined}
+      onClick={
+        onSeek
+          ? (e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              if (rect.width <= 0) return;
+              const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+              onSeek(frac);
+            }
+          : undefined
+      }
+      style={{ flex: "1 1 auto", minWidth: 0, maxWidth: width, ...(onSeek ? { cursor: "pointer" } : {}) }}
+    >
       {data.map((b, i) => (
         <rect key={i} x={b.x} y={b.y} width={barWidth} height={b.h} rx={barWidth / 2} fill={colorOf(b.speaker)} opacity={b.played ? 1 : 0.35} />
       ))}
@@ -250,11 +274,23 @@ export function PlayGlyph({ size, fill }: { size: number; fill: string }) {
  * A thrown die beside the story beat it decided. Hearth for a failure, chalk
  * for a success, moss for a natural 20. Candle stays reserved for the next action.
  */
-export function Die({ value, tone, label, rotate }: { value: number; tone: "fail" | "success" | "crit"; label: string; rotate: number }) {
+export function Die({
+  value,
+  tone,
+  label,
+  rotate,
+  detail,
+}: {
+  value: number;
+  tone: "fail" | "success" | "crit";
+  label: string;
+  rotate: number;
+  detail?: string;
+}) {
   const bg = tone === "fail" ? color.hearth : tone === "crit" ? color.moss : color.chalk;
   const fg = tone === "fail" ? color.chalk : color.felt;
   return (
-    <span style={{ flex: "none", marginLeft: "auto", display: "flex", alignItems: "center", gap: 6, transform: `rotate(${rotate}deg)` }} title={`${label} ${value}`}>
+    <span style={{ flex: "none", marginLeft: "auto", display: "flex", alignItems: "center", gap: 6, transform: `rotate(${rotate}deg)` }} title={detail ?? `${label} ${value}`}>
       <span style={{ width: 30, height: 30, background: bg, color: fg, clipPath: shape.hex, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: font.mono, fontSize: 13, fontWeight: 500 }}>
         {value}
       </span>
