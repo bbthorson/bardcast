@@ -1,6 +1,6 @@
 {
     "lexicon": 1,
-    "id": "game.bardcast.character.stateEvent",
+    "id": "app.bardcast.character.stateEvent",
     "defs": {
         "main": {
             "type": "record",

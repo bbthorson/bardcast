@@ -63,11 +63,11 @@ const servesSpaces = pdsServesMethod("com.atproto.space.getDelegationToken");
  *
  * TODO(bardcast): add the campaign and player space scopes
  * (`space:${SpaceTypes.campaign}?…`, `space:${SpaceTypes.player}?…`) once the
- * NSID root is a domain Bardcast controls. A PDS has to resolve a space type's
- * lexicon to grant a scope for it, and nobody can publish one under the
- * placeholder `game.bardcast`, so asking now would fail sign-in on exactly the
- * PDSes that serve spaces. Build them with `SpacePermission` like the members
- * scope below, and declare the space types with `title` (not `name`)
+ * `app.bardcast.space.*` type lexicons are published (with `_lexicon` DNS TXT
+ * records on `bardcast.app`). A PDS has to resolve a space type's lexicon to
+ * grant a scope for it, so asking before publishing would fail sign-in on
+ * exactly the PDSes that serve spaces. Build them with `SpacePermission` like
+ * the members scope below, and declare the space types with `title` (not `name`)
  * (docs/spaces-beta-readiness.md).
  */
 export const BARDCAST_CONDITIONAL_SCOPES: ConditionalScope[] = [

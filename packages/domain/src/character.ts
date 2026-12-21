@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AtUri, Did, IsoDateTime, StoryDate, StrongRef } from "./ids.js";
 
 /**
- * Zod mirror of game.bardcast.character.profile. Keep in sync with the lexicon.
+ * Zod mirror of app.bardcast.character.profile. Keep in sync with the lexicon.
  * DURABLE identity: lives in the player's repo (rkey: tid, so a player can
  * have several characters) and is the same in every campaign. Mechanics live
  * on the player-owned CharacterSheet (sheet.ts); what differs between two
@@ -48,7 +48,7 @@ export const Register = z.enum(["public", "private", "under-pressure", "transiti
 export type Register = z.infer<typeof Register>;
 
 /**
- * Zod mirror of game.bardcast.character.stateEvent. One backdated beat in an
+ * Zod mirror of app.bardcast.character.stateEvent. One backdated beat in an
  * arc. The series ordered by createdAt is the scrubbable timeline.
  */
 export const CharacterStateEvent = z.object({

@@ -59,13 +59,13 @@ kept campaign is the cheap moment.
 
 ## Open questions (not decided here)
 
-1. **The `game.bardcast.*` NSID.** It is a placeholder (`packages/domain/src/nsid.ts`)
-   and must be swapped for a domain Bardcast controls before any record is kept.
-   It is also the exit hatch for cross-app portability: a profile written as
-   `game.bardcast.character.profile` is only readable by apps that choose to
+1. **The `app.bardcast.*` NSID.** Swapped from the `game.bardcast.*` placeholder
+   (`packages/domain/src/nsid.ts`) once `bardcast.app` was acquired. Cross-app
+   portability remains a design question: a profile written as
+   `app.bardcast.character.profile` is only readable by apps that choose to
    read Bardcast's lexicon. Whether the durable records (profile, voice) should
    sit under a neutral, shareable namespace while campaign records stay
-   Bardcast's is the real question, and the NSID swap is when it gets answered.
+   Bardcast's is still open.
 2. **`sourceReplies` URIs that dangle.** Sheets, behavior models, and voice
    profiles cite the Antiphony replies they were built from. If a character
    leaves Bardcast, or a campaign space is deleted, those URIs point at records

@@ -1,10 +1,10 @@
 {
     "lexicon": 1,
-    "id": "game.bardcast.campaign.action",
+    "id": "app.bardcast.campaign.action",
     "defs": {
         "main": {
             "type": "record",
-            "description": "One mechanical thing that happened at the table: an attack, a check, damage, a rest, a sword found. Kept in the campaign's space (authority and author segment: Bardcast's DID; skey: the campaign). IMMUTABLE and append-only: the action log is the record of what happened, and each seat's hit points, conditions and items are derived by replaying it. Posted when a chapter is finished, never while it's drafted, so a branch the story engine backtracked out of never appears. Story beats are game.bardcast.character.stateEvent, not actions.",
+            "description": "One mechanical thing that happened at the table: an attack, a check, damage, a rest, a sword found. Kept in the campaign's space (authority and author segment: Bardcast's DID; skey: the campaign). IMMUTABLE and append-only: the action log is the record of what happened, and each seat's hit points, conditions and items are derived by replaying it. Posted when a chapter is finished, never while it's drafted, so a branch the story engine backtracked out of never appears. Story beats are app.bardcast.character.stateEvent, not actions.",
             "key": "tid",
             "record": {
                 "type": "object",
@@ -25,7 +25,7 @@
                     "chapter": {
                         "type": "string",
                         "format": "at-uri",
-                        "description": "The game.bardcast.campaign.chapter this happened in."
+                        "description": "The app.bardcast.campaign.chapter this happened in."
                     },
                     "beat": {
                         "type": "integer",
@@ -119,7 +119,7 @@
                     "maxLength": 8,
                     "items": {
                         "type": "ref",
-                        "ref": "game.bardcast.character.sheet#item"
+                        "ref": "app.bardcast.character.sheet#item"
                     }
                 },
                 "itemsLost": {
@@ -136,7 +136,7 @@
                     "maxLength": 8,
                     "items": {
                         "type": "ref",
-                        "ref": "game.bardcast.character.sheet#item"
+                        "ref": "app.bardcast.character.sheet#item"
                     },
                     "description": "Items replaced by id: an upgrade, equipping or unequipping."
                 }

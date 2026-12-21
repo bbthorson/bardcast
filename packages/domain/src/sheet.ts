@@ -80,7 +80,7 @@ const SheetTrait = z.object({
 });
 
 /**
- * Zod mirror of game.bardcast.character.sheet. PLAYER-OWNED: lives in the
+ * Zod mirror of app.bardcast.character.sheet. PLAYER-OWNED: lives in the
  * player's repo and travels with them. The narrative face (traits, quirks) is
  * what a player sees first; the 5e backbone is underneath.
  *

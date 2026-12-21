@@ -167,9 +167,9 @@ The player makes and owns their characters; a campaign seats them. Design and de
       `@atproto/oauth-scopes` 0.6.0, `@atproto/crypto` 0.5.9, `@atproto-labs/did-resolver` 0.4.0).
 - [x] **Join consent:** the join flow (`JoinInvite.tsx`) says chapters belong to the table and stay after a player
       leaves (G3).
-- [ ] **Pick the real NSID root** to replace the placeholder `game.bardcast` (`packages/domain/src/nsid.ts`)
-      before the first kept campaign: the space type is sealed into every campaign URI. Listed with
-      the other open cross-repo items in Antiphony's `specs/xrpc-surface.md` §7.
+- [x] **Pick the real NSID root**: swapped `game.bardcast` → `app.bardcast`
+      (`packages/domain/src/nsid.ts`, `lexicons/app/bardcast/`). Space type lexicons still need to be
+      published (with `_lexicon` DNS TXT records on `bardcast.app`) before adding space scopes.
 - [x] At Antiphony 1.0, move from REST to XRPC through the generated client (Antiphony's
       `specs/xrpc-surface.md`, rollout phase C).
 - [x] Move onto the shared `@antiphony/client` when Antiphony publishes it, replacing
@@ -235,8 +235,9 @@ The player makes and owns their characters; a campaign seats them. Design and de
 ## Explicitly out of MVP
 
 - Bluesky-communities engagement adapter (held open behind the port; API unreleased).
-- Swapping the placeholder `game.bardcast.*` NSID root — required before *publishing* records, not
-  before the loop works. It blocks the next item, since OAuth repo scopes name the NSID.
+- Publishing the `app.bardcast.*` lexicons (`_lexicon` DNS TXT records on `bardcast.app`) — required
+  before adding `app.bardcast.space.*` OAuth scopes. (The placeholder `game.bardcast` root has been
+  swapped to `app.bardcast`.)
 - Writing records to players' repos (profile, sheet versions) and the campaign space: needs OAuth
   repo scopes (the Durable Object refresh lock is in, `docs/hosting.md`). State lives in the `Store`
   until then, per the state-drives-records rule.

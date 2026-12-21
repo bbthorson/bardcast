@@ -171,7 +171,7 @@ describe("Orchestrator HTTP App", () => {
       createdAt: "2026-01-01T00:00:00Z",
     });
     await writeSheetVersion(svc, "char.sam", {
-      character: "at://did:example:player-sam/game.bardcast.character.profile/sam",
+      character: "at://did:example:player-sam/app.bardcast.character.profile/sam",
       class: "fighter",
       abilities: { strength: 15, dexterity: 12, constitution: 14, intelligence: 8, wisdom: 13, charisma: 10 },
       features: [],
@@ -317,7 +317,7 @@ describe("Orchestrator HTTP App", () => {
     await svc.store.createInvite("ABC123", "campaign.thornwood", "did:plc:dm");
     await svc.store.putCharacter("char.wren", { player: "did:plc:alice", displayName: "Wren", drives: [], createdAt: T });
     await writeSheetVersion(svc, "char.wren", {
-      character: "at://did:plc:alice/game.bardcast.character.profile/wren",
+      character: "at://did:plc:alice/app.bardcast.character.profile/wren",
       class: "paladin",
       abilities: { strength: 15, dexterity: 10, constitution: 14, intelligence: 8, wisdom: 12, charisma: 13 },
       features: [],
@@ -400,7 +400,7 @@ describe("Orchestrator HTTP App", () => {
     // Seed Alice's character in Table B only
     await svc.store.putCharacter("char.alice", { player: "did:plc:alice", displayName: "Alice", drives: [], createdAt: T });
     await writeSheetVersion(svc, "char.alice", {
-      character: "at://did:plc:alice/game.bardcast.character.profile/alice",
+      character: "at://did:plc:alice/app.bardcast.character.profile/alice",
       class: "rogue",
       abilities: { strength: 10, dexterity: 16, constitution: 12, intelligence: 13, wisdom: 10, charisma: 14 },
       features: [],
@@ -464,7 +464,7 @@ describe("Orchestrator HTTP App", () => {
 
     await svc.store.putCharacter("char.alice", { player: "did:plc:alice", displayName: "Alice", drives: [], createdAt: T });
     await writeSheetVersion(svc, "char.alice", {
-      character: "at://did:plc:alice/game.bardcast.character.profile/alice",
+      character: "at://did:plc:alice/app.bardcast.character.profile/alice",
       class: "bard",
       abilities: { strength: 10, dexterity: 14, constitution: 12, intelligence: 10, wisdom: 12, charisma: 16 },
       features: [],

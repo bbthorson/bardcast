@@ -51,7 +51,7 @@ the package Brad's Bluesky apps share. Its README covers how it works. In Bardca
     A space scope asked of a PDS without spaces fails the whole sign-in, so the package asks for these
     only after checking the PDS. The client metadata publishes all of them either way.
   - **Not yet:** space scopes for campaign and player spaces. A PDS must resolve a space type's
-    lexicon to grant one, and none can be published under the placeholder `game.bardcast`.
+    lexicon to grant one, and the `app.bardcast.space.*` type lexicons aren't published yet.
     When they're added, build them with `SpacePermission` from `@atproto/oauth-scopes`, as the
     members scope is, and use `title` (not `name`) in the space type lexicon
     (`docs/spaces-beta-readiness.md`). Every scope is built by that library and checked in

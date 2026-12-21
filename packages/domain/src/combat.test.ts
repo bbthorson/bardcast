@@ -17,7 +17,7 @@ const BASE_ABILITIES = {
 
 function makeSheet(cls: SrdClass = "fighter", abilities = BASE_ABILITIES): CharacterSheet {
   return CharacterSheet.parse({
-    character: "at://did:plc:alice/game.bardcast.character.profile/1",
+    character: "at://did:plc:alice/app.bardcast.character.profile/1",
     class: cls,
     abilities,
     createdAt: "2026-01-01T00:00:00Z",
@@ -154,7 +154,7 @@ describe("startingKitFor and originFeatOf", () => {
     const seat = joinCampaign({
       campaign: "at://campaign.thornwood",
       sheet,
-      sheetRef: { uri: "at://did:plc:alice/game.bardcast.character.sheet/1", cid: "bafy1" },
+      sheetRef: { uri: "at://did:plc:alice/app.bardcast.character.sheet/1", cid: "bafy1" },
       startingLevel: 1,
       startingKit: kit,
       createdAt: "2026-01-01T00:00:00Z",

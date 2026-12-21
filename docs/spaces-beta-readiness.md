@@ -34,7 +34,7 @@ the reference PDS at the alpha pin (`space-policy/manager.js`, for how a host ca
 | :--- | :--- |
 | `simplespace.checkUserAccess` → `managedspace.checkAccess` | **Built.** Bardcast never served the old method. It now serves `GET /xrpc/com.atproto.managedspace.checkAccess?space=&repo=&clientId=`, which answers `{ read, write }` (below). |
 | `putMember` / `removeMember` → `memberspace.putMembers` / `removeMembers` | Not used. Bardcast manages no member lists. |
-| Space type declarations: `name` → `title` | None exist. There's no space type lexicon in `lexicons/`, and none can be published under the placeholder `game.bardcast`. |
+| Space type declarations: `name` → `title` | None exist. There's no space type lexicon in `lexicons/` yet (`NSID_ROOT` is now `app.bardcast`). |
 | Named OAuth scopes: `type` → `spaceType` | No named scope existed: the members scope was positional. **Scopes are now built with `@atproto/oauth-scopes`** (`RepoPermission`, `RpcPermission`, `SpacePermission`), and `scopes.test.ts` checks each one parses and grants exactly what Bardcast needs. The library writes the members scope in canonical form, `space:fyi.opensocial.members?authority=*&collection=fyi.opensocial.acceptance`, which drops the defaults (`skey=*`, the four actions). It grants the same as before, but the string differs, so a player signing in on a spaces PDS is asked to consent again. The library refuses `space?type=…` outright. |
 | Policies on creating spaces | Bardcast sends no policy to a PDS. Its Antiphony spaces keep `readPolicy` / `writePolicy` (Antiphony's API). When Bardcast creates a space on a group host, use `com.atproto.managedspace.policy` with `managingApp: managingAppRef(BARDCAST_DID)` (`{did}#bardcast_spaces`, `packages/domain/src/spaces.ts`). |
 | Error names (`InvalidSpaceMac`, `AccountNotAuthorized`, `NotAuthorized`) | None of the old names appear. `checkAccess` answers `NotAuthorized` when the caller isn't the space's authority. |
@@ -113,7 +113,7 @@ their own PDSes (below), registration needs both paths:
    `PUT /api/v1/remote-posts` with `uri`, `cid` and `record`. A pushed record's deletion is
    Bardcast's to send (`deletionCheck: "tenant"`).
 
-It also needs space read scopes for `game.bardcast.space.*`, which wait on the real NSID root.
+It also needs space read scopes for `app.bardcast.space.*`, which wait on publishing the space type lexicons.
 
 ## `opensocial.fyi` (checked read-only, 2026-11-22)
 
@@ -159,8 +159,8 @@ planning that move:
   They become records in the table's repo, in the campaign's space.
 - **Scopes.** Conditional group scopes now target Atmosphere Groups (`org.atgrp.*`: `requestJoin`,
   `cancelJoinRequest`, `leaveGroup`, `org.atgrp.meta/self` read, and `org.atgrp.confirmation` in
-  `org.atgrp.members/self`). There are no space scopes for `game.bardcast.space.*` yet, so Bardcast
-  can't write to a player's repo in a campaign/player space until `NSID_ROOT` is swapped.
+  `org.atgrp.members/self`). There are no space scopes for `app.bardcast.space.*` yet, so Bardcast
+  can't write to a player's repo in a campaign/player space until those type lexicons are published.
 
 ## Still open
 
