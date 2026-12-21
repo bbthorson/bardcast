@@ -258,7 +258,7 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
 
   return {
     store,
-    antiphony: new ClientAntiphonyGateway(antiphony),
+    antiphony: new ClientAntiphonyGateway(antiphony, config.appName),
     narrative: config.anthropicApiKey
       ? new ClaudeNarrativeWriter({
           apiKey: config.anthropicApiKey,

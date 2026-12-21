@@ -318,4 +318,101 @@ describe("ClientAntiphonyGateway (XRPC via @antiphony/client + ES256 service-aut
       }),
     ).rejects.toBeInstanceOf(AntiphonyError);
   });
+
+  it("auto-registers once via dev.antiphony.tenant.register and retries on unregistered 403", async () => {
+    const jwk = await generateTestJwk();
+    let registered = false;
+    const baseMock = createMockFetch();
+    const mockFetch: typeof fetch = async (input, init = {}) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url);
+      if (url.pathname === "/xrpc/dev.antiphony.tenant.register") {
+        await baseMock(input, init);
+        registered = true;
+        return new Response(
+          JSON.stringify({ did: APP_DID, displayName: "Bardcast", createdAt: "2026-12-21T00:00:00Z" }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (!registered) {
+        captured.push({
+          path: url.pathname,
+          search: url.search,
+          method: init.method ?? "GET",
+          headers: {},
+          body: "",
+        });
+        return new Response(
+          JSON.stringify({
+            error: "Forbidden",
+            message: "Application DID is not registered; call dev.antiphony.tenant.register first",
+          }),
+          { status: 403, headers: { "content-type": "application/json" } },
+        );
+      }
+      return baseMock(input, init);
+    };
+
+    const client = buildAntiphonyClient({
+      baseUrl: BASE_URL,
+      auth: { appDid: APP_DID, serviceAuthKey: jwk, antiphonyServiceDid: ANTIPHONY_DID },
+      fetch: mockFetch,
+    });
+    const gw = new ClientAntiphonyGateway(client, "Bardcast");
+
+    await gw.ensureSpace(SPACE);
+    await gw.createPrompt({
+      title: "Scene 1",
+      actingDid: "did:plc:dm",
+      space: SPACE,
+      spaceAuthor: "actor",
+    });
+
+    const registrations = captured.filter((c) => c.path === "/xrpc/dev.antiphony.tenant.register");
+    expect(registrations).toHaveLength(1);
+    const reg = registrations[0]!;
+    expect(reg.method).toBe("POST");
+    expect(JSON.parse(reg.body)).toEqual({ displayName: "Bardcast" });
+
+    const authHeader = reg.headers["authorization"];
+    expect(authHeader).toMatch(/^Bearer /);
+    const { header, payload } = decodeJwtPayload(authHeader!.slice("Bearer ".length));
+    expect(header.alg).toBe("ES256");
+    expect(payload.iss).toBe(APP_DID);
+    expect(payload.aud).toBe(ANTIPHONY_DID);
+    expect(payload.lxm).toBe("dev.antiphony.tenant.register");
+  });
+
+  it("does not trigger tenant registration on unrelated 403 errors", async () => {
+    const jwk = await generateTestJwk();
+    const mockFetch: typeof fetch = async (input, init = {}) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url);
+      captured.push({
+        path: url.pathname,
+        search: url.search,
+        method: init.method ?? "GET",
+        headers: {},
+        body: "",
+      });
+      return new Response(
+        JSON.stringify({
+          error: "Forbidden",
+          message: "Application DID is not allowed on this deployment",
+        }),
+        { status: 403, headers: { "content-type": "application/json" } },
+      );
+    };
+
+    const client = buildAntiphonyClient({
+      baseUrl: BASE_URL,
+      auth: { appDid: APP_DID, serviceAuthKey: jwk, antiphonyServiceDid: ANTIPHONY_DID },
+      fetch: mockFetch,
+    });
+    const gw = new ClientAntiphonyGateway(client);
+
+    await expect(gw.ensureSpace(SPACE)).rejects.toMatchObject({
+      name: "AntiphonyError",
+      status: 403,
+    });
+    expect(captured.filter((c) => c.path === "/xrpc/dev.antiphony.tenant.register")).toHaveLength(0);
+  });
 });

@@ -99,8 +99,9 @@ Bardcast content never appears in another app's surfaces: posts are isolated by 
    `ANTIPHONY_SERVICE_AUTH_KEY` at runtime.
 2. **Set `ANTIPHONY_SERVICE_AUTH_KEY`** on the Bardcast Worker (`BARDCAST_DID` is in `wrangler.jsonc`
    `vars`, plus optional `ANTIPHONY_SERVICE_DID` if targeting a non-default Antiphony DID), and
-   register Bardcast's DID as a tenant on Antiphony (`ANTIPHONY_ALLOWED_APP_DIDS` /
-   `dev.antiphony.tenant.register`).
+   allowlist Bardcast's DID in Antiphony's `ANTIPHONY_ALLOWED_APP_DIDS`. `ClientAntiphonyGateway`
+   calls `dev.antiphony.tenant.register` automatically on the first request if the DID is
+   allowlisted but not yet registered.
 3. **The Antiphony deployment needs its service identity key configured** (used to sign space
    playback URLs since Antiphony 0.12.2; `ANTIPHONY_PLAYBACK_SECRET` was retired in 0.12.3), or
    creating a space fails and so does publishing a prompt (see `docs/hosting.md`).
