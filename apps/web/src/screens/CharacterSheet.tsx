@@ -1,9 +1,10 @@
-import { color, font, seal, shape, tornEdge, voiceColor } from "@bardcast/brand";
-import { DEFAULT_THRESHOLDS, type Register } from "@bardcast/domain";
+import { color, font, seal, shape, tornEdge, voiceColor, voiceHues } from "@bardcast/brand";
+import { DEFAULT_THRESHOLDS, type CampaignAction, type PlayedSeat, type Register } from "@bardcast/domain";
+import { SRD_ATTRIBUTION } from "@bardcast/srd/source";
 import { useMemo, useState, useEffect, type CSSProperties, type ReactNode } from "react";
 import type { CharacterView } from "../fixtures/gawain.js";
 import { Dot, HandNote, HexKey, PlayGlyph, RingStain, SealMark, styles, Waveform } from "../ui.js";
-import { fetchCharacterDetail, type CharacterDetailResponse } from "../api.js";
+import { fetchCharacterDetail, type CharacterActionEntry, type CharacterDetailResponse } from "../api.js";
 
 const REGISTER: Record<Register, string> = {
   public: "public",
@@ -15,11 +16,55 @@ const REGISTER: Record<Register, string> = {
 /** The confidence line: traits below it are still being learned (DEFAULT_THRESHOLDS). */
 const LINE = DEFAULT_THRESHOLDS.minTraitConfidence;
 
+function hueForCharacter(id: string): number {
+  let h = 0;
+  for (const ch of id) h = (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0;
+  return voiceHues[h % voiceHues.length]!;
+}
+
+function statsFromPlayed(played: PlayedSeat): NonNullable<CharacterView["stats"]> {
+  return {
+    level: played.level,
+    ac: played.armorClass,
+    hp: [played.hitPoints, played.maxHitPoints],
+    abilities: [
+      ["STR", played.abilities.strength],
+      ["DEX", played.abilities.dexterity],
+      ["CON", played.abilities.constitution],
+      ["INT", played.abilities.intelligence],
+      ["WIS", played.abilities.wisdom],
+      ["CHA", played.abilities.charisma],
+    ],
+  };
+}
+
+function stripCharPrefix(label: string, characterId: string, displayName: string): string {
+  const prefix = `${characterId}: `;
+  if (label.startsWith(prefix)) {
+    return `${displayName}: ${label.slice(prefix.length)}`;
+  }
+  return label;
+}
+
+function effectChipsFor(action: CampaignAction, matchUris: ReadonlySet<string>): string[] {
+  const chips: string[] = [];
+  for (const effect of action.effects) {
+    if (!matchUris.has(effect.target)) continue;
+    if (effect.restore) chips.push("full rest");
+    if (effect.hitPoints) {
+      chips.push(`${effect.hitPoints > 0 ? "+" : ""}${effect.hitPoints} HP`);
+    }
+    for (const cond of effect.conditionsAdded) chips.push(`+${cond}`);
+    for (const cond of effect.conditionsRemoved) chips.push(`-${cond}`);
+    for (const item of effect.itemsGained) chips.push(`+${item.name}`);
+    for (const itemId of effect.itemsLost) chips.push(`-${itemId}`);
+  }
+  return chips;
+}
+
 /**
- * What the sheet renders. Stats, minutes sampled and the arc only exist in the
- * sample fixture so far, so they are optional and their sections are left out
- * for a real character rather than filled with made-up numbers.
- * TODO(bardcast): read stats and the arc once the orchestrator serves them.
+ * What the sheet renders. Stats, minutes sampled and the arc are populated from
+ * the orchestrator when available, falling back to the sample fixture otherwise.
  */
 type SheetView = Omit<CharacterView, "stats" | "voice"> & {
   stats?: CharacterView["stats"];
@@ -84,6 +129,7 @@ export function CharacterSheet({
         }
       );
     }
+    const stats = liveData.played ? statsFromPlayed(liveData.played) : fallback?.stats;
     return {
       id: characterId,
       name: liveData.profile.displayName || characterId,
@@ -91,7 +137,7 @@ export function CharacterSheet({
       pronouns: liveData.profile.pronouns || fallback?.pronouns || "they/them",
       player: liveData.profile.player || fallback?.player || "",
       voice: liveData.voice ? { status: liveData.voice.status } : fallback?.voice ?? { status: "unlinked" },
-      ...(fallback?.stats ? { stats: fallback.stats } : {}),
+      ...(stats ? { stats } : {}),
       drives: liveData.profile.drives?.length ? liveData.profile.drives : fallback?.drives ?? [],
       dmNote: fallback?.dmNote ?? "",
       traits:
@@ -110,7 +156,14 @@ export function CharacterSheet({
     };
   }, [liveData, fallback, characterId]);
 
-  const hue = propHue ?? 35;
+  const played = liveData?.played ?? null;
+  const tableLog: CharacterActionEntry[] = liveData?.actions ?? [];
+  const charUris = useMemo(
+    () => new Set([`at://${characterId}`, ...(liveData?.seat ? [liveData.seat.character] : [])]),
+    [characterId, liveData?.seat],
+  );
+
+  const hue = propHue ?? hueForCharacter(characterId);
   const chapterLabel = propChapterLabel ?? "Character Profile";
   const heroSeal = useMemo(() => seal(c.id, { hue, bars: 72, amp: 15 }), [c.id, hue]);
   const torn = useMemo(() => tornEdge(`sheet-${c.id}`), [c.id]);
@@ -140,6 +193,13 @@ export function CharacterSheet({
         <p style={{ fontSize: 16, lineHeight: 1.45, color: color.chalkDim, margin: 0, maxWidth: 300, textWrap: "pretty" }}>{c.concept}</p>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
           <span style={styles.chip}>{c.pronouns}</span>
+          {played && (
+            <span style={styles.chip}>
+              {played.class} · lvl {played.level} · prof +{played.proficiencyBonus}
+            </span>
+          )}
+          {liveData?.sheet?.species && <span style={styles.chip}>{liveData.sheet.species}</span>}
+          {liveData?.sheet?.background && <span style={styles.chip}>{liveData.sheet.background}</span>}
           {c.player && (
             <span style={styles.chip}>
               played by <span style={{ fontFamily: font.mono }}>{c.player}</span>
@@ -160,6 +220,25 @@ export function CharacterSheet({
 
         {c.stats && (
         <Section title="Abilities" aside={`lvl ${c.stats.level} · ac ${c.stats.ac} · hp ${c.stats.hp[0]}/${c.stats.hp[1]}`}>
+          {played && played.conditions.length > 0 && (
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {played.conditions.map((cond) => (
+                <span
+                  key={cond}
+                  style={{
+                    fontFamily: font.mono,
+                    fontSize: 11,
+                    padding: "2px 8px",
+                    borderRadius: shape.radius.chip,
+                    background: color.hearth,
+                    color: color.chalk,
+                  }}
+                >
+                  {cond}
+                </span>
+              ))}
+            </div>
+          )}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(6, minmax(0, 1fr))", gap: 6 }}>
             {c.stats.abilities.map(([k, v]) => {
               const mod = Math.floor((v - 10) / 2);
@@ -172,6 +251,47 @@ export function CharacterSheet({
               );
             })}
           </div>
+          {played && (played.attacks.length > 0 || played.items.length > 0) && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 6, borderTop: `1px solid ${color.vellumLine}` }}>
+              {played.attacks.length > 0 && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <span style={{ fontFamily: font.mono, fontSize: 11, color: color.inkDim }}>attacks</span>
+                  {played.attacks.map((atk) => (
+                    <div key={atk.itemId} style={{ display: "flex", justifyContent: "space-between", fontSize: 14, gap: 8 }}>
+                      <span style={{ fontWeight: 500 }}>{atk.name}</span>
+                      <span style={{ fontFamily: font.mono, fontSize: 12, color: color.inkDim }}>
+                        {atk.attackBonus >= 0 ? `+${atk.attackBonus}` : atk.attackBonus} ·{" "}
+                        {atk.damageDice}
+                        {atk.damageBonus > 0 ? `+${atk.damageBonus}` : atk.damageBonus < 0 ? atk.damageBonus : ""} {atk.damageType}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {played.items.length > 0 && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <span style={{ fontFamily: font.mono, fontSize: 11, color: color.inkDim }}>gear</span>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {played.items.map((item) => (
+                      <span
+                        key={item.id}
+                        style={{
+                          fontSize: 12,
+                          padding: "2px 7px",
+                          borderRadius: shape.radius.chip,
+                          border: `1px solid ${color.vellumLine}`,
+                          color: item.equipped ? color.ink : color.inkDim,
+                        }}
+                      >
+                        {item.name}
+                        {item.bonus > 0 ? ` +${item.bonus}` : item.bonus < 0 ? ` ${item.bonus}` : ""}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </Section>
         )}
 
@@ -231,7 +351,57 @@ export function CharacterSheet({
         </Section>
         )}
 
-        {c.arc.length > 0 && (
+        {tableLog.length > 0 ? (
+        <Section title="Table chronicle" gap={0}>
+          {tableLog.map(({ uri, action, chapterTitle, storyDate }) => {
+            const roll = action.roll;
+            const mod = roll ? (roll.modifier >= 0 ? `+${roll.modifier}` : String(roll.modifier)) : "";
+            const chips = effectChipsFor(action, charUris);
+            return (
+              <div key={uri} style={{ display: "grid", gridTemplateColumns: "96px 1fr", gap: 12, padding: "12px 0", borderTop: `1px solid ${color.vellumLine}` }}>
+                <span style={{ fontFamily: font.mono, fontSize: 12, color: color.inkDim, paddingTop: 2 }}>
+                  {storyDate ?? chapterTitle ?? "Table"}
+                </span>
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <span style={{ fontSize: 15, lineHeight: 1.4 }}>{stripCharPrefix(action.label, characterId, c.name)}</span>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+                    {roll && (
+                      <span
+                        style={{
+                          fontFamily: font.mono,
+                          fontSize: 11,
+                          padding: "1px 6px",
+                          borderRadius: shape.radius.chip,
+                          border: `1px solid ${color.vellumLine}`,
+                          color: roll.outcome === "failure" || roll.outcome === "critical-failure" ? color.hearth : color.inkDim,
+                        }}
+                      >
+                        d20 {roll.d20}{mod} = {roll.total} vs DC {roll.dc}
+                      </span>
+                    )}
+                    {chips.map((chip, ci) => (
+                      <span
+                        key={ci}
+                        style={{
+                          fontFamily: font.mono,
+                          fontSize: 11,
+                          padding: "1px 6px",
+                          borderRadius: shape.radius.chip,
+                          background: color.vellumRaised,
+                          border: `1px solid ${color.vellumLine}`,
+                          color: chip.startsWith("-") ? color.hearth : color.inkDim,
+                        }}
+                      >
+                        {chip}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </Section>
+        ) : c.arc.length > 0 && (
         <Section title={`${pronoun.poss} arc so far`} gap={0}>
           {c.arc.map((a) => (
             <div key={a.date} style={{ display: "grid", gridTemplateColumns: "96px 1fr", gap: 12, padding: "12px 0", borderTop: `1px solid ${color.vellumLine}` }}>
@@ -243,6 +413,12 @@ export function CharacterSheet({
             </div>
           ))}
         </Section>
+        )}
+
+        {c.stats && (
+          <p style={{ margin: 0, fontSize: 11, lineHeight: 1.4, color: color.inkDim, borderTop: `1px solid ${color.vellumLine}`, paddingTop: 14 }}>
+            {SRD_ATTRIBUTION}
+          </p>
         )}
       </div>
     </div>

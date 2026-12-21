@@ -1,8 +1,24 @@
 import { useAudioRecorder } from "@antiphony/capture-kit";
-import { color, font, seal, shape, trail, voice, voiceColor, voiceHues, type Seal } from "@bardcast/brand";
-import type { PartyReadiness, Player, Prompt } from "@bardcast/domain";
+import { color, font, seal, shape, trail, voice, voiceColor, voiceHues, type Seal, type SpeakerSegment } from "@bardcast/brand";
+import {
+  PROCESSING_STATUSES,
+  type PartyReadiness,
+  type Player,
+  type Prompt,
+  type RollLogEntry,
+  type ScriptLine,
+} from "@bardcast/domain";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { campaign, dm, party, readinessOf, speakerColor, type ChapterView, type PartyMember } from "../fixtures/gawain.js";
+import {
+  campaign,
+  dm,
+  party,
+  readinessOf,
+  type Beat,
+  type ChapterView,
+  type PartyMember,
+  type Roll,
+} from "../fixtures/gawain.js";
 import { Die, EpisodeWave, HandNote, HexKey, PlayGlyph, SealMark, SplatterStain, Stop, styles } from "../ui.js";
 import {
   fetchCampaignDetail,
@@ -11,6 +27,66 @@ import {
   submitPromptReplyApi,
   type CampaignDetail,
 } from "../api.js";
+
+const ABILITY_SHORT: Record<string, string> = {
+  strength: "str",
+  dexterity: "dex",
+  constitution: "con",
+  intelligence: "int",
+  wisdom: "wis",
+  charisma: "cha",
+};
+
+function segmentsFromScript(script: readonly ScriptLine[]): SpeakerSegment[] {
+  const out: Array<[string, number]> = [];
+  for (const line of script) {
+    if (line.spoken === false) continue;
+    const words = line.text.trim().split(/\s+/).filter(Boolean).length;
+    const weight = Math.max(1, Math.min(8, Math.round(words / 12) || 1));
+    const prev = out[out.length - 1];
+    if (prev && prev[0] === line.speaker) {
+      prev[1] = Math.min(12, prev[1] + weight);
+    } else {
+      out.push([line.speaker, weight]);
+    }
+  }
+  return out;
+}
+
+function rollToDie(roll: RollLogEntry, index: number): Roll {
+  const abilityShort = roll.ability ? (ABILITY_SHORT[roll.ability.toLowerCase()] ?? "chk") : "chk";
+  const mod = roll.modifier >= 0 ? `+${roll.modifier}` : String(roll.modifier);
+  const modeSuffix = roll.mode !== "normal" ? ` (${roll.mode})` : "";
+  const detail = `d20 ${roll.d20}${mod} = ${roll.total} vs DC ${roll.dc}${modeSuffix}`;
+  const rotate = (index % 2 === 0 ? -1 : 1) * (4 + (Math.abs(roll.seed) % 7));
+  if (roll.outcome === "critical-success") {
+    return { value: roll.d20, tone: "crit", label: "nat", rotate, detail };
+  }
+  if (roll.outcome === "critical-failure") {
+    return { value: roll.d20, tone: "fail", label: "nat", rotate, detail };
+  }
+  return {
+    value: roll.total,
+    tone: roll.outcome === "success" ? "success" : "fail",
+    label: abilityShort,
+    rotate,
+    detail,
+  };
+}
+
+function formatBeatForParty(
+  summary: string,
+  partyList: readonly PartyMember[],
+  fallbackSpeaker: string,
+): { who: string; text: string } {
+  for (const member of partyList) {
+    const prefix = `${member.id}: `;
+    if (summary.startsWith(prefix)) {
+      return { who: member.id, text: `${member.shortName}: ${summary.slice(prefix.length)}` };
+    }
+  }
+  return { who: fallbackSpeaker, text: summary };
+}
 
 /**
  * Campaign progress: the quest spine as a hand-drawn trail with a stop per
@@ -160,16 +236,54 @@ export function CampaignProgress({
   const chapterList: ChapterView[] = useMemo(() => {
     if (isSample && !campaignData?.chapters.length) return campaign.chapters;
     const romanNumerals = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
-    const chapters: ChapterView[] = (campaignData?.chapters ?? []).map((ch, idx) => ({
-      numeral: romanNumerals[idx] ?? String(ch.index),
-      title: ch.title,
-      state: ch.status === "ready" ? "told" : ch.status === "drafting" ? "sealed" : "gathering",
-      when: ch.storyDate ?? (ch.status === "ready" ? "recorded" : "gathering voices"),
-      minutes: Math.max(1, Math.round((ch.script.length * 4) / 60)),
-      beats: ch.beats.map((b) => ({ who: ch.script[0]?.speaker ?? "narrator", text: b.summary })),
-      played: 0,
-      ...(ch.audioRef ? { audioRef: ch.audioRef } : {}),
-    }));
+    const chapters: ChapterView[] = (campaignData?.chapters ?? []).map((ch, idx) => {
+      const state: ChapterView["state"] =
+        ch.status === "ready"
+          ? "told"
+          : PROCESSING_STATUSES.has(ch.status) || ch.status === "awaiting_input"
+            ? "gathering"
+            : "sealed";
+      const when =
+        ch.status === "ready"
+          ? (ch.storyDate ?? "recorded")
+          : PROCESSING_STATUSES.has(ch.status)
+            ? ch.status === "writing"
+              ? "writing chapter…"
+              : "rendering voices…"
+            : ch.status === "awaiting_input"
+              ? "waiting on the table"
+              : ch.status === "failed"
+                ? "could not render"
+                : (ch.storyDate ?? "drafting");
+      const spokenWords = ch.script
+        .filter((line) => line.spoken !== false)
+        .reduce((sum, line) => sum + line.text.trim().split(/\s+/).filter(Boolean).length, 0);
+      const minutes = ch.script.length > 0 ? Math.max(1, Math.round(spokenWords / 150)) : 1;
+      const fallbackSpeaker = ch.script.find((l) => l.spoken !== false)?.speaker ?? "narrator";
+      const beats: Beat[] = ch.beats.map((b, bi) => {
+        const formatted = formatBeatForParty(b.summary, partyList, fallbackSpeaker);
+        const roll = ch.rollLog[bi];
+        return {
+          who: formatted.who,
+          text: formatted.text,
+          ...(roll ? { roll: rollToDie(roll, bi) } : {}),
+          ...(b.decisionNode ? { decisionNode: true } : {}),
+        };
+      });
+      return {
+        numeral: romanNumerals[idx] ?? String(ch.index),
+        title: ch.title,
+        state,
+        when,
+        minutes,
+        segments: segmentsFromScript(ch.script),
+        beats,
+        script: ch.script,
+        pipelineStatus: ch.status,
+        played: 0,
+        ...(ch.audioRef ? { audioRef: ch.audioRef } : {}),
+      };
+    });
     // The trail always ends at the chapter the party is gathering voices for,
     // so the readiness gate has somewhere to sit.
     if (partyList.length > 0 && !chapters.some((c) => c.state === "gathering")) {
@@ -182,7 +296,7 @@ export function CampaignProgress({
       });
     }
     return chapters;
-  }, [campaignData, isSample, partyList.length]);
+  }, [campaignData, isSample, partyList]);
 
   const walkedRatio = useMemo(() => {
     const told = chapterList.filter((c) => c.state === "told").length;
@@ -321,9 +435,9 @@ export function CampaignProgress({
             <li key={ch.numeral} style={{ display: "grid", gridTemplateColumns: "40px 1fr", gap: 14, position: "relative", marginTop: i === 0 ? 0 : i === 1 ? 26 : 30 }}>
               <Stop numeral={ch.numeral} state={ch.state} />
               {ch.state === "told" ? (
-                <ToldChapter ch={ch} />
+                <ToldChapter ch={ch} partyList={partyList} />
               ) : ch.state === "gathering" ? (
-                <GatheringChapter ch={ch} seals={seals} partyList={partyList} onOpenCharacter={onOpenCharacter} />
+                <GatheringChapter ch={ch} seals={seals} partyList={partyList} readiness={readiness} onOpenCharacter={onOpenCharacter} />
               ) : (
                 <SealedChapter ch={ch} />
               )}
@@ -460,7 +574,7 @@ function InlinePromptRecorder({
   );
 }
 
-function ToldChapter({ ch }: { ch: ChapterView }) {
+function ToldChapter({ ch, partyList }: { ch: ChapterView; partyList: PartyMember[] }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(ch.played ?? 0);
@@ -472,6 +586,23 @@ function ToldChapter({ ch }: { ch: ChapterView }) {
       audioRef.current = null;
     };
   }, [ch.audioRef]);
+
+  const colorOfSpeaker = useCallback(
+    (speaker: string) => {
+      const member = partyList.find((p) => p.id === speaker);
+      return member ? voiceColor(member.hue, "felt") : color.chalk;
+    },
+    [partyList],
+  );
+
+  const labelOfSpeaker = useCallback(
+    (speaker: string) => {
+      if (speaker === "narrator") return "Narrator";
+      const member = partyList.find((p) => p.id === speaker);
+      return member ? member.shortName : speaker;
+    },
+    [partyList],
+  );
 
   function togglePlay() {
     if (!ch.audioRef) return;
@@ -506,6 +637,13 @@ function ToldChapter({ ch }: { ch: ChapterView }) {
     }
   }
 
+  function handleSeek(frac: number) {
+    const el = audioRef.current;
+    if (!el || !Number.isFinite(el.duration) || el.duration <= 0) return;
+    el.currentTime = frac * el.duration;
+    setProgress(frac);
+  }
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingBottom: 10, minWidth: 0 }}>
       <span style={styles.meta}>
@@ -525,21 +663,64 @@ function ToldChapter({ ch }: { ch: ChapterView }) {
             <PlayGlyph size={40} fill={ch.audioRef ? color.chalk : color.chalkDim} />
           )}
         </HexKey>
-        <EpisodeWave seed={`ch${ch.numeral}`} bars={46} height={30} segments={ch.segments ?? []} played={progress} colorOf={speakerColor("felt")} />
+        <EpisodeWave
+          seed={`ch${ch.numeral}`}
+          bars={46}
+          height={30}
+          segments={ch.segments ?? []}
+          played={progress}
+          colorOf={colorOfSpeaker}
+          {...(ch.audioRef ? { onSeek: handleSeek } : {})}
+        />
       </div>
       {playError && <p style={{ color: color.hearthSoft, fontSize: 13, margin: 0 }}>{playError}</p>}
       <ul style={{ listStyle: "none", margin: "6px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-        {ch.beats?.map((b) => {
-          const who = party.find((p) => p.id === b.who);
+        {ch.beats?.map((b, bi) => {
+          const who = partyList.find((p) => p.id === b.who);
           return (
-            <li key={b.text} style={{ display: "flex", gap: 10, fontSize: 14, lineHeight: 1.4, color: color.chalkDim }}>
+            <li key={`${bi}-${b.text}`} style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 14, lineHeight: 1.4, color: color.chalkDim }}>
               <span style={{ flex: "none", width: 6, height: 6, borderRadius: 999, background: who ? voiceColor(who.hue) : color.chalk, marginTop: 7 }} />
-              {b.text}
+              <span style={{ flex: 1, minWidth: 0 }}>
+                {b.text}
+                {b.decisionNode && (
+                  <span style={{ ...styles.meta, marginLeft: 8, padding: "1px 5px", border: `1px solid ${color.feltWorn}`, borderRadius: shape.radius.chip, fontSize: 10 }}>
+                    decision
+                  </span>
+                )}
+              </span>
               {b.roll && <Die {...b.roll} />}
             </li>
           );
         })}
       </ul>
+      {ch.script && ch.script.length > 0 && (
+        <details style={{ marginTop: 4 }}>
+          <summary style={{ ...styles.meta, cursor: "pointer" }}>
+            Read script ({ch.script.length} {ch.script.length === 1 ? "line" : "lines"})
+          </summary>
+          <div style={{ marginTop: 8, padding: 12, borderRadius: shape.radius.well, background: color.feltRaised, border: `1px solid ${color.feltLine}`, display: "flex", flexDirection: "column", gap: 8, fontSize: 13, lineHeight: 1.45 }}>
+            {ch.script.map((line, li) =>
+              line.spoken === false ? (
+                <div key={li} style={{ ...styles.meta, fontStyle: "italic", borderTop: li > 0 ? `1px solid ${color.feltLine}` : undefined, paddingTop: li > 0 ? 8 : 0 }}>
+                  {line.text}
+                </div>
+              ) : (
+                <div key={li}>
+                  <span style={{ fontWeight: 600, color: colorOfSpeaker(line.speaker) }}>
+                    {labelOfSpeaker(line.speaker)}:
+                  </span>{" "}
+                  {line.direction && (
+                    <span style={{ color: color.chalkDim, fontStyle: "italic", marginRight: 4 }}>
+                      [{line.direction}]
+                    </span>
+                  )}
+                  <span style={{ color: color.chalkDim }}>{line.text}</span>
+                </div>
+              ),
+            )}
+          </div>
+        </details>
+      )}
     </div>
   );
 }
@@ -548,18 +729,44 @@ function GatheringChapter({
   ch,
   seals,
   partyList,
+  readiness,
   onOpenCharacter,
 }: {
   ch: ChapterView;
   seals: Record<string, Seal>;
   partyList: PartyMember[];
+  readiness: PartyReadiness | null;
   onOpenCharacter: (id: string) => void;
 }) {
-  const rows = partyList.map((p) => ({ p, r: readinessOf(p) }));
+  const rows = partyList.map((p) => {
+    const live = readiness?.perCharacter[p.id];
+    if (live) {
+      const status = live.ready
+        ? "ready"
+        : live.nextFocus === "voice"
+          ? "needs voice"
+          : live.nextFocus
+            ? live[live.nextFocus].detail || live.nextFocus
+            : "gathering";
+      return {
+        p,
+        r: {
+          axes: [live.sheet.progress, live.behavior.progress, live.voice.progress] as [number, number, number],
+          ready: live.ready,
+          status,
+        },
+      };
+    }
+    return { p, r: readinessOf(p) };
+  });
   const ready = rows.filter((x) => x.r.ready).length;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
-      <span style={styles.meta}>gathering voices · {ch.when}</span>
+      <span style={styles.meta}>
+        {ch.pipelineStatus === "writing" || ch.pipelineStatus === "rendering" || ch.pipelineStatus === "awaiting_input"
+          ? ch.when
+          : `gathering voices · ${ch.when}`}
+      </span>
       <h2 style={{ ...styles.h2, margin: 0 }}>{ch.title}</h2>
       {ch.dmNote && (
         <HandNote ground="felt" rotate={-2} style={{ margin: "-2px 0 2px 6px" }}>
