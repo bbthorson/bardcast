@@ -56,3 +56,11 @@ export {
   type SyncedRpgActorResult,
   type SyncRpgActorInput,
 } from "./rpg-actor.js";
+export {
+  GroupUseCaseError,
+  joinCampaignGroup,
+  leaveCampaignGroup,
+  linkCampaignGroup,
+  lookupGroup,
+  type GroupUseCaseErrorCode,
+} from "./groups.js";

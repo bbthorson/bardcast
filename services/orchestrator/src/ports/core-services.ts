@@ -10,6 +10,7 @@ import type { AntiphonyGateway } from "./antiphony-gateway.js";
 import type { ServiceAuthVerifier } from "./service-auth.js";
 import type { RpgActorReader } from "./rpg-actor-reader.js";
 import type { RpgActorWriter } from "./rpg-actor-writer.js";
+import type { GroupHostGateway } from "./group-host.js";
 
 /**
  * Bardcast as the managing app of its spaces: the DID it manages them under,
@@ -21,6 +22,8 @@ export interface ManagingApp {
   /** Bardcast's DID: the authority of every space it makes today. */
   appDid: `did:${string}`;
   serviceAuth: ServiceAuthVerifier;
+  /** Returns Bardcast's `did:web` document served at `/.well-known/did.json`. */
+  getDidDocument?: () => Promise<Record<string, unknown>>;
 }
 
 /**
@@ -40,6 +43,7 @@ export interface CoreServices {
   engagement: EngagementChannel;
   rpgActor?: RpgActorReader;
   rpgActorWriter?: RpgActorWriter;
+  groupHost?: GroupHostGateway;
   clock: () => Date;
   managingApp?: ManagingApp;
 }

@@ -26,10 +26,13 @@ import { ClaudeNarrativeWriter } from "./anthropic/narrative-writer.js";
 import { AtprotoServiceAuthVerifier } from "./atproto/service-auth.js";
 import { AtprotoRpgActorReader } from "./atproto/rpg-actor-reader.js";
 import { AtprotoRpgActorWriter } from "./atproto/rpg-actor-writer.js";
+import { AtprotoGroupHostGateway } from "./atproto/group-host.js";
+import { buildDidDocument } from "./atproto/did-document.js";
 import { R2AudioStorage, type R2Bucket } from "./r2-audio-storage.js";
 import type { AudioStorage } from "../ports/audio-storage.js";
 import type { RpgActorReader } from "../ports/rpg-actor-reader.js";
 import type { RpgActorWriter } from "../ports/rpg-actor-writer.js";
+import type { GroupHostGateway } from "../ports/group-host.js";
 
 export * from "./postgres/client.js";
 export * from "./postgres/postgres-store.js";
@@ -47,6 +50,8 @@ export * from "./ai-gateway.js";
 export * from "./anthropic/narrative-writer.js";
 export * from "./atproto/rpg-actor-reader.js";
 export * from "./atproto/rpg-actor-writer.js";
+export * from "./atproto/group-host.js";
+export * from "./atproto/did-document.js";
 
 export interface BuildServicesConfig {
   /** Base URL of the (Bardcast-controlled) Antiphony deployment. */
@@ -123,6 +128,8 @@ export interface BuildServicesConfig {
   rpgActor?: RpgActorReader;
   /** Optional custom rpg.actor writer (defaults to AtprotoRpgActorWriter when auth is "atproto"). */
   rpgActorWriter?: RpgActorWriter;
+  /** Optional custom Atmosphere Groups gateway (defaults to AtprotoGroupHostGateway when auth is "atproto"). */
+  groupHost?: GroupHostGateway;
   appDid?: `did:${string}`;
 }
 
@@ -222,6 +229,32 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
     (identity instanceof AtprotoIdentityProvider
       ? new AtprotoRpgActorWriter({ restoreSession: (did) => identity.auth.restore(did) })
       : undefined);
+  const groupHost =
+    config.groupHost ??
+    (identity instanceof AtprotoIdentityProvider
+      ? new AtprotoGroupHostGateway({ restoreSession: (did) => identity.auth.restore(did) })
+      : undefined);
+
+  let cachedDidDoc: Promise<Record<string, unknown>> | undefined;
+  const managingApp = config.appDid
+    ? {
+        appDid: config.appDid,
+        serviceAuth: new AtprotoServiceAuthVerifier(),
+        getDidDocument: () => {
+          cachedDidDoc ??= buildDidDocument({
+            appDid: config.appDid!,
+            origin: config.orchestratorBaseUrl,
+            antiphonyBaseUrl: baseUrl,
+            serviceAuthKey: config.antiphonyServiceAuthKey,
+            serviceAuthKid: config.antiphonyServiceAuthKid,
+          }).catch((err: unknown) => {
+            cachedDidDoc = undefined;
+            throw err;
+          });
+          return cachedDidDoc;
+        },
+      }
+    : undefined;
 
   return {
     store,
@@ -241,8 +274,9 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
     engagement,
     ...(rpgActor ? { rpgActor } : {}),
     ...(rpgActorWriter ? { rpgActorWriter } : {}),
+    ...(groupHost ? { groupHost } : {}),
     clock: () => new Date(),
-    ...(config.appDid ? { managingApp: { appDid: config.appDid, serviceAuth: new AtprotoServiceAuthVerifier() } } : {}),
+    ...(managingApp ? { managingApp } : {}),
   };
 }
 

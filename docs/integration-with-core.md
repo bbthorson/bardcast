@@ -66,9 +66,11 @@ This needs Antiphony 0.10.1. An older one ignores the field and would seal Bardc
 instead, so the client reads every member's post back and refuses one without the member's DID
 (`SPACE_AUTHOR_IGNORED`). Not built yet:
 
-- **The authority is still Bardcast's DID** in every URI. Table DIDs wait on choosing a group host,
-  and on that host running the Spaces beta protocol (`opensocial.fyi` served the November 12
-  method names by 2026-11-22).
+- **The authority is still Bardcast's DID** in every Antiphony URI. Campaigns can now link an
+  Atmosphere Group DID (`campaign.groupDid`, `org.atgrp.*`, `https://tangled.org/atmospheregroups.org/spec`)
+  and players can resolve/join/leave/confirm membership through `GroupHostGateway`; creating groups
+  (`prompt=create`) and provisioning campaign modality spaces under the group DID wait on
+  group-account OAuth support.
 - **Creation recordings are still in a space under Bardcast's DID**, not one under the player's.
 
 ## Visibility
@@ -88,9 +90,13 @@ Bardcast content never appears in another app's surfaces: posts are isolated by 
 1. **Publish Bardcast's P-256 signing key and space services** in `BARDCAST_DID`'s DID document:
    `#atproto` (or `ANTIPHONY_SERVICE_AUTH_KID`) for verifying ES256 service-auth JWTs,
    `#atproto_space_host` pointing at Antiphony, and `#bardcast_spaces` pointing at Bardcast's origin.
-2. **Set `BARDCAST_DID` and `ANTIPHONY_SERVICE_AUTH_KEY`** on the Bardcast Worker (plus
-   `ANTIPHONY_SERVICE_DID` if targeting a non-default Antiphony DID), and register Bardcast's DID
-   as a tenant on Antiphony (`ANTIPHONY_APP_DIDS` / `dev.antiphony.tenant.registerTenant`).
+   The Worker serves this automatically at `/.well-known/did.json` when `BARDCAST_DID` is set
+   (configured as `did:web:bardcast.app` in `wrangler.jsonc`), deriving `#atproto` from
+   `ANTIPHONY_SERVICE_AUTH_KEY` at runtime.
+2. **Set `ANTIPHONY_SERVICE_AUTH_KEY`** on the Bardcast Worker (`BARDCAST_DID` is in `wrangler.jsonc`
+   `vars`, plus optional `ANTIPHONY_SERVICE_DID` if targeting a non-default Antiphony DID), and
+   register Bardcast's DID as a tenant on Antiphony (`ANTIPHONY_APP_DIDS` /
+   `dev.antiphony.tenant.registerTenant`).
 3. **The Antiphony deployment needs its service identity key configured** (used to sign space
    playback URLs since Antiphony 0.12.2; `ANTIPHONY_PLAYBACK_SECRET` was retired in 0.12.3), or
    creating a space fails and so does publishing a prompt (see `docs/hosting.md`).

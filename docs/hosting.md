@@ -18,7 +18,7 @@ Audited against the repo and the Cloudflare account on 2026-10-03.
 | Piece | Where it runs | Source of truth |
 |---|---|---|
 | `apps/web` front door & `apps/dm` console | **Cloudflare Worker `bardcast`** (static assets, SPA fallback; `apps/dm` staged under `/dm/` so it shares the first-party `bsky_sid` cookie) | `wrangler.jsonc`, `package.json` |
-| Orchestrator API (`services/orchestrator`) | **The same Worker**, for `/api/*`, `/atproto/*`, `/xrpc/*` and `/healthz` (`run_worker_first`) | `services/orchestrator/src/worker.ts` |
+| Orchestrator API (`services/orchestrator`) | **The same Worker**, for `/api/*`, `/atproto/*`, `/xrpc/*`, `/.well-known/did.json` and `/healthz` (`run_worker_first`) | `services/orchestrator/src/worker.ts` |
 | Engine (Antiphony) | **Cloudflare Worker `antiphony-core-api`**, R2 `antiphony-r2-bucket` | Antiphony's own repo |
 | `apps/player` | **Not deployed separately.** Local dev only (prompt answering is also wired inline in `apps/web`) | no separate deploy config |
 | Database | **D1 `bardcast`**, binding `DB`. Tables are created on the first API request, including `sheet_versions`, `campaign_seats` and `campaign_actions` (the old `character_sheets` table stays in existing databases, unread) | `services/orchestrator/src/adapters/d1/d1.ts` |
@@ -45,20 +45,23 @@ the package Brad's Bluesky apps share. Its README covers how it works. In Bardca
 - **What it asks for** (`services/orchestrator/src/adapters/atproto/scopes.ts`):
   - **At every sign-in:** `atproto`, plus `repo:` scopes for the character's profile, sheet
     versions and voice profile, which live in the player's own repo.
-  - **Only on a PDS that serves spaces:** the table-as-group scopes, i.e. calls to a group host
-    (`rpc:fyi.opensocial.*?aud=*`) and the player's membership acceptance. A space scope asked of
-    a PDS without spaces fails the whole sign-in, so the package asks for these only after
-    checking the PDS. The client metadata publishes all of them either way.
+  - **Only on a PDS that serves spaces:** the Atmosphere Groups (`org.atgrp.*`) scopes, i.e. personal
+    member calls to a group host (`rpc:org.atgrp.{requestJoin,cancelJoinRequest,leaveGroup}?aud=*`),
+    reading `org.atgrp.meta/self`, and the player's `org.atgrp.confirmation` in `org.atgrp.members/self`.
+    A space scope asked of a PDS without spaces fails the whole sign-in, so the package asks for these
+    only after checking the PDS. The client metadata publishes all of them either way.
   - **Not yet:** space scopes for campaign and player spaces. A PDS must resolve a space type's
     lexicon to grant one, and none can be published under the placeholder `game.bardcast`.
     When they're added, build them with `SpacePermission` from `@atproto/oauth-scopes`, as the
     members scope is, and use `title` (not `name`) in the space type lexicon
     (`docs/spaces-beta-readiness.md`). Every scope is built by that library and checked in
     `scopes.test.ts`.
-- **Managing app (`checkAccess`).** Set `BARDCAST_DID` (a Worker var, not a secret) to Bardcast's
-  DID, and publish a `#bardcast_spaces` service in that DID's document pointing at this origin.
-  A space host then reaches `GET /xrpc/com.atproto.managedspace.checkAccess` (routed to the
-  Worker by `run_worker_first`). Without `BARDCAST_DID` the method answers 501.
+- **Managing app (`checkAccess`) and DID document (`/.well-known/did.json`).** `BARDCAST_DID` is set
+  to `did:web:bardcast.app` in `wrangler.jsonc` `vars`. When configured, the Worker automatically
+  serves `GET /.well-known/did.json` (deriving `#atproto` from `ANTIPHONY_SERVICE_AUTH_KEY` and
+  publishing `#atproto_space_host` and `#bardcast_spaces`) and answers
+  `GET /xrpc/com.atproto.managedspace.checkAccess` (both routed to the Worker by
+  `run_worker_first`). Without `BARDCAST_DID`, `did.json` answers 404 and `checkAccess` answers 501.
 - **Confidential client (optional).** With the `OAUTH_PRIVATE_KEY` secret (an ES256 private JWK,
   as JSON, with a `kid`), token requests are signed (`private_key_jwt`) and the public half is
   served at `/atproto/jwks.json`. Authorization servers give confidential clients much longer

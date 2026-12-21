@@ -140,9 +140,14 @@ The player makes and owns their characters; a campaign seats them. Design and de
       The client refuses a member's post an older Antiphony sealed under Bardcast's DID.
 - [ ] **Creation recordings in a space under the player's own DID** (personal-private), not
       Bardcast's. Waits on the same work as table DIDs: an authority other than Bardcast's.
-- [ ] **Tables as atmospheric groups** (G4): a group DID per table, campaigns as space keys under
-      it. Waits on choosing a group host. By 2026-11-22 `opensocial.fyi` served the
-      November 12 protocol's method names (`docs/spaces-beta-readiness.md`).
+- [ ] **Tables as Atmosphere Groups (`org.atgrp.*`)** (G4): a group DID per table (`campaign.groupDid`),
+      campaigns as modality spaces under it (`org.atgrp.policy`). Foundation landed: `@bardcast/domain`
+      `org.atgrp.*` schemas & `campaignGroupPolicy`, `scopes.ts` migrated from `fyi.opensocial.*` to
+      `org.atgrp.*`, `GroupHostGateway` port + `AtprotoGroupHostGateway` adapter (`resolveGroup`,
+      `requestJoin`, `cancelJoinRequest`, `leaveGroup`, `confirmMembership`, `removeConfirmation`),
+      `/api/groups/:did` & `/api/campaigns/:id/group{,/join,/leave}` routes, and `groupDid` authority
+      support in `checkSpaceAccess`. Remaining: group-account OAuth (`prompt=create` + shared app
+      sessions) to create groups and provision campaign modality spaces directly on a group host.
 - [x] **Spaces public beta readiness** (2026-12-01; `docs/spaces-beta-readiness.md`): audited
       2026-11-14, redone 2026-11-22. Bardcast now serves `com.atproto.managedspace.checkAccess`
       (off until `BARDCAST_DID` is set), builds its scopes with `@atproto/oauth-scopes`, and

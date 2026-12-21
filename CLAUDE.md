@@ -51,11 +51,12 @@ kit, not the private repo.
   public beta (`at:space/…` for `at://…/space/…`), so keep no recording until it is announced.
   See `docs/spaces-beta-readiness.md`.
 - **Members own what they write; the table owns what Bardcast generates.** Decided 2026-11-01
-  (`docs/integration-with-core.md`). A table is an atmospheric group with its own DID, and a
-  campaign is a space under it. A player's replies and creation recordings are authored under the
-  player's DID. Chapters, seats and the action log are the table's. Every Antiphony post names its
+  (`docs/integration-with-core.md`). A table is an **Atmosphere Group** (`org.atgrp.*`,
+  `https://tangled.org/atmospheregroups.org/spec`) with its own DID (`campaign.groupDid`), and a
+  campaign is a modality space under it. A player's replies and creation recordings are authored under
+  the player's DID. Chapters, seats and the action log are the table's. Every Antiphony post names its
   author with `spaceAuthor` (`actor` for a member's own record, `authority` for Bardcast's). The
-  authority is still Bardcast's DID until tables get their own (`ROADMAP.md`).
+  authority is still Bardcast's DID until group-account OAuth is wired (`ROADMAP.md`).
 - **Fantasy time vs. real time.** In-world dates (fantasy calendars) are a plain **string** field. Each
   record's `createdAt` carries a real ISO timestamp for ordering, so a timeline can be scrubbed. Never
   put a 5-digit fantasy year in `createdAt`.
@@ -68,9 +69,10 @@ The orchestrator's `src/use-cases/*` express the loop in terms of **ports** (int
 `src/ports/`). Every external capability is a port with a swappable adapter in `src/adapters/`. To add a
 real capability, write an adapter — do not reach into a use-case and call a vendor SDK directly.
 
-Ports: `AntiphonyGateway`, `NarrativeWriter`, `VoiceCloner`, `AudioRenderer`, `IdentityProvider`,
-`EngagementChannel`, `DecisionModel`, `Store`, `ServiceAuthVerifier` (atproto service auth a space host sends
-Bardcast as managing app). Unimplemented adapters are stubs marked `TODO(bardcast)`.
+Ports: `AntiphonyGateway`, `GroupHostGateway` (Atmosphere Groups `org.atgrp.*`), `NarrativeWriter`,
+`VoiceCloner`, `AudioRenderer`, `IdentityProvider`, `EngagementChannel`, `DecisionModel`, `Store`,
+`ServiceAuthVerifier` (atproto service auth a space host sends Bardcast as managing app). Unimplemented
+adapters are stubs marked `TODO(bardcast)`.
 
 `DecisionModel` is a "System One" classifier (Cloudflare's Clef, or TypeSafe's Jev, both via the
 Workers AI REST API): it picks among options we list and returns calibrated probabilities. It never

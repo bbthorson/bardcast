@@ -68,15 +68,15 @@ auth signed with the space authority's `#atproto` key (`iss` = the space's DID),
   own reads (its `specs/spaces.md`: "Reads through the tenant need no callback"). No space on a
   PDS names Bardcast as `managingApp`. It's ready for the first one.
 
-To turn it on, Bardcast's DID document must publish the service. That document lives wherever
-Antiphony's tenant registration pinned it, not in this repo:
+To turn it on, `BARDCAST_DID` is set to `did:web:bardcast.app` in `wrangler.jsonc`, and the Worker
+serves `GET /.well-known/did.json` directly (publishing `#atproto` derived from
+`ANTIPHONY_SERVICE_AUTH_KEY`, `#atproto_space_host`, and `#bardcast_spaces`):
 
 ```json
 { "id": "#bardcast_spaces", "type": "BardcastManagingApp", "serviceEndpoint": "https://{Bardcast's origin}" }
 ```
 
-Then set `BARDCAST_DID` on the Worker. The service's `type` isn't read by the reference PDS,
-which matches on `id` alone.
+The service's `type` isn't read by the reference PDS, which matches on `id` alone.
 
 ## Space URIs
 
@@ -150,13 +150,17 @@ planning that move:
 - **`assertAuthorSegment`.** It assumes Antiphony seals the URI, which it won't for a record written
   on the member's PDS.
 - **`ensureSpace` (`PUT /api/v1/spaces`).** It assumes the space is Antiphony's under Bardcast's DID. A
-  table's space would be created on the group host with `managedspace.policy`.
-- **`checkSpaceAccess`.** It answers only for spaces under Bardcast's DID (`TODO(bardcast)` for
-  table DIDs).
+  table's campaign modality space on an Atmosphere Groups host (`org.atgrp.*`) uses `org.atgrp.policy`
+  (`campaignGroupPolicy` in `packages/domain/src/groups.ts`), or `com.atproto.managedspace.policy` if
+  hosted on a managed-space host.
+- **`checkSpaceAccess`.** Now recognizes both `BARDCAST_DID` and a campaign's linked `groupDid`
+  (`org.atgrp.*` table DID) as valid campaign space authorities.
 - **`sheets.ts`, `actions.ts`.** Their seat and action URIs are flat placeholders under the campaign id.
   They become records in the table's repo, in the campaign's space.
-- **Scopes.** There are no space scopes for `game.bardcast.space.*` yet, so Bardcast can't write to a
-  player's repo in a space.
+- **Scopes.** Conditional group scopes now target Atmosphere Groups (`org.atgrp.*`: `requestJoin`,
+  `cancelJoinRequest`, `leaveGroup`, `org.atgrp.meta/self` read, and `org.atgrp.confirmation` in
+  `org.atgrp.members/self`). There are no space scopes for `game.bardcast.space.*` yet, so Bardcast
+  can't write to a player's repo in a campaign/player space until `NSID_ROOT` is swapped.
 
 ## Still open
 

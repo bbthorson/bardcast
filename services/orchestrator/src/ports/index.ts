@@ -38,3 +38,10 @@ export {
   type RpgActorWriteResult,
   type RpgActorWriter,
 } from "./rpg-actor-writer.js";
+export {
+  GroupHostError,
+  type ConfirmationResult,
+  type GroupHostErrorCode,
+  type GroupHostGateway,
+  type JoinGroupResult,
+} from "./group-host.js";
