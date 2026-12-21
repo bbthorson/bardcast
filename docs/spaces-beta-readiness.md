@@ -166,5 +166,6 @@ planning that move:
 
 - **Join consent (done):** `apps/web/src/screens/JoinInvite.tsx` now states that chapters stay
   with the table when a player leaves.
-- **Turn on `checkAccess`:** publish `#bardcast_spaces` in Bardcast's DID document and set
-  `BARDCAST_DID` on the Worker.
+- **Turn on `checkAccess` (done):** `BARDCAST_DID` is set to `did:web:bardcast.app` in
+  `wrangler.jsonc`, and `https://bardcast.app/.well-known/did.json` publishes `#atproto`,
+  `#atproto_space_host`, and `#bardcast_spaces`.

@@ -108,10 +108,10 @@ The player makes and owns their characters; a campaign seats them. Design and de
       are the player's; D6 records the character model.
 - [x] Decide where character-creation recordings live: a private space per player under Bardcast's
       DID, created when they start their first character (Antiphony D6).
-- [ ] **Blocker for real players:** keep no real recordings until the Antiphony deployment has
-      `ANTIPHONY_PLAYBACK_SECRET` set (without it, creating a space fails, so publishing a prompt
-      fails too). Antiphony's side shipped in its PR #190 (API contract 0.8.0): the spaces API,
-      uploads and posts into a space, and signed playback links that expire within the hour.
+- [x] **Antiphony playback signing configured:** `ANTIPHONY_SERVICE_SIGNING_KEY` (which superseded
+      the retired `ANTIPHONY_PLAYBACK_SECRET`) and `ANTIPHONY_SERVICE_PUBLIC_KEY` are configured on
+      `antiphony-core-api`. Antiphony's side shipped in its PR #190 (API contract 0.8.0): the spaces
+      API, uploads and posts into a space, and signed playback links that expire within the hour.
       Campaign prompts and replies now go into the campaign's space (below), so the promise on
       `/your-data` that a table's answers stay with the party holds for them.
 - [x] Bardcast's side of spaces, for the table: `AntiphonyGateway.ensureSpace` puts the space
@@ -140,8 +140,10 @@ The player makes and owns their characters; a campaign seats them. Design and de
       The client refuses a member's post an older Antiphony sealed under Bardcast's DID.
 - [ ] **Creation recordings in a space under the player's own DID** (personal-private), not
       Bardcast's. Waits on the same work as table DIDs: an authority other than Bardcast's.
-- [ ] **Tables as Atmosphere Groups (`org.atgrp.*`)** (G4): a group DID per table (`campaign.groupDid`),
-      campaigns as modality spaces under it (`org.atgrp.policy`). Foundation landed: `@bardcast/domain`
+- [ ] **Tables as Atmosphere Groups (`org.atgrp.*`, optional)** (G4): standalone campaigns run in a
+      campaign space under `BARDCAST_DID` (`did:web:bardcast.app`); an Atmosphere Group DID
+      (`campaign.groupDid`) is only needed when a table runs multiple campaigns sharing one identity
+      and roster (or wants cross-app group portability). Foundation landed: `@bardcast/domain`
       `org.atgrp.*` schemas & `campaignGroupPolicy`, `scopes.ts` migrated from `fyi.opensocial.*` to
       `org.atgrp.*`, `GroupHostGateway` port + `AtprotoGroupHostGateway` adapter (`resolveGroup`,
       `requestJoin`, `cancelJoinRequest`, `leaveGroup`, `confirmMembership`, `removeConfirmation`),
@@ -149,12 +151,11 @@ The player makes and owns their characters; a campaign seats them. Design and de
       support in `checkSpaceAccess`. Remaining: group-account OAuth (`prompt=create` + shared app
       sessions) to create groups and provision campaign modality spaces directly on a group host.
 - [x] **Spaces public beta readiness** (2026-12-01; `docs/spaces-beta-readiness.md`): audited
-      2026-11-14, redone 2026-11-22. Bardcast now serves `com.atproto.managedspace.checkAccess`
-      (off until `BARDCAST_DID` is set), builds its scopes with `@atproto/oauth-scopes`, and
-      parses record URIs with `@atproto/syntax`, all pinned to the alpha Antiphony runs.
-- [ ] **Turn on `checkAccess`:** publish `#bardcast_spaces` in Bardcast's DID document and set
-      `BARDCAST_DID` (`docs/spaces-beta-readiness.md`). Needed before any space names Bardcast as
-      its managing app.
+      2026-11-14, redone 2026-11-22. Bardcast serves `com.atproto.managedspace.checkAccess`, builds
+      its scopes with `@atproto/oauth-scopes`, and parses record URIs with `@atproto/syntax`.
+- [x] **Turn on `checkAccess`:** `BARDCAST_DID=did:web:bardcast.app` is set in `wrangler.jsonc`, and
+      `/.well-known/did.json` publishes `#atproto`, `#atproto_space_host`, and `#bardcast_spaces`
+      (`docs/spaces-beta-readiness.md`).
 - [x] **Lint** (2026-11-14): ESLint across every workspace (`eslint.config.mjs`), in CI with zero
       warnings. Beyond the recommended sets it enforces two CLAUDE.md rules: record URIs only
       through `space-uri.ts`, and no vendor imports in use-cases.

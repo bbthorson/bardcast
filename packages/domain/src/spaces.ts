@@ -34,10 +34,9 @@ export function playerSpace(did: `did:${string}`): SpaceKey {
  * (`{did}#{serviceId}`) off the space's policy, resolves the service's endpoint
  * from that DID document, and signs its call with `aud` set to the same string.
  *
- * TODO(bardcast): publish the service entry (`{ id: "#bardcast_spaces",
- * type: "BardcastManagingApp", serviceEndpoint: "https://{origin}" }`) in
- * Bardcast's DID document before any space names Bardcast as its managing app
- * (docs/spaces-beta-readiness.md).
+ * Published by the Worker at `/.well-known/did.json` as
+ * `{ id: "#bardcast_spaces", type: "BardcastManagingApp", serviceEndpoint: "{origin}" }`
+ * when `BARDCAST_DID` is set (`docs/spaces-beta-readiness.md`).
  */
 export const MANAGING_APP_SERVICE_ID = "bardcast_spaces";
 
