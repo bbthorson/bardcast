@@ -139,8 +139,8 @@ describe("what sign-in asks for", () => {
         "repo:game.bardcast.character.profile",
         "repo:game.bardcast.character.sheet",
         "repo:game.bardcast.voice.profile",
-        "rpc:fyi.opensocial.provisionGroup?aud=*",
-        "rpc:fyi.opensocial.requestJoin?aud=*",
+        "rpc:org.atgrp.requestJoin?aud=*",
+        "rpc:org.atgrp.leaveGroup?aud=*",
       ]),
     );
     // No space scope under the placeholder root: no PDS could resolve its lexicon.
@@ -188,7 +188,7 @@ describe("what sign-in asks for", () => {
 
     when.mockResolvedValueOnce(true);
     await login();
-    expect(String(authorize.mock.calls[1]![1]?.scope)).toContain("rpc:fyi.opensocial.provisionGroup?aud=*");
+    expect(String(authorize.mock.calls[1]![1]?.scope)).toContain("rpc:org.atgrp.requestJoin?aud=*");
     expect(when).toHaveBeenCalledWith(expect.objectContaining({ pds: new URL("https://pds.example") }));
   });
 

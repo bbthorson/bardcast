@@ -62,6 +62,11 @@
                         ],
                         "description": "What characters carry in. starting (the default): the table's starting kit, and their own equipment stays home. bring: their own equipment."
                     },
+                    "groupDid": {
+                        "type": "string",
+                        "format": "did",
+                        "description": "Optional Atmosphere Group DID (org.atgrp.*) for the table running this campaign."
+                    },
                     "createdAt": {
                         "type": "string",
                         "format": "datetime"

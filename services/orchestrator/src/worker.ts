@@ -114,6 +114,7 @@ function appFor(origin: string, env: Env): Hono {
 export function isApiPath(pathname: string): boolean {
   return (
     pathname === "/healthz" ||
+    pathname === "/.well-known/did.json" ||
     pathname.startsWith("/api/") ||
     pathname.startsWith("/atproto/") ||
     pathname.startsWith("/xrpc/")

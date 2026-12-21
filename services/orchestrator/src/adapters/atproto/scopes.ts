@@ -1,4 +1,10 @@
-import { Collections, RpgActorCollections } from "@bardcast/domain";
+import {
+  AtgrpCollections,
+  AtgrpMethods,
+  AtgrpSpaces,
+  Collections,
+  RpgActorCollections,
+} from "@bardcast/domain";
 import { pdsServesMethod, type ConditionalScope } from "@bbthorson/atproto-cf-auth/server";
 import { RepoPermission, RpcPermission, SpacePermission } from "@atproto/oauth-scopes";
 
@@ -14,7 +20,8 @@ import { RepoPermission, RpcPermission, SpacePermission } from "@atproto/oauth-s
  * sign-in.
  */
 
-const ownRepo = (collection: string) => new RepoPermission([collection as `${string}.${string}.${string}`], ["create", "update", "delete"]).toString();
+const ownRepo = (collection: string) =>
+  new RepoPermission([collection as `${string}.${string}.${string}`], ["create", "update", "delete"]).toString();
 const anyHost = (lxm: string) => new RpcPermission("*", [lxm as `${string}.${string}.${string}`]).toString();
 
 /**
@@ -38,21 +45,21 @@ export const BARDCAST_SCOPE = [
 const servesSpaces = pdsServesMethod("com.atproto.space.getDelegationToken");
 
 /**
- * Tables as atmospheric groups (the opensocial.group model), asked for only on
- * a PDS that serves spaces: a space scope asked of one that doesn't fails the
- * whole sign-in, and a player whose PDS can't hold a table's spaces can't take
- * part in one anyway.
+ * Tables as Atmosphere Groups (`org.atgrp.*`, https://tangled.org/atmospheregroups.org/spec),
+ * asked for only on a PDS that serves spaces: a space scope asked of one that
+ * doesn't fails the whole sign-in, and a player whose PDS can't hold a table's
+ * spaces can't take part in one anyway.
  *
- *  - Calls to a table's group host, with service auth the player's PDS mints:
- *    founding a table (`provisionGroup`), opening its spaces (`createSpace`),
- *    joining and leaving. Any host, hence `aud=*`.
- *  - The player's half of membership: their acceptance, in the table's members
- *    space (any table's: `authority=*`, any key), in their own repo. Read, and
- *    create/update/delete of `fyi.opensocial.acceptance` only. The library
- *    prints it as `space:fyi.opensocial.members?authority=*&collection=…`: the
- *    key (`*`) and the actions (read, create, update, delete) are its defaults,
- *    so it leaves them out. It grants the same as the hand-written
- *    `…&skey=*&…&action=read&action=create&action=update&action=delete`.
+ *  - Personal member actions on any group host, with service auth the player's
+ *    PDS mints (`aud=*`): requesting to join (`org.atgrp.requestJoin`),
+ *    cancelling a pending request (`org.atgrp.cancelJoinRequest`), and leaving
+ *    (`org.atgrp.leaveGroup`). Creating a group (`prompt=create`) and creating
+ *    modality spaces (`com.atproto.space.createSpace`) use a group-account OAuth
+ *    session on the group host rather than personal-account RPC scopes.
+ *  - Reading a group's `org.atgrp.meta/self` space (so private groups' name
+ *    and config can be displayed to members).
+ *  - The player's half of membership: reading any group's `org.atgrp.members/self`
+ *    space and writing only their own `org.atgrp.confirmation` record there.
  *
  * TODO(bardcast): add the campaign and player space scopes
  * (`space:${SpaceTypes.campaign}?…`, `space:${SpaceTypes.player}?…`) once the
@@ -66,15 +73,15 @@ const servesSpaces = pdsServesMethod("com.atproto.space.getDelegationToken");
 export const BARDCAST_CONDITIONAL_SCOPES: ConditionalScope[] = [
   {
     scope: [
-      anyHost("fyi.opensocial.provisionGroup"),
-      anyHost("fyi.opensocial.createSpace"),
-      anyHost("fyi.opensocial.requestJoin"),
-      anyHost("fyi.opensocial.leaveGroup"),
+      anyHost(AtgrpMethods.requestJoin),
+      anyHost(AtgrpMethods.cancelJoinRequest),
+      anyHost(AtgrpMethods.leaveGroup),
+      new SpacePermission("*", AtgrpSpaces.meta, "self", undefined, ["read"], undefined).toString(),
       new SpacePermission(
         "*",
-        "fyi.opensocial.members",
-        "*",
-        ["fyi.opensocial.acceptance"],
+        AtgrpSpaces.members,
+        "self",
+        [AtgrpCollections.confirmation],
         ["read", "create", "update", "delete"],
         undefined,
       ).toString(),

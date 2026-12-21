@@ -53,16 +53,21 @@ export async function checkSpaceAccess(
   input: { space: SpaceRefParts; appDid: string; repo?: string; clientId?: string },
 ): Promise<SpaceAccess> {
   const { space, repo } = input;
-  // TODO(bardcast): a table's DID, once campaigns are spaces under tables (ROADMAP.md).
-  if (space.authority !== input.appDid || !repo) return NONE;
+  if (!repo) return NONE;
 
   switch (space.spaceType) {
     case SpaceTypes.campaign: {
       const campaign = await svc.store.getCampaign(space.skey);
       if (!campaign) return NONE;
+      // Recognize spaces hosted under Bardcast's DID or the campaign's linked Atmosphere Group DID.
+      const isCampaignAuthority =
+        space.authority === input.appDid ||
+        (campaign.groupDid !== undefined && space.authority === campaign.groupDid);
+      if (!isCampaignAuthority) return NONE;
       return campaignRole(campaign, repo) ? MEMBER : NONE;
     }
     case SpaceTypes.player:
+      if (space.authority !== input.appDid) return NONE;
       return space.skey === repo ? MEMBER : NONE;
     default:
       return NONE;

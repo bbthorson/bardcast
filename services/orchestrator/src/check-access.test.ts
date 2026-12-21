@@ -94,10 +94,26 @@ describe("com.atproto.managedspace.checkAccess", () => {
   it("answers no for public reads (no repo), an unknown campaign, or a space type it doesn't make", async () => {
     expect((await check(svc, { space: ref(campaignSpace(CAMPAIGN)) })).body).toEqual({ read: false, write: false });
     expect((await check(svc, { space: ref(campaignSpace("campaign.gone")), repo: DM })).body).toEqual({ read: false, write: false });
-    expect((await check(svc, { space: ref({ type: "fyi.opensocial.members", skey: "self" }), repo: DM })).body).toEqual({
+    expect((await check(svc, { space: ref({ type: "org.atgrp.members", skey: "self" }), repo: DM })).body).toEqual({
       read: false,
       write: false,
     });
+  });
+
+  it("authorizes a campaign space hosted under the campaign's linked Atmosphere Group DID", async () => {
+    const groupCampaign = "campaign.grouped";
+    await store.putCampaign(groupCampaign, {
+      title: "Table Campaign",
+      dm: DM,
+      party: [`at://${ALICE}`],
+      groupDid: otherAuthority,
+      createdAt: "2026-12-15T00:00:00Z",
+    });
+    const token = await serviceJwt(host, { iss: otherAuthority, aud: managingAppRef(APP) });
+    const space = ref(campaignSpace(groupCampaign), otherAuthority);
+    expect(await check(svc, { space, repo: DM }, token)).toEqual({ status: 200, body: { read: true, write: true } });
+    expect(await check(svc, { space, repo: ALICE }, token)).toEqual({ status: 200, body: { read: true, write: true } });
+    expect(await check(svc, { space, repo: STRANGER }, token)).toEqual({ status: 200, body: { read: false, write: false } });
   });
 
   it("answers only the space's own authority", async () => {
@@ -105,7 +121,7 @@ describe("com.atproto.managedspace.checkAccess", () => {
     const token = await serviceJwt(host, { iss: otherAuthority, aud: managingAppRef(APP) });
     const res = await check(svc, { space: ref(campaignSpace(CAMPAIGN)), repo: DM }, token);
     expect(res).toMatchObject({ status: 403, body: { error: "NotAuthorized" } });
-    // About its own space, which Bardcast isn't the authority of: no access.
+    // About its own space, which Bardcast isn't the authority of (and not linked via groupDid): no access.
     const own = await check(svc, { space: ref(campaignSpace(CAMPAIGN), otherAuthority), repo: DM }, token);
     expect(own).toEqual({ status: 200, body: { read: false, write: false } });
   });

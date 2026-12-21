@@ -16,6 +16,11 @@ export const Campaign = z.object({
   gearPolicy: GearPolicy.optional(),
   /** The DM's note to players building a character for this table. */
   characterGuidance: z.string().max(2000).optional(),
+  /**
+   * Optional Atmosphere Group DID (`org.atgrp.*`) for the table running this
+   * campaign. When set, the campaign's modality space lives under this DID.
+   */
+  groupDid: Did.optional(),
   createdAt: IsoDateTime,
 });
 export type Campaign = z.infer<typeof Campaign>;
