@@ -136,15 +136,15 @@ describe("what sign-in asks for", () => {
     expect(scope).toEqual(
       expect.arrayContaining([
         "atproto",
-        "repo:game.bardcast.character.profile",
-        "repo:game.bardcast.character.sheet",
-        "repo:game.bardcast.voice.profile",
+        "repo:app.bardcast.character.profile",
+        "repo:app.bardcast.character.sheet",
+        "repo:app.bardcast.voice.profile",
         "rpc:org.atgrp.requestJoin?aud=*",
         "rpc:org.atgrp.leaveGroup?aud=*",
       ]),
     );
     // No space scope under the placeholder root: no PDS could resolve its lexicon.
-    expect(scope.some((s) => s.startsWith("space:game.bardcast"))).toBe(false);
+    expect(scope.some((s) => s.startsWith("space:app.bardcast"))).toBe(false);
   });
 
   it("asks for the group scopes only from a PDS that serves spaces", async () => {

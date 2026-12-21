@@ -9,7 +9,7 @@ declare function structuredClone<T>(value: T): T;
 
 const T = "2026-10-01T00:00:00Z";
 const NOW = "2026-10-07T00:00:00Z";
-const REF = { uri: "at://did:plc:alice/game.bardcast.character.sheet/3kgawain", cid: "bafysheet1" };
+const REF = { uri: "at://did:plc:alice/app.bardcast.character.sheet/3kgawain", cid: "bafysheet1" };
 
 const adv = (level: number, extra: Partial<Advancement> = {}): Advancement => ({
   level,
@@ -22,7 +22,7 @@ const adv = (level: number, extra: Partial<Advancement> = {}): Advancement => ({
 /** Gawain, a fighter, levelled to `level` with an ability increase at 4. */
 function gawain(level: number, tweak: (a: Advancement) => Advancement = (a) => a): CharacterSheet {
   return CharacterSheet.parse({
-    character: "at://did:plc:alice/game.bardcast.character.profile/3kgawain",
+    character: "at://did:plc:alice/app.bardcast.character.profile/3kgawain",
     class: "fighter",
     abilities: { strength: 15, dexterity: 12, constitution: 14, intelligence: 8, wisdom: 13, charisma: 10 },
     features: ["Second Wind"],
@@ -110,7 +110,7 @@ describe("versions", () => {
 });
 
 describe("bringing progress home", () => {
-  const SEAT_URI = "at:space/did:web:bardcast.app/game.bardcast.space.campaign/campaign.thornwood/did:web:bardcast.app/game.bardcast.campaign.seat/did:plc:alice";
+  const SEAT_URI = "at:space/did:web:bardcast.app/app.bardcast.space.campaign/campaign.thornwood/did:web:bardcast.app/app.bardcast.campaign.seat/did:plc:alice";
   const home = (current: CharacterSheet) => ({ current, currentRef: REF, seatUri: SEAT_URI, now: NOW });
   const sat = (sheet: CharacterSheet, startingLevel: number, earned: Advancement[], open = false): CampaignSeat => ({
     ...joinCampaign({ campaign: "at://campaign.thornwood", sheet, sheetRef: REF, startingLevel, createdAt: T }),

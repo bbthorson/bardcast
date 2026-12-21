@@ -1,10 +1,10 @@
 {
     "lexicon": 1,
-    "id": "game.bardcast.character.sheet",
+    "id": "app.bardcast.character.sheet",
     "defs": {
         "main": {
             "type": "record",
-            "description": "One version of a character's sheet, owned by the player: a D&D SRD 5.2 (CC-BY-4.0) backbone under a narrative face. Lives in the player's own repo and travels with them. IMMUTABLE: a version is never edited. Every change is a new record whose `prev` points at the version it replaces, like a reply pointing at its parent, and the character.profile's `sheet` ref names the current one. Two versions sharing a `prev` are a fork. Stored as level-1 choices plus an advancement log, so it can be replayed to any lower level when it joins a campaign. Campaigns never write one; they branch a game.bardcast.campaign.seat from it.",
+            "description": "One version of a character's sheet, owned by the player: a D&D SRD 5.2 (CC-BY-4.0) backbone under a narrative face. Lives in the player's own repo and travels with them. IMMUTABLE: a version is never edited. Every change is a new record whose `prev` points at the version it replaces, like a reply pointing at its parent, and the character.profile's `sheet` ref names the current one. Two versions sharing a `prev` are a fork. Stored as level-1 choices plus an advancement log, so it can be replayed to any lower level when it joins a campaign. Campaigns never write one; they branch a app.bardcast.campaign.seat from it.",
             "key": "tid",
             "record": {
                 "type": "object",

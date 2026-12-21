@@ -20,7 +20,7 @@ import {
 
 const APP_DID = "did:web:bardcast.app" as const;
 const ANTIPHONY_DID = "did:web:api.antiphony.dev";
-const SPACE = { type: "game.bardcast.space.campaign", skey: "campaign.thornwood" };
+const SPACE = { type: "app.bardcast.space.campaign", skey: "campaign.thornwood" };
 const PROMPT_CID = "bafypostcid";
 const BASE_URL = "http://mock-antiphony";
 
@@ -260,7 +260,7 @@ describe("ClientAntiphonyGateway (XRPC via @antiphony/client + ES256 service-aut
   });
 
   it("refuses audio whose bytes already live in a different space (AUDIO_PLACEMENT)", async () => {
-    uploadedElsewhere = { type: "game.bardcast.space.campaign", skey: "campaign.other" };
+    uploadedElsewhere = { type: "app.bardcast.space.campaign", skey: "campaign.other" };
     const client = buildAntiphonyClient({
       baseUrl: BASE_URL,
       auth: {},

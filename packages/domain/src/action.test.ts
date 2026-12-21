@@ -6,8 +6,8 @@ import { CharacterSheet } from "./sheet.js";
 
 const T = "2026-10-01T00:00:00.000Z";
 const NOW = "2026-10-07T00:00:00.000Z";
-const GAWAIN = "at://did:plc:alice/game.bardcast.character.profile/3kgawain";
-const REF = { uri: "at://did:plc:alice/game.bardcast.character.sheet/3kv1", cid: "bafyv1" };
+const GAWAIN = "at://did:plc:alice/app.bardcast.character.profile/3kgawain";
+const REF = { uri: "at://did:plc:alice/app.bardcast.character.sheet/3kv1", cid: "bafyv1" };
 
 const item = (id: string, extra: Partial<Item> = {}): Item => ({
   id,

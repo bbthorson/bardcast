@@ -60,8 +60,7 @@ kit, not the private repo.
 - **Fantasy time vs. real time.** In-world dates (fantasy calendars) are a plain **string** field. Each
   record's `createdAt` carries a real ISO timestamp for ordering, so a timeline can be scrubbed. Never
   put a 5-digit fantasy year in `createdAt`.
-- **NSID is a placeholder.** Root `game.bardcast.*` lives in one constant (`packages/domain/src/nsid.ts`).
-  Swap before publishing.
+- **NSID namespace.** Root `app.bardcast.*` lives in one constant (`packages/domain/src/nsid.ts`).
 
 ## Architecture: ports & adapters
 

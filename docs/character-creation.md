@@ -314,13 +314,13 @@ into a space whose only member is the player is an open protocol question there.
 
 - **Nothing writes to a player's repo yet, but sign-in now asks for it** (2026-11-02,
   `services/orchestrator/src/adapters/atproto/scopes.ts`): repo permission on
-  `game.bardcast.character.profile`, `game.bardcast.character.sheet` and
-  `game.bardcast.voice.profile`. Write with `new Agent(await auth.getOAuthSession(request))`, or
+  `app.bardcast.character.profile`, `app.bardcast.character.sheet` and
+  `app.bardcast.voice.profile`. Write with `new Agent(await auth.getOAuthSession(request))`, or
   `auth.restore(did)` outside a request. **No app password**: this is ordinary AT Protocol OAuth,
   and the player sees the collections on their provider's consent screen. Two catches. Sessions
   from before the change must sign in again to grant the new scopes. And scopes name the NSID, so
-  swap the placeholder `game.bardcast.*` (`packages/domain/src/nsid.ts`) before players keep their
-  characters, or they'll have to grant again.
+  `NSID_ROOT` was swapped to `app.bardcast` (`packages/domain/src/nsid.ts`) before players kept
+  their characters, avoiding a second re-consent.
 - **There is no projection layer.** No code writes any AT Protocol record yet. Per the
   state-drives-records rule, build creation against the `Store` first, and project to records
   second.

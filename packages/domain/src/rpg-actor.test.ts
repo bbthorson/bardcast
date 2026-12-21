@@ -115,7 +115,7 @@ describe("rpg.actor domain schemas & mappers", () => {
 
   it("projects a Bardcast sheet to actor.rpg.stats/dnd and actor.rpg.stats/bardcast", () => {
     const sheet: CharacterSheet = {
-      character: "at://did:plc:alice/game.bardcast.character.profile/3k2a",
+      character: "at://did:plc:alice/app.bardcast.character.profile/3k2a",
       class: "fighter",
       species: "Human",
       background: "Soldier",

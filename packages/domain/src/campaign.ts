@@ -3,7 +3,7 @@ import { AtUri, Did, IsoDateTime, StoryDate } from "./ids.js";
 import { GearPolicy } from "./items.js";
 import { Outcome, RollLogEntry } from "./resolution.js";
 
-/** Zod mirror of game.bardcast.campaign.campaign. */
+/** Zod mirror of app.bardcast.campaign.campaign. */
 export const Campaign = z.object({
   title: z.string().min(1).max(200),
   dm: Did,
@@ -76,7 +76,7 @@ export const ChapterBeat = z.object({
 });
 export type ChapterBeat = z.infer<typeof ChapterBeat>;
 
-/** Zod mirror of game.bardcast.campaign.chapter. */
+/** Zod mirror of app.bardcast.campaign.chapter. */
 export const Chapter = z.object({
   campaign: AtUri,
   index: z.number().int().min(1),

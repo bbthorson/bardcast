@@ -26,7 +26,7 @@ export const Did = z
 export type Did = z.infer<typeof Did>;
 
 /**
- * An AT-URI pointing at a record, e.g. at://did:plc:abc/game.bardcast.campaign.chapter/3k2a,
+ * An AT-URI pointing at a record, e.g. at://did:plc:abc/app.bardcast.campaign.chapter/3k2a,
  * or a record in a space. What counts as one is decided in `space-uri.ts`.
  */
 export const AtUri = z.string().refine(isRecordUri, "Must be an atproto record URI (at://…)");

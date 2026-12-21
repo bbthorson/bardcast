@@ -45,7 +45,7 @@ async function made(svc: CoreServices, did: `did:${string}`, id: string, name: s
     svc,
     id,
     CharacterSheet.parse({
-      character: `at://${did}/game.bardcast.character.profile/${id}`,
+      character: `at://${did}/app.bardcast.character.profile/${id}`,
       class: "paladin",
       abilities: { strength: 17, dexterity: 10, constitution: 14, intelligence: 8, wisdom: 12, charisma: 15 },
       advancements: Array.from({ length: level - 1 }, (_, i) => ({ level: i + 2, hitPoints: 6, features: [], createdAt: T })),
@@ -79,7 +79,7 @@ describe("taking a seat", () => {
 
     expect(seat.startingLevel).toBe(3);
     expect(seat.brought?.advancements).toHaveLength(2); // level 3
-    expect(seat.sheet?.uri).toMatch(/game\.bardcast\.character\.sheet/);
+    expect(seat.sheet?.uri).toMatch(/app\.bardcast\.character\.sheet/);
     expect((await svc.store.getCampaign(TABLE))!.party).toEqual([`at://${ALICE}`]);
     expect(await partyOf(svc, TABLE)).toMatchObject([{ player: ALICE, id: "char.wren", profile: { displayName: "Wren" } }]);
   });

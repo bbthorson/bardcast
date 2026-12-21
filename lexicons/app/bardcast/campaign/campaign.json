@@ -1,6 +1,6 @@
 {
     "lexicon": 1,
-    "id": "game.bardcast.campaign.campaign",
+    "id": "app.bardcast.campaign.campaign",
     "defs": {
         "main": {
             "type": "record",

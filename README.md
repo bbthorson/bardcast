@@ -76,11 +76,10 @@ and the seams are visible; real implementations slot in without touching the use
 | `DecisionModel` | pick among listed options (trait inference) | Clef on Workers AI (stub without credentials) |
 | `Store` | persist campaign/character state | D1 (deployed), Postgres, in-memory (tests/dev) |
 
-## The NSID namespace is a placeholder
+## NSID namespace
 
-The lexicons use the **placeholder** root `game.bardcast.*`, wired through the single constant
-`NSID_ROOT` in `packages/domain/src/nsid.ts`. Before publishing any record, swap that constant for a
-domain you control. The same one-constant discipline is documented in
+The lexicons use `app.bardcast.*` (matching `bardcast.app`), wired through the single constant
+`NSID_ROOT` in `packages/domain/src/nsid.ts`. The same one-constant discipline is documented in
 [`universe-starter-kit/protocol/ARCHITECTURE.md` §5](https://github.com/bbthorson/universe-starter-kit/blob/main/protocol/ARCHITECTURE.md).
 
 ## Docs

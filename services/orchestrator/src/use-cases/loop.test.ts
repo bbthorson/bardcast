@@ -317,7 +317,7 @@ describe("the Bardcast loop", () => {
       async createPrompt(input) {
         published.push(input);
         return {
-          uri: `at:space/did:web:bardcast.app/game.bardcast.space.campaign/${CAMPAIGN}/did:web:bardcast.app/dev.antiphony.audio.post/ep1`,
+          uri: `at:space/did:web:bardcast.app/app.bardcast.space.campaign/${CAMPAIGN}/did:web:bardcast.app/dev.antiphony.audio.post/ep1`,
           cid: "bafyep1",
           postId: "ep1",
           title: input.title,
@@ -355,13 +355,13 @@ describe("the Bardcast loop", () => {
     const { chapter } = await generateChapter(svc, { campaignId: CAMPAIGN, characterIds: [CHAR] });
     expect(published).toHaveLength(1);
     expect(published[0]).toMatchObject({
-      space: { type: "game.bardcast.space.campaign", skey: CAMPAIGN },
+      space: { type: "app.bardcast.space.campaign", skey: CAMPAIGN },
       spaceAuthor: "authority",
       actingDid: "did:example:dm",
     });
     expect(published[0]?.audio).toBeInstanceOf(Blob);
     expect(chapter.antiphonyPostUri).toBe(
-      `at:space/did:web:bardcast.app/game.bardcast.space.campaign/${CAMPAIGN}/did:web:bardcast.app/dev.antiphony.audio.post/ep1`,
+      `at:space/did:web:bardcast.app/app.bardcast.space.campaign/${CAMPAIGN}/did:web:bardcast.app/dev.antiphony.audio.post/ep1`,
     );
   });
 });
@@ -382,7 +382,7 @@ describe("publishing into a space", () => {
       audience: [CHAR],
       audienceDids: ["did:example:alice"],
     });
-    expect(seen).toEqual([{ type: "game.bardcast.space.campaign", skey: CAMPAIGN }]);
+    expect(seen).toEqual([{ type: "app.bardcast.space.campaign", skey: CAMPAIGN }]);
   });
 
   it("keeps the prompt's CID with its uri, so a reply can name it", async () => {

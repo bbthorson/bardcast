@@ -120,9 +120,9 @@ describe("D1Store (node:sqlite stand-in)", () => {
       equipment: [],
       createdAt,
     });
-    const v1 = { ref: { uri: `at://did:plc:carys/game.bardcast.character.sheet/3aaa`, cid: "bafyv1" }, sheet: sheet("2026-10-01T00:00:00.000Z", "Counts the exits") };
+    const v1 = { ref: { uri: `at://did:plc:carys/app.bardcast.character.sheet/3aaa`, cid: "bafyv1" }, sheet: sheet("2026-10-01T00:00:00.000Z", "Counts the exits") };
     const v2 = {
-      ref: { uri: `at://did:plc:carys/game.bardcast.character.sheet/3bbb`, cid: "bafyv2" },
+      ref: { uri: `at://did:plc:carys/app.bardcast.character.sheet/3bbb`, cid: "bafyv2" },
       sheet: { ...sheet("2026-10-02T00:00:00.000Z", "Hums when nervous"), prev: v1.ref },
     };
     await store.putSheetVersion(charId, v2.ref, v2.sheet);

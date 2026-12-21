@@ -4,7 +4,7 @@ import { Item } from "./items.js";
 import { RollLogEntry } from "./resolution.js";
 
 /**
- * Zod mirror of game.bardcast.campaign.action: one mechanical thing that
+ * Zod mirror of app.bardcast.campaign.action: one mechanical thing that
  * happened at the table (an attack, a check, damage, a rest, a sword found).
  * Lives in the campaign's space. IMMUTABLE and append-only: the action log is
  * the record of what happened, and a seat's hit points, conditions and items

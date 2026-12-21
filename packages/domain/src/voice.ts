@@ -6,7 +6,7 @@ export const VoiceStatus = z.enum(["unlinked", "ivc", "pvc"]);
 export type VoiceStatus = z.infer<typeof VoiceStatus>;
 
 /**
- * Zod mirror of game.bardcast.voice.profile. Holds a provider-side model handle
+ * Zod mirror of app.bardcast.voice.profile. Holds a provider-side model handle
  * (ElevenLabs voiceId) and explicit, revocable consent.
  */
 export const VoiceProfile = z.object({

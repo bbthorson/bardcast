@@ -1,6 +1,6 @@
 {
     "lexicon": 1,
-    "id": "game.bardcast.voice.profile",
+    "id": "app.bardcast.voice.profile",
     "defs": {
         "main": {
             "type": "record",
