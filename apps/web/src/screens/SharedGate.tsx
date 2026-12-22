@@ -1,4 +1,4 @@
-import { styles, TopBar } from "../ui.js";
+import { styles, LogoBar } from "../ui.js";
 
 /**
  * A question, episode or campaign link opened signed out, usually from the
@@ -13,7 +13,7 @@ export function SharedGate({ kind, onOpenLogin }: { kind: "question" | "episode"
   }[kind];
   return (
     <>
-      <TopBar />
+      <LogoBar />
       <div style={styles.page}>
         <h1 style={styles.h1}>{title}</h1>
         <p style={styles.lede}>{body}</p>

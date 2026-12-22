@@ -19,7 +19,7 @@ const VOICE_LABEL: Record<VoiceProfile["status"], string> = {
 };
 
 /**
- * Right tab: your characters (made in session zero, and any still being made),
+ * Behind your seal: your characters (made in session zero, and any still being made),
  * who you are at each table, your voice seal, and account settings
  * (docs/character-creation.md, "Navigation").
  */

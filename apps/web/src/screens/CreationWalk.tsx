@@ -8,8 +8,8 @@ import { Fire } from "./landing/Fire.js";
 import { clamp, ease, trailX } from "./landing/path.js";
 import { VoiceSmoke, Woods, type Ground } from "./landing/World.js";
 
-/** Room for the bottom bar, and for their shadow. */
-const FROM_BOTTOM = 124;
+/** Where they stand, up from the bottom of the screen. */
+const FROM_BOTTOM = 64;
 /** From where they stop to the tavern's step. */
 const TO_DOOR = 62;
 const SPEED = 190;

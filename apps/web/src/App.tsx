@@ -3,7 +3,9 @@ import { voiceHues } from "@bardcast/brand";
 import { useSession } from "./session.js";
 import { useRouter } from "./router.js";
 import { useVoiceClone } from "./voice.js";
-import { BottomNav, styles, TopBar, type NavTab } from "./ui.js";
+import { styles } from "./ui.js";
+import { SideMenu } from "./components/SideMenu.js";
+import { TopBar } from "./components/TopBar.js";
 import { stopAlertsForSignOut, useAlerts } from "./alerts.js";
 import { markHeardApi } from "./api.js";
 import { playerSeal, useMySeal } from "./seal.js";
@@ -14,7 +16,6 @@ import { Landing } from "./screens/Landing.js";
 import { InvitedGate } from "./screens/InvitedGate.js";
 import { SharedGate } from "./screens/SharedGate.js";
 import { LoginDialog } from "./screens/LoginDialog.js";
-import { Campaigns } from "./screens/Campaigns.js";
 import { UpNext, answeredNotes, upNextActions } from "./screens/UpNext.js";
 import { You } from "./screens/You.js";
 import { CreateCampaign } from "./screens/CreateCampaign.js";
@@ -36,9 +37,10 @@ import {
 import { campaignPath, type Player, type SrdClass } from "@bardcast/domain";
 import { campaign, characters, party } from "./fixtures/gawain.js";
 
-/** Routes for the signed-in views. Home ("/") is Up next, the middle tab. */
+/** Routes for the signed-in views. Home ("/") is Up next. */
 const path = {
   home: "/",
+  /** Home, with the menu open on their campaigns: there's no page of them. */
   campaigns: "/campaigns",
   you: "/you",
   create: "/campaigns/new",
@@ -63,12 +65,8 @@ const CREATION_ROUTE = /^\/characters\/([^/]+)$/;
 /** Away for longer than this, and there may be something new. */
 const REFRESH_AFTER_MS = 5 * 60 * 1000;
 
-/** Which bottom-nav tab a path belongs to. */
-function tabFor(p: string): NavTab {
-  if (p === path.you || p === path.voice || p === path.data || CHARACTER_ROUTE.test(p) || CREATION_ROUTE.test(p)) return "you";
-  if (p.startsWith("/campaigns") || p === path.join) return "campaigns";
-  return "next";
-}
+/** Your characters, voice and settings live behind your seal. */
+const isYours = (p: string) => p === path.you || p === path.voice || p === path.data;
 
 function segment(raw: string | undefined): string | undefined {
   if (raw === undefined) return undefined;
@@ -231,8 +229,8 @@ async function whereTo(did: string, tables: Table[]): Promise<string | null> {
 }
 
 /**
- * Signed-in shell, with the bottom nav: Campaigns, Up next (home) and You. The
- * voice-clone hook and the tables list live here so every tab and the
+ * Signed-in shell: the menu on the left (Up next, your campaigns), and you on
+ * the right. The voice-clone hook and the tables list live here so every page and the
  * VoiceClone screen share one source of truth. The current view is derived
  * from the URL path.
  */
@@ -280,7 +278,10 @@ function SignedIn({
     openCampaign: (id, episode) => navigate(path.campaign(id, episode)),
     voice: () => navigate(path.voice),
   });
-  // Characters made (and being made) in session zero, for the You tab.
+  const pending = loading ? 0 : actions.length;
+  const [menuOpen, setMenuOpen] = useState(router.path === path.campaigns);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  // Characters made (and being made) in session zero, for the You page.
   const [myCharacters, setMyCharacters] = useState<CreationView[] | null>(null);
   const [ownedCharacters, setOwnedCharacters] = useState<MyCharacter[]>([]);
   const [rpgActor, setRpgActor] = useState<RpgActorLookupResponse | null>(null);
@@ -403,8 +404,14 @@ function SignedIn({
   return (
     <main style={{ ...styles.main, isolation: "isolate" }}>
       <TopBar
+        // Someone on the walk to the tavern has one thing to do, and they're doing it.
+        pending={routeCreationId ? 0 : pending}
+        youSeal={youSeal}
+        onYou={isYours(router.path)}
+        onMenu={() => setMenuOpen(true)}
         onHome={() => navigate(path.home)}
-        actions={
+        onYouPage={() => navigate(path.you)}
+        note={
           session.simulated && (
             <span style={styles.meta} title="No orchestrator reachable — signed in with a local stand-in session.">
               demo session
@@ -419,11 +426,10 @@ function SignedIn({
           did={player.did}
           id={routeCreationId}
           hue={35}
-          voiceConsent={Boolean(voice.profile?.consent)}
+          voice={voice}
           inviteCode={query.get("invite") ?? undefined}
           onBack={() => navigate(path.you)}
           onStartedOver={(id) => navigate(path.creation(id, query.get("invite") ?? undefined))}
-          onVoice={() => navigate(path.voice)}
           onRunGame={() => navigate(path.create)}
           onHome={() => navigate(path.home)}
           onSeated={(campaignId) => {
@@ -480,16 +486,6 @@ function SignedIn({
         <YourData signedIn onBack={back} onOpenLogin={() => undefined} />
       ) : router.path === path.voice ? (
         <VoiceClone {...voice} onBack={back} />
-      ) : router.path === path.campaigns ? (
-        <Campaigns
-          tables={tables}
-          loading={loading}
-          failed={tablesFailed}
-          onRetry={reloadTables}
-          onCreate={() => navigate(path.create)}
-          onJoin={() => navigate(path.join)}
-          onOpenCampaign={(campId) => navigate(path.campaign(campId || campaign.id))}
-        />
       ) : router.path === path.you ? (
         <You
           player={player}
@@ -540,13 +536,20 @@ function SignedIn({
         />
       )}
 
-      {/* Keeps the last card clear of the fixed bottom bar. */}
-      <div aria-hidden style={{ height: 80, flex: "none" }} />
-      <BottomNav
-        active={tabFor(router.path)}
-        pending={loading ? 0 : actions.length}
-        youSeal={youSeal}
-        onSelect={(tab) => navigate(tab === "campaigns" ? path.campaigns : tab === "you" ? path.you : path.home)}
+      <SideMenu
+        open={menuOpen}
+        onClose={closeMenu}
+        tables={tables}
+        loading={loading}
+        failed={tablesFailed}
+        onRetry={reloadTables}
+        pending={pending}
+        waiting={new Set(actions.flatMap((a) => (a.campaignId ? [a.campaignId] : [])))}
+        here={router.path === path.home || router.path === path.campaigns ? "home" : isCampaignView ? routeCampaignId : routeCharCampaignId}
+        onHome={() => navigate(path.home)}
+        onOpenCampaign={(id) => navigate(path.campaign(id))}
+        onCreate={() => navigate(path.create)}
+        onJoin={() => navigate(path.join)}
       />
     </main>
   );

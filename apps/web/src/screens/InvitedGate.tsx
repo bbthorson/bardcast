@@ -1,4 +1,4 @@
-import { styles, TopBar } from "../ui.js";
+import { styles, LogoBar } from "../ui.js";
 
 /**
  * An invite link opened signed out. The invite itself is only readable once
@@ -8,7 +8,7 @@ import { styles, TopBar } from "../ui.js";
 export function InvitedGate({ onOpenLogin }: { onOpenLogin: () => void }) {
   return (
     <>
-      <TopBar />
+      <LogoBar />
       <div style={styles.page}>
         <h1 style={styles.h1}>You're invited to a campaign</h1>
         <p style={styles.lede}>

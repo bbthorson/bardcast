@@ -16,7 +16,7 @@ import {
   nextStep,
   OPENER_QUESTION,
   optionLabel,
-  originFeatOf,
+  startingFeatures,
   placeStandardArray,
   playerQuoteFrom,
   playerSpace,
@@ -37,7 +37,7 @@ import {
   type StrongRef,
 } from "@bardcast/domain";
 import { AntiphonyError } from "../ports/antiphony-gateway.js";
-import { getClass, getFeature } from "@bardcast/srd";
+import { getClass } from "@bardcast/srd";
 import type { CoreServices } from "../ports/index.js";
 import type { ChoiceQuestion, ScoreQuestion } from "../ports/decision-model.js";
 import type { CardLine, CreationConversation } from "../ports/narrative-writer.js";
@@ -381,17 +381,13 @@ export async function confirmCharacter(
   };
   await svc.store.putCharacter(characterId, profile);
 
-  const originFeat = originFeatOf(background);
-  const features = levelOneFeatures(cls);
-  if (originFeat && !features.includes(originFeat)) features.push(originFeat);
-
   const sheet: CharacterSheet = {
     character: `at://${input.did}/${Collections.characterProfile}/${rkey}`,
     class: cls,
     species: creation.settled.species!.value,
     background,
     abilities,
-    features,
+    features: startingFeatures(cls, background),
     advancements: [],
     traits: CREATION_ATTRIBUTES.filter(isPersonality).flatMap((axis) => {
       const s = creation.settled[axis];
@@ -592,11 +588,6 @@ function settledLabels(creation: Creation): Record<string, string> {
   return Object.fromEntries(
     Object.entries(creation.settled).map(([attribute, s]) => [attribute, optionLabel(attribute as CreationAttribute, s!.value)]),
   );
-}
-
-function levelOneFeatures(cls: SrdClass): string[] {
-  const level1 = getClass(cls)?.levels[0]?.features ?? [];
-  return level1.map((index) => getFeature(index)?.name ?? index);
 }
 
 function clamp01(n: number): number {

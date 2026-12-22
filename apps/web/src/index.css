@@ -127,3 +127,19 @@ button:disabled {
     animation: bcFlick 700ms ease-in-out infinite alternate;
   }
 }
+
+/* The menu (components/SideMenu.tsx). */
+.bc-menu::backdrop {
+  background: var(--bc-scrim);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bc-menu[open] {
+    animation: bcMenuIn 220ms ease-out;
+  }
+  .bc-menu[open]::backdrop {
+    animation: bcVeilIn 220ms ease-out;
+  }
+  @keyframes bcMenuIn {
+    from { transform: translateX(-100%); }
+  }
+}

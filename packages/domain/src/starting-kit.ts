@@ -1,4 +1,4 @@
-import { getBackground, getClass, getEquipment, type Equipment } from "@bardcast/srd";
+import { getBackground, getClass, getEquipment, getFeature, type Equipment } from "@bardcast/srd";
 import type { Item, ItemKind, ItemSource } from "./items.js";
 import type { SrdClass } from "./sheet.js";
 
@@ -19,6 +19,13 @@ function itemKindOf(entry: Equipment): ItemKind {
 export function originFeatOf(background: string | undefined): string | undefined {
   if (!background) return undefined;
   return getBackground(background)?.feat.index;
+}
+
+/** What a level 1 character can do: their class's features by name, then the origin feat's index. */
+export function startingFeatures(cls: SrdClass, background?: string): string[] {
+  const features = (getClass(cls)?.levels[0]?.features ?? []).map((index) => getFeature(index)?.name ?? index);
+  const feat = originFeatOf(background);
+  return feat && !features.includes(feat) ? [...features, feat] : features;
 }
 
 /**

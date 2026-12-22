@@ -1,14 +1,18 @@
 import { useReportMicrophone } from "@bardcast/app-kit";
 import { useAudioRecorder } from "@antiphony/capture-kit";
 import { color, font, shadow, texture, voiceColor } from "@bardcast/brand";
-import { isPersonality, MAX_AUDIO_DURATION_MS, optionLabel, placeTemplate, type CreationAttribute, type CreationTurn } from "@bardcast/domain";
+import { isPersonality, MAX_AUDIO_DURATION_MS, optionLabel, placeTemplate, playOwnSheet, type CharacterSheet, type Creation, type CreationAttribute, type CreationTurn } from "@bardcast/domain";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { joinCampaignApi } from "../api.js";
+import { fetchMyCharacters, joinCampaignApi } from "../api.js";
+import { SheetNumbers } from "../components/SheetNumbers.js";
 import { PlaceScene } from "../components/place/PlaceScene.js";
 import { creations, type CreationView } from "../creations.js";
-import { CrookedCard, Dot, HexKey, PlayGlyph, styles } from "../ui.js";
+import { CrookedCard, Dot, HexKey, LoadFailed, PlayGlyph, styles } from "../ui.js";
+import type { useVoiceClone } from "../voice.js";
 import { CreationWalk, lookOf } from "./CreationWalk.js";
+import { CONSENT_TERMS } from "./VoiceClone.js";
 import { stillToGo, walked } from "./walkProgress.js";
+import { voiceSoFar, walkVoice, type WalkVoice } from "./walkVoice.js";
 import { RevealCard } from "./RevealCard.js";
 
 /** How often to check back while the narrator listens to an answer. */
@@ -20,13 +24,16 @@ const MAX_ANSWER_MS = MAX_AUDIO_DURATION_MS;
 /** From keeping the character to being in the room: the steps to the door, and through it. */
 const GOING_IN_MS = 1400;
 
+type Voice = ReturnType<typeof useVoiceClone>;
+
 /** Words over the woods. */
 const overWoods: CSSProperties = { color: color.chalk, textShadow: shadow.text };
 
 /**
  * Session zero (docs/character-creation.md): the narrator asks, the player
  * answers out loud (or types), one question at a time, until who they are is
- * settled. Then the card. All the while whoever they're making walks up to the
+ * settled. Then the review. The same answers build the player's voice, if they
+ * say yes to that on the way. All the while whoever they're making walks up to the
  * tavern (CreationWalk), and keeping the character takes them inside. It can
  * take as long as the player likes: everything is saved after each answer, and
  * this screen picks up wherever it was left.
@@ -35,11 +42,10 @@ export function SessionZero({
   did,
   id,
   hue,
-  voiceConsent,
+  voice,
   inviteCode,
   onBack,
   onStartedOver,
-  onVoice,
   onRunGame,
   onHome,
   onSeated,
@@ -48,13 +54,13 @@ export function SessionZero({
   id: string;
   /** The player's voice hue: their words are drawn in it. */
   hue: number;
-  voiceConsent: boolean;
+  /** Their voice, which the answers here build too. */
+  voice: Voice;
   /** Made for a table: once saved, they take their seat there. */
   inviteCode?: string | undefined;
   onBack: () => void;
   /** They threw this one away and began another. */
   onStartedOver: (id: string) => void;
-  onVoice: () => void;
   onRunGame: () => void;
   onHome: () => void;
   onSeated: (campaignId: string) => void;
@@ -149,10 +155,20 @@ export function SessionZero({
     };
   }, [waiting, answeredAt, did, id]);
 
+  const [notNow, setNotNow] = useState(false);
+  const voiceStep: WalkVoice = creation && !voice.loading && !voice.loadFailed ? walkVoice(creation, voice.profile, notNow) : "none";
+  // Built once, while they look over who they've made, so it's ready by the time they're inside.
+  const { trainIvc } = voice;
+  const building = useRef(false);
+  useEffect(() => {
+    if (voiceStep !== "build" || building.current) return;
+    building.current = true;
+    void trainIvc();
+  }, [voiceStep, trainIvc]);
+
   if (!view || !creation) {
     return (
       <div style={styles.page}>
-        <BackLink onBack={onBack} />
         <p style={styles.muted}>{error ?? "Loading…"}</p>
       </div>
     );
@@ -163,18 +179,18 @@ export function SessionZero({
   const done = creation.turns.filter((t) => t !== last);
 
   if (inside && !inviteCode) {
-    return <InTheTavern id={id} name={name ?? "They"} hue={hue} voiceConsent={voiceConsent} onVoice={onVoice} onRunGame={onRunGame} onHome={onHome} />;
+    return <InTheTavern did={did} id={id} creation={creation} hue={hue} voice={voice} voiceStep={voiceStep} onRunGame={onRunGame} onHome={onHome} />;
   }
 
   return (
-    <div style={{ ...styles.page, paddingTop: 8, paddingBottom: 170 }}>
+    <div style={{ ...styles.page, paddingTop: 0, paddingBottom: 130 }}>
       <CreationWalk id={id} creation={creation} hue={hue} entering={goingIn} />
-      <BackLink onBack={onBack} />
       <h1 style={{ ...styles.h1, ...overWoods, marginBottom: 4 }}>{name ?? "Someone new"}</h1>
       <p role="status" style={{ ...styles.muted, ...overWoods, margin: "0 0 8px" }}>
         {goingIn ? "In they go." : stillToGo(walked(creation))}
       </p>
       <Settled creation={creation} />
+      {voiceStep === "growing" && <p style={{ ...styles.muted, ...overWoods, fontSize: 14, margin: "10px 0 0" }}>{voiceSoFar(creation.turns)}</p>}
 
       {done.length > 0 && creation.status === "talking" && (
         <details style={{ ...styles.card, padding: "10px 14px", marginTop: 14 }}>
@@ -218,6 +234,8 @@ export function SessionZero({
           ) : (
             <p style={{ ...styles.muted, ...overWoods }}>One last thing: confirm their name above.</p>
           )
+        ) : voiceStep === "ask" ? (
+          <AskForVoice name={name ?? "them"} voice={voice} onNotNow={() => setNotNow(true)} />
         ) : view.next.kind === "pick" ? (
           <Pick
             question={last?.question ?? ""}
@@ -252,6 +270,7 @@ export function SessionZero({
             index={creation.turns.length - 1}
             turn={last}
             ink={ink}
+            forVoice={voiceStep === "growing"}
             busy={busy === "answer"}
             onAnswer={(answer) => run("answer", () => creations.answer(did, id, answer))}
             onPick={(attribute, value) => run("pick", () => creations.pick(did, id, attribute, value))}
@@ -272,14 +291,6 @@ export function SessionZero({
         <StartOver did={did} id={id} name={name ?? "this character"} disabled={busy !== null} onStartedOver={onStartedOver} onGone={onBack} />
       )}
     </div>
-  );
-}
-
-function BackLink({ onBack }: { onBack: () => void }) {
-  return (
-    <button style={{ ...styles.back, ...overWoods, marginLeft: -10 }} onClick={onBack}>
-      ‹ You
-    </button>
   );
 }
 
@@ -396,6 +407,7 @@ function Question({
   index,
   turn,
   ink,
+  forVoice,
   busy,
   note,
   onAnswer,
@@ -408,6 +420,8 @@ function Question({
   index: number;
   turn: CreationTurn;
   ink: string;
+  /** What they say out loud here is building their voice. */
+  forVoice: boolean;
   busy: boolean;
   onAnswer: (answer: { audio?: Blob; text?: string }) => void;
   onPick: (attribute: string, value: string) => void;
@@ -469,6 +483,7 @@ function Question({
             placeholder="Say it how they'd say it."
             style={{ ...onVellum.input, height: "auto", padding: 12, resize: "vertical", color: ink }}
           />
+          {forVoice && <p style={{ ...onVellum.muted, fontSize: 14 }}>Typed answers count for who they are, but not for your voice.</p>}
           <div style={styles.row}>
             <button style={styles.candle} disabled={busy || !text.trim()} onClick={() => onAnswer({ text })}>
               {busy ? "Sending…" : "Answer"}
@@ -567,24 +582,67 @@ function NameCheck({ heard, busy, onConfirm }: { heard: string; busy: boolean; o
   );
 }
 
-/** They made it: a character, in the room where every campaign starts. */
+/**
+ * Asked on the walk, once there's a name to ask about, so everything said out
+ * loud from here on is worth saying. Consent is literal (docs/brand.md): what
+ * happens to a recording is in plain words, and nothing is cloned without a yes.
+ */
+function AskForVoice({ name, voice, onNotNow }: { name: string; voice: Voice; onNotNow: () => void }) {
+  return (
+    <Sheet>
+      <h2 style={{ ...styles.h2, margin: 0 }}>Should {name} sound like you?</h2>
+      <p style={onVellum.muted}>
+        Your answers can do two jobs: they tell us who {name} is, and they can teach {name} your voice for the episodes. If you say yes, we send the answers
+        you record to ElevenLabs, which builds a voice clone from them. You can delete it whenever you like.
+      </p>
+      <details>
+        <summary style={{ ...onVellum.muted, cursor: "pointer" }}>Exactly what it takes</summary>
+        <dl style={{ margin: "12px 0 0", display: "flex", flexDirection: "column", gap: 12 }}>
+          {CONSENT_TERMS.map((t) => (
+            <div key={t.title}>
+              <dt style={{ fontWeight: 600, fontSize: 15 }}>{t.title}</dt>
+              <dd style={{ ...onVellum.muted, margin: "2px 0 0" }}>{t.body}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+      <div style={styles.row}>
+        <button style={styles.candle} disabled={voice.busy} onClick={() => void voice.startClone()}>
+          {voice.busy ? "Saving…" : "Yes, clone my voice"}
+        </button>
+        <button style={onVellum.quiet} disabled={voice.busy} onClick={onNotNow}>
+          Not now
+        </button>
+      </div>
+      {voice.error && <p role="alert" style={{ ...styles.meta, color: color.hearth, margin: 0 }}>{voice.error}</p>}
+    </Sheet>
+  );
+}
+
+/** They made it: a character, in the room where every campaign starts, with their sheet to read. */
 function InTheTavern({
+  did,
   id,
-  name,
+  creation,
   hue,
-  voiceConsent,
-  onVoice,
+  voice,
+  voiceStep,
   onRunGame,
   onHome,
 }: {
+  did: string;
   id: string;
-  name: string;
+  creation: Creation;
   hue: number;
-  voiceConsent: boolean;
-  onVoice: () => void;
+  voice: Voice;
+  voiceStep: WalkVoice;
   onRunGame: () => void;
   onHome: () => void;
 }) {
+  const name = creation.name.confirmed ?? "They";
+  const [asking, setAsking] = useState(false);
+  const consented = Boolean(voice.profile?.consent);
+  const voiceUnknown = voice.loading || voice.loadFailed;
   return (
     <div style={{ ...styles.page, paddingTop: 0 }}>
       <div style={{ margin: "0 -24px" }}>
@@ -594,26 +652,111 @@ function InTheTavern({
       <p style={{ ...styles.lede, marginBottom: 20 }}>
         This is {placeTemplate("tavern").name}, where every campaign starts. When a DM sends you an invite, open it and bring {name}.
       </p>
-      <div style={styles.row}>
-        {voiceConsent ? (
-          <button style={styles.candle} onClick={onRunGame}>
-            Run a game for your friends
-          </button>
-        ) : (
-          <>
-            <button style={styles.candle} onClick={onVoice}>
+      {asking && !consented ? (
+        <AskForVoice name={name} voice={voice} onNotNow={() => setAsking(false)} />
+      ) : (
+        <div style={styles.row}>
+          {!consented && !voiceUnknown && (
+            <button style={styles.candle} onClick={() => setAsking(true)}>
               Set up my voice
             </button>
-            <button style={styles.secondary} onClick={onRunGame}>
-              Run a game for your friends
-            </button>
-          </>
-        )}
-        <button style={styles.quiet} onClick={onHome}>
-          Not now
+          )}
+          <button style={consented || voiceUnknown ? styles.candle : styles.secondary} onClick={onRunGame}>
+            Run a game for your friends
+          </button>
+          <button style={styles.quiet} onClick={onHome}>
+            Not now
+          </button>
+        </div>
+      )}
+      <VoiceNews name={name} voice={voice} step={voiceStep} />
+      <OwnSheet did={did} name={name} creation={creation} />
+    </div>
+  );
+}
+
+/** What came of the voice they gave on the way here. */
+function VoiceNews({ name, voice, step }: { name: string; voice: Voice; step: WalkVoice }) {
+  if (step === "none") return null;
+  if (step === "build" && voice.error && !voice.busy) {
+    return (
+      <div role="alert" style={{ ...styles.row, marginTop: 14 }}>
+        <span style={styles.muted}>We couldn't build your voice.</span>
+        <button style={styles.compact} onClick={() => void voice.trainIvc()}>
+          Try again
         </button>
       </div>
-      {!voiceConsent && <p style={{ ...styles.muted, marginTop: 14 }}>With your voice set up, {name} sounds like you in the episodes.</p>}
+    );
+  }
+  return (
+    <p role="status" style={{ ...styles.muted, display: "flex", alignItems: "center", gap: 10, margin: "14px 0 0" }}>
+      <Dot tone={step === "built" ? color.moss : color.chalkDim} />
+      {step === "built"
+        ? `Your voice is ready. ${name} will sound like you in the episodes.`
+        : step === "build"
+          ? "Building your voice from what you said on the way here."
+          : "We need to hear a bit more of you. Your first recorded answer in a campaign finishes your voice."}
+    </p>
+  );
+}
+
+/** The sheet they kept, to read. */
+function OwnSheet({ did, name, creation }: { did: string; name: string; creation: Creation }) {
+  const [sheet, setSheet] = useState<CharacterSheet | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const characterId = creation.character;
+  useEffect(() => {
+    let cancelled = false;
+    fetchMyCharacters(did).then(
+      (mine) => {
+        if (cancelled) return;
+        const found = mine.find((c) => c.id === characterId)?.sheet ?? null;
+        setSheet(found);
+        setFailed(!found);
+      },
+      () => {
+        if (!cancelled) setFailed(true);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [did, characterId, attempt]);
+
+  const card = creation.card;
+  return (
+    <section aria-label={`${name}'s character sheet`} style={{ marginTop: 28 }}>
+      {failed ? (
+        <LoadFailed what={`${name}'s sheet`} onRetry={() => setAttempt((n) => n + 1)} />
+      ) : !sheet ? (
+        <p style={styles.muted}>Getting {name}'s sheet…</p>
+      ) : (
+        <Sheet>
+          <h2 style={{ ...styles.h2, margin: 0 }}>{name}'s character sheet</h2>
+          {card && (
+            <>
+              <p style={{ margin: 0, fontFamily: font.display, fontSize: 19, lineHeight: 1.3 }}>{card.concept}</p>
+              <SheetLines title="Quirks" lines={card.quirks} />
+              <SheetLines title="What drives them" lines={card.drives} />
+            </>
+          )}
+          <SheetNumbers played={playOwnSheet(sheet)} species={sheet.species} background={sheet.background} />
+        </Sheet>
+      )}
+    </section>
+  );
+}
+
+function SheetLines({ title, lines }: { title: string; lines: string[] }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <p style={{ ...styles.vellumEyebrow, margin: 0 }}>{title}</p>
+      {lines.map((line) => (
+        <span key={line} style={{ fontSize: 15, lineHeight: 1.45 }}>
+          {line}
+        </span>
+      ))}
     </div>
   );
 }

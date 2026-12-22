@@ -99,7 +99,7 @@ export function VoiceClone({
 }
 
 /** What cloning takes, in plain words. Consent copy stays literal (docs/brand.md, "Don't show the machine"). */
-const CONSENT_TERMS: { title: string; body: string }[] = [
+export const CONSENT_TERMS: { title: string; body: string }[] = [
   {
     title: "Your recordings",
     body: "Every answer you record is stored by Antiphony, the audio service Bardcast is built on. Answers at the table go in your campaign's private space: your DM and your party can hear them, nobody else can, and they stay with the campaign. Answers while you make a character go in a private space only you can hear. Either way they're kept whether or not you clone your voice.",

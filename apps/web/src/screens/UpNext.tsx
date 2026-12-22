@@ -7,6 +7,8 @@ import { LoadFailed, styles } from "../ui.js";
 
 export interface UpNextAction {
   key: string;
+  /** The campaign it's in, if it's in one. */
+  campaignId?: string;
   /** Small mono line above the title: where this comes from. */
   context: string;
   title: string;
@@ -39,6 +41,7 @@ export function upNextActions(
     if (!episode) continue;
     actions.push({
       key: `episode:${t.id}`,
+      campaignId: t.id,
       context: `${t.campaign.title} · new episode`,
       title: episode.title,
       ...(later.length > 0 ? { body: `Then ${later.length} more to catch up on.` } : {}),
@@ -54,6 +57,7 @@ export function upNextActions(
     if (prompt) {
       actions.push({
         key: `answer:${t.id}`,
+        campaignId: t.id,
         context: `${t.campaign.title} · your DM asks${ask.length > 1 ? ` · 1 of ${ask.length}` : ""}`,
         title: prompt.title,
         ...(prompt.scene ? { body: prompt.scene } : {}),
@@ -68,6 +72,7 @@ export function upNextActions(
     if (t.campaign.party.length === 0) {
       actions.push({
         key: `invite:${t.id}`,
+        campaignId: t.id,
         context: `${t.campaign.title} · you're the DM`,
         title: "Invite your players",
         body: "No one has joined yet. You can make an invite link in the DM console.",
@@ -77,6 +82,7 @@ export function upNextActions(
     } else if (t.prompts.length === 0) {
       actions.push({
         key: `first-prompt:${t.id}`,
+        campaignId: t.id,
         context: `${t.campaign.title} · you're the DM`,
         title: "Ask the party their first question",
         body: `${t.campaign.party.length} ${t.campaign.party.length === 1 ? "player is" : "players are"} ready when you are.`,
@@ -119,7 +125,7 @@ export interface AnsweredNote {
 }
 
 /**
- * Middle tab, and home: the things waiting on you. The first one carries the
+ * Home: the things waiting on you. The first one carries the
  * candle (the single next action on the page); the rest are felt.
  */
 export function UpNext({

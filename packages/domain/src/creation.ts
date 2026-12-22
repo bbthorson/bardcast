@@ -193,6 +193,19 @@ export const CharacterCard = z.object({
 });
 export type CharacterCard = z.infer<typeof CharacterCard>;
 
+/** People talk at about this many words a second. Recordings don't come with a length, but they do come with words. */
+const WORDS_PER_SECOND = 2.5;
+/** What a voice clone wants to hear: about a minute of someone talking. */
+export const VOICE_GOAL_SECONDS = 60;
+/** Less than this makes a poor clone, so it waits for more. */
+export const VOICE_MIN_SECONDS = 20;
+
+/** About how long the player has spoken for, in answers their voice can be built from. Typed ones don't count. */
+export function spokenSeconds(turns: readonly CreationTurn[]): number {
+  const words = turns.flatMap((t) => (t.reply?.uri && t.reply.transcript ? t.reply.transcript.split(/\s+/).filter(Boolean) : []));
+  return Math.round(words.length / WORDS_PER_SECOND);
+}
+
 /**
  * A character being made. App state, never a record: what reaches the
  * player's repo is the profile and sheet `confirmCharacter` writes. Kept after

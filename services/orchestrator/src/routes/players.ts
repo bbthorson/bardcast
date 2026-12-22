@@ -1,4 +1,4 @@
-import { armorClassOf, attacksOf, openBehavior, playSeat, playSheet, SealImprint, type PlayedSeat } from "@bardcast/domain";
+import { openBehavior, playOwnSheet, playSeat, SealImprint, type PlayedSeat } from "@bardcast/domain";
 import type { Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
@@ -71,18 +71,7 @@ export function playersRoutes(app: Hono, svc: CoreServices): void {
     delete behavior?.privateExemplars;
 
     let played: PlayedSeat | null = seat ? playSeat(seat) : null;
-    if (!played && sheet) {
-      const ps = playSheet(sheet);
-      played = {
-        ...ps,
-        pendingLevels: 0,
-        hitPoints: ps.maxHitPoints,
-        armorClass: armorClassOf(ps, sheet.equipment).value,
-        attacks: attacksOf(ps, sheet.equipment),
-        conditions: [],
-        items: sheet.equipment,
-      };
-    }
+    if (!played && sheet) played = playOwnSheet(sheet);
 
     const chapterByUri = new Map(
       chapters.map((ch) => [

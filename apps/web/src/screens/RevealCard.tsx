@@ -1,36 +1,27 @@
-import { color, font, shape, texture } from "@bardcast/brand";
+import { color, font, shadow, shape, texture } from "@bardcast/brand";
 import {
   ABILITY_SCORES,
-  optionLabel,
+  playOwnSheet,
   STANDARD_ARRAY,
+  startingFeatures,
+  startingKitFor,
   type AbilityScore,
   type AbilityScores,
   type BackgroundIncreases,
+  type SrdClass,
 } from "@bardcast/domain";
 import { getBackground } from "@bardcast/srd";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { SheetNumbers } from "../components/SheetNumbers.js";
 import type { CardLine, CreationView } from "../creations.js";
 import { CrookedCard, styles } from "../ui.js";
 
-const SHORT: Record<AbilityScore, string> = {
-  strength: "STR",
-  dexterity: "DEX",
-  constitution: "CON",
-  intelligence: "INT",
-  wisdom: "WIS",
-  charisma: "CHA",
-};
-
-const mod = (score: number) => {
-  const m = Math.floor((score - 10) / 2);
-  return m >= 0 ? `+${m}` : String(m);
-};
-
 /**
- * The reveal (docs/character-creation.md, "The reveal"): a vellum card, the
- * story on the front and the 5e backbone on the back. Every line on the front
- * has "not quite". On the back the player places the scores (the narrator only
- * suggests) and picks the background's increases, then keeps the character.
+ * The review at the tavern door (docs/character-creation.md, "The reveal"):
+ * two pages of vellum, who they are and then their character sheet. Every line
+ * of the first has "not quite". On the second the player moves the scores (the
+ * narrator only suggests) and picks the background's increases, watching hit
+ * points, armor and attacks follow. It's the last place any of it can change.
  */
 export function RevealCard({
   view,
@@ -50,6 +41,12 @@ export function RevealCard({
   const card = creation.card!;
   const name = creation.name.confirmed ?? "They";
   const [side, setSide] = useState<"front" | "back">("front");
+  const top = useRef<HTMLDivElement>(null);
+  // Each page is read from its top, wherever the last one was left.
+  function turnTo(next: "front" | "back") {
+    setSide(next);
+    top.current?.scrollIntoView();
+  }
 
   const notQuite = (line: CardLine) => (
     <button
@@ -62,7 +59,8 @@ export function RevealCard({
   );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <div ref={top} style={{ display: "flex", flexDirection: "column", gap: 16, scrollMarginTop: 12 }}>
+      <p style={{ ...styles.meta, color: color.chalk, textShadow: shadow.text, margin: 0 }}>{side === "front" ? "1 of 2 · Who they are" : "2 of 2 · Their character sheet"}</p>
       <CrookedCard tilt={-0.8} paper={texture.vellum} style={{ color: color.ink, padding: "28px 22px", display: "flex", flexDirection: "column", gap: 18 }}>
         {side === "front" ? (
           <>
@@ -99,11 +97,11 @@ export function RevealCard({
       </CrookedCard>
       <div style={styles.row}>
         {side === "front" ? (
-          <button style={styles.candle} onClick={() => setSide("back")}>
-            See their stats
+          <button style={styles.candle} onClick={() => turnTo("back")}>
+            Their character sheet
           </button>
         ) : (
-          <button style={styles.quiet} onClick={() => setSide("front")}>
+          <button style={{ ...styles.quiet, color: color.chalk, textShadow: shadow.text }} onClick={() => turnTo("front")}>
             ‹ Back to their story
           </button>
         )}
@@ -145,7 +143,7 @@ function Back({
 }) {
   const { creation } = view;
   const name = creation.name.confirmed ?? "them";
-  const cls = creation.settled.class?.value;
+  const cls = creation.settled.class?.value as SrdClass | undefined;
   const species = creation.settled.species?.value;
   const background = creation.settled.background?.value;
   const bg = background ? getBackground(background) : undefined;
@@ -171,39 +169,45 @@ function Back({
     return plusTwo && plusOne && plusTwo !== plusOne ? { [plusTwo]: 2, [plusOne]: 1 } : {};
   }, [bg, mode, plusTwo, plusOne]);
   const ready = Object.keys(increases).length > 0;
-  const final = (a: AbilityScore) => Math.min(20, abilities[a] + (increases[a] ?? 0));
 
-  const select = { ...styles.input, height: 36, padding: "0 8px", background: color.vellumRaised, color: color.ink, border: `1px solid ${color.vellumLine}` };
+  const select = { ...styles.input, height: 36, padding: "0 3px", background: color.vellumRaised, color: color.ink, border: `1px solid ${color.vellumLine}` };
+
+  const played = useMemo(
+    () =>
+      cls &&
+      playOwnSheet({
+        class: cls,
+        abilities: Object.fromEntries(ABILITY_SCORES.map((a) => [a, Math.min(20, abilities[a] + (increases[a] ?? 0))])) as AbilityScores,
+        features: startingFeatures(cls, background),
+        advancements: [],
+        equipment: startingKitFor(cls, background, "start"),
+      }),
+    [cls, background, abilities, increases],
+  );
+  if (!played) return null;
 
   return (
     <>
-      <div>
-        <p style={styles.vellumEyebrow}>Level 1</p>
-        <p style={{ fontFamily: font.display, fontSize: 22, margin: "4px 0 0" }}>
-          {[species && optionLabel("species", species), cls && optionLabel("class", cls)].filter(Boolean).join(" ")}
-        </p>
-        {background && <p style={{ margin: "2px 0 0", color: color.inkDim }}>{optionLabel("background", background)}</p>}
-      </div>
-
-      <Section title={creation.suggestedAbilities ? "Abilities · the narrator's guess, yours to move" : "Abilities"}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
-          {ABILITY_SCORES.map((a) => (
-            <label key={a} style={{ border: `1px solid ${color.vellumLine}`, borderRadius: shape.radius.well, padding: "8px 8px 10px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
-              <span style={{ fontFamily: font.mono, fontSize: 11, letterSpacing: "0.06em", color: color.inkDim }}>{SHORT[a]}</span>
-              <span style={{ fontFamily: font.display, fontSize: 22 }}>{mod(final(a))}</span>
-              <select aria-label={`${a} score`} value={abilities[a]} onChange={(e) => place(a, Number(e.target.value))} style={select}>
-                {STANDARD_ARRAY.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                    {increases[a] ? ` +${increases[a]}` : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
-        </div>
-      </Section>
-
+      <SheetNumbers
+        played={played}
+        species={species}
+        background={background}
+        abilitiesNote={
+          creation.suggestedAbilities
+            ? "The narrator placed these from what you said. Move any you like: the rest of the sheet follows."
+            : "Put each number where it suits them: the rest of the sheet follows."
+        }
+        score={(a) => (
+          <select aria-label={`${a} score`} value={abilities[a]} onChange={(e) => place(a, Number(e.target.value))} style={select}>
+            {STANDARD_ARRAY.map((v) => (
+              <option key={v} value={v}>
+                {v}
+                {increases[a] ? ` +${increases[a]}` : ""}
+              </option>
+            ))}
+          </select>
+        )}
+      >
       {bg && (
         <Section title={`What ${bg.name.toLowerCase()} years gave ${name}`}>
           <div style={{ display: "flex", gap: 16, fontSize: 15 }}>
@@ -235,7 +239,9 @@ function Back({
           {mode === "two-one" && plusTwo === plusOne && <span style={{ fontSize: 13, color: color.inkDim }}>Pick two different ones.</span>}
         </Section>
       )}
+      </SheetNumbers>
 
+      <p style={{ margin: 0, fontSize: 15, lineHeight: 1.45 }}>These are set once {name} is kept, so change anything that's off now.</p>
       <button style={{ ...styles.candle, alignSelf: "flex-start" }} disabled={busy || !ready} onClick={() => onConfirm(abilities, increases)}>
         {busy ? "Saving…" : keep}
       </button>
