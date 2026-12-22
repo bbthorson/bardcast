@@ -11,8 +11,13 @@ name: Deploy
 #    repo variable CLOUDFLARE_ACCOUNT_ID. Without them the deploy job fails
 #    red at its first step, naming whichever is missing, rather than reporting
 #    success.
-# 3. Optional: the repo variable BARDCAST_URL (e.g. https://bardcast.example),
-#    which turns on the smoke check after each deploy.
+#
+# ── If a deploy breaks the site ──────────────────────────────────────────────
+# After each deploy, .github/scripts/check-live.sh asks the site whether the new
+# version is up. If it isn't, the version that was live before goes back, and
+# the run still fails, so someone looks. Only the Worker goes back (code, pages
+# and settings), not what's in D1 or R2: a change to the tables has to keep
+# working with the version before it.
 #
 # Worker secrets (SESSION_SECRET, ANTIPHONY_SERVICE_AUTH_KEY, ...) stay where they
 # are, set with `wrangler secret put`; `wrangler deploy` doesn't touch them.
@@ -23,6 +28,9 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+
+env:
+  BARDCAST_URL: https://bardcast.app
 
 permissions:
   contents: read
@@ -42,7 +50,7 @@ jobs:
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push')
-    name: build · deploy · smoke
+    name: build · deploy · check
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -85,30 +93,54 @@ jobs:
       # The Worker serves apps/web/dist as its static assets.
       - run: npm run build
 
-      - name: Deploy
-        run: npx wrangler deploy
+      # What to go back to. Going back only helps if the site was up before, and
+      # if it wasn't, this deploy may be the fix: so nothing here stops it.
+      - name: Note what is live now
+        id: before
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-
-      # The orchestrator's health route. It carries no commit, so this proves
-      # the Worker is up and routing /healthz to the API, not which commit is
-      # live.
-      - name: Smoke check
-        env:
-          BARDCAST_URL: ${{ vars.BARDCAST_URL }}
         run: |
-          if [ -z "$BARDCAST_URL" ]; then
-            echo "::notice::BARDCAST_URL is not set; skipping the smoke check."
-            exit 0
+          version="$(npx wrangler deployments status --json | jq -r '.versions[] | select(.percentage == 100) | .version_id' || true)"
+          echo "Live now: ${version:-unknown}"
+          if [ -n "$version" ] && TRIES=3 .github/scripts/check-live.sh "$BARDCAST_URL"; then
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::The site wasn't up before this deploy, or its version couldn't be read. If the deploy fails its check, nothing will be rolled back."
           fi
-          for attempt in 1 2 3 4 5; do
-            BODY="$(curl -fsS "$BARDCAST_URL/healthz" || true)"
-            if echo "$BODY" | grep -q '"service":"bardcast-orchestrator"'; then
-              echo "Healthy: $BODY"
-              exit 0
-            fi
-            sleep 6
-          done
-          echo "::error::$BARDCAST_URL/healthz did not answer as the orchestrator after deploy."
+
+      - name: Deploy
+        id: deploy
+        run: |
+          npx wrangler deploy
+          echo "version=$(jq -r 'select(.type == "deploy") | .version_id' "$WRANGLER_OUTPUT_FILE_PATH")" >> "$GITHUB_OUTPUT"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
+
+      - name: Check the site
+        id: check
+        env:
+          VERSION: ${{ steps.deploy.outputs.version }}
+        run: |
+          .github/scripts/check-live.sh "$BARDCAST_URL" "$VERSION" && exit 0
+          echo "::error::The site isn't right after this deploy."
           exit 1
+
+      # wrangler can stop without an error, so what's live is read back.
+      - name: Roll back
+        if: failure() && steps.check.outcome == 'failure' && steps.before.outputs.version != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          BEFORE: ${{ steps.before.outputs.version }}
+        run: |
+          npx wrangler rollback "$BEFORE" --yes --message "The site check failed after a deploy"
+          live="$(npx wrangler deployments status --json | jq -r '.versions[] | select(.percentage == 100) | .version_id')"
+          if [ "$live" = "$BEFORE" ] && .github/scripts/check-live.sh "$BARDCAST_URL"; then
+            echo "::error::Rolled back to $BEFORE, and the site is up. The change that broke it is still on main: fix it or revert it."
+          else
+            echo "::error::Rolling back to $BEFORE didn't bring the site back. Look at it now."
+            exit 1
+          fi
