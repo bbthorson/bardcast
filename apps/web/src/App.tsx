@@ -6,6 +6,7 @@ import { useVoiceClone } from "./voice.js";
 import { BottomNav, styles, TopBar, type NavTab } from "./ui.js";
 import { useTables } from "./tables.js";
 import { Landing } from "./screens/Landing.js";
+import { InvitedGate } from "./screens/InvitedGate.js";
 import { LoginDialog } from "./screens/LoginDialog.js";
 import { Campaigns } from "./screens/Campaigns.js";
 import { UpNext, upNextActions } from "./screens/UpNext.js";
@@ -91,7 +92,7 @@ export function App() {
   if (session.initializing) {
     return (
       <main style={{ ...styles.main, justifyContent: "center", alignItems: "center" }}>
-        <p style={styles.muted}>Finding your seat…</p>
+        <p style={styles.muted}>Loading…</p>
       </main>
     );
   }
@@ -101,6 +102,8 @@ export function App() {
       <main style={styles.main}>
         {router.path === path.data ? (
           <YourData signedIn={false} onBack={router.back} onOpenLogin={() => setShowLogin(true)} />
+        ) : router.path === path.join ? (
+          <InvitedGate onOpenLogin={() => setShowLogin(true)} />
         ) : (
           // The landing page brings its own bar: logo, the travelling candle, and Sign in.
           <Landing onOpenLogin={() => setShowLogin(true)} onOpenData={() => router.navigate(path.data)} />
@@ -137,11 +140,11 @@ function SignedIn({
   router: ReturnType<typeof useRouter>;
 }) {
   const player = session.player!;
-  const voice = useVoiceClone(player.did);
+  const voice = useVoiceClone(player.did, session.simulated);
   const { navigate, back } = router;
-  const { tables, loading } = useTables(player.did);
+  const { tables, loading, failed: tablesFailed, reload: reloadTables } = useTables(player.did, session.simulated);
   const youSeal = useMemo(() => seal(player.did, { hue: 35, bars: 36 }), [player.did]);
-  const actions = upNextActions(player, tables, voice.profile, {
+  const actions = upNextActions(player, tables, voice.loading || voice.loadFailed ? "unknown" : voice.profile, {
     openCampaign: (id) => navigate(path.campaign(id)),
     voice: () => navigate(path.voice),
   });
@@ -149,6 +152,8 @@ function SignedIn({
   const [myCharacters, setMyCharacters] = useState<CreationView[] | null>(null);
   const [ownedCharacters, setOwnedCharacters] = useState<MyCharacter[]>([]);
   const [rpgActor, setRpgActor] = useState<RpgActorLookupResponse | null>(null);
+  const [charactersFailed, setCharactersFailed] = useState(false);
+  const [charactersAttempt, setCharactersAttempt] = useState(0);
   const [making, setMaking] = useState(false);
   const [makeError, setMakeError] = useState<string | null>(null);
   const [importingRpgActor, setImportingRpgActor] = useState(false);
@@ -158,10 +163,26 @@ function SignedIn({
   const [syncRpgActorError, setSyncRpgActorError] = useState<string | null>(null);
   useEffect(() => {
     if (router.path !== path.you) return;
-    creations.list(player.did).then(setMyCharacters, () => setMyCharacters([]));
-    fetchMyCharacters(player.did).then(setOwnedCharacters, () => setOwnedCharacters([]));
+    let cancelled = false;
+    Promise.all([creations.list(player.did), fetchMyCharacters(player.did)]).then(
+      ([made, owned]) => {
+        if (cancelled) return;
+        setMyCharacters(made);
+        setOwnedCharacters(owned);
+        setCharactersFailed(false);
+      },
+      () => {
+        if (cancelled) return;
+        // Keep whatever was loaded before; a demo session has nothing to load.
+        if (session.simulated) setMyCharacters([]);
+        else setCharactersFailed(true);
+      },
+    );
     fetchMyRpgActor(player.did).then(setRpgActor, () => setRpgActor(null));
-  }, [router.path, player.did]);
+    return () => {
+      cancelled = true;
+    };
+  }, [router.path, player.did, session.simulated, charactersAttempt]);
   const makeCharacter = useCallback(async () => {
     setMaking(true);
     setMakeError(null);
@@ -261,10 +282,14 @@ function SignedIn({
           inviteCode={query.get("invite") ?? undefined}
           onBack={() => navigate(path.you)}
           onVoice={() => navigate(path.voice)}
-          onSeated={(campaignId) => navigate(path.campaign(campaignId))}
+          onSeated={(campaignId) => {
+            reloadTables();
+            navigate(path.campaign(campaignId));
+          }}
         />
       ) : routeCharacterId ? (
         <CharacterSheet
+          key={`${routeCharCampaignId}/${routeCharacterId}`}
           characterId={routeCharacterId}
           campaignId={routeCharCampaignId}
           character={charIsSample ? characters[routeCharacterId] : undefined}
@@ -274,6 +299,7 @@ function SignedIn({
         />
       ) : isCampaignView ? (
         <CampaignProgress
+          key={routeCampaignId}
           campaignId={routeCampaignId}
           player={player}
           onOpenCharacter={(id) => navigate(path.character(routeCampaignId, id))}
@@ -282,6 +308,7 @@ function SignedIn({
         <CreateCampaign
           player={player}
           onBack={back}
+          onCreated={reloadTables}
           onOpenCampaign={(id) => navigate(path.campaign(id))}
         />
       ) : router.path === path.join ? (
@@ -293,7 +320,10 @@ function SignedIn({
             const { id } = await creations.start(player.did);
             navigate(path.creation(id, code));
           }}
-          onOpenCampaign={(id) => navigate(path.campaign(id))}
+          onOpenCampaign={(id) => {
+            reloadTables();
+            navigate(path.campaign(id));
+          }}
         />
       ) : router.path === path.data ? (
         <YourData signedIn onBack={back} onOpenLogin={() => undefined} />
@@ -303,6 +333,8 @@ function SignedIn({
         <Campaigns
           tables={tables}
           loading={loading}
+          failed={tablesFailed}
+          onRetry={reloadTables}
           onCreate={() => navigate(path.create)}
           onJoin={() => navigate(path.join)}
           onOpenCampaign={(campId) => navigate(path.campaign(campId || campaign.id))}
@@ -314,6 +346,11 @@ function SignedIn({
           voice={voice.profile}
           simulated={session.simulated}
           characters={myCharacters}
+          charactersFailed={charactersFailed}
+          onRetryCharacters={() => setCharactersAttempt((n) => n + 1)}
+          tablesFailed={tablesFailed}
+          onRetryTables={reloadTables}
+          voiceFailed={voice.loadFailed}
           ownedCharacters={ownedCharacters}
           rpgActor={rpgActor}
           making={making}
@@ -336,7 +373,12 @@ function SignedIn({
         <UpNext
           player={player}
           actions={actions}
-          loading={loading}
+          loading={loading || voice.loading}
+          failed={tablesFailed || voice.loadFailed || tables.some((t) => t.partial)}
+          onRetry={() => {
+            reloadTables();
+            voice.reload();
+          }}
           hasTables={tables.length > 0}
           onCreate={() => navigate(path.create)}
           onJoin={() => navigate(path.join)}

@@ -14,12 +14,15 @@ import { styles } from "../ui.js";
  */
 export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean; onBack: () => void; onOpenLogin: () => void }) {
   // Arriving from the home page's long scroll, start at the top.
-  useEffect(() => window.scrollTo(0, 0), []);
+  // Braces matter: scrollTo returns a Promise in newer browsers, and React would call it as the cleanup.
+  useEffect(() => {
+    void window.scrollTo(0, 0);
+  }, []);
 
   return (
     <div style={{ ...styles.page, maxWidth: 640, paddingBottom: 96 }}>
       <button style={{ ...styles.back, marginLeft: -10 }} onClick={onBack}>
-        ‹ {signedIn ? "Back to your table" : "Back to the table"}
+        ‹ Back
       </button>
 
       <header style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 16 }}>

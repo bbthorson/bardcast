@@ -70,6 +70,15 @@ function simulatedPlayer(handle: string): Player {
   };
 }
 
+/**
+ * Where to land after signing in: the page the player was on, so an invite link
+ * (`/join?code=…`) survives the round trip to their PDS. The public pages go home.
+ */
+function returnTo(): { returnTo?: string } {
+  const { pathname, search } = window.location;
+  return pathname === "/" || pathname === "/your-data" ? {} : { returnTo: pathname + search };
+}
+
 /** Bardcast's sign-in routes, via the shared package's browser client. */
 export const auth = createAuthClient({
   basePath: `${ORCHESTRATOR}/atproto`,
@@ -139,7 +148,7 @@ export function useSession() {
   const signIn = useCallback(async (handle: string) => {
     try {
       // Navigates to the player's PDS on success; we come back via /atproto/callback.
-      await auth.signIn(handle);
+      await auth.signIn(handle, returnTo());
     } catch (err) {
       // Only a genuinely unreachable orchestrator drops us into the simulated
       // dev session. Anything else (a typo'd handle, a PDS that won't answer)
@@ -160,7 +169,7 @@ export function useSession() {
 
   /** Create an account at the default host, then come back signed in. Throws an `AuthError`. */
   const signUp = useCallback(async () => {
-    await auth.signUp();
+    await auth.signUp(returnTo());
   }, []);
 
   const signOut = useCallback(async () => {

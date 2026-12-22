@@ -18,6 +18,22 @@ import {
   type PromptSuggestion,
 } from "./api.js";
 
+const CHAPTER_STATUS: Record<Chapter["status"], string> = {
+  drafting: "draft",
+  writing: "being written",
+  rendering: "recording voices",
+  awaiting_input: "waiting on the party",
+  ready: "ready",
+  failed: "didn't finish",
+};
+
+const INTENT: Record<Prompt["intent"], string> = {
+  story: "story",
+  sheet: "character traits",
+  behavior: "how they act",
+  voice: "voice sample",
+};
+
 const PLAYTEST_THRESHOLDS: ReadinessThresholds = {
   minConfidentTraits: 0,
   minTraitConfidence: 60,
@@ -129,7 +145,7 @@ export function App() {
   const refreshCampaign = useCallback(
     async (cId: string) => {
       if (!cId) return;
-      setStatus("Refreshing campaign state…");
+      setStatus("Refreshing…");
       const next = await fetchCampaignState(cId);
       setCampaignDetail(next.detail);
       setReadiness(next.readiness);
@@ -173,7 +189,7 @@ export function App() {
     try {
       const { code } = await createInviteApi(selectedCampaignId, session?.did);
       setInviteCode(code);
-      setStatus(`Invite code minted: ${code}`);
+      setStatus(`Invite ready: ${code}`);
     } catch (err) {
       setStatus(`Could not create invite: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -195,15 +211,15 @@ export function App() {
   async function handleSyncReplies() {
     if (!selectedCampaignId) return;
     setIsSyncing(true);
-    setStatus("Syncing player replies & transcripts from Antiphony…");
+    setStatus("Checking for new answers…");
     try {
       const res = await syncCampaignApi(selectedCampaignId, session?.did);
       await refreshCampaign(selectedCampaignId);
       setStatus(
-        `Synced ${res.promptsChecked} ${res.promptsChecked === 1 ? "prompt" : "prompts"} across ${res.charactersSynced} ${res.charactersSynced === 1 ? "character" : "characters"}.`,
+        `Checked ${res.promptsChecked} ${res.promptsChecked === 1 ? "question" : "questions"} for ${res.charactersSynced} ${res.charactersSynced === 1 ? "character" : "characters"}.`,
       );
     } catch (err) {
-      setStatus(`Sync failed: ${err instanceof Error ? err.message : String(err)}`);
+      setStatus(`Couldn't check for answers: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setIsSyncing(false);
     }
@@ -212,7 +228,7 @@ export function App() {
   async function handleGenerate() {
     if (!readiness?.ready || characterIds.length === 0) return;
     setIsGenerating(true);
-    setStatus("Writing chapter and synthesizing audio…");
+    setStatus("Writing the chapter and recording the voices…");
     try {
       const { chapter } = await generateChapterApi(selectedCampaignId, characterIds, {
         ...(directorNote.trim() ? { directorNote: directorNote.trim() } : {}),
@@ -220,10 +236,10 @@ export function App() {
         ...(session?.did ? { actingDid: session.did } : {}),
       });
       setDirectorNote("");
-      setStatus(`Chapter created: “${chapter.title}” (${chapter.status})`);
+      setStatus(`“${chapter.title}”: ${CHAPTER_STATUS[chapter.status]}`);
       await refreshCampaign(selectedCampaignId);
     } catch (err) {
-      setStatus(`Generation halted: ${err instanceof Error ? err.message : String(err)}`);
+      setStatus(`Couldn't make the chapter: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setIsGenerating(false);
     }
@@ -233,7 +249,7 @@ export function App() {
     e.preventDefault();
     if (!promptTitle.trim() || !selectedCampaignId) return;
     setIsPublishing(true);
-    setStatus("Publishing prompt to the table…");
+    setStatus("Sending your question…");
     try {
       const audience = promptAudience === "all" ? [] : [promptAudience];
       const audienceDids =
@@ -253,10 +269,10 @@ export function App() {
       );
       setPromptTitle("");
       setPromptScene("");
-      setStatus("Prompt sent to the players.");
+      setStatus("Sent. Your players can answer now.");
       await refreshCampaign(selectedCampaignId);
     } catch (err) {
-      setStatus(`Failed to publish prompt: ${err instanceof Error ? err.message : String(err)}`);
+      setStatus(`Couldn't send your question: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setIsPublishing(false);
     }
@@ -277,7 +293,7 @@ export function App() {
     return (
       <main style={styles.main}>
         <div style={styles.page}>
-          <p style={styles.muted}>Checking your DM seat…</p>
+          <p style={styles.muted}>Loading…</p>
         </div>
       </main>
     );
@@ -287,10 +303,9 @@ export function App() {
     return (
       <main style={styles.main}>
         <div style={{ ...styles.page, maxWidth: 480, paddingTop: "5rem" }}>
-          <span style={styles.eyebrow}>Console</span>
-          <h1 style={styles.h1}>Bardcast — DM Table</h1>
+          <h1 style={styles.h1}>DM console</h1>
           <p style={{ ...styles.muted, marginTop: "1rem", lineHeight: 1.5 }}>
-            Sign in with your Bluesky account on Bardcast first. Your session carries straight over to the DM console.
+            Sign in to Bardcast first, then come back here.
           </p>
           <div style={{ marginTop: "1.5rem" }}>
             <a
@@ -321,8 +336,7 @@ export function App() {
                 </span>
               )}
             </div>
-            <span style={styles.eyebrow}>Console</span>
-            <h1 style={styles.h1}>Bardcast — DM Table</h1>
+              <h1 style={styles.h1}>DM console</h1>
           </div>
           <div style={styles.campaignPicker}>
             <label htmlFor="campaign-select" style={styles.muted}>
@@ -352,12 +366,12 @@ export function App() {
 
         {!selectedCampaignId && (
           <div style={styles.campaignMeta}>
-            <p style={{ margin: 0 }}>No campaigns found for your account yet.</p>
+            <p style={{ margin: 0 }}>You don't have any campaigns yet.</p>
             <p style={{ ...styles.muted, marginTop: 6, marginBottom: 0 }}>
               <a href="/campaigns/new" style={{ color: color.candle }}>
-                Start a campaign in Bardcast
+                Start a campaign
               </a>{" "}
-              and come back here to invite players and run the table.
+              and come back here to invite your players.
             </p>
           </div>
         )}
@@ -374,7 +388,7 @@ export function App() {
                 )}
                 {!isOwner && (
                   <p style={{ color: color.hearthSoft, fontSize: "0.8rem", margin: "6px 0 0" }}>
-                    You are viewing this table as a player; DM actions require the campaign DM account.
+                    You're a player in this campaign, so you can look but not change anything here.
                   </p>
                 )}
               </div>
@@ -391,7 +405,7 @@ export function App() {
                     </>
                   ) : (
                     <button style={styles.btnSecondary} onClick={() => void handleMintInvite()} disabled={isMintingInvite}>
-                      {isMintingInvite ? "Minting…" : "New invite code"}
+                      {isMintingInvite ? "Creating…" : "New invite link"}
                     </button>
                   )}
                 </div>
@@ -406,11 +420,11 @@ export function App() {
         <section style={styles.section}>
           <div style={styles.sectionHeader}>
             <div>
-              <h2 style={styles.h2}>Party Readiness Gate</h2>
+              <h2 style={styles.h2}>Next chapter</h2>
               <p style={{ ...styles.muted, margin: 0 }}>
                 {readiness?.ready
-                  ? "All party members meet the thresholds. The table is ready for the next chapter."
-                  : "Gathering character voices, sheets, and behaviors."}
+                  ? "Everyone's ready. You can make the next chapter."
+                  : "Waiting on answers from the party."}
               </p>
               <label style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: "0.8rem", color: color.chalkDim, cursor: "pointer" }}>
                 <input
@@ -418,7 +432,7 @@ export function App() {
                   checked={playtestMode}
                   onChange={(e) => setPlaytestMode(e.target.checked)}
                 />
-                Playtest thresholds (1 reply + voice clone; uncheck for full 5 traits / 8 exemplars)
+                Playtest mode: one answer and a voice each is enough. Turn off to require 5 traits and 8 examples.
               </label>
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -427,7 +441,7 @@ export function App() {
                 disabled={!selectedCampaignId || isSyncing || !isOwner}
                 onClick={() => void handleSyncReplies()}
               >
-                {isSyncing ? "Syncing…" : "Sync replies"}
+                {isSyncing ? "Checking…" : "Check for answers"}
               </button>
               {/* The Candle: single lit action when the gate is ready */}
               <button
@@ -438,7 +452,7 @@ export function App() {
                 disabled={!readiness?.ready || isGenerating || !isOwner}
                 onClick={() => void handleGenerate()}
               >
-                {isGenerating ? "Synthesizing…" : "Generate next chapter"}
+                {isGenerating ? "Making it…" : "Make the next chapter"}
               </button>
             </div>
           </div>
@@ -446,12 +460,12 @@ export function App() {
           {isOwner && selectedCampaignId && (
             <div style={{ marginBottom: 14, display: "flex", flexDirection: "column", gap: 6 }}>
               <label htmlFor="director-note" style={styles.label}>
-                Director note (optional)
+                Note for this chapter (optional)
               </label>
               <input
                 id="director-note"
                 type="text"
-                placeholder="Optional steering note for the chapter (e.g. end on a cliffhanger at the bridge)…"
+                placeholder="End on a cliffhanger at the bridge"
                 value={directorNote}
                 onChange={(e) => setDirectorNote(e.target.value)}
                 disabled={isGenerating}
@@ -461,7 +475,7 @@ export function App() {
           )}
 
           {characterIds.length === 0 ? (
-            <p style={styles.muted}>No characters enrolled in this campaign yet. Mint an invite code above and send it to your players.</p>
+            <p style={styles.muted}>No players yet. Make an invite link above and send it to them.</p>
           ) : readiness ? (
             <div style={styles.grid}>
               {Object.entries(readiness.perCharacter).map(([id, r]) => (
@@ -475,26 +489,26 @@ export function App() {
               ))}
             </div>
           ) : (
-            <p style={styles.muted}>Checking party signals…</p>
+            <p style={styles.muted}>Loading the party…</p>
           )}
         </section>
 
-        {/* Prompt Station: Compose & Suggestions */}
+        {/* Ask the party: Compose & Suggestions */}
         <section style={styles.section}>
-          <h2 style={styles.h2}>Prompt Station</h2>
+          <h2 style={styles.h2}>Ask the party</h2>
           <p style={{ ...styles.muted, marginTop: 0 }}>
-            Send voice prompts to players to mine character traits, establish behaviors, or advance the narrative.
+            Players answer out loud. What they say shapes their characters and the next chapter.
           </p>
 
           {/* Suggestions from the loop */}
           {suggestions.length > 0 && (
             <div style={styles.suggestionsContainer}>
-              <span style={styles.label}>Suggested by character focus:</span>
+              <span style={styles.label}>Suggested questions</span>
               <div style={styles.suggestionList}>
                 {suggestions.map((s, idx) => (
                   <div key={idx} style={styles.suggestionCard}>
                     <div style={{ flex: 1 }}>
-                      <span style={styles.tag}>{s.intent}</span>
+                      <span style={styles.tag}>{INTENT[s.intent]}</span>
                       {s.characterId && (
                         <span style={{ ...styles.tag, marginLeft: 6 }}>for {nameById[s.characterId] ?? s.characterId}</span>
                       )}
@@ -502,7 +516,7 @@ export function App() {
                       <p style={{ ...styles.muted, margin: 0, fontSize: "0.8rem" }}>{s.rationale}</p>
                     </div>
                     <button style={styles.btnSmall} onClick={() => applySuggestion(s)}>
-                      Use prompt
+                      Use this
                     </button>
                   </div>
                 ))}
@@ -514,10 +528,10 @@ export function App() {
           <form onSubmit={(e) => void handlePublishPrompt(e)} style={styles.composerForm}>
             <div style={styles.formRow}>
               <div style={{ flex: 2, display: "flex", flexDirection: "column", gap: 6 }}>
-                <label style={styles.label}>Prompt title / question *</label>
+                <label style={styles.label}>Question</label>
                 <input
                   type="text"
-                  placeholder="e.g. What memory made you swear never to back down?"
+                  placeholder="What memory made you swear never to back down?"
                   value={promptTitle}
                   onChange={(e) => setPromptTitle(e.target.value)}
                   required
@@ -526,13 +540,13 @@ export function App() {
               </div>
 
               <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
-                <label style={styles.label}>Target audience</label>
+                <label style={styles.label}>Who it's for</label>
                 <select
                   value={promptAudience}
                   onChange={(e) => setPromptAudience(e.target.value)}
                   style={styles.select}
                 >
-                  <option value="all">Whole Party</option>
+                  <option value="all">Whole party</option>
                   {characterIds.map((cId) => (
                     <option key={cId} value={cId}>
                       {nameById[cId] ?? cId}
@@ -542,24 +556,24 @@ export function App() {
               </div>
 
               <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
-                <label style={styles.label}>Signal intent</label>
+                <label style={styles.label}>What it's for</label>
                 <select
                   value={promptIntent}
                   onChange={(e) => setPromptIntent(e.target.value as typeof promptIntent)}
                   style={styles.select}
                 >
                   <option value="story">Story</option>
-                  <option value="sheet">Character Sheet</option>
-                  <option value="behavior">Behavior / Arc</option>
-                  <option value="voice">Voice Sample</option>
+                  <option value="sheet">Character traits</option>
+                  <option value="behavior">How they act</option>
+                  <option value="voice">Voice sample</option>
                 </select>
               </div>
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <label style={styles.label}>Scene / Context (optional setting)</label>
+              <label style={styles.label}>Set the scene (optional)</label>
               <textarea
-                placeholder="Set the scene or provide ambient context for the player..."
+                placeholder="It's past midnight, and the lantern is still warm."
                 value={promptScene}
                 onChange={(e) => setPromptScene(e.target.value)}
                 rows={2}
@@ -577,7 +591,7 @@ export function App() {
                   opacity: isPublishing || !promptTitle.trim() || !selectedCampaignId || !isOwner ? 0.5 : 1,
                 }}
               >
-                {isPublishing ? "Sending…" : "Publish prompt to party"}
+                {isPublishing ? "Sending…" : "Send question"}
               </button>
             </div>
           </form>
@@ -585,20 +599,20 @@ export function App() {
           {/* Published Prompts Log */}
           {prompts.length > 0 && (
             <div style={{ marginTop: 20 }}>
-              <span style={styles.label}>Published Prompts ({prompts.length})</span>
+              <span style={styles.label}>Questions sent ({prompts.length})</span>
               <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
                 {prompts.map((p, i) => (
                   <div key={i} style={styles.promptItem}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
                       <span style={{ fontWeight: 500, fontSize: "0.95rem" }}>{p.title}</span>
-                      <span style={styles.tag}>{p.intent}</span>
+                      <span style={styles.tag}>{INTENT[p.intent]}</span>
                     </div>
                     {p.scene && <p style={{ ...styles.muted, margin: "4px 0 0", fontSize: "0.85rem" }}>{p.scene}</p>}
                     <span style={{ ...styles.muted, fontSize: "0.75rem", marginTop: 4, display: "block" }}>
-                      {new Date(p.createdAt).toLocaleString()} · Audience:{" "}
+                      {new Date(p.createdAt).toLocaleString()} · for{" "}
                       {p.audience && p.audience.length > 0
                         ? p.audience.map((u) => nameById[u.replace(/^at:\/\//, "")] ?? u).join(", ")
-                        : "Party"}
+                        : "the whole party"}
                     </span>
                   </div>
                 ))}
@@ -609,10 +623,7 @@ export function App() {
 
         {/* Chronicle / Chapters Section */}
         <section style={styles.section}>
-          <h2 style={styles.h2}>Chronicle & Chapters</h2>
-          <p style={{ ...styles.muted, marginTop: 0 }}>
-            Rendered chapters from the table, complete with voice synthesis, rolls, and beat scripts.
-          </p>
+          <h2 style={styles.h2}>Chapters</h2>
 
           {campaignDetail?.chapters && campaignDetail.chapters.length > 0 ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -653,7 +664,7 @@ export function App() {
                         ...badgeTone,
                       }}
                     >
-                      {ch.status}
+                      {CHAPTER_STATUS[ch.status]}
                     </span>
                   </div>
 
@@ -664,14 +675,14 @@ export function App() {
                     </div>
                   ) : (
                     <p style={{ ...styles.muted, fontSize: "0.85rem", margin: "6px 0" }}>
-                      Audio status: {ch.status === "ready" ? "Audio ready" : "Audio rendering pending"}
+                      No audio yet.
                     </p>
                   )}
 
                   {/* Beats & dice rolls */}
                   {((ch.beats && ch.beats.length > 0) || unpairedRolls.length > 0) && (
                     <div style={{ marginTop: 8 }}>
-                      <span style={{ ...styles.muted, fontSize: "0.8rem" }}>Story Beats & Dice Rolls:</span>
+                      <span style={{ ...styles.muted, fontSize: "0.8rem" }}>What happened</span>
                       <ul style={{ margin: "6px 0 0", paddingLeft: 18, color: color.chalkDim, fontSize: "0.85rem", display: "flex", flexDirection: "column", gap: 6 }}>
                         {(ch.beats ?? []).map((b, bi) => {
                           const roll = ch.rollLog?.[bi];
@@ -702,7 +713,7 @@ export function App() {
                   {ch.script && ch.script.length > 0 && (
                     <details style={{ marginTop: 10, cursor: "pointer" }}>
                       <summary style={{ ...styles.muted, fontSize: "0.85rem" }}>
-                        View script excerpt ({ch.script.length} lines)
+                        Read script ({ch.script.length} lines)
                       </summary>
                       <div style={styles.scriptBox}>
                         {ch.script.map((line, li) =>
@@ -743,7 +754,7 @@ export function App() {
               })}
             </div>
           ) : (
-            <p style={styles.muted}>No chapters have been generated for this campaign yet.</p>
+            <p style={styles.muted}>No chapters yet.</p>
           )}
         </section>
       </div>
@@ -830,7 +841,7 @@ function CharacterCard({
       <Axis label="Voice" pct={r.voice.progress} detail={r.voice.detail} />
       {!r.ready && r.nextFocus && (
         <p style={{ ...styles.muted, margin: "8px 0 0", fontSize: "0.8rem" }}>
-          Next focus: <strong style={{ color: color.chalk }}>{r.nextFocus}</strong>
+          Ask about: <strong style={{ color: color.chalk }}>{INTENT[r.nextFocus]}</strong>
         </p>
       )}
     </article>

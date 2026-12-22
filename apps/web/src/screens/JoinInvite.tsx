@@ -40,7 +40,7 @@ export function JoinInvite({
     try {
       const [found, characters] = await Promise.all([fetchInvite(clean, player.did), fetchMyCharacters(player.did)]);
       if (!found) {
-        setError("That code isn't one we know. Double-check it with your DM.");
+        setError("We don't recognize that code. Check it with your DM.");
         return;
       }
       setInvite({ ...found, code: clean });
@@ -62,7 +62,7 @@ export function JoinInvite({
       .then(([found, characters]) => {
         if (cancelled) return;
         if (!found) {
-          setError("That code isn't one we know. Double-check it with your DM.");
+          setError("We don't recognize that code. Check it with your DM.");
           return;
         }
         setInvite({ ...found, code: clean });
@@ -113,11 +113,11 @@ export function JoinInvite({
         <button style={{ ...styles.back, marginLeft: -10 }} onClick={onBack}>
           ‹ Back
         </button>
-        <p style={{ ...styles.eyebrow, marginTop: "1rem" }}>There's a seat at</p>
+        <p style={{ ...styles.eyebrow, marginTop: "1rem" }}>You're invited to</p>
         <h1 style={styles.h1}>{invite.title}</h1>
         <p style={styles.muted}>
-          Everyone sits down at level {invite.startingLevel}. Whoever you bring keeps their own sheet; what happens at this table stays
-          here until they leave. Chapters told in your voice belong to the table and stay even if you leave.
+          Everyone starts at level {invite.startingLevel}. The campaign plays from its own copy of your character, so your sheet stays as it is.
+          Chapters told in your voice stay with the campaign, even if you leave.
         </p>
         {invite.characterGuidance && (
           <div style={{ margin: "16px 0 4px" }}>
@@ -151,15 +151,15 @@ export function JoinInvite({
           {mine.length > 0 ? (
             <>
               <button style={styles.candle} disabled={!chosen || loading !== null} onClick={join}>
-                {loading === "join" ? "Taking the seat…" : `Bring ${name ?? "them"}`}
+                {loading === "join" ? "Joining…" : `Join as ${name ?? "them"}`}
               </button>
               <button style={styles.quiet} disabled={loading !== null} onClick={makeNew}>
-                {loading === "make" ? "Pulling up a chair…" : "Make someone new"}
+                {loading === "make" ? "Getting started…" : "Make a new character"}
               </button>
             </>
           ) : (
             <button style={styles.candle} disabled={loading !== null} onClick={makeNew}>
-              {loading === "make" ? "Pulling up a chair…" : "Make someone for this table"}
+              {loading === "make" ? "Getting started…" : "Make a character"}
             </button>
           )}
         </div>
@@ -173,8 +173,8 @@ export function JoinInvite({
       <button style={{ ...styles.back, marginLeft: -10 }} onClick={onBack}>
         ‹ Back
       </button>
-      <h1 style={{ ...styles.h1, marginTop: "0.75rem" }}>Join with an invite</h1>
-      <p style={styles.muted}>Enter the code your DM shared with you.</p>
+      <h1 style={{ ...styles.h1, marginTop: "0.75rem" }}>Join a campaign</h1>
+      <p style={styles.muted}>Enter the code your DM sent you.</p>
 
       {error && <p style={{ color: color.hearthSoft, fontSize: "0.9rem" }}>{error}</p>}
 
@@ -202,7 +202,7 @@ export function JoinInvite({
           />
         </div>
         <button type="submit" style={{ ...styles.candle, ...(code.trim() && !loading ? null : styles.disabled) }} disabled={!code.trim() || loading !== null}>
-          {loading === "invite" ? "Finding the table…" : "Find the table"}
+          {loading === "invite" ? "Looking…" : "Find campaign"}
         </button>
       </form>
     </div>

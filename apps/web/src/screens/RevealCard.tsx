@@ -1,4 +1,4 @@
-import { color, font, shape } from "@bardcast/brand";
+import { color, font, shape, texture } from "@bardcast/brand";
 import {
   ABILITY_SCORES,
   optionLabel,
@@ -10,7 +10,7 @@ import {
 import { getBackground } from "@bardcast/srd";
 import { useMemo, useState, type ReactNode } from "react";
 import type { CardLine, CreationView } from "../creations.js";
-import { styles } from "../ui.js";
+import { CrookedCard, styles } from "../ui.js";
 
 const SHORT: Record<AbilityScore, string> = {
   strength: "STR",
@@ -60,7 +60,7 @@ export function RevealCard({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <article style={{ ...styles.vellum, color: color.ink, padding: "28px 22px", display: "flex", flexDirection: "column", gap: 18, transform: "rotate(-0.6deg)" }}>
+      <CrookedCard tilt={-0.8} paper={texture.vellum} style={{ color: color.ink, padding: "28px 22px", display: "flex", flexDirection: "column", gap: 18 }}>
         {side === "front" ? (
           <>
             <div>
@@ -93,15 +93,15 @@ export function RevealCard({
         ) : (
           <Back view={view} busy={busy === "confirm"} onConfirm={onConfirm} />
         )}
-      </article>
+      </CrookedCard>
       <div style={styles.row}>
         {side === "front" ? (
           <button style={styles.candle} onClick={() => setSide("back")}>
-            Turn it over
+            See their stats
           </button>
         ) : (
           <button style={styles.quiet} onClick={() => setSide("front")}>
-            ‹ The front
+            ‹ Back to their story
           </button>
         )}
       </div>
@@ -232,7 +232,7 @@ function Back({
       )}
 
       <button style={{ ...styles.candle, alignSelf: "flex-start" }} disabled={busy || !ready} onClick={() => onConfirm(abilities, increases)}>
-        {busy ? "Sealing it…" : `Keep ${name}`}
+        {busy ? "Saving…" : `Keep ${name}`}
       </button>
     </>
   );

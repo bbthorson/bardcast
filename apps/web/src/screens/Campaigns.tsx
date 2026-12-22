@@ -2,7 +2,7 @@ import { color, font, seal } from "@bardcast/brand";
 import { useMemo } from "react";
 import { campaign, party } from "../fixtures/gawain.js";
 import { whereYouAre, type Table } from "../tables.js";
-import { SealMark, styles } from "../ui.js";
+import { CrookedCard, LoadFailed, SealMark, styles } from "../ui.js";
 
 /**
  * Left tab, the widest view: every table you sit at, as DM or player, where
@@ -13,12 +13,16 @@ import { SealMark, styles } from "../ui.js";
 export function Campaigns({
   tables,
   loading,
+  failed,
+  onRetry,
   onOpenCampaign,
   onCreate,
   onJoin,
 }: {
   tables: Table[];
   loading: boolean;
+  failed: boolean;
+  onRetry: () => void;
   onOpenCampaign: (campaignId?: string) => void;
   onCreate: () => void;
   onJoin: () => void;
@@ -27,11 +31,12 @@ export function Campaigns({
 
   return (
     <div style={styles.page}>
-      <p style={styles.eyebrow}>Campaigns</p>
-      <h1 style={styles.h1}>Your tables</h1>
+      <h1 style={styles.h1}>Your campaigns</h1>
 
       {loading ? (
-        <p style={styles.muted}>Gathering your tables…</p>
+        <p style={styles.muted}>Loading your campaigns…</p>
+      ) : failed ? (
+        <LoadFailed what="your campaigns" onRetry={onRetry} />
       ) : tables.length > 0 ? (
         <section style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}>
           {tables.map((t) => {
@@ -52,11 +57,9 @@ export function Campaigns({
           })}
         </section>
       ) : (
-        <button
-          onClick={() => onOpenCampaign()}
-          style={{ ...cardButton, gap: 10, marginTop: 12, transform: "rotate(-0.8deg)", boxShadow: "0 10px 24px rgba(0,0,0,0.35)" }}
-        >
-          <span style={styles.meta}>sample table · ch. {campaign.currentChapter} gathering voices</span>
+        <CrookedCard tilt={-1.2} paper={{ background: color.feltRaised, boxShadow: "0 10px 24px rgba(0,0,0,0.35)" }} style={{ marginTop: 12 }}>
+        <button onClick={() => onOpenCampaign()} style={{ ...cardButton, background: "transparent", boxShadow: "none", gap: 10 }}>
+          <span style={styles.meta}>sample campaign · on chapter {campaign.currentChapter}</span>
           <span style={{ fontFamily: font.display, fontSize: 22, lineHeight: 1.15 }}>{campaign.title}</span>
           <span style={{ display: "flex", alignItems: "center" }}>
             {sampleSeals.map((s, i) => (
@@ -65,6 +68,7 @@ export function Campaigns({
             <span style={{ ...styles.muted, fontSize: 14, marginLeft: 12 }}>{party.length} players →</span>
           </span>
         </button>
+        </CrookedCard>
       )}
 
       <div style={{ ...styles.row, marginTop: 24 }}>

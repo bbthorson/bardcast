@@ -15,8 +15,9 @@ voices.
   prompt card) is paper laid on the felt, with ink-coloured text.
 - **One candle per screen.** Candle amber marks the single next action. Nothing else uses it.
 - **Voices carry colour.** Colour on a screen means a person is speaking or is being described.
-- **Loose, not tidy.** Things on a table get set down, not lined up. Cards sit 1–2° off, seals
-  overlap, and the trail is drawn by hand. Text itself always stays straight.
+- **Loose, not tidy.** Things on a table get set down, not lined up. The paper under a card sits 1–2°
+  off, seals overlap, dice land crooked, and the trail is drawn by hand. In the app, text and buttons
+  always stay straight: only the paper behind them tilts (`CrookedCard` in `apps/web/src/ui.tsx`).
 
 ## Palette
 
@@ -145,6 +146,11 @@ They're exported from `@bardcast/brand` as `voice`:
 7. **Say what happened in the story.** "Chapter Two is told", not "Generation complete".
 8. **Write short.** Use second person, present tense, and short sentences that end on the strong
    word. Read it out loud: it's a podcast, after all.
+
+9. **Clear before charming.** On a working screen, a button says what it does ("Try again", "Send
+   question", "Join as Wren"), and loading, errors and settings are plain. Save the voice for
+   headlines, the home page and the story itself. If a line needs a second read, rewrite it.
+10. **Say "campaign".** "Table" is fine as colour in a headline, not as the name of a thing to open.
 
 ### Avoid
 

@@ -1,7 +1,7 @@
 import { font } from "@bardcast/brand";
 import type { Player, VoiceProfile } from "@bardcast/domain";
 import { promptIsFor, type Table } from "../tables.js";
-import { styles } from "../ui.js";
+import { LoadFailed, styles } from "../ui.js";
 
 export interface UpNextAction {
   key: string;
@@ -24,7 +24,8 @@ export interface UpNextAction {
 export function upNextActions(
   player: Player,
   tables: Table[],
-  voice: VoiceProfile | null,
+  /** "unknown" while it loads, or if it didn't: don't tell someone to set up a voice they may have. */
+  voice: VoiceProfile | null | "unknown",
   nav: { openCampaign: (id: string) => void; voice: () => void },
 ): UpNextAction[] {
   const actions: UpNextAction[] = [];
@@ -45,14 +46,14 @@ export function upNextActions(
   }
 
   for (const t of tables) {
-    if (!t.isDm) continue;
+    if (!t.isDm || t.partial) continue;
     if (t.campaign.party.length === 0) {
       actions.push({
         key: `invite:${t.id}`,
         context: `${t.campaign.title} · you're the DM`,
-        title: "Gather your table",
-        body: "No one has joined yet. Share the invite code with your players.",
-        cta: "Open the table",
+        title: "Invite your players",
+        body: "No one has joined yet. You can make an invite link in the DM console.",
+        cta: "Open the campaign",
         go: () => nav.openCampaign(t.id),
       });
     } else if (t.prompts.length === 0) {
@@ -60,19 +61,19 @@ export function upNextActions(
         key: `first-prompt:${t.id}`,
         context: `${t.campaign.title} · you're the DM`,
         title: "Ask the party their first question",
-        body: `${t.campaign.party.length} ${t.campaign.party.length === 1 ? "player is" : "players are"} waiting to hear from you.`,
-        cta: "Write a prompt",
+        body: `${t.campaign.party.length} ${t.campaign.party.length === 1 ? "player is" : "players are"} ready when you are.`,
+        cta: "Open the campaign",
         go: () => nav.openCampaign(t.id),
       });
     }
   }
 
-  if (!voice || voice.status === "unlinked") {
+  if (voice !== "unknown" && (!voice || voice.status === "unlinked")) {
     actions.push({
       key: "voice",
-      context: "your voice seal",
-      title: "Press your voice seal",
-      body: "Bardcast tells each chapter in the party's own voices. Yours isn't set up yet.",
+      context: "your voice",
+      title: "Set up your voice",
+      body: "Chapters are told in the party's own voices. Yours isn't ready yet.",
       cta: "Set up my voice",
       go: nav.voice,
     });
@@ -89,6 +90,8 @@ export function UpNext({
   player,
   actions,
   loading,
+  failed,
+  onRetry,
   hasTables,
   onCreate,
   onJoin,
@@ -96,6 +99,9 @@ export function UpNext({
   player: Player;
   actions: UpNextAction[];
   loading: boolean;
+  /** Something here didn't load, so nothing on this page can claim to be the whole picture. */
+  failed: boolean;
+  onRetry: () => void;
   hasTables: boolean;
   onCreate: () => void;
   onJoin: () => void;
@@ -106,11 +112,11 @@ export function UpNext({
     <div style={styles.page}>
       <p style={styles.eyebrow}>Up next</p>
       <h1 style={{ ...styles.h1, overflowWrap: "anywhere" }}>
-        {loading ? `Welcome back, ${name}` : actions.length > 0 ? "The table is waiting on you" : "You're all caught up"}
+        {loading ? `Welcome back, ${name}` : actions.length > 0 ? "Your turn" : failed ? "Something didn't load" : "You're all caught up"}
       </h1>
 
       {loading ? (
-        <p style={styles.muted}>Checking your tables…</p>
+        <p style={styles.muted}>Checking for anything new…</p>
       ) : (
         <section style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 16 }}>
           {actions.map((a, i) => (
@@ -126,11 +132,13 @@ export function UpNext({
             </article>
           ))}
 
-          {!hasTables && (
+          {failed && <LoadFailed what="everything on this page" onRetry={onRetry} />}
+
+          {!hasTables && !failed && (
             <article style={{ ...styles.card, display: "flex", flexDirection: "column", gap: 6 }}>
-              <h2 style={styles.h2}>Find a table</h2>
+              <h2 style={styles.h2}>Join or start a campaign</h2>
               <p style={{ ...styles.muted, margin: 0 }}>
-                Start a campaign as the DM, or join one with the code your DM sent you.
+                Got a code from your DM? Use it to join. Or start a campaign and run it yourself.
               </p>
               <div style={{ ...styles.row, marginTop: 10 }}>
                 <button style={actions.length === 0 ? styles.candle : styles.secondary} onClick={onCreate}>
@@ -143,8 +151,8 @@ export function UpNext({
             </article>
           )}
 
-          {hasTables && actions.length === 0 && (
-            <p style={styles.muted}>Nothing needs you right now. When your DM sends the next question, it shows up here.</p>
+          {hasTables && !failed && actions.length === 0 && (
+            <p style={styles.muted}>Your DM's next question will show up here.</p>
           )}
         </section>
       )}

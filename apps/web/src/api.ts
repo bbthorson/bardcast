@@ -21,6 +21,21 @@ const ORCHESTRATOR =
   (import.meta.env["VITE_ORCHESTRATOR_URL"] as string | undefined) ??
   (import.meta.env.DEV ? "http://127.0.0.1:8787" : "");
 
+/**
+ * GET JSON. Null means the server says it isn't there, or isn't yours to see
+ * (403/404). Anything else that goes wrong throws, so a screen can say so
+ * instead of showing an empty state.
+ */
+async function read<T>(path: string, actingDid?: string): Promise<T | null> {
+  const res = await fetch(`${ORCHESTRATOR}${path}`, {
+    ...(actingDid ? { headers: { "X-Acting-Did": actingDid } } : {}),
+    credentials: "include",
+  });
+  if (res.status === 403 || res.status === 404) return null;
+  if (!res.ok) throw new Error(`Couldn't load ${path} (${res.status}).`);
+  return (await res.json()) as T;
+}
+
 export interface CreateCampaignParams {
   title: string;
   premise?: string;
@@ -63,19 +78,7 @@ export interface CharacterDetailResponse {
 }
 
 export async function fetchUserCampaigns(actingDid?: string): Promise<CampaignSummary[]> {
-  const headers: Record<string, string> = {};
-  if (actingDid) headers["X-Acting-Did"] = actingDid;
-  try {
-    const res = await fetch(`${ORCHESTRATOR}/api/campaigns`, {
-      headers,
-      credentials: "include",
-    });
-    if (!res.ok) return [];
-    const data = (await res.json()) as { campaigns: CampaignSummary[] };
-    return data.campaigns ?? [];
-  } catch {
-    return [];
-  }
+  return (await read<{ campaigns: CampaignSummary[] }>("/api/campaigns", actingDid))?.campaigns ?? [];
 }
 
 export async function createCampaignApi(
@@ -129,7 +132,7 @@ export async function fetchInvite(code: string, actingDid?: string): Promise<Inv
   if (actingDid) headers["X-Acting-Did"] = actingDid;
   const res = await fetch(`${ORCHESTRATOR}/api/invites/${encodeURIComponent(code)}`, { headers, credentials: "include" });
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error("Couldn't reach the table just now.");
+  if (!res.ok) throw new Error("We couldn't check that invite. Try again in a moment.");
   return (await res.json()) as InvitePreview;
 }
 
@@ -144,7 +147,7 @@ export async function fetchMyCharacters(actingDid?: string): Promise<MyCharacter
   const headers: Record<string, string> = {};
   if (actingDid) headers["X-Acting-Did"] = actingDid;
   const res = await fetch(`${ORCHESTRATOR}/api/characters`, { headers, credentials: "include" });
-  if (!res.ok) throw new Error("Couldn't find your characters just now.");
+  if (!res.ok) throw new Error("We couldn't load your characters. Try again in a moment.");
   return ((await res.json()) as { characters: MyCharacter[] }).characters;
 }
 
@@ -169,45 +172,18 @@ export async function joinCampaignApi(
 }
 
 export async function fetchCampaignDetail(campaignId: string): Promise<CampaignDetail | null> {
-  try {
-    const res = await fetch(`${ORCHESTRATOR}/api/campaigns/${campaignId}`, {
-      credentials: "include",
-    });
-    if (!res.ok) return null;
-    return (await res.json()) as CampaignDetail;
-  } catch {
-    return null;
-  }
+  return read<CampaignDetail>(`/api/campaigns/${encodeURIComponent(campaignId)}`);
 }
 
 export async function fetchCharacterDetail(
   campaignId: string,
   characterId: string,
 ): Promise<CharacterDetailResponse | null> {
-  try {
-    const res = await fetch(
-      `${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(characterId)}`,
-      { credentials: "include" },
-    );
-    if (!res.ok) return null;
-    return (await res.json()) as CharacterDetailResponse;
-  } catch {
-    return null;
-  }
+  return read<CharacterDetailResponse>(`/api/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(characterId)}`);
 }
 
 export async function fetchCampaignPrompts(campaignId: string): Promise<Prompt[]> {
-  try {
-    const res = await fetch(
-      `${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/prompts`,
-      { credentials: "include" },
-    );
-    if (!res.ok) return [];
-    const data = (await res.json()) as { prompts: Prompt[] };
-    return data.prompts ?? [];
-  } catch {
-    return [];
-  }
+  return (await read<{ prompts: Prompt[] }>(`/api/campaigns/${encodeURIComponent(campaignId)}/prompts`))?.prompts ?? [];
 }
 
 export async function fetchPartyReadiness(
@@ -257,7 +233,7 @@ export async function submitPromptReplyApi(
   );
   if (!res.ok) {
     const err = ((await res.json().catch(() => ({}))) as { message?: string; error?: string }) || {};
-    throw new Error(err.message || err.error || "Could not send your reply to the table.");
+    throw new Error(err.message || err.error || "We couldn't send your answer. Try again.");
   }
   return (await res.json()) as { success: boolean; replyUri: string };
 }
