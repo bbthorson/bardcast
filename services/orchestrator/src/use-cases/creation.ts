@@ -153,7 +153,9 @@ export async function answerCreation(svc: CoreServices, input: AnswerCreationInp
   const creation = await load(svc, input.id, input.did);
   if (creation.status !== "talking") throw new CreationError("the conversation is over", "conflict");
   const last = creation.turns.at(-1);
-  if (!last || last.reply) throw new CreationError("there's no question waiting for an answer", "conflict");
+  // A recording nobody has the words of yet can be answered over, so a failed or
+  // slow transcript never leaves the player stuck.
+  if (!last || last.reply?.transcript) throw new CreationError("there's no question waiting for an answer", "conflict");
   const text = input.text?.trim() || undefined;
   if (!input.audio && !text) throw new CreationError("an answer needs audio or text", "invalid");
 
@@ -170,10 +172,10 @@ export async function answerCreation(svc: CoreServices, input: AnswerCreationInp
       ...(text ? { text } : {}),
     });
   }
-  const transcript = text ?? (uri ? await transcriptOf(svc, last.prompt.uri, uri) : undefined);
+  // A spoken answer's words come later: advanceCreation fetches them.
   const reply: NonNullable<CreationTurn["reply"]> = {
     ...(uri ? { uri } : {}),
-    ...(transcript ? { transcript } : {}),
+    ...(text ? { transcript: text } : {}),
     at: svc.clock().toISOString(),
   };
   await save(svc, input.id, replaceLast(creation, { ...last, reply }));
@@ -191,9 +193,12 @@ export async function advanceCreation(svc: CoreServices, input: { id: string; di
 
   const last = creation.turns.at(-1);
   if (last?.reply && !last.reply.transcript && last.reply.uri) {
-    const transcript = await transcriptOf(svc, last.prompt.uri, last.reply.uri);
-    if (!transcript) return view(input.id, creation); // Antiphony hasn't transcribed it yet.
-    creation = await save(svc, input.id, replaceLast(creation, { ...last, reply: { ...last.reply, transcript } }));
+    if (last.reply.unheard) return view(input.id, creation); // Theirs to answer again.
+    const heard = await hearReply(svc, last.prompt.uri, last.reply.uri, creation.player as PlayerDid);
+    if (heard === "pending") return view(input.id, creation);
+    const reply = { ...last.reply, ...(heard === "unheard" ? { unheard: true } : { transcript: heard.transcript }) };
+    creation = await save(svc, input.id, replaceLast(creation, { ...last, reply }));
+    if (heard === "unheard") return view(input.id, creation);
   }
 
   const answered = creation.turns.at(-1);
@@ -387,9 +392,24 @@ function replaceLast(creation: Creation, turn: CreationTurn): Creation {
   return { ...creation, turns: [...creation.turns.slice(0, -1), turn] };
 }
 
-async function transcriptOf(svc: CoreServices, promptUri: string, replyUri: string): Promise<string | undefined> {
-  const replies = await svc.antiphony.listReplies(promptUri);
-  return replies.find((r) => r.uri === replyUri)?.transcript?.trim() || undefined;
+/** A reply's words, if Antiphony has them; "unheard" if it tried and there are none to have. */
+async function hearReply(
+  svc: CoreServices,
+  promptUri: string,
+  replyUri: string,
+  player: PlayerDid,
+): Promise<{ transcript: string } | "pending" | "unheard"> {
+  const reply = (await svc.antiphony.listReplies(promptUri)).find((r) => r.uri === replyUri);
+  const transcript = reply?.transcript?.trim();
+  if (transcript) return { transcript };
+  if (!reply || reply.transcription === "pending") return "pending";
+  if (!reply.transcription) {
+    // Recorded before Bardcast asked for transcripts: ask now.
+    await svc.antiphony.requestTranscript({ replyUri, actingDid: player });
+    return "pending";
+  }
+  // Failed, skipped, or transcribed to nothing (silence).
+  return "unheard";
 }
 
 /** Say the next thing: write it (or take the fixed line), voice it, and post it as a prompt in the player's space. */

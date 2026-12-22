@@ -44,6 +44,7 @@ beforeEach(async () => {
   svc = {
     store,
     antiphony: {
+      requestTranscript: async () => {},
       ensureSpace: async () => {},
       createPrompt: async ({ space }) => {
         const uri = `at://dev.antiphony.audio.post/p${prompts.length + 1}`;

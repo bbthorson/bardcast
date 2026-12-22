@@ -290,6 +290,7 @@ export class ClientAntiphonyGateway implements AntiphonyGateway {
             ...(item.authorDid ? { authorDid: item.authorDid } : {}),
             ...(item.embed?.url ? { audioUrl: item.embed.url } : {}),
             ...(item.embed?.transcript?.text ? { transcript: item.embed.transcript.text } : {}),
+            ...(item.embed?.processing?.transcribe ? { transcription: item.embed.processing.transcribe } : {}),
             createdAt: isoDate(item.record.createdAt),
           });
         }
@@ -297,6 +298,19 @@ export class ClientAntiphonyGateway implements AntiphonyGateway {
         cursor = page.cursor;
       }
       return out;
+    } catch (err) {
+      toAntiphonyError(err);
+    }
+  }
+
+  async requestTranscript(input: { replyUri: AtUri; actingDid: `did:${string}` }): Promise<void> {
+    try {
+      await this.withTenantRegistration(() =>
+        this.client.reprocessPost(
+          { id: postIdFromUri(input.replyUri), processing: { transcribe: true } },
+          { actor: input.actingDid, actorDid: input.actingDid },
+        ),
+      );
     } catch (err) {
       toAntiphonyError(err);
     }
@@ -332,6 +346,8 @@ export class ClientAntiphonyGateway implements AntiphonyGateway {
               root: { uri: input.promptUri, cid: input.promptCid },
               parent: { uri: input.promptUri, cid: input.promptCid },
             },
+            // Off unless asked for, and everything Bardcast does with a reply reads its words.
+            processing: { transcribe: true },
             spaceAuthor: input.spaceAuthor,
           },
           {

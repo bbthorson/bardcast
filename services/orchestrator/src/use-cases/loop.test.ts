@@ -17,6 +17,7 @@ import { sheetHistory, writeSheetVersion } from "./sheets.js";
 /** A fake gateway that returns canned replies — no network. */
 function fakeGateway(transcripts: string[]): AntiphonyGateway {
   return {
+    requestTranscript: async () => {},
     async ensureSpace() {},
     async createPrompt(input) {
       return { uri: "at://prompt/1", cid: "bafyprompt", postId: "1", title: input.title, createdAt: "2026-01-01T00:00:00Z" };

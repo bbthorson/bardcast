@@ -1,4 +1,5 @@
 import type { AtUri, CampaignSeat } from "@bardcast/domain";
+import type { AntiphonyReply } from "../ports/antiphony-gateway.js";
 import type { CoreServices } from "../ports/index.js";
 import { inferTraits, mergeTraits } from "./infer-traits.js";
 import { partyOf } from "./seats.js";
@@ -33,6 +34,7 @@ export async function ingestReplies(svc: CoreServices, input: IngestRepliesInput
     ? allReplies.filter((r) => r.authorDid === profile.player)
     : allReplies;
   const replyUris = replies.map((r) => r.uri);
+  await requestMissingTranscripts(svc, replies);
   const now = svc.clock().toISOString();
 
   // --- Seat: record provenance; infer traits from transcripts. ---
@@ -108,6 +110,24 @@ export async function ingestReplies(svc: CoreServices, input: IngestRepliesInput
       }
     }
   }
+}
+
+/**
+ * Replies recorded before Bardcast asked for transcripts have none, and a
+ * chapter skips a reply it can't read. Ask for them now; a later sync picks
+ * the words up. Best effort: this must not stop the rest of the ingest.
+ */
+async function requestMissingTranscripts(svc: CoreServices, replies: AntiphonyReply[]): Promise<void> {
+  await Promise.all(
+    replies.map(async (r) => {
+      if (r.transcript || r.transcription || !r.authorDid) return;
+      try {
+        await svc.antiphony.requestTranscript({ replyUri: r.uri, actingDid: r.authorDid as `did:${string}` });
+      } catch (err) {
+        console.warn(`couldn't ask for a transcript of ${r.uri}:`, err);
+      }
+    }),
+  );
 }
 
 export interface SyncCampaignResult {

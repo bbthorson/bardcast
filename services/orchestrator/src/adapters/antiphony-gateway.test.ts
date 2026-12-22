@@ -169,6 +169,10 @@ describe("ClientAntiphonyGateway (XRPC via @antiphony/client + ES256 service-aut
         );
       }
 
+      if (url.pathname === `/xrpc/${XRPC_NSID.ReprocessPost}`) {
+        return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+      }
+
       if (url.pathname === `/xrpc/${XRPC_NSID.GetThread}`) {
         return new Response(
           JSON.stringify({
@@ -186,7 +190,7 @@ describe("ClientAntiphonyGateway (XRPC via @antiphony/client + ES256 service-aut
               authorId: r.authorId,
               authorDid: r.authorDid,
               record: { text: r.text, createdAt: "2026-12-06T00:01:00Z" },
-              embed: { url: r.url, transcript: { text: r.text } },
+              embed: { url: r.url, transcript: { text: r.text }, processing: { transcribe: "ready" } },
             })),
             cursor: null,
           }),
@@ -251,11 +255,20 @@ describe("ClientAntiphonyGateway (XRPC via @antiphony/client + ES256 service-aut
       text: "I draw my blade.",
     });
     expect(authorSegmentOfUri(replyUri)).toBe("did:plc:alice");
+    // Antiphony transcribes only what it's asked to; without this every spoken answer waits forever.
+    const replyCall = captured.filter((c) => c.path === `/xrpc/${XRPC_NSID.CreatePost}`)[1]!;
+    expect(JSON.parse(replyCall.body)).toMatchObject({ processing: { transcribe: true } });
+
+    await gw.requestTranscript({ replyUri, actingDid: "did:plc:alice" });
+    const again = captured.find((c) => c.path === `/xrpc/${XRPC_NSID.ReprocessPost}`)!;
+    expect(JSON.parse(again.body)).toEqual({ id: "r1", processing: { transcribe: true } });
+    expect(again.headers["x-antiphony-acting-actor"]).toBe("did:plc:alice");
 
     const listed = await gw.listReplies(prompt.uri);
     expect(listed).toHaveLength(1);
     expect(listed[0]?.authorDid).toBe("did:plc:alice");
     expect(listed[0]?.transcript).toBe("I draw my blade.");
+    expect(listed[0]?.transcription).toBe("ready");
     expect(listed[0]?.audioUrl).toBe("https://signed.antiphony.test/r1.webm");
 
     const playback = await gw.playbackUrl(prompt.uri);

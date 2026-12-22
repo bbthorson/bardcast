@@ -247,7 +247,11 @@ shows a half-made character with "Pick up where you left off."
 A spoken answer goes to Antiphony as a reply, and Antiphony transcribes it. If the transcript
 isn't ready yet, the turn waits. `advanceCreation` picks it up later and carries on. It's also how
 a failed step (the writer, the voice render, Antiphony) is retried, since every step saves first.
-A typed answer skips transcription.
+A typed answer skips transcription. Antiphony transcribes only the posts it's asked to, so every reply
+Bardcast posts asks for it (`processing: { transcribe: true }`), and `advanceCreation` asks late for a
+recording that never did. If Antiphony can't make out a recording, the turn's reply is marked `unheard`
+and the player answers the same question again. They can also answer over a recording that's slow to
+come back, until its words arrive.
 
 **Where the conversation lives.** Today Antiphony has prompts and replies to prompts, not replies to
 replies. So each narrator turn is a **new prompt** in `playerSpace(did)`, and Bardcast's `Store`

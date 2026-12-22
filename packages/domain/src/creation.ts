@@ -164,6 +164,8 @@ export const CreationTurn = z.object({
       uri: AtUri.optional(),
       /** Absent until Antiphony has transcribed it. */
       transcript: z.string().max(10000).optional(),
+      /** The recording couldn't be transcribed. The player answers the same question again. */
+      unheard: z.boolean().optional(),
       at: IsoDateTime,
     })
     .optional(),

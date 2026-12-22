@@ -26,6 +26,7 @@ async function table(repliesTo: Record<string, string[]>) {
   const svc: CoreServices = {
     store,
     antiphony: {
+      requestTranscript: async () => {},
       ensureSpace: async () => {},
       createPrompt: async () => ({ uri: uri("x"), cid: "c", postId: "x", createdAt: "" }),
       listReplies: async (promptUri) => {
