@@ -8,7 +8,7 @@ import { PlaceScene } from "../components/place/PlaceScene.js";
 import { creations, type CreationView } from "../creations.js";
 import { CrookedCard, Dot, HexKey, PlayGlyph, styles } from "../ui.js";
 import { CreationWalk, lookOf } from "./CreationWalk.js";
-import { stillToGo, walked } from "./creationWalk.js";
+import { stillToGo, walked } from "./walkProgress.js";
 import { RevealCard } from "./RevealCard.js";
 
 /** How often to check back while the narrator listens to an answer. */

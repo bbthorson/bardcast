@@ -3,7 +3,7 @@ import { placeTemplate, type Creation } from "@bardcast/domain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pose } from "../components/place/Figure.js";
 import { useReducedMotion, useViewport } from "../motion.js";
-import { TRAIL, walked } from "./creationWalk.js";
+import { TRAIL, walked } from "./walkProgress.js";
 import { Fire } from "./landing/Fire.js";
 import { clamp, ease, trailX } from "./landing/path.js";
 import { VoiceSmoke, Woods, type Ground } from "./landing/World.js";

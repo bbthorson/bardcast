@@ -1,6 +1,6 @@
 import type { Creation } from "@bardcast/domain";
 import { describe, expect, it } from "vitest";
-import { stillToGo, walked } from "./creationWalk.js";
+import { stillToGo, walked } from "./walkProgress.js";
 
 type Progress = Parameters<typeof walked>[0];
 const at = "2026-12-22T20:00:00.000Z";
