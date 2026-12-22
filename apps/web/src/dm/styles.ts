@@ -18,11 +18,9 @@ const field: CSSProperties = {
 };
 
 export const styles = {
-  main: { minHeight: "100dvh", color: color.chalk, fontFamily: font.ui, position: "relative", isolation: "isolate", overflowX: "clip" },
   /** Words straight on the woods get a shadow; a sheet takes it off again. */
-  page: { maxWidth: 960, margin: "0 auto", padding: "12px 20px 72px", textShadow: shadow.text },
-  topBar: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, minHeight: 44 },
-  header: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16, marginTop: 20 },
+  page: { maxWidth: 960, margin: "0 auto", width: "100%", boxSizing: "border-box", padding: "0 20px 72px", textShadow: shadow.text },
+  header: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16, marginTop: 12 },
   eyebrow: { fontFamily: font.mono, fontSize: 12, letterSpacing: "0.1em", textTransform: "uppercase", color: on.dim, display: "block" },
   h1: { fontFamily: font.display, fontWeight: 400, fontSize: 36, lineHeight: 1.08, margin: "8px 0", textWrap: "pretty" },
   h2: { fontFamily: font.display, fontWeight: 400, fontSize: 24, lineHeight: 1.2, margin: "0 0 6px" },

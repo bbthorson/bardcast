@@ -2,7 +2,8 @@ import { HearAnswers, ShareButton } from "@bardcast/app-kit";
 import { on } from "@bardcast/brand";
 import { PromptIntent, questionMessage, type HeardBy, type PromptWithAnswers } from "@bardcast/domain";
 import { useState } from "react";
-import { fetchAnswers, fetchSuggestedPrompts, publishPromptApi, type PromptSuggestion } from "./api.js";
+import { fetchAnswers } from "../api.js";
+import { fetchSuggestedPrompts, publishPromptApi, type PromptSuggestion } from "./api.js";
 import { INTENT } from "./labels.js";
 import { styles } from "./styles.js";
 

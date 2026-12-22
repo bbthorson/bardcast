@@ -10,7 +10,7 @@ export { AuthLock } from "@bbthorson/atproto-cf-auth/server";
 
 /**
  * Cloudflare Workers entry. The `bardcast` Worker serves the apps/web assets
- * (and apps/dm under `/dm/`) and, for `/api/*`, `/atproto/*`, `/xrpc/*` and
+ * and, for `/api/*`, `/atproto/*`, `/xrpc/*` and
  * `/healthz` (`run_worker_first` in the root `wrangler.jsonc`), this
  * orchestrator. One origin means the session cookie is first-party: no
  * `SameSite=None`, no third-party cookie blocking.
@@ -146,28 +146,10 @@ export function isApiPath(pathname: string): boolean {
   );
 }
 
-/**
- * Navigation requests to `/dm` or `/dm/...` (without a file extension) serve the
- * DM console's `index.html` instead of falling back to apps/web's root SPA.
- */
-function isDmRoute(pathname: string): boolean {
-  if (pathname === "/dm" || pathname === "/dm/") return true;
-  if (!pathname.startsWith("/dm/")) return false;
-  const last = pathname.split("/").pop() ?? "";
-  return !last.includes(".");
-}
-
 export default {
   async fetch(request: Request, env: Env, ctx: unknown): Promise<Response> {
     const url = new URL(request.url);
     if (!isApiPath(url.pathname)) {
-      if (isDmRoute(url.pathname)) {
-        // Request `/dm/` (not `/dm/index.html`): Cloudflare Workers Assets' default
-        // `auto-trailing-slash` 307-redirects `/dm/index.html` → `/dm/`, which loops
-        // back through `run_worker_first: ["/dm", "/dm/*"]`.
-        const dmRoot = new URL("/dm/", url.origin);
-        return env.ASSETS.fetch(new Request(dmRoot.toString(), request));
-      }
       return env.ASSETS.fetch(request);
     }
 

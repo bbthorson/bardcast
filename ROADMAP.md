@@ -252,6 +252,9 @@ Play between chapters. Decisions, data and build order in [`docs/places.md`](doc
 ## Explicitly out of MVP
 
 - Bluesky-communities engagement adapter (held open behind the port; API unreleased).
+- A first question that fits the campaign: someone making a character from an invite is asked the DM's
+  own opener instead of the usual one. Likely one optional field on the campaign record, beside
+  `characterGuidance`. First, a creation has to know which invite it came from.
 - Publishing the `app.bardcast.*` lexicons (`_lexicon` DNS TXT records on `bardcast.app`) — required
   before adding `app.bardcast.space.*` OAuth scopes. (The placeholder `game.bardcast` root has been
   swapped to `app.bardcast`.)

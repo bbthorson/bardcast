@@ -1,5 +1,4 @@
 import type { Chapter, HeardBy, Prompt, PromptAnswers, PromptWithAnswers } from "./campaign.js";
-import { questionKey } from "./links.js";
 
 /** Whether a prompt asks the player: everyone, or them by DID or by the character they brought. */
 export function promptIsFor(prompt: Prompt, did: string, characterId?: string | null): boolean {
@@ -49,26 +48,6 @@ export function myQuestions(
 }
 
 /**
- * What still needs a player's answer across all their campaigns: the question a
- * link names first, then the rest of that campaign's, then newest first.
- */
-export function waitingAcross<T extends { id: string; character: { id: string }; prompts: PromptWithAnswers[]; chapters: readonly Chapter[] }>(
-  tables: readonly T[],
-  did: string,
-  sent: ReadonlySet<string>,
-  link: { campaign?: string | null; question?: string | null } = {},
-): { table: T; prompt: PromptWithAnswers }[] {
-  const named = (table: T, prompt: PromptWithAnswers) => (link.question && questionKey(prompt) === link.question ? 2 : table.id === link.campaign ? 1 : 0);
-  return tables
-    .flatMap((table) =>
-      myQuestions(table, did, table.character.id, sent)
-        .ask.filter((prompt) => prompt.antiphonyPromptUri)
-        .map((prompt) => ({ table, prompt })),
-    )
-    .sort((a, b) => named(b.table, b.prompt) - named(a.table, a.prompt) || b.prompt.createdAt.localeCompare(a.prompt.createdAt));
-}
-
-/**
  * A question as any screen shows it: the narrator's on the walk, a DM's in a
  * campaign, whatever asks next. Screens take this and nothing else about where
  * it came from, so a new kind of question needs no new screen.
@@ -82,8 +61,6 @@ export interface Asked {
   /** Answers they can tap instead. */
   options?: readonly { value: string; label: string }[] | undefined;
 }
-
-export const askedByDm = (prompt: Prompt): Asked => ({ text: prompt.title, scene: prompt.scene, heardBy: prompt.heardBy });
 
 export const HEARD_BY_LINE: Record<HeardBy, string> = {
   party: "Your whole party will be able to hear your answer.",

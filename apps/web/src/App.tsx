@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { voiceHues } from "@bardcast/brand";
 import { useSession } from "./session.js";
 import { useRouter } from "./router.js";
@@ -38,6 +38,8 @@ import {
 import { campaignPath, type Player, type SrdClass } from "@bardcast/domain";
 import { campaign, characters, party } from "./fixtures/gawain.js";
 
+const DmConsole = lazy(() => import("./dm/DmConsole.js"));
+
 /** Routes for the signed-in views. Home ("/") is Up next. */
 const path = {
   home: "/",
@@ -61,6 +63,8 @@ const path = {
 // Segments are URI-encoded: a character joined by invite is keyed by its player's DID (did:plc:…).
 const CAMPAIGN_ROUTE = /^\/campaigns\/([^/]+)$/;
 const CHARACTER_ROUTE = /^\/campaigns\/([^/]+)\/characters\/([^/]+)$/;
+/** The DM console, for whichever campaign `?campaign=` names. */
+const DM_ROUTE = /^\/dm\/?$/;
 const CREATION_ROUTE = /^\/characters\/([^/]+)$/;
 
 /** Away for longer than this, and there may be something new. */
@@ -382,6 +386,17 @@ function SignedIn({
     session.signOut();
   };
 
+  // A plain link to somewhere in Bardcast changes the page without loading the app again.
+  const followLink = (e: MouseEvent) => {
+    const link = e.target instanceof Element ? e.target.closest("a") : null;
+    if (!link || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (link.target || link.hasAttribute("download") || link.origin !== window.location.origin || /^\/(api|atproto)\//.test(link.pathname) || link.hash) return;
+    e.preventDefault();
+    navigate(link.pathname + link.search);
+    window.scrollTo({ top: 0 });
+  };
+
+  const inConsole = DM_ROUTE.test(router.path);
   const charMatch = CHARACTER_ROUTE.exec(router.path);
   const routeCharCampaignId = segment(charMatch?.[1]);
   const routeCharacterId = segment(charMatch?.[2]);
@@ -411,10 +426,11 @@ function SignedIn({
   );
 
   return (
-    <main style={styles.main}>
+    <main style={styles.main} onClick={followLink}>
       {/* The walk to the tavern brings its own woods. */}
       {!routeCreationId && <Backdrop camp={atHome ? camp : undefined} />}
       <TopBar
+        wide={inConsole}
         // Someone on the walk to the tavern has one thing to do, and they're doing it.
         pending={routeCreationId ? 0 : pending}
         youSeal={youSeal}
@@ -472,6 +488,10 @@ function SignedIn({
           question={query.get("question") ?? undefined}
           onOpenCharacter={(id) => navigate(path.character(routeCampaignId, id))}
         />
+      ) : inConsole ? (
+        <Suspense fallback={<p style={{ ...styles.page, ...styles.muted }}>Loading…</p>}>
+          <DmConsole did={player.did} campaign={query.get("campaign")} tables={tables} loading={loading} failed={tablesFailed} onRetry={reloadTables} onLeave={reloadTables} />
+        </Suspense>
       ) : router.path === path.create ? (
         <CreateCampaign
           player={player}

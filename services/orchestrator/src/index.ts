@@ -34,7 +34,7 @@ const anthropicApiKey = process.env["ANTHROPIC_API_KEY"];
 const narrativeModel = process.env["NARRATIVE_MODEL"];
 const aiGatewayToken = process.env["AI_GATEWAY_TOKEN"];
 
-const appBaseUrl = process.env["APP_BASE_URL"] ?? "http://localhost:5173";
+const appBaseUrl = process.env["APP_BASE_URL"] ?? "http://localhost:5175";
 const orchestratorBaseUrl = process.env["ORCHESTRATOR_BASE_URL"] ?? `http://localhost:${port}`;
 const auth = process.env["AUTH_MODE"] === "atproto" ? "atproto" : "stub";
 if (process.env["NODE_ENV"] === "production" && auth !== "atproto") {
@@ -74,7 +74,7 @@ const allowedOrigins = [
   new URL(orchestratorBaseUrl).origin,
   ...(process.env["NODE_ENV"] === "production"
     ? []
-    : ["http://localhost:5173", "http://localhost:5174", "http://localhost:5175"]),
+    : ["http://localhost:5175"]),
   ...extraOrigins,
 ];
 
