@@ -1,7 +1,7 @@
 import { color, font, luminance, scene, seal, shape, skyAt, texture, voice, voiceColor, type Seal } from "@bardcast/brand";
 import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { campaign, characters, dm, party, speakerColor } from "../fixtures/gawain.js";
-import { CrookedCard, EpisodeWave, HandNote, HexKey, PlayGlyph, RingStain, SealMark, styles, Waveform } from "../ui.js";
+import { CrookedCard, EpisodeWave, HandNote, RingStain, SealMark, styles, Waveform } from "../ui.js";
 
 /**
  * The public home page: one night and day at the table, Thursday 8pm to Friday 8pm.
@@ -49,6 +49,8 @@ interface Geometry {
   hero: Box;
   cards: Box[];
   cta: Box;
+  /** Everything under the open seat, from the headline down. */
+  ctaText: Box;
   /** How much taller the hero is than the viewport (tall heroes on short screens). */
   extra: number;
 }
@@ -74,17 +76,19 @@ interface Strand {
 
 /**
  * The voice strands: five threads (the DM in bone, then each player) that leave
- * the fire, curl past the hero text, weave between the cards and gather into
- * the open seat at the top.
+ * the fire, curl past the hero text, weave between the cards, then pass the
+ * closing text on its right and gather into the open seat at the top. They
+ * never run behind words that aren't on a card.
  */
 function buildStrands(g: Geometry): { y0: number; y1: number; strands: Strand[] } {
-  const { W, fire, heroText, cards, cta } = g;
+  const { W, fire, heroText, cards, cta, ctaText } = g;
   const fx = fire.cx;
   const ft = fire.top + (fire.bottom - fire.top) * 0.22;
   const Wc = Math.min(W, 860);
   const margin = Math.min(W - 10, heroText.right + 28);
   const dx = margin - fx;
-  const ym = Math.min(ft - dx, heroText.bottom);
+  const ym = Math.min(ft - 24, heroText.bottom + 8);
+  const ctaMargin = Math.min(W - 10, ctaText.right + 28);
 
   const rows = [
     { y: ft, c: fx, s: 3 },
@@ -97,7 +101,7 @@ function buildStrands(g: Geometry): { y0: number; y1: number; strands: Strand[] 
     const next = cards[i + 1];
     if (next) rows.push({ y: (cd.top + next.bottom) / 2, c: W / 2, s: ((SPREAD[i]! + SPREAD[i + 1]!) / 2) * Wc });
   });
-  rows.push({ y: cta.cy + 170, c: W / 2, s: 0.07 * Wc }, { y: cta.cy, c: W / 2, s: 0 });
+  rows.push({ y: ctaText.bottom + 16, c: ctaMargin, s: 5 }, { y: ctaText.top, c: ctaMargin, s: 5 }, { y: cta.cy, c: W / 2, s: 0 });
   const R = rows.filter((r, i) => i === 0 || r.y < rows[i - 1]!.y - 1);
 
   const at = (y: number) => {
@@ -127,7 +131,7 @@ function buildStrands(g: Geometry): { y0: number; y1: number; strands: Strand[] 
     };
     const line = (f: number) => {
       let d = "";
-      for (let y = y0; y > y1; y -= 14) d += `${d ? "L" : "M"}${X(y, f).toFixed(1)} ${y.toFixed(1)}`;
+      for (let y = y0; y > y1; y -= 6) d += `${d ? "L" : "M"}${X(y, f).toFixed(1)} ${y.toFixed(1)}`;
       return `${d}L${(W / 2).toFixed(1)} ${y1.toFixed(1)}`;
     };
     return { color: col, core: line(0), filaments: [line(-1), line(1)] };
@@ -235,6 +239,7 @@ function useNight(reduce: boolean) {
   const fire = useRef<HTMLDivElement>(null);
   const heroBtn = useRef<HTMLButtonElement>(null);
   const ctaSeat = useRef<HTMLDivElement>(null);
+  const ctaText = useRef<HTMLDivElement>(null);
   const ctaBtn = useRef<HTMLButtonElement>(null);
   const cardRefs = useRef<Array<HTMLLIElement | null>>([]);
 
@@ -245,7 +250,7 @@ function useNight(reduce: boolean) {
   const measure = useCallback(() => {
     const w = wrap.current;
     const cards = cardRefs.current;
-    if (!w || !hero.current || !heroText.current || !fire.current || !ctaSeat.current || cards.length < 6 || cards.some((c) => !c)) return;
+    if (!w || !hero.current || !heroText.current || !fire.current || !ctaSeat.current || !ctaText.current || cards.length < 6 || cards.some((c) => !c)) return;
     const wr = w.getBoundingClientRect();
     const rel = (el: Element): Box => {
       const r = el.getBoundingClientRect();
@@ -260,6 +265,7 @@ function useNight(reduce: boolean) {
       hero: heroBox,
       cards: cards.map((c) => rel(c!)),
       cta: rel(ctaSeat.current),
+      ctaText: rel(ctaText.current),
       extra: Math.max(0, heroBox.bottom - heroBox.top - innerHeight),
     };
     geoRef.current = g;
@@ -344,6 +350,7 @@ function useNight(reduce: boolean) {
     fireRef: fire,
     heroBtnRef: heroBtn,
     ctaSeatRef: ctaSeat,
+    ctaTextRef: ctaText,
     ctaBtnRef: ctaBtn,
     cardRefs,
     geo,
@@ -365,7 +372,7 @@ function clockOf(hour: number): string {
 
 export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; onOpenData: () => void }) {
   const reduce = useReducedMotion();
-  const { wrapRef, heroRef, heroTextRef, fireRef, heroBtnRef, ctaSeatRef, ctaBtnRef, cardRefs, geo, frame } = useNight(reduce);
+  const { wrapRef, heroRef, heroTextRef, fireRef, heroBtnRef, ctaSeatRef, ctaTextRef, ctaBtnRef, cardRefs, geo, frame } = useNight(reduce);
   const paths = useMemo(() => (geo ? buildStrands(geo) : null), [geo]);
   const seals = useMemo(
     () => ({
@@ -390,6 +397,9 @@ export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; 
   const isSun = hh >= 6 && hh < 18;
   const arc = isSun ? (hh - 6) / 12 : ((hh - 18 + 24) % 24) / 12;
   const sy = frame?.scrollY ?? 0;
+  // Where the text fills the width, the moon crosses above the headline instead of beside it.
+  const highMoon = !isSun && (frame?.vw ?? 390) < 900;
+  const moon = highMoon ? 32 : 42;
 
   const climb = paths && frame ? clamp((paths.y0 - (innerHeight * 0.22 - frame.T)) / (paths.y0 - paths.y1)) : 0;
   const barCandle = frame?.barCandle ?? false;
@@ -442,13 +452,13 @@ export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; 
       />
       <div
         aria-hidden
-        style={{ position: "fixed", zIndex: 0, pointerEvents: "none", left: `${(6 + 88 * arc).toFixed(2)}%`, top: `${(10 + (1 - Math.sin(Math.PI * arc)) * 30).toFixed(2)}vh`, opacity: Math.min(1, Math.sin(Math.PI * arc) * 3), transform: "translate(-50%,-50%)" }}
+        style={{ position: "fixed", zIndex: 0, pointerEvents: "none", left: `${(6 + 88 * arc).toFixed(2)}%`, top: highMoon ? 60 : `${(10 + (1 - Math.sin(Math.PI * arc)) * 30).toFixed(2)}vh`, opacity: Math.min(1, Math.sin(Math.PI * arc) * 3), transform: "translate(-50%,-50%)" }}
       >
         {isSun ? (
           <div style={{ width: 64, height: 64, borderRadius: 999, background: scene.sun, boxShadow: `0 0 70px 26px ${scene.sunGlow}` }} />
         ) : (
-          <div style={{ position: "relative", width: 42, height: 42, borderRadius: 999, background: scene.moon, overflow: "hidden" }}>
-            <div style={{ position: "absolute", left: 13, top: -6, width: 42, height: 42, borderRadius: 999, backgroundColor: sky }} />
+          <div style={{ position: "relative", width: moon, height: moon, borderRadius: 999, background: scene.moon, overflow: "hidden" }}>
+            <div style={{ position: "absolute", left: moon * 0.31, top: moon * -0.14, width: moon, height: moon, borderRadius: 999, backgroundColor: sky }} />
           </div>
         )}
       </div>
@@ -504,7 +514,7 @@ export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; 
             alignItems: "center",
             justifyContent: "space-between",
             gap: "clamp(12px,3vh,40px)",
-            padding: "clamp(64px,12vh,110px) 24px clamp(56px,13vh,120px)",
+            padding: "clamp(84px,12vh,110px) 24px clamp(56px,13vh,120px)",
             textAlign: "center",
           }}
         >
@@ -619,13 +629,15 @@ export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; 
           <div ref={ctaSeatRef} aria-hidden style={{ width: 128, height: 128, borderRadius: 999, border: `2px dashed ${scene.seat}`, display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box" }}>
             <span style={{ fontFamily: font.mono, fontSize: 11, color: color.chalkDim, background: scene.seatLabel, padding: "3px 6px", borderRadius: shape.radius.chip }}>you</span>
           </div>
-          <h2 style={{ fontFamily: font.display, fontWeight: 400, fontSize: "clamp(32px,5vw,48px)", lineHeight: 1.08, margin: "8px 0 0", maxWidth: 520, textWrap: "pretty" }}>Who will you play?</h2>
-          <p style={{ ...styles.lede, maxWidth: 440 }}>Bring a character you love, or just a name and a bad idea.</p>
-          <button ref={ctaBtnRef} style={{ ...styles.candle, marginTop: 6, padding: "0 40px" }} onClick={onOpenLogin}>
-            {voice.cta}
-          </button>
-          <SignInHint />
-          <OwnershipNote onOpen={onOpenData} />
+          <div ref={ctaTextRef} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 20 }}>
+            <h2 style={{ fontFamily: font.display, fontWeight: 400, fontSize: "clamp(32px,5vw,48px)", lineHeight: 1.08, margin: "8px 0 0", maxWidth: 520, textWrap: "pretty" }}>Who will you play?</h2>
+            <p style={{ ...styles.lede, maxWidth: 440 }}>Bring a character you love, or just a name and a bad idea.</p>
+            <button ref={ctaBtnRef} style={{ ...styles.candle, marginTop: 6, padding: "0 40px" }} onClick={onOpenLogin}>
+              {voice.cta}
+            </button>
+            <SignInHint />
+            <OwnershipNote onOpen={onOpenData} />
+          </div>
         </section>
       </div>
 
@@ -784,7 +796,7 @@ function ThrownDie({ value, tone, label, rotate }: { value: number; tone: "fail"
   );
 }
 
-/** Chapter One, ready to play, its waveform tinted by who is speaking. */
+/** Chapter One, its waveform tinted by who is speaking. */
 function EpisodeSample() {
   const s = campaign.sample;
   const ink = speakerColor("vellum");
@@ -797,12 +809,9 @@ function EpisodeSample() {
         </span>
         <span style={{ fontFamily: font.display, fontSize: 21, lineHeight: 1.15 }}>{s.chapter}</span>
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        {/* TODO(bardcast): play the released chapter's audioRef once a public sample is rendered. */}
-        <HexKey size={48} background={color.ink} label={`Play ${s.chapter}`}>
-          <PlayGlyph size={48} fill={color.vellum} />
-        </HexKey>
-        <EpisodeWave seed="ch1" bars={52} step={5} barWidth={3} height={36} segments={s.segments} played={s.played} colorOf={ink} />
+      {/* TODO(bardcast): add a play button here once a public sample episode is rendered. */}
+      <div style={{ display: "flex" }}>
+        <EpisodeWave seed="ch1" bars={60} step={5} barWidth={3} height={36} segments={s.segments} played={1} colorOf={ink} />
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px" }}>
         {speakers.map(([name, id]) => (
