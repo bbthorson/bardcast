@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { seal } from "@bardcast/brand";
+import { voiceHues } from "@bardcast/brand";
 import { useSession } from "./session.js";
 import { useRouter } from "./router.js";
 import { useVoiceClone } from "./voice.js";
 import { BottomNav, styles, TopBar, type NavTab } from "./ui.js";
 import { stopAlertsForSignOut, useAlerts } from "./alerts.js";
 import { markHeardApi } from "./api.js";
+import { playerSeal, useMySeal } from "./seal.js";
 import { useTables } from "./tables.js";
 import { Landing } from "./screens/Landing.js";
 import { InvitedGate } from "./screens/InvitedGate.js";
@@ -153,7 +154,8 @@ function SignedIn({
   const { navigate, back } = router;
   const { tables, loading, failed: tablesFailed, reload: reloadTables } = useTables(player.did, session.simulated);
   const alerts = useAlerts(player.did, session.simulated, tables.some((t) => t.isDm));
-  const youSeal = useMemo(() => seal(player.did, { hue: 35, bars: 36 }), [player.did]);
+  const mySeal = useMySeal(player.did, session.simulated);
+  const youSeal = useMemo(() => playerSeal(player.did, mySeal.imprint, { hue: 35, bars: 36 }), [player.did, mySeal.imprint]);
   // Questions answered since the page loaded, so they're finished at once, whatever the next load says.
   const [sent, setSent] = useState<ReadonlySet<string>>(new Set());
   const onAnswered = useCallback(
@@ -289,6 +291,10 @@ function SignedIn({
   // The Sir Gawain fixture fills gaps only for the sample table, never for a real campaign.
   const charIsSample = routeCharCampaignId === campaign.id;
 
+  // The same colour they have on the campaign page, which goes by place in the party.
+  const seatAt = Object.keys(tables.find((t) => t.id === routeCharCampaignId)?.names ?? {}).indexOf(routeCharacterId ?? "");
+  const tableHue = seatAt >= 0 ? voiceHues[seatAt % voiceHues.length] : undefined;
+
   const routeCreationId = segment(CREATION_ROUTE.exec(router.path)?.[1]);
 
   const campMatch = CAMPAIGN_ROUTE.exec(router.path);
@@ -329,7 +335,7 @@ function SignedIn({
           characterId={routeCharacterId}
           campaignId={routeCharCampaignId}
           character={charIsSample ? characters[routeCharacterId] : undefined}
-          hue={charIsSample ? party.find((p) => p.id === routeCharacterId)?.hue : undefined}
+          hue={charIsSample ? party.find((p) => p.id === routeCharacterId)?.hue : tableHue}
           chapterLabel={charIsSample ? `Sir Gawain · Ch. ${campaign.currentChapter}` : undefined}
           onBack={back}
         />
@@ -340,6 +346,7 @@ function SignedIn({
           player={player}
           sent={sent}
           onAnswered={onAnswered}
+          mySeal={mySeal}
           heard={heard.get(routeCampaignId) ?? 0}
           onHeard={onHeard}
           episode={Number(query.get("episode")) || undefined}
@@ -386,6 +393,7 @@ function SignedIn({
           player={player}
           tables={tables}
           voice={voice.profile}
+          mySeal={mySeal}
           alerts={alerts}
           simulated={session.simulated}
           characters={myCharacters}

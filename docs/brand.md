@@ -67,9 +67,12 @@ Apps load all four from Google Fonts in `index.html`.
 ## Voice seals (the mark)
 
 Each player's seal is a disc of wax pressed with their own voice. The imprint faces inward: spokes
-start at the rim and reach toward the centre. Spoke lengths come from the loudness envelope of the
-player's recordings. For now they are seeded placeholders (`TODO(bardcast)` in
-`packages/brand/src/marks.ts`). The wax is the player's voice hue at lower lightness. The DM always
+start at the rim and reach toward the centre. Spoke lengths are how loud each moment of a short
+recording was (`packages/domain/src/seal-imprint.ts`), worked out on the player's device. It is
+pressed by their first answer to the whole party, or under You, where they can press a new one.
+Until then the spokes are seeded from their DID. Never press a seal from anything said in private,
+and never from a voiceprint: everyone at the table sees it. The wax's outline is always the
+player's own, and its colour is their voice hue at that table, at lower lightness. The DM always
 presses in bone.
 
 - Use it as an avatar at 24–40px and as a hero at 100px and up.

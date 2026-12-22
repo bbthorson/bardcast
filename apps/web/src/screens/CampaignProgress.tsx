@@ -1,5 +1,5 @@
 import { useAudioRecorder } from "@antiphony/capture-kit";
-import { color, font, seal, shape, trail, voice, voiceColor, voiceHues, type Seal, type SpeakerSegment } from "@bardcast/brand";
+import { color, font, shape, trail, voice, voiceColor, voiceHues, type Seal, type SpeakerSegment } from "@bardcast/brand";
 import {
   MAX_AUDIO_DURATION_MS,
   PROCESSING_STATUSES,
@@ -27,6 +27,7 @@ import {
   type Roll,
 } from "../fixtures/gawain.js";
 import { answerCount, answersOf, myQuestions, promptIsFor, toldSince } from "../tables.js";
+import { imprintFrom, playerSeal, type MySeal } from "../seal.js";
 import { ShareButton } from "../components/ShareButton.js";
 import { CrookedCard, Die, EpisodeWave, HandNote, HexKey, LoadFailed, PlayGlyph, SealMark, SplatterStain, Stop, styles } from "../ui.js";
 import {
@@ -120,6 +121,7 @@ export function CampaignProgress({
   player,
   sent,
   onAnswered,
+  mySeal,
   heard,
   onHeard,
   episode,
@@ -131,6 +133,7 @@ export function CampaignProgress({
   /** Questions answered since the page loaded, by their Antiphony uri. */
   sent: ReadonlySet<string>;
   onAnswered: (promptUri: string) => void;
+  mySeal: MySeal;
   /** The last chapter played here since the page loaded; 0 for none. */
   heard: number;
   onHeard: (campaignId: string, chapter: number) => void;
@@ -155,6 +158,17 @@ export function CampaignProgress({
   const load = isCurrent ? loadedState.load : "loading";
   const [answering, setAnswering] = useState(false);
   // The question just answered stays up, finished, until the player moves on.
+  const [sealPressed, setSealPressed] = useState(false);
+  /**
+   * Someone's first answer to the whole party also presses their seal. Only those: a
+   * mark everyone sees is never made from something said in private.
+   */
+  const pressSeal = async (audio: Blob) => {
+    const imprint = await imprintFrom(audio);
+    if (!imprint) return;
+    await mySeal.press(imprint);
+    setSealPressed(true);
+  };
   const [justSent, setJustSent] = useState<string | null>(null);
   // Telling a secret borrows the candle from the DM's question, so only one is ever open.
   const [telling, setTelling] = useState(false);
@@ -208,13 +222,16 @@ export function CampaignProgress({
         handle: p.profile?.player
           ? `@${p.profile.player.replace(/^did:[^:]+:/, "").slice(0, 10)}`
           : defaultFixture?.handle || `@${p.id}`,
+        player: p.player,
+        // Theirs may have been pressed since this campaign loaded.
+        imprint: p.player === player.did ? (mySeal.imprint ?? p.imprint ?? null) : (p.imprint ?? null),
         hue: defaultFixture?.hue ?? voiceHues[idx % voiceHues.length]!,
         confidentTraits: r ? Math.round(r.sheet.progress * 5) : defaultFixture?.confidentTraits ?? 0,
         exemplars: r ? Math.round(r.behavior.progress * 8) : defaultFixture?.exemplars ?? 0,
         voice: r ? (r.voice.progress > 0 ? "ivc" : "unlinked") : defaultFixture?.voice ?? "unlinked",
       };
     });
-  }, [campaignData, readiness, isSample]);
+  }, [campaignData, readiness, isSample, player.did, mySeal.imprint]);
 
   const mySeat = useMemo(
     () => campaignData?.party.find((p) => p.player === player.did) ?? null,
@@ -374,10 +391,12 @@ export function CampaignProgress({
     : dm.handle;
 
   const seals = useMemo(
-    () => Object.fromEntries(partyList.map((p) => [p.id, seal(p.id, { hue: p.hue, bars: 29 })])),
+    () => Object.fromEntries(partyList.map((p) => [p.id, playerSeal(p.player ?? p.id, p.imprint, { hue: p.hue, bars: 29 })])),
     [partyList],
   );
-  const dmSeal = useMemo(() => seal(dm.seed, { bone: true, bars: 29 }), []);
+  const dmDid = campaignData?.campaign.dm;
+  const dmImprint = (dmDid === player.did ? mySeal.imprint : null) ?? campaignData?.dmImprint;
+  const dmSeal = useMemo(() => playerSeal(dmDid ?? dm.seed, dmImprint, { bone: true, bars: 29 }), [dmDid, dmImprint]);
   const path = useMemo(() => trail("trail", walkedRatio), [walkedRatio]);
   const answerAs = activePrompt?.answerAs ?? null;
   const liveCampaignId = campaignData?.id ?? campaignId ?? campaign.id;
@@ -462,6 +481,15 @@ export function CampaignProgress({
             <AnswerStatus answers={activePrompt.answers} mine={activePrompt.done} seals={seals} partyList={partyList} />
           )}
 
+          {sealPressed && activePrompt.done && !answering && mySeat && seals[mySeat.id] && (
+            <div role="status" style={{ display: "flex", alignItems: "center", gap: 14 }}>
+              <SealMark seal={seals[mySeat.id]!} size={64} />
+              <p style={{ ...styles.muted, fontSize: 14, margin: 0 }}>
+                That answer pressed your seal: the shape of your voice, and nothing you said. You can make a new one under You.
+              </p>
+            </div>
+          )}
+
           {!answering && activePrompt.hear && activePrompt.antiphonyPromptUri && (
             <HearAnswers key={activePrompt.antiphonyPromptUri} label={activePrompt.hear} load={() => fetchAnswers(liveCampaignId, activePrompt.antiphonyPromptUri!)} partyList={partyList} />
           )}
@@ -494,6 +522,7 @@ export function CampaignProgress({
                         },
                         player.did,
                       );
+                      if (activePrompt.heardBy === "party" && mySeal.imprint === null) void pressSeal(audio).catch(() => undefined);
                     }
                   : null
               }

@@ -14,6 +14,7 @@ import type {
   Chapter,
   RpgActorProfile,
   RpgActorImportDraft,
+  SealImprint,
   SrdClass,
 } from "@bardcast/domain";
 
@@ -65,7 +66,9 @@ export interface CampaignDetail {
   campaign: Campaign;
   chapters: Chapter[];
   /** Each player, and their character at this table (keyed by their DID if they haven't brought one). */
-  party: Array<{ player: string; id: string; profile: CharacterProfile | null }>;
+  party: Array<{ player: string; id: string; profile: CharacterProfile | null; imprint?: SealImprint | null }>;
+  /** What the DM's voice pressed into their seal, if they've pressed one. */
+  dmImprint?: SealImprint | null;
   /** The last chapter (by index) the signed-in player has played; 0 for none. */
   heardThrough?: number;
 }
@@ -88,6 +91,8 @@ export interface CharacterDetailResponse {
   played?: PlayedSeat | null;
   behavior: BehaviorModel | null;
   voice: VoiceProfile | null;
+  /** What their player's voice pressed into their seal. */
+  imprint?: SealImprint | null;
   /** Append-only campaign actions involving this character. */
   actions?: CharacterActionEntry[];
 }
@@ -222,6 +227,17 @@ export async function tellSecretApi(campaignId: string, audio: Blob): Promise<vo
 /** This player has started a chapter, so it isn't new to them on any device. */
 export async function markHeardApi(campaignId: string, chapter: number): Promise<void> {
   await send("POST", `/api/campaigns/${encodeURIComponent(campaignId)}/heard`, { chapter });
+}
+
+/** The signed-in player's seal imprint, or null if they haven't pressed one. Throws if we couldn't find out. */
+export async function fetchSealApi(): Promise<SealImprint | null> {
+  const res = await read<{ imprint: SealImprint | null }>("/api/seal");
+  if (!res) throw new Error("Couldn't load your seal.");
+  return res.imprint;
+}
+
+export async function pressSealApi(imprint: SealImprint): Promise<void> {
+  await send("POST", "/api/seal", { imprint });
 }
 
 /** The key a browser subscribes to alerts with, or null if Bardcast isn't set up to send them. */

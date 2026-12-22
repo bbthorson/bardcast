@@ -80,6 +80,7 @@ import {
   playSheet,
   ReadinessThresholds,
   ScriptLine,
+  SealImprint,
   SrdClass,
   type Campaign,
   type PlayedSeat,
@@ -560,18 +561,26 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     const access = await requireCampaignMember(c, svc, campaignId);
     if (access instanceof Response) return access;
 
-    const [allChapters, heardThrough] = await Promise.all([
+    const [allChapters, heardThrough, dmImprint] = await Promise.all([
       svc.store.listChapters(campaignId),
       svc.store.getHeard(campaignId, access.player.did),
+      svc.store.getSealImprint(access.campaign.dm),
     ]);
     const chapters =
       access.role === "dm"
         ? allChapters
         : allChapters.filter((ch) => ch.visibility !== "dm_draft" && ch.status !== "script_ready");
     // Each player and the character they brought (found through their seat).
-    const party = (await partyOf(svc, campaignId)).map(({ player, id, profile }) => ({ player, id, profile }));
+    const party = await Promise.all(
+      (await partyOf(svc, campaignId)).map(async ({ player, id, profile }) => ({
+        player,
+        id,
+        profile,
+        imprint: await svc.store.getSealImprint(player),
+      })),
+    );
 
-    return c.json({ id: campaignId, campaign: access.campaign, chapters, party, heardThrough });
+    return c.json({ id: campaignId, campaign: access.campaign, chapters, party, dmImprint, heardThrough });
   });
 
   // This player has started a chapter: it isn't a new episode to them any more.
@@ -827,7 +836,8 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     // Quotes come from what a player said, some of it only to a DM. Everyone but
     // the player sees the rest: behavior follows the character between campaigns,
     // so even this DM may not be the one it was said to.
-    const mine = (profile.player ?? characterId) === access.player.did;
+    const owner = profile.player ?? characterId;
+    const mine = owner === access.player.did;
     const behavior = storedBehavior && { ...(mine ? storedBehavior : openBehavior(storedBehavior)) };
     delete behavior?.privateExemplars;
 
@@ -867,7 +877,23 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
         };
       });
 
-    return c.json({ characterId, profile, sheet, seat, played, behavior, voice, actions });
+    return c.json({ characterId, profile, sheet, seat, played, behavior, voice, actions, imprint: await svc.store.getSealImprint(owner) });
+  });
+
+  // --- The player's seal, pressed on their device: only its shape comes here ---
+  app.get("/api/seal", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    return c.json({ imprint: await svc.store.getSealImprint(player.did) });
+  });
+
+  app.post("/api/seal", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    const parsed = z.object({ imprint: SealImprint }).safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    await svc.store.putSealImprint(player.did, parsed.data.imprint);
+    return c.body(null, 204);
   });
 
   // --- Voice clone lifecycle (keyed by signed-in player DID) -----------------

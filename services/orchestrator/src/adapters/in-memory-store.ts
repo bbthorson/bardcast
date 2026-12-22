@@ -9,6 +9,7 @@ import type {
   Creation,
   Prompt,
   PushSubscription,
+  SealImprint,
   StrongRef,
   VoiceProfile,
   Whisper,
@@ -31,6 +32,7 @@ export class InMemoryStore implements Store {
   private chapters = new Map<string, Chapter>();
   private prompts = new Map<string, Prompt>();
   private whispers = new Map<string, Whisper>();
+  private imprints = new Map<string, SealImprint>();
   private heard = new Map<string, number>();
   private devices = new Map<string, { playerDid: string; subscription: PushSubscription }>();
   private invites = new Map<string, CampaignInvite>();
@@ -164,6 +166,12 @@ export class InMemoryStore implements Store {
   }
   async putHeard(campaignId: string, playerDid: string, chapterIndex: number) {
     this.heard.set(`${campaignId}/${playerDid}`, Math.max(chapterIndex, await this.getHeard(campaignId, playerDid)));
+  }
+  async getSealImprint(playerDid: string) {
+    return this.imprints.get(playerDid) ?? null;
+  }
+  async putSealImprint(playerDid: string, imprint: SealImprint) {
+    this.imprints.set(playerDid, imprint);
   }
   async putPushSubscription(playerDid: string, subscription: PushSubscription) {
     this.devices.set(subscription.endpoint, { playerDid, subscription });

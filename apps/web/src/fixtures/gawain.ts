@@ -1,4 +1,4 @@
-import { DEFAULT_THRESHOLDS, type ChapterStatus, type Register, type ScriptLine, type VoiceStatus } from "@bardcast/domain";
+import { DEFAULT_THRESHOLDS, type ChapterStatus, type Register, type ScriptLine, type SealImprint, type VoiceStatus } from "@bardcast/domain";
 import { color, voiceColor, type SpeakerSegment } from "@bardcast/brand";
 
 /**
@@ -19,6 +19,9 @@ export interface PartyMember {
   shortName: string;
   handle: string;
   hue: number;
+  /** Whose seal it is, and what their voice pressed into it. Neither, for the sample party. */
+  player?: string;
+  imprint?: SealImprint | null;
   /** Readiness counts against DEFAULT_THRESHOLDS (sheet traits, behavior exemplars). */
   confidentTraits: number;
   exemplars: number;

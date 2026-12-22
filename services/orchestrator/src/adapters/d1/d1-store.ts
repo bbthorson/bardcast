@@ -9,6 +9,7 @@ import type {
   Creation,
   Prompt,
   PushSubscription,
+  SealImprint,
   StrongRef,
   VoiceProfile,
   Whisper,
@@ -302,6 +303,19 @@ export class D1Store implements Store {
       campaignId,
       playerDid,
       chapterIndex,
+    );
+  }
+
+  async getSealImprint(playerDid: string): Promise<SealImprint | null> {
+    return this.one<SealImprint>("SELECT data FROM seal_imprints WHERE player_did = ?1", playerDid);
+  }
+
+  async putSealImprint(playerDid: string, imprint: SealImprint): Promise<void> {
+    await this.exec(
+      `INSERT INTO seal_imprints (player_did, data) VALUES (?1, ?2)
+       ON CONFLICT (player_did) DO UPDATE SET data = ?2`,
+      playerDid,
+      JSON.stringify(imprint),
     );
   }
 
