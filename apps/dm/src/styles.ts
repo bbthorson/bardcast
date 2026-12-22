@@ -1,4 +1,4 @@
-import { color, font, shape } from "@bardcast/brand";
+import { color, font, shadow, shape } from "@bardcast/brand";
 import type { CSSProperties } from "react";
 
 export const styles = {
@@ -78,7 +78,7 @@ export const styles = {
     background: color.candle,
     fontWeight: 600,
     cursor: "pointer",
-    boxShadow: `0 0 16px rgba(235, 170, 76, 0.35)`,
+    boxShadow: shadow.candle,
     transition: "transform 0.1s ease",
   },
   candleBtnDisabled: {

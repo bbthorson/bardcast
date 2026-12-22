@@ -47,8 +47,8 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* The home page's hearth (screens/Landing.tsx): flame flicker, rising embers
-   and smoke. The page only applies these when motion is allowed. */
+/* The home page's hearth (screens/landing/Fire.tsx): flame flicker and rising
+   embers. The page only applies these when motion is allowed. */
 @keyframes bcFlick {
   0% { transform: scaleY(0.58); }
   100% { transform: scaleY(1.04); }
@@ -58,10 +58,64 @@ button:disabled {
   15% { opacity: 1; }
   100% { transform: translate(var(--dx), -130px); opacity: 0; }
 }
-@keyframes bcPuff {
-  0% { transform: translate(0, 0) scale(0.5); opacity: 0; }
-  18% { opacity: 0.5; }
-  100% { transform: translate(var(--dx), -190px) scale(2.6); opacity: 0; }
+
+/* The voices' smoke: fades in when someone speaks, and sways as a whole so a
+   phone only has a few layers to move. */
+.bc-drift {
+  transition: opacity 1.4s ease;
+}
+@keyframes bcSway {
+  from { transform: translate3d(-7px, 6px, 0); }
+  to { transform: translate3d(8px, -8px, 0); }
+}
+
+/* Signing in (SmokeVeil.tsx, timed in smoke.ts). */
+.bc-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+}
+.bc-veil[data-smoke="rising"] > * {
+  animation: bcVeilIn 400ms ease both;
+}
+.bc-veil[data-smoke="clearing"] {
+  pointer-events: none;
+}
+.bc-veil[data-smoke="clearing"] > * {
+  animation: bcVeilIn 400ms ease reverse both;
+}
+@keyframes bcVeilIn {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bc-told {
+    animation: bcVeilIn 500ms ease both;
+  }
+  .bc-drift {
+    animation: bcSway 7s ease-in-out infinite alternate;
+  }
+  .bc-veil[data-smoke="rising"] > .bc-veil-ground {
+    animation-duration: 1000ms;
+  }
+  .bc-veil[data-smoke="rising"] > .bc-veil-bank {
+    animation: bcBankIn 900ms cubic-bezier(0.3, 0.6, 0.3, 1) var(--late) both;
+  }
+  .bc-veil[data-smoke="clearing"] > .bc-veil-ground {
+    animation: bcVeilOut 700ms ease both;
+  }
+  .bc-veil[data-smoke="clearing"] > .bc-veil-bank {
+    animation: bcBankOut 850ms ease-in calc(var(--late) / 2) both;
+  }
+  @keyframes bcVeilOut {
+    to { opacity: 0; }
+  }
+  @keyframes bcBankIn {
+    from { transform: translateY(260px) scale(0.5); opacity: 0; }
+  }
+  @keyframes bcBankOut {
+    to { transform: translateY(-160px) scale(1.5); opacity: 0; }
+  }
 }
 
 /* Places (components/place): your character crossing the room, and the fire. */

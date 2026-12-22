@@ -41,6 +41,10 @@ Only the hue changes. On vellum they drop to 0.52 / 0.12 (`voiceColor(hue, "vell
 eight hues, one per player, so a party can have up to eight players: 35, 80, 130, 180, 220, 250, 290,
 320.
 
+**No raw colours in an app.** The linter rejects any hex, `rgb()`, `hsl()` or `oklch()` under
+`apps/*/src`. Shadows come from `shadow`, see-through washes from `wash`, and pictures from the paint
+boxes in `scene.ts`. If nothing fits, add it to `@bardcast/brand` with a name that says what it's for.
+
 ## Type
 
 | Face | Role | Sizes |
@@ -81,19 +85,37 @@ presses in bone.
   the lowercase wordmark set in Young Serif. `assets/seal-mark.svg` and `assets/app-icon.svg` are
   generated from that call.
 
-## Home: a night at the table
+## Home: the walk up
 
-The signed-out home page (`apps/web/src/screens/Landing.tsx`, from Claude Design "Bardcast Home v4")
-is one night and day at the table, read bottom-up. You land at the hearth on Thursday at 8pm and
-scroll up through the week's loop as six vellum cards, while the sky turns over from night through a
-vellum-pale day and back. The party's voices rise from the fire as strands (the DM in bone, each
-player in their voice hue) and gather into an empty seal at the top: "Who will you play?"
+The signed-out home page (`apps/web/src/screens/Landing.tsx`, with its parts in `screens/landing/`)
+is a night at the table that you walk through. You land at the fire on Thursday at 8pm. Scrolling
+walks the party up the trail, away from you and towards the top of the screen, and they stop three
+times for somebody's choice. Each stop has three beats: the DM asks, you hear the answer in that
+player's own voice, and the world does something about it. Then comes the episode made from the same
+three answers, and at the top there's a place in the party with nobody in it yet.
 
-- The sky, sun, moon, fire and strand colours are illustration colours in `scene` (`packages/brand/src/scene.ts`),
-  not UI tokens. Only the flame is used anywhere else (the fire in places, below).
-- The candle still lights once: "Start playing" sits in the hero and at the open seat, and rides in
-  the bottom bar only while neither is on screen.
-- Motion (flicker, smoke, embers, cards easing in) switches off under `prefers-reduced-motion`.
+- **The stops are data** (`screens/landing/story.ts`): the question, the answer, the recording, the
+  roll and what happened. `docs/home-recordings.md` says how to record one.
+- **Sound only plays when pressed**, and every word is on the page. Scrolling alone tells the whole
+  story. A stop with no recording shows the words and never offers a play button.
+- **The smoke is made of the voices you've heard.** Each player's strand starts where they spoke and
+  joins the others up the trail. The plain strand from the fire is the DM's.
+- The candle still lights once: "Start playing" sits in the hero and at the top, and rides in the
+  bottom bar only while neither is on screen.
+- With reduced motion, the fire, the smoke and the walking hold still.
+
+### Signing in through the smoke
+
+When a sign-in is really leaving for the player's provider, smoke fills the screen and a blank figure
+walks into it. They come back to a page already full of smoke, and it clears on (`arrival.ts`):
+
+1. the page they were on, if they followed a link;
+2. the character they were halfway through making;
+3. the last campaign they opened on this device, or else their newest;
+4. a new character, if they have neither.
+
+It takes about a second each way, never waits more than four for a slow page, and is a plain fade with
+reduced motion. A mistyped handle stays in the dialog and never sees it.
 
 ## Places: the tavern and the camp
 

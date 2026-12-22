@@ -110,6 +110,31 @@ export const shape = {
   radius: { card: 6, well: 4, chip: 3 },
 } as const;
 
+/** What things cast on the table. The only shadows there are. */
+export const shadow = {
+  /** A seal or a die on felt; on vellum. */
+  mark: "0 2px 2px rgba(0,0,0,0.45)",
+  markOnVellum: "0 2px 3px rgba(0,0,0,0.3)",
+  /** A scrap of paper on paper, a tile, a card on felt, a sheet held up to read. */
+  scrap: "0 3px 8px rgba(60,45,25,0.18)",
+  tile: "0 4px 16px rgba(0,0,0,0.25)",
+  card: "0 10px 24px rgba(0,0,0,0.35)",
+  sheet: "0 16px 36px rgba(0,0,0,0.36)",
+  /** The candle's own light, in the DM console. */
+  candle: "0 0 16px rgba(235,170,76,0.35)",
+  /** Keeps chalk readable over an illustration. */
+  text: "0 1px 12px rgba(11,17,14,0.9)",
+} as const;
+
+/** See-through washes of the tokens above. */
+export const wash = {
+  /** The dark over a page behind a dialog. */
+  room: "rgba(11,17,14,0.8)",
+  /** Behind a dangerous choice. */
+  hearth: "rgba(196,84,63,0.2)",
+  glint: "rgba(255,255,255,0.3)",
+} as const;
+
 /**
  * Voice colours. Every player's hue shares one lightness and chroma so no voice
  * is louder than another; only the hue changes. On vellum, drop to the ink

@@ -8,6 +8,7 @@ import {
   type User,
 } from "@bbthorson/atproto-cf-auth/client";
 import { useCallback, useEffect, useState } from "react";
+import { leaveThroughSmoke } from "./smoke.js";
 
 /**
  * The web front door's view of AT-Proto sign-in.
@@ -67,9 +68,11 @@ function simulatedPlayer(handle: string): Player {
 
 /**
  * Where to land after signing in: the page the player was on, so an invite link
- * (`/join?code=…`) survives the round trip to their PDS. The public pages go home.
+ * (`/join?code=…`) survives the round trip to their PDS. The public pages go home,
+ * where `useArrival` takes over. `goal` is somewhere they asked for by name.
  */
-function returnTo(): { returnTo?: string } {
+function returnTo(goal?: string): { returnTo?: string } {
+  if (goal) return { returnTo: goal };
   const { pathname, search } = window.location;
   return pathname === "/" || pathname === "/your-data" ? {} : { returnTo: pathname + search };
 }
@@ -79,6 +82,7 @@ export const auth = createAuthClient({
   basePath: `${ORCHESTRATOR}/atproto`,
   // Cross-origin in `vite dev` (web and orchestrator on different ports).
   fetch: (input, init) => fetch(input, { ...init, credentials: "include" }),
+  navigate: leaveThroughSmoke,
 });
 
 /**
@@ -138,12 +142,14 @@ export function useSession() {
   /**
    * Start a sign-in for a normalised handle or DID (the sign-in dialog's
    * controller normalises and checks it first). Navigates to the player's PDS,
-   * or throws an `AuthError` for the dialog to show.
+   * or throws an `AuthError` for the dialog to show. Says whether this ended in
+   * a simulated session, which never leaves the page.
    */
-  const signIn = useCallback(async (handle: string) => {
+  const signIn = useCallback(async (handle: string, goal?: string): Promise<"leaving" | "simulated"> => {
     try {
       // Navigates to the player's PDS on success; we come back via /atproto/callback.
-      await auth.signIn(handle, returnTo());
+      await auth.signIn(handle, returnTo(goal));
+      return "leaving";
     } catch (err) {
       // Only a genuinely unreachable orchestrator drops us into the simulated
       // dev session. Anything else (a typo'd handle, a PDS that won't answer)
@@ -156,15 +162,15 @@ export function useSession() {
           /* private mode — session lives only in memory this tab */
         }
         setState({ player, initializing: false, simulated: true, error: null });
-        return;
+        return "simulated";
       }
       throw err;
     }
   }, []);
 
   /** Create an account at the default host, then come back signed in. Throws an `AuthError`. */
-  const signUp = useCallback(async () => {
-    await auth.signUp(returnTo());
+  const signUp = useCallback(async (goal?: string) => {
+    await auth.signUp(returnTo(goal));
   }, []);
 
   const signOut = useCallback(async () => {

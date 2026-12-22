@@ -1,4 +1,4 @@
-import { color, font, shape, tornEdge, voiceColor, voiceHues } from "@bardcast/brand";
+import { color, font, shadow, shape, tornEdge, voiceColor, voiceHues } from "@bardcast/brand";
 import { DEFAULT_THRESHOLDS, type CampaignAction, type PlayedSeat, type Register } from "@bardcast/domain";
 import { SRD_ATTRIBUTION } from "@bardcast/srd/source";
 import { useMemo, useState, useEffect, type CSSProperties, type ReactNode } from "react";
@@ -359,7 +359,7 @@ export function CharacterSheet({
             <CrookedCard
               key={i}
               tilt={e.rotate}
-              paper={{ border: `1px solid ${color.vellumLine}`, borderRadius: shape.radius.well, background: color.vellumRaised, boxShadow: "0 3px 8px rgba(60,45,25,0.18)" }}
+              paper={{ border: `1px solid ${color.vellumLine}`, borderRadius: shape.radius.well, background: color.vellumRaised, boxShadow: shadow.scrap }}
             >
             <figure style={{ margin: 0, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
               <blockquote style={{ margin: 0, fontFamily: font.display, fontSize: 18, lineHeight: 1.35 }}>“{e.quote}”</blockquote>

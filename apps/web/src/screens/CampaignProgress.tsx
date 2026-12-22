@@ -1,5 +1,5 @@
 import { HearAnswers, ShareButton } from "@bardcast/app-kit";
-import { color, font, trail, voice, voiceHues, type SpeakerSegment } from "@bardcast/brand";
+import { color, font, trail, voice, voiceHues, type SpeakerSegment, shadow } from "@bardcast/brand";
 import {
   PROCESSING_STATUSES,
   episodeMessage,
@@ -526,7 +526,7 @@ export function CampaignProgress({
       {activePrompt && (
         <CrookedCard
           tilt={1.2}
-          paper={{ background: color.feltRaised, boxShadow: "0 10px 24px rgba(0,0,0,0.35)" }}
+          paper={{ background: color.feltRaised, boxShadow: shadow.card }}
           style={{
             margin: "22px 16px 0",
             padding: 20,
