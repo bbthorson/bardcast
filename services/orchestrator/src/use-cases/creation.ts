@@ -124,6 +124,17 @@ export async function listCreations(svc: CoreServices, input: { did: string }): 
 }
 
 /**
+ * The player throws away a character they haven't finished. Only the unfinished
+ * one goes: a saved character is theirs, with records behind it. The recordings
+ * they made stay in their space, and nothing uses them again.
+ */
+export async function discardCreation(svc: CoreServices, input: { id: string; did: string }): Promise<void> {
+  const creation = await load(svc, input.id, input.did);
+  if (creation.status === "confirmed") throw new CreationError("this character is already saved", "conflict");
+  await svc.store.deleteCreation(input.id);
+}
+
+/**
  * A fresh link to hear the narrator ask one of the creation's questions. Used
  * by the player's screen at once, never stored (it expires within the hour).
  */

@@ -223,6 +223,9 @@ describe("PostgresStore & AT-Proto Stores (PGlite in-process)", () => {
     expect((await store.getCreation("creation.a"))?.status).toBe("ready");
     expect(await store.getCreation("creation.missing")).toBeNull();
     expect((await store.listCreations("did:plc:wren")).map((c) => c.id)).toEqual(["creation.b", "creation.a"]);
+
+    await store.deleteCreation("creation.b");
+    expect((await store.listCreations("did:plc:wren")).map((c) => c.id)).toEqual(["creation.a"]);
   });
 
   it("persists chapters and prompts", async () => {

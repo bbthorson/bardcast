@@ -138,6 +138,9 @@ export class InMemoryStore implements Store {
   async putCreation(id: string, creation: Creation) {
     this.creations.set(id, creation);
   }
+  async deleteCreation(id: string) {
+    this.creations.delete(id);
+  }
   async listCreations(playerDid: string): Promise<StoredCreation[]> {
     return [...this.creations.entries()]
       .filter(([, c]) => c.player === playerDid)

@@ -87,6 +87,7 @@ export interface Store {
   // character creation (session zero). App state, never projected to records.
   getCreation(id: string): Promise<Creation | null>;
   putCreation(id: string, creation: Creation): Promise<void>;
+  deleteCreation(id: string): Promise<void>;
   /** A player's creations, newest first. */
   listCreations(playerDid: string): Promise<StoredCreation[]>;
 

@@ -27,6 +27,7 @@ import {
   questionAudio,
   reviseLine,
   startCreation,
+  discardCreation,
 } from "./creation.js";
 import { currentSheet } from "./sheets.js";
 
@@ -377,5 +378,17 @@ describe("session zero", () => {
     const started = await startCreation(svc, { did: ALICE });
     expect(started.creation.turns).toHaveLength(1);
     expect(lastPrompt(svc)).toMatchObject({ title: "Who are you when nobody's watching?", hasAudio: false });
+  });
+
+  it("lets the player throw away an unfinished character, and nobody else", async () => {
+    const svc = services();
+    const { id, creation } = await startCreation(svc, { did: ALICE });
+    await expect(discardCreation(svc, { id, did: "did:plc:mallory" })).rejects.toMatchObject({ code: "forbidden" });
+    await discardCreation(svc, { id, did: ALICE });
+    expect(await svc.store.getCreation(id)).toBeNull();
+
+    await svc.store.putCreation(id, { ...creation, status: "confirmed" });
+    await expect(discardCreation(svc, { id, did: ALICE })).rejects.toMatchObject({ code: "conflict" });
+    expect(await svc.store.getCreation(id)).not.toBeNull();
   });
 });

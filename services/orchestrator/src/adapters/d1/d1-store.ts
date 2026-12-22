@@ -234,6 +234,10 @@ export class D1Store implements Store {
     );
   }
 
+  async deleteCreation(id: string): Promise<void> {
+    await this.exec("DELETE FROM creations WHERE id = ?1", id);
+  }
+
   async listCreations(playerDid: string): Promise<StoredCreation[]> {
     const { results } = await this.db
       .prepare("SELECT id, data FROM creations WHERE player_did = ?1 ORDER BY created_at DESC, id DESC")

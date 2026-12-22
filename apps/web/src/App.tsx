@@ -418,6 +418,7 @@ function SignedIn({
           voiceConsent={Boolean(voice.profile?.consent)}
           inviteCode={query.get("invite") ?? undefined}
           onBack={() => navigate(path.you)}
+          onStartedOver={(id) => navigate(path.creation(id, query.get("invite") ?? undefined))}
           onVoice={() => navigate(path.voice)}
           onSeated={(campaignId) => {
             reloadTables();

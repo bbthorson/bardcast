@@ -28,6 +28,7 @@ export function SessionZero({
   voiceConsent,
   inviteCode,
   onBack,
+  onStartedOver,
   onVoice,
   onSeated,
 }: {
@@ -39,6 +40,8 @@ export function SessionZero({
   /** Made for a table: once saved, they take their seat there. */
   inviteCode?: string | undefined;
   onBack: () => void;
+  /** They threw this one away and began another. */
+  onStartedOver: (id: string) => void;
   onVoice: () => void;
   onSeated: (campaignId: string) => void;
 }) {
@@ -111,7 +114,9 @@ export function SessionZero({
       timer = setTimeout(() => void check(), POLL_MS);
     };
     timer = setTimeout(() => void check(), POLL_MS);
-    const slowTimer = setTimeout(() => setSlow(answeredAt), SLOW_MS);
+    // Counted from when they answered, so coming back to an old one doesn't start the wait again.
+    const waited = Date.now() - Date.parse(answeredAt);
+    const slowTimer = setTimeout(() => setSlow(answeredAt), Math.max(0, SLOW_MS - waited));
     return () => {
       stopped = true;
       clearTimeout(timer);
@@ -232,6 +237,10 @@ export function SessionZero({
 
         {error && <p style={{ ...styles.muted, color: color.hearthSoft, margin: 0 }}>{error}</p>}
       </div>
+
+      {creation.status !== "confirmed" && creation.turns.some((t) => t.reply) && (
+        <StartOver did={did} id={id} name={name ?? "this character"} disabled={busy !== null} onStartedOver={onStartedOver} onGone={onBack} />
+      )}
     </div>
   );
 }
@@ -241,6 +250,75 @@ function BackLink({ onBack }: { onBack: () => void }) {
     <button style={{ ...styles.back, marginLeft: -10 }} onClick={onBack}>
       ‹ You
     </button>
+  );
+}
+
+/** A way out of a character that isn't working, asked twice because it can't be undone. */
+function StartOver({
+  did,
+  id,
+  name,
+  disabled,
+  onStartedOver,
+  onGone,
+}: {
+  did: string;
+  id: string;
+  name: string;
+  disabled: boolean;
+  onStartedOver: (id: string) => void;
+  onGone: () => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function leave(step: () => Promise<void>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await step();
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+  const again = () =>
+    leave(async () => {
+      // The new one first: if that fails, they still have this one.
+      const next = await creations.start(did);
+      await creations.discard(did, id).catch(() => undefined);
+      onStartedOver(next.id);
+    });
+  const remove = () =>
+    leave(async () => {
+      await creations.discard(did, id);
+      onGone();
+    });
+
+  if (!asking) {
+    return (
+      <button style={{ ...styles.quiet, marginTop: 20, marginLeft: -10 }} disabled={disabled} onClick={() => setAsking(true)}>
+        Start over
+      </button>
+    );
+  }
+  return (
+    <section style={{ ...styles.card, marginTop: 24, display: "flex", flexDirection: "column", gap: 12 }}>
+      <p style={{ margin: 0 }}>Throw away {name}? You can't get them back.</p>
+      <div style={styles.row}>
+        <button style={styles.danger} disabled={busy || disabled} onClick={() => void again()}>
+          {busy ? "One moment…" : "Start someone new"}
+        </button>
+        <button style={styles.danger} disabled={busy || disabled} onClick={() => void remove()}>
+          Just throw away
+        </button>
+        <button style={styles.quiet} disabled={busy} onClick={() => setAsking(false)}>
+          Keep going
+        </button>
+      </div>
+      {error && <p style={{ ...styles.meta, color: color.hearthSoft, margin: 0 }}>{error}</p>}
+    </section>
   );
 }
 

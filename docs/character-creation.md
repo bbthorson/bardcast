@@ -429,6 +429,10 @@ The bottom nav keeps its three tabs. **Campaigns** (left) lists campaigns. **You
 characters, each a small vellum card with the character's seal, name, concept and the tables they sit
 at, with "Make a character" at the end. Voice and account settings stay on You, below the list.
 
+A character that isn't finished can be thrown away from its own page with "Start over", which asks
+first. The recordings already made stay in the player's space, unused. A saved character can't be
+thrown away this way.
+
 ## Still open
 
 1. **Campaigns with fixed characters.** A campaign like the Green Knight may cast its own
