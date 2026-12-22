@@ -78,7 +78,8 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
           When you join, the campaign plays from its own copy of your sheet, set to its starting level, so a veteran can join a party of beginners. Hit
           points rise and fall here and never touch your own sheet. Levels and gear earned here stay with the campaign until it ends, then you can bring them home.
         </Item>
-        <Item name="The episodes">Every chapter is published to the campaign's space, for the party only.</Item>
+        <Item name="The episodes">Every chapter is published to the campaign's space, for the party only. We remember the last one you played, so we can tell
+          you about new ones.</Item>
       </Section>
 
       <Section title="Your voice">
@@ -101,6 +102,10 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
         <Item name="Antiphony">Stores the DM's questions and your recorded answers.</Item>
         <Item name="ElevenLabs">Builds your voice clone, with your consent, and speaks your lines in it.</Item>
         <Item name="Cloudflare">Hosts Bardcast, and reads the transcripts of your answers to work out your character's traits.</Item>
+        <Item name="Your browser's alert service">
+          If you turn on alerts, Apple, Google, Microsoft or Mozilla delivers them, depending on your browser. We encrypt them, so only your device can
+          read what they say. Turning alerts off or signing out stops them.
+        </Item>
       </Section>
 
       <p style={{ ...styles.muted, fontSize: 13, marginTop: 56 }}>{SRD_ATTRIBUTION}</p>

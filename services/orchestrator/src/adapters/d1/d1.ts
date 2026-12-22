@@ -107,6 +107,20 @@ export const D1_SCHEMA: readonly string[] = [
     created_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_prompts_campaign_id ON prompts (campaign_id)`,
+  // The last chapter each player has played, so a new episode is new on every device.
+  `CREATE TABLE IF NOT EXISTS heard_chapters (
+    campaign_id TEXT NOT NULL,
+    player_did TEXT NOT NULL,
+    chapter_index INTEGER NOT NULL,
+    PRIMARY KEY (campaign_id, player_did)
+  )`,
+  // Devices players turned alerts on for.
+  `CREATE TABLE IF NOT EXISTS push_subscriptions (
+    endpoint TEXT PRIMARY KEY,
+    player_did TEXT NOT NULL,
+    data TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_push_subscriptions_player_did ON push_subscriptions (player_did)`,
   // Each player's open line to a campaign's DM (use-cases/secrets.ts).
   `CREATE TABLE IF NOT EXISTS whispers (
     campaign_id TEXT NOT NULL,

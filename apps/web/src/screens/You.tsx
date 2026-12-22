@@ -2,6 +2,8 @@ import { color, font, seal } from "@bardcast/brand";
 import { SRD_CLASS_INDEXES, type Player, type SrdClass, type VoiceProfile } from "@bardcast/domain";
 import { useMemo, useState } from "react";
 import type { MyCharacter, RpgActorLookupResponse } from "../api.js";
+import type { Alerts } from "../alerts.js";
+import { AlertsControl } from "../components/AlertsControl.js";
 import { RpgActorSprite } from "../components/RpgActorSprite.js";
 import type { CreationView } from "../creations.js";
 import type { Table } from "../tables.js";
@@ -22,6 +24,7 @@ export function You({
   player,
   tables,
   voice,
+  alerts,
   simulated,
   characters,
   charactersFailed,
@@ -50,6 +53,7 @@ export function You({
   player: Player;
   tables: Table[];
   voice: VoiceProfile | null;
+  alerts: Alerts;
   simulated: boolean;
   /** Characters made and being made, newest first. Null while loading. */
   characters: CreationView[] | null;
@@ -327,6 +331,15 @@ export function You({
         </span>
         <span style={{ color: color.chalkDim }}>Manage ›</span>
       </button>
+
+      {alerts.state !== "hidden" && (
+        <>
+          <p style={{ ...styles.label, marginTop: 28 }}>Alerts</p>
+          <div style={styles.card}>
+            <AlertsControl alerts={alerts} />
+          </div>
+        </>
+      )}
 
       <p style={{ ...styles.label, marginTop: 28 }}>Account</p>
       <div style={{ ...styles.card, display: "flex", flexDirection: "column", gap: 10 }}>

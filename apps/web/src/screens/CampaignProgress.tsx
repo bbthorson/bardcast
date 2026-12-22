@@ -115,6 +115,9 @@ export function CampaignProgress({
   player,
   sent,
   onAnswered,
+  heard,
+  onHeard,
+  episode,
   onOpenCharacter,
 }: {
   campaignId?: string;
@@ -122,6 +125,11 @@ export function CampaignProgress({
   /** Questions answered since the page loaded, by their Antiphony uri. */
   sent: ReadonlySet<string>;
   onAnswered: (promptUri: string) => void;
+  /** The last chapter played here since the page loaded; 0 for none. */
+  heard: number;
+  onHeard: (campaignId: string, chapter: number) => void;
+  /** Came for this chapter (from an alert, or Up next): go straight to it. */
+  episode: number | undefined;
   onOpenCharacter: (id: string) => void;
 }) {
   const cId = campaignId || campaign.id;
@@ -170,6 +178,13 @@ export function CampaignProgress({
       cancelled = true;
     };
   }, [cId, attempt]);
+
+  const arrivedFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (load !== "ready" || !episode || arrivedFor.current === episode) return;
+    arrivedFor.current = episode;
+    document.getElementById(`chapter-${episode}`)?.scrollIntoView();
+  }, [load, episode]);
 
   const partyList: PartyMember[] = useMemo(() => {
     if (!campaignData?.party || campaignData.party.length === 0) {
@@ -304,6 +319,7 @@ export function CampaignProgress({
         };
       });
       return {
+        index: ch.index,
         numeral: romanNumerals[idx] ?? String(ch.index),
         title: ch.title,
         state,
@@ -540,10 +556,17 @@ export function CampaignProgress({
 
         <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {chapterList.map((ch, i) => (
-            <li key={ch.numeral} style={{ display: "grid", gridTemplateColumns: "40px 1fr", gap: 14, position: "relative", marginTop: i === 0 ? 0 : i === 1 ? 26 : 30 }}>
+            <li key={ch.numeral} id={ch.index ? `chapter-${ch.index}` : undefined} style={{ scrollMarginTop: 24, display: "grid", gridTemplateColumns: "40px 1fr", gap: 14, position: "relative", marginTop: i === 0 ? 0 : i === 1 ? 26 : 30 }}>
               <Stop numeral={ch.numeral} state={ch.state} />
               {ch.state === "told" ? (
-                <ToldChapter ch={ch} partyList={partyList} />
+                <ToldChapter
+                  ch={ch}
+                  partyList={partyList}
+                  isNew={!isDm && ch.index !== undefined && campaignData !== null && ch.index > Math.max(heard, campaignData.heardThrough ?? 0)}
+                  onStart={() => {
+                    if (ch.index !== undefined && campaignData) onHeard(campaignData.id, ch.index);
+                  }}
+                />
               ) : ch.state === "gathering" ? (
                 <GatheringChapter ch={ch} seals={seals} partyList={partyList} readiness={readiness} onOpenCharacter={onOpenCharacter} />
               ) : (
@@ -809,7 +832,7 @@ function InlineRecorder({
   );
 }
 
-function ToldChapter({ ch, partyList }: { ch: ChapterView; partyList: PartyMember[] }) {
+function ToldChapter({ ch, partyList, isNew, onStart }: { ch: ChapterView; partyList: PartyMember[]; isNew: boolean; onStart: () => void }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(ch.played ?? 0);
@@ -864,7 +887,10 @@ function ToldChapter({ ch, partyList }: { ch: ChapterView; partyList: PartyMembe
       setPlaying(false);
     } else {
       el.play()
-        .then(() => setPlaying(true))
+        .then(() => {
+          setPlaying(true);
+          if (isNew) onStart();
+        })
         .catch(() => {
           setPlaying(false);
           setPlayError("Could not start audio playback.");
@@ -882,7 +908,7 @@ function ToldChapter({ ch, partyList }: { ch: ChapterView; partyList: PartyMembe
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingBottom: 10, minWidth: 0 }}>
       <span style={styles.meta}>
-        told · {ch.when} · {ch.minutes} min
+        {isNew && <span style={{ color: color.moss }}>new · </span>}told · {ch.when} · {ch.minutes} min
       </span>
       <h2 style={{ ...styles.h2, margin: 0 }}>{ch.title}</h2>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -928,7 +954,13 @@ function ToldChapter({ ch, partyList }: { ch: ChapterView; partyList: PartyMembe
         })}
       </ul>
       {ch.script && ch.script.length > 0 && (
-        <details style={{ marginTop: 4 }}>
+        <details
+          style={{ marginTop: 4 }}
+          onToggle={(e) => {
+            // With nothing to play, reading it is how you catch up.
+            if (e.currentTarget.open && !ch.audioRef && isNew) onStart();
+          }}
+        >
           <summary style={{ ...styles.meta, cursor: "pointer" }}>
             Read script ({ch.script.length} {ch.script.length === 1 ? "line" : "lines"})
           </summary>

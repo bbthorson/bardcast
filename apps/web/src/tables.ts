@@ -14,6 +14,8 @@ export interface Table extends CampaignSummary {
   /** Newest first. */
   prompts: PromptWithAnswers[];
   chapters: Chapter[];
+  /** The last chapter (by index) the signed-in player has played; 0 for none. */
+  heardThrough: number;
   /** Null when the orchestrator couldn't say. */
   readiness: PartyReadiness | null;
   /** The signed-in player's character at this table, if they've brought one. */
@@ -67,9 +69,9 @@ async function loadTable(t: CampaignSummary, did: string): Promise<Table> {
     const names = Object.fromEntries((detail?.party ?? []).map((p) => [p.id, p.profile?.displayName?.split(" ")[0] ?? "a new player"]));
     const mine = detail?.party.find((p) => p.player === did);
     prompts.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    return { ...t, isDm, prompts, chapters: detail?.chapters ?? [], readiness, myCharacterId: mine && mine.id !== did ? mine.id : null, names, partial: false };
+    return { ...t, isDm, prompts, chapters: detail?.chapters ?? [], heardThrough: detail?.heardThrough ?? 0, readiness, myCharacterId: mine && mine.id !== did ? mine.id : null, names, partial: false };
   } catch {
-    return { ...t, isDm, prompts: [], chapters: [], readiness: null, myCharacterId: null, names: {}, partial: true };
+    return { ...t, isDm, prompts: [], chapters: [], heardThrough: 0, readiness: null, myCharacterId: null, names: {}, partial: true };
   }
 }
 
@@ -92,6 +94,13 @@ export function whereYouAre(t: Table): string {
   const ready = t.readiness ? total - t.readiness.blocking.length : null;
   const gathering = ready === null ? "collecting answers" : t.readiness?.ready ? "everyone's ready" : `${ready} of ${total} ready`;
   return `${told > 0 ? `${told} told · ` : ""}Ch. ${next}: ${gathering}`;
+}
+
+/** Told chapters this player hasn't played, in story order. A DM made them, so none are news to one. */
+export function newEpisodes(t: Table, heard: ReadonlyMap<string, number>): Chapter[] {
+  if (t.isDm) return [];
+  const through = Math.max(t.heardThrough, heard.get(t.id) ?? 0);
+  return t.chapters.filter((c) => c.status === "ready" && c.index > through).sort((a, b) => a.index - b.index);
 }
 
 /** Whether a prompt asks the player: everyone, or them by DID or by the character they brought. */

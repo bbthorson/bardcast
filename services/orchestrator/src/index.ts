@@ -50,6 +50,7 @@ const svc = buildServices({
   ...(antiphonyServiceAuthKey !== undefined ? { antiphonyServiceAuthKey } : {}),
   ...(antiphonyServiceDid !== undefined ? { antiphonyServiceDid } : {}),
   ...(antiphonyServiceAuthKid !== undefined ? { antiphonyServiceAuthKid } : {}),
+  ...(process.env["VAPID_PRIVATE_KEY"] !== undefined ? { vapidPrivateKey: process.env["VAPID_PRIVATE_KEY"] } : {}),
   ...(databaseUrl !== undefined ? { databaseUrl } : {}),
   ...(elevenLabsApiKey !== undefined ? { elevenLabsApiKey } : {}),
   ...(defaultNarratorVoiceId !== undefined ? { defaultNarratorVoiceId } : {}),

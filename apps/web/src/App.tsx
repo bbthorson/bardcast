@@ -4,6 +4,8 @@ import { useSession } from "./session.js";
 import { useRouter } from "./router.js";
 import { useVoiceClone } from "./voice.js";
 import { BottomNav, styles, TopBar, type NavTab } from "./ui.js";
+import { stopAlertsForSignOut, useAlerts } from "./alerts.js";
+import { markHeardApi } from "./api.js";
 import { useTables } from "./tables.js";
 import { Landing } from "./screens/Landing.js";
 import { InvitedGate } from "./screens/InvitedGate.js";
@@ -41,7 +43,7 @@ const path = {
   voice: "/voice",
   /** Public: what lives in your account vs the campaign's space. Reachable signed in or out. */
   data: "/your-data",
-  campaign: (id: string = campaign.id) => `/campaigns/${encodeURIComponent(id)}`,
+  campaign: (id: string = campaign.id, episode?: number) => `/campaigns/${encodeURIComponent(id)}${episode ? `?episode=${episode}` : ""}`,
   character: (campaignId: string, id: string) =>
     `/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(id)}`,
   /** Session zero for one character, made or being made. */
@@ -53,6 +55,9 @@ const path = {
 const CAMPAIGN_ROUTE = /^\/campaigns\/([^/]+)$/;
 const CHARACTER_ROUTE = /^\/campaigns\/([^/]+)\/characters\/([^/]+)$/;
 const CREATION_ROUTE = /^\/characters\/([^/]+)$/;
+
+/** Away for longer than this, and there may be something new. */
+const REFRESH_AFTER_MS = 5 * 60 * 1000;
 
 /** Which bottom-nav tab a path belongs to. */
 function tabFor(p: string): NavTab {
@@ -143,6 +148,7 @@ function SignedIn({
   const voice = useVoiceClone(player.did, session.simulated);
   const { navigate, back } = router;
   const { tables, loading, failed: tablesFailed, reload: reloadTables } = useTables(player.did, session.simulated);
+  const alerts = useAlerts(player.did, session.simulated);
   const youSeal = useMemo(() => seal(player.did, { hue: 35, bars: 36 }), [player.did]);
   // Questions answered since the page loaded, so they're finished at once, whatever the next load says.
   const [sent, setSent] = useState<ReadonlySet<string>>(new Set());
@@ -153,8 +159,24 @@ function SignedIn({
     },
     [reloadTables],
   );
-  const actions = upNextActions(player, tables, sent, voice.loading || voice.loadFailed ? "unknown" : voice.profile, {
-    openCampaign: (id) => navigate(path.campaign(id)),
+  // Chapters played since the page loaded. If saving one fails it's only new again next time.
+  const [heard, setHeard] = useState<ReadonlyMap<string, number>>(new Map());
+  const onHeard = useCallback((campaignId: string, chapter: number) => {
+    setHeard((prev) => new Map(prev).set(campaignId, Math.max(chapter, prev.get(campaignId) ?? 0)));
+    void markHeardApi(campaignId, chapter).catch(() => undefined);
+  }, []);
+  // Left open or on a Home Screen, the app is never reloaded: look again when someone comes back to it.
+  useEffect(() => {
+    let left = Date.now();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") left = Date.now();
+      else if (Date.now() - left > REFRESH_AFTER_MS) reloadTables();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [reloadTables]);
+  const actions = upNextActions(player, tables, sent, heard, voice.loading || voice.loadFailed ? "unknown" : voice.profile, {
+    openCampaign: (id, episode) => navigate(path.campaign(id, episode)),
     voice: () => navigate(path.voice),
   });
   // Characters made (and being made) in session zero, for the You tab.
@@ -251,8 +273,9 @@ function SignedIn({
 
   const query = new URLSearchParams(window.location.search);
 
-  const signOut = () => {
+  const signOut = async () => {
     navigate(path.home);
+    await stopAlertsForSignOut();
     session.signOut();
   };
 
@@ -313,6 +336,9 @@ function SignedIn({
           player={player}
           sent={sent}
           onAnswered={onAnswered}
+          heard={heard.get(routeCampaignId) ?? 0}
+          onHeard={onHeard}
+          episode={Number(query.get("episode")) || undefined}
           onOpenCharacter={(id) => navigate(path.character(routeCampaignId, id))}
         />
       ) : router.path === path.create ? (
@@ -355,6 +381,7 @@ function SignedIn({
           player={player}
           tables={tables}
           voice={voice.profile}
+          alerts={alerts}
           simulated={session.simulated}
           characters={myCharacters}
           charactersFailed={charactersFailed}
@@ -378,13 +405,14 @@ function SignedIn({
           onOpenCharacter={(campId, characterId) => navigate(path.character(campId, characterId ?? player.did))}
           onManageVoice={() => navigate(path.voice)}
           onOpenData={() => navigate(path.data)}
-          onSignOut={signOut}
+          onSignOut={() => void signOut()}
         />
       ) : (
         <UpNext
           player={player}
           actions={actions}
           answered={answeredNotes(player, tables, sent)}
+          alerts={alerts}
           loading={loading || voice.loading}
           failed={tablesFailed || voice.loadFailed || tables.some((t) => t.partial)}
           onRetry={() => {

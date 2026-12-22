@@ -1,6 +1,8 @@
 import { font } from "@bardcast/brand";
 import type { Player, VoiceProfile } from "@bardcast/domain";
-import { answersOf, myQuestions, waitingOn, type Table } from "../tables.js";
+import { answersOf, myQuestions, newEpisodes, waitingOn, type Table } from "../tables.js";
+import type { Alerts } from "../alerts.js";
+import { AlertsControl } from "../components/AlertsControl.js";
 import { LoadFailed, styles } from "../ui.js";
 
 export interface UpNextAction {
@@ -15,7 +17,8 @@ export interface UpNextAction {
 
 /**
  * What needs you now, derived from your tables and your voice seal. Order is
- * priority: the DM's open questions to you first, then tables waiting on you
+ * priority: episodes you haven't heard (the next question may follow from one),
+ * then the DM's open questions to you, then tables waiting on you
  * as DM, then your voice seal.
  */
 export function upNextActions(
@@ -23,11 +26,26 @@ export function upNextActions(
   tables: Table[],
   /** Questions answered since the page loaded, by their Antiphony uri. */
   sent: ReadonlySet<string>,
+  /** Chapters played since the page loaded, by campaign. */
+  heard: ReadonlyMap<string, number>,
   /** "unknown" while it loads, or if it didn't: don't tell someone to set up a voice they may have. */
   voice: VoiceProfile | null | "unknown",
-  nav: { openCampaign: (id: string) => void; voice: () => void },
+  nav: { openCampaign: (id: string, episode?: number) => void; voice: () => void },
 ): UpNextAction[] {
   const actions: UpNextAction[] = [];
+
+  for (const t of tables) {
+    const [episode, ...later] = newEpisodes(t, heard);
+    if (!episode) continue;
+    actions.push({
+      key: `episode:${t.id}`,
+      context: `${t.campaign.title} · new episode`,
+      title: episode.title,
+      ...(later.length > 0 ? { body: `Then ${later.length} more to catch up on.` } : {}),
+      cta: episode.audioRef ? "Listen" : "Read it",
+      go: () => nav.openCampaign(t.id, episode.index),
+    });
+  }
 
   for (const t of tables) {
     if (t.isDm) continue;
@@ -108,6 +126,7 @@ export function UpNext({
   player,
   actions,
   answered,
+  alerts,
   loading,
   failed,
   onRetry,
@@ -118,6 +137,7 @@ export function UpNext({
   player: Player;
   actions: UpNextAction[];
   answered: AnsweredNote[];
+  alerts: Alerts;
   loading: boolean;
   /** Something here didn't load, so nothing on this page can claim to be the whole picture. */
   failed: boolean;
@@ -132,7 +152,7 @@ export function UpNext({
     <div style={styles.page}>
       <p style={styles.eyebrow}>Up next</p>
       <h1 style={{ ...styles.h1, overflowWrap: "anywhere" }}>
-        {loading ? `Welcome back, ${name}` : actions.length > 0 ? "Your turn" : failed ? "Something didn't load" : "You're all caught up"}
+        {loading ? `Welcome back, ${name}` : actions[0]?.key.startsWith("episode:") ? "A new episode is out" : actions.length > 0 ? "Your turn" : failed ? "Something didn't load" : "You're all caught up"}
       </h1>
 
       {loading ? (
@@ -158,6 +178,9 @@ export function UpNext({
               <p style={{ ...styles.muted, margin: 0 }}>{a.note}</p>
             </div>
           ))}
+
+          {/* They've done their part and the episode is next: the moment an alert is worth offering. */}
+          {answered.length > 0 && (alerts.state === "off" || alerts.state === "install") && <AlertsControl alerts={alerts} />}
 
           {failed && <LoadFailed what="everything on this page" onRetry={onRetry} />}
 

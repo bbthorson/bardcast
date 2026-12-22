@@ -6,6 +6,7 @@ import { InMemoryStore } from "./in-memory-store.js";
 import { StubAudioRenderer } from "./stub-audio-renderer.js";
 import { StubIdentityProvider } from "./stub-identity-provider.js";
 import { StubNarrativeWriter } from "./stub-narrative-writer.js";
+import { isPushEndpoint, WebPushSender } from "./web-push.js";
 import { StubVoiceCloner } from "./stub-voice-cloner.js";
 import { StubDecisionModel } from "./stub-decision-model.js";
 import { WorkersAiDecisionModel, type WorkersAiBinding } from "./workers-ai-decision-model.js";
@@ -67,6 +68,8 @@ export interface BuildServicesConfig {
   appName?: string;
   /** ES256 private JWK (JSON) that makes sign-in a confidential OAuth client. The `OAUTH_PRIVATE_KEY` secret. */
   oauthPrivateKey?: string;
+  /** ES256 private JWK (JSON) that signs alerts to players' devices. The `VAPID_PRIVATE_KEY` secret. */
+  vapidPrivateKey?: string;
   /**
    * The `AUTH_LOCK` Durable Object namespace (class `AuthLock`), so a player's
    * session refreshes queue at one place across isolates. Workers only.
@@ -180,10 +183,13 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
     },
   });
 
+  const push = config.vapidPrivateKey ? new WebPushSender({ store, privateKey: config.vapidPrivateKey, subject: config.appBaseUrl }) : undefined;
   const engagement = new PwaEngagementChannel({
     apiBaseUrl: config.appBaseUrl,
-    sendPush: async () => {
-      // TODO(bardcast): real Web Push (VAPID).
+    sendPush: async ({ kind, to, title, body, url }) => {
+      // TODO(bardcast): alert players to questions too. They turned on "new episodes", so that needs
+      // its own choice; and publishPrompt must take its audience from the party, not the request.
+      if (kind === "episode") await push?.send(to, { title, body, url });
     },
     promptUrl: (promptRef) => `${config.appBaseUrl}/play/${encodeURIComponent(promptRef)}`,
   });
@@ -279,6 +285,7 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
     identity,
     decisions,
     engagement,
+    ...(push ? { alerts: { publicKey: () => push.publicKey(), accepts: isPushEndpoint } } : {}),
     ...(rpgActor ? { rpgActor } : {}),
     ...(rpgActorWriter ? { rpgActorWriter } : {}),
     ...(groupHost ? { groupHost } : {}),

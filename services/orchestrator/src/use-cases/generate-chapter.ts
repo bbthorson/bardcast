@@ -231,5 +231,17 @@ export async function generateChapter(
     createdAt: now(),
   }));
 
+  // The chapter is told whether or not anyone's phone rings.
+  try {
+    await svc.engagement.announceEpisode({
+      campaignTitle: campaign.title,
+      title: chapter.title,
+      url: `/campaigns/${encodeURIComponent(input.campaignId)}?episode=${chapter.index}`,
+      audience: campaign.party.map((uri) => uri.replace(/^at:\/\//, "") as `did:${string}`).filter((did) => did !== campaign.dm),
+    });
+  } catch (err) {
+    console.warn(`[generate-chapter] couldn't announce ${chapterId}:`, err);
+  }
+
   return { chapter, chapterId, events };
 }

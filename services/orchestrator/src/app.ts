@@ -68,6 +68,7 @@ import {
   managingAppRef,
   MAX_AUDIO_UPLOAD_BYTES,
   openBehavior,
+  PushSubscription,
   parseSpaceRef,
   playSeat,
   playSheet,
@@ -536,11 +537,52 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     const access = await requireCampaignMember(c, svc, campaignId);
     if (access instanceof Response) return access;
 
-    const chapters = await svc.store.listChapters(campaignId);
+    const [chapters, heardThrough] = await Promise.all([svc.store.listChapters(campaignId), svc.store.getHeard(campaignId, access.player.did)]);
     // Each player and the character they brought (found through their seat).
     const party = (await partyOf(svc, campaignId)).map(({ player, id, profile }) => ({ player, id, profile }));
 
-    return c.json({ id: campaignId, campaign: access.campaign, chapters, party });
+    return c.json({ id: campaignId, campaign: access.campaign, chapters, party, heardThrough });
+  });
+
+  // This player has started a chapter: it isn't a new episode to them any more.
+  app.post("/api/campaigns/:campaignId/heard", async (c) => {
+    const campaignId = c.req.param("campaignId");
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
+
+    const parsed = z.object({ chapter: z.number().int().positive() }).safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    const { chapter } = parsed.data;
+    if (!(await svc.store.listChapters(campaignId)).some((ch) => ch.index === chapter && ch.status === "ready")) {
+      return c.json({ error: "not_found", message: "That chapter hasn't been told." }, 404);
+    }
+    await svc.store.putHeard(campaignId, access.player.did, chapter);
+    return c.body(null, 204);
+  });
+
+  // --- New-episode alerts on a player's own devices --------------------------
+  app.get("/api/alerts", (c) => c.json({ publicKey: svc.alerts?.publicKey() ?? null }));
+
+  app.post("/api/alerts/devices", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    if (!svc.alerts) return c.json({ error: "not_configured", message: "Alerts aren't available." }, 501);
+    const parsed = PushSubscription.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    if (!svc.alerts.accepts(parsed.data.endpoint)) {
+      return c.json({ error: "validation_failed", message: "That isn't a browser's push service." }, 400);
+    }
+    await svc.store.putPushSubscription(player.did, parsed.data);
+    return c.body(null, 204);
+  });
+
+  app.delete("/api/alerts/devices", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    const parsed = PushSubscription.pick({ endpoint: true }).safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    await svc.store.deletePushSubscription(player.did, parsed.data.endpoint);
+    return c.body(null, 204);
   });
 
   // Generate an invite code for a campaign

@@ -37,6 +37,16 @@ async function read<T>(path: string, actingDid?: string): Promise<T | null> {
   return (await res.json()) as T;
 }
 
+async function send(method: "POST" | "DELETE", path: string, body: unknown): Promise<void> {
+  const res = await fetch(`${ORCHESTRATOR}${path}`, {
+    method,
+    headers: { "content-type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`${method} ${path} failed (${res.status}).`);
+}
+
 export interface CreateCampaignParams {
   title: string;
   premise?: string;
@@ -54,6 +64,8 @@ export interface CampaignDetail {
   chapters: Chapter[];
   /** Each player, and their character at this table (keyed by their DID if they haven't brought one). */
   party: Array<{ player: string; id: string; profile: CharacterProfile | null }>;
+  /** The last chapter (by index) the signed-in player has played; 0 for none. */
+  heardThrough?: number;
 }
 
 export interface CharacterActionEntry {
@@ -203,6 +215,25 @@ export async function tellSecretApi(campaignId: string, audio: Blob): Promise<vo
   form.append("audio", audio, "secret.webm");
   const res = await fetch(`${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/secrets`, { method: "POST", credentials: "include", body: form });
   if (!res.ok) throw new Error("We couldn't send your secret. Try again.");
+}
+
+/** This player has started a chapter, so it isn't new to them on any device. */
+export async function markHeardApi(campaignId: string, chapter: number): Promise<void> {
+  await send("POST", `/api/campaigns/${encodeURIComponent(campaignId)}/heard`, { chapter });
+}
+
+/** The key a browser subscribes to alerts with, or null if Bardcast isn't set up to send them. */
+export async function fetchAlertsKey(): Promise<string | null> {
+  return (await read<{ publicKey: string | null }>("/api/alerts"))?.publicKey ?? null;
+}
+
+export async function saveDeviceApi(subscription: PushSubscription): Promise<void> {
+  const { endpoint, keys } = subscription.toJSON();
+  await send("POST", "/api/alerts/devices", { endpoint, keys });
+}
+
+export async function forgetDeviceApi(endpoint: string): Promise<void> {
+  await send("DELETE", "/api/alerts/devices", { endpoint });
 }
 
 export async function fetchPartyReadiness(

@@ -69,6 +69,14 @@ the package Brad's Bluesky apps share. Its README covers how it works. In Bardca
   `node -e "import('@atproto/jwk-jose').then(async ({JoseKey}) => console.log(JSON.stringify((await JoseKey.generate(['ES256'], 'k1')).privateJwk)))"`
   and set it with `npx wrangler secret put OAUTH_PRIVATE_KEY`. Without it Bardcast stays a public
   client. Local development on `127.0.0.1` is always public.
+- **New-episode alerts (optional).** With the `VAPID_PRIVATE_KEY` secret (an ES256 private JWK, as
+  JSON), players can turn on alerts and hear about each chapter as it's told. Without it nobody is
+  offered them; the "new episode" card in Up next works either way. Generate and set it in one step, so
+  the key is never printed:
+  `node -e "crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']).then(k=>crypto.subtle.exportKey('jwk',k.privateKey)).then(k=>console.log(JSON.stringify(k)))" | npx wrangler secret put VAPID_PRIVATE_KEY`.
+  Set it once: browsers subscribe to that key, so changing it silences every alert until each player
+  turns them on again. iPhones and iPads only allow alerts once Bardcast is on the Home Screen
+  (`apps/web/public/manifest.webmanifest`).
 - **Outside a request.** `auth.restore(did)` returns a stored session for background work; the
   Worker sets the package's `origin` to the request's origin.
 - **Workers.** Workers refuse `redirect: "error"`, which AT-Proto's identity lookups ask for.
