@@ -3,6 +3,16 @@ export type { SqlClient } from "./sql-client.js";
 export type {
   NarrativeWriter,
   NarrativeCharacter,
+  PromptReplyInput,
+  RoundPromptInput,
+  PlannedNpc,
+  PlannedCharacterMove,
+  ChapterPlan,
+  ProposedCheck,
+  ResolvedChapterCheck,
+  PlanChapterInput,
+  SuggestPromptsWriterInput,
+  StoryPromptIdea,
   WriteChapterInput,
   WrittenChapter,
   WriteQuestionInput,
@@ -12,7 +22,17 @@ export type {
   CreationConversation,
 } from "./narrative-writer.js";
 export type { VoiceCloner } from "./voice-cloner.js";
-export type { AudioRenderer, RenderChapterInput, RenderedAudio, RenderLineInput, RenderedLine } from "./audio-renderer.js";
+export type {
+  AudioRenderer,
+  PauseConfig,
+  PlannedSegment,
+  RenderChapterInput,
+  RenderedAudio,
+  RenderLineInput,
+  RenderedLine,
+  RenderPlan,
+  SegmentTiming,
+} from "./audio-renderer.js";
 export type { AudioStorage, StoredAudioObject } from "./audio-storage.js";
 export type { IdentityProvider } from "./identity-provider.js";
 export type { AntiphonyGateway } from "./antiphony-gateway.js";

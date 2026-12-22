@@ -6,26 +6,69 @@ import {
   newMasterSeed,
   openBehavior,
   playSeat,
-  type CampaignAction,
+  type Campaign,
   type Chapter,
   type ChapterBeat,
+  type ChapterTiming,
+  type ChapterVisibility,
   type CharacterStateEvent,
   type PlayedSheet,
   type ReadinessThresholds,
   type RollLogEntry,
+  type ScriptLine,
+  type StagedChapterAction,
 } from "@bardcast/domain";
-import type { CoreServices, NarrativeCharacter } from "../ports/index.js";
+import type {
+  CoreServices,
+  NarrativeCharacter,
+  PauseConfig,
+  PlannedSegment,
+  ProposedCheck,
+  RenderPlan,
+  ResolvedChapterCheck,
+  RoundPromptInput,
+} from "../ports/index.js";
 import { commitChapterActions } from "./actions.js";
 import { checkReadiness } from "./check-readiness.js";
+import { partyOf } from "./seats.js";
 import { resolveCharacterVoice, usableVoiceRef } from "./voice.js";
 
-export interface GenerateChapterInput {
+/** Default silence cadence between spoken turns, paragraphs, and scene breaks. */
+export const DEFAULT_CHAPTER_PAUSES: PauseConfig = {
+  turnMs: 280,
+  paragraphMs: 650,
+  sceneBreakMs: 1400,
+};
+
+export interface DraftChapterScriptInput {
   campaignId: string;
   characterIds: string[];
   directorNote?: string;
   /** Optional readiness gate override (e.g. lower thresholds during a closed playtest). */
   thresholds?: ReadinessThresholds;
+  /** Initial visibility of the chapter. Defaults to `"dm_draft"` when scripting separately. */
+  visibility?: ChapterVisibility;
+  /** Optional explicit prompt URIs to pull replies from for this chapter. */
+  promptUris?: string[];
 }
+
+export interface RenderChapterAudioInput {
+  campaignId: string;
+  chapterId: string;
+  characterIds?: string[];
+  visibility?: ChapterVisibility;
+  publishToAntiphony?: boolean;
+}
+
+export interface UpdateChapterScriptInput {
+  campaignId: string;
+  chapterId: string;
+  title?: string;
+  script?: ScriptLine[];
+  visibility?: ChapterVisibility;
+}
+
+export type GenerateChapterInput = DraftChapterScriptInput;
 
 export class NotReadyError extends Error {
   constructor(readonly blocking: { characterId: string; nextFocus: unknown }[]) {
@@ -34,20 +77,324 @@ export class NotReadyError extends Error {
   }
 }
 
-/**
- * Step 4 of the loop: generate a chapter. Enforces the readiness gate, then
- * walks the pipeline — writing → resolve → rendering → ready — persisting the
- * Chapter at each transition so the DM sees "audio is processing" (status
- * writing|rendering) and then the finished audio. Commits resolved mechanical
- * actions to the campaign action log once the chapter is ready, and emits
- * character.stateEvent beats as a side effect (the derived, backdated arc).
- *
- * Returned `events` are the beats to project into stateEvent records.
- */
-export async function generateChapter(
+export class ChapterError extends Error {
+  constructor(
+    readonly code: "not_found" | "conflict",
+    message: string,
+  ) {
+    super(message);
+    this.name = "ChapterError";
+  }
+}
+
+/** Format a structured script as readable Markdown for transcripts and dry-run fallback. */
+export function renderTranscriptFromScript(
+  script: readonly ScriptLine[],
+  nameById: Record<string, string>,
+): string {
+  return script
+    .map((line) => {
+      if (line.spoken === false) {
+        const trimmed = line.text.trim();
+        return /^(-{3,}|\*{3,}|(?:\*\s+){2,}\*)$/.test(trimmed) ? "---" : `*${trimmed}*`;
+      }
+      const label = line.speaker === "narrator" ? "Narrator" : (nameById[line.speaker] ?? line.speaker);
+      const dir = line.direction?.trim() ? ` [${line.direction.trim()}]` : "";
+      return `**${label}:**${dir} ${line.text.trim()}`;
+    })
+    .join("\n\n");
+}
+
+function estimateSecondsFromPlan(plan: RenderPlan): number {
+  const speechSeconds = plan.totalCharacters / 15;
+  const pauseMs = plan.segments.reduce((sum, s) => sum + s.pauseAfterMs, 0);
+  return Math.max(1, Math.round(speechSeconds + pauseMs / 1000));
+}
+
+async function computeRenderPlan(
   svc: CoreServices,
-  input: GenerateChapterInput,
-): Promise<{ chapter: Chapter; chapterId: string; events: CharacterStateEvent[] }> {
+  input: {
+    transcript: string;
+    script: ScriptLine[];
+    voices: Record<string, string>;
+    narratorVoiceRef?: string;
+  },
+): Promise<RenderPlan> {
+  if (svc.audio.plan) {
+    return svc.audio.plan({
+      transcript: input.transcript,
+      script: input.script,
+      voices: input.voices,
+      ...(input.narratorVoiceRef ? { narratorVoiceRef: input.narratorVoiceRef } : {}),
+      pauses: DEFAULT_CHAPTER_PAUSES,
+      stripDialogueQuotes: true,
+    });
+  }
+
+  const lines: ScriptLine[] =
+    input.script.length > 0 ? input.script : [{ speaker: "narrator", text: input.transcript }];
+  const segments: PlannedSegment[] = [];
+  const bySpeaker: RenderPlan["bySpeaker"] = {};
+  let spokenCount = 0;
+  let totalCharacters = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const spoken = line.spoken !== false && line.text.trim().length > 0;
+    const text = spoken ? line.text.trim() : "";
+    const pauseAfterMs = line.pauseAfterMs ?? (spoken ? (DEFAULT_CHAPTER_PAUSES.turnMs ?? 0) : 0);
+    const voiceId = spoken ? (input.voices[line.speaker] ?? (line.speaker === "narrator" ? input.narratorVoiceRef : undefined)) : undefined;
+
+    if (spoken) {
+      spokenCount++;
+      totalCharacters += text.length;
+      const bucket = bySpeaker[line.speaker] ?? { segments: 0, characters: 0, ...(voiceId ? { voiceId } : {}) };
+      bucket.segments++;
+      bucket.characters += text.length;
+      bySpeaker[line.speaker] = bucket;
+    }
+
+    segments.push({
+      index: i,
+      speaker: line.speaker,
+      ...(line.paragraph !== undefined ? { paragraph: line.paragraph } : {}),
+      spoken,
+      ...(voiceId ? { voiceId } : {}),
+      rawText: line.text,
+      preparedText: text,
+      characterCount: text.length,
+      pauseAfterMs,
+    });
+  }
+
+  return { segments, spokenCount, totalCharacters, bySpeaker };
+}
+
+/**
+ * Gather this round's **party-open** DM prompts and recorded reply transcripts
+ * from Antiphony. Prompts whispered to one player or answered privately to the
+ * DM (`heardBy !== "party"`) are strictly excluded so secrets never leak into
+ * a chapter script (docs/behavior-model-and-secrets.md §5.1).
+ */
+async function gatherRoundPrompts(
+  svc: CoreServices,
+  campaignId: string,
+  characters: NarrativeCharacter[],
+  prior: Chapter[],
+  promptUris?: string[],
+): Promise<{ roundPrompts: RoundPromptInput[]; sourcePrompts: string[] }> {
+  const allPrompts = await svc.store.listPrompts(campaignId);
+  const openPublished = allPrompts.filter(
+    (p) => Boolean(p.antiphonyPromptUri) && !p.whisperTo && p.heardBy === "party",
+  );
+  if (openPublished.length === 0) {
+    return { roundPrompts: [], sourcePrompts: [] };
+  }
+
+  let selected: typeof openPublished;
+  if (promptUris && promptUris.length > 0) {
+    const wanted = new Set(promptUris);
+    selected = openPublished.filter((p) => p.antiphonyPromptUri && wanted.has(p.antiphonyPromptUri));
+  } else {
+    const used = new Set(prior.flatMap((c) => c.sourcePrompts ?? []));
+    const unused = openPublished.filter((p) => p.antiphonyPromptUri && !used.has(p.antiphonyPromptUri));
+    selected = unused.length > 0 ? unused : openPublished.slice(-3);
+  }
+
+  const charByDid = new Map<string, NarrativeCharacter>();
+  for (const c of characters) {
+    if (c.profile.player) charByDid.set(c.profile.player, c);
+  }
+
+  const roundPrompts: RoundPromptInput[] = [];
+  const sourcePrompts: string[] = [];
+
+  for (const prompt of selected) {
+    const uri = prompt.antiphonyPromptUri!;
+    sourcePrompts.push(uri);
+    const replies: RoundPromptInput["replies"] = [];
+    try {
+      const fetched = await svc.antiphony.listReplies(uri);
+      for (const reply of fetched) {
+        const transcript = reply.transcript?.trim();
+        if (!transcript) continue;
+        const authorDid = reply.authorDid ?? reply.author;
+        const matched =
+          charByDid.get(authorDid) ??
+          (characters.length === 1 && !characters[0]!.profile.player ? characters[0] : undefined);
+        if (!matched) continue;
+        replies.push({
+          characterId: matched.id,
+          characterName: matched.profile.displayName,
+          transcript,
+          replyUri: reply.uri,
+          createdAt: reply.createdAt,
+        });
+      }
+    } catch (err) {
+      console.warn(`[generate-chapter] could not list replies for ${uri}:`, err);
+    }
+    roundPrompts.push({
+      title: prompt.title,
+      ...(prompt.scene ? { scene: prompt.scene } : {}),
+      intent: prompt.intent ?? "story",
+      antiphonyPromptUri: uri,
+      replies,
+    });
+  }
+
+  return { roundPrompts, sourcePrompts };
+}
+
+function clampNonLethalEffects(
+  effects: StagedChapterAction["effects"],
+  currentHp: number | null,
+): StagedChapterAction["effects"] {
+  if (currentHp === null) return effects;
+  return effects.map((effect) => {
+    if (effect.hitPoints === undefined || effect.hitPoints >= 0) return effect;
+    if (currentHp + effect.hitPoints > 0) return effect;
+    const clampedDelta = Math.min(0, 1 - currentHp);
+    const conditionsAdded = effect.conditionsAdded.includes("battered")
+      ? effect.conditionsAdded
+      : [...effect.conditionsAdded, "battered"].slice(0, 8);
+    return { ...effect, hitPoints: clampedDelta, conditionsAdded };
+  });
+}
+
+function resolveProposedChecks(
+  checks: ProposedCheck[],
+  playedByCharacter: Map<string, PlayedSheet | null>,
+  currentHpByCharacter: Map<string, number | null>,
+  seed: number,
+  now: () => string,
+): {
+  rollLog: RollLogEntry[];
+  chapterBeats: ChapterBeat[];
+  pendingActions: StagedChapterAction[];
+  resolvedChecks: ResolvedChapterCheck[];
+} {
+  const rollLog: RollLogEntry[] = [];
+  const chapterBeats: ChapterBeat[] = [];
+  const pendingActions: StagedChapterAction[] = [];
+  const resolvedChecks: ResolvedChapterCheck[] = [];
+
+  for (const [beatIndex, check] of checks.entries()) {
+    const played = playedByCharacter.get(check.characterId) ?? null;
+    const currentHp = currentHpByCharacter.get(check.characterId) ?? null;
+    const modifier = modifierFor(played, check.ability);
+    const label = `${check.characterId}: ${check.label}`;
+    const roll = abilityCheck({
+      masterSeed: seed,
+      label,
+      dc: check.dc,
+      modifier,
+      ability: check.ability,
+      ...(check.mode !== undefined ? { mode: check.mode } : {}),
+    });
+    const rawEffects = isFailure(roll.outcome) ? (check.onFailure ?? []) : (check.onSuccess ?? []);
+    const effects = isFailure(roll.outcome) ? clampNonLethalEffects(rawEffects, currentHp) : rawEffects;
+    rollLog.push(roll);
+    resolvedChecks.push({ check, roll });
+    chapterBeats.push({
+      index: beatIndex,
+      summary: label,
+      decisionNode: check.decisionNode ?? false,
+      outcome: roll.outcome,
+      createdAt: now(),
+    });
+    pendingActions.push({
+      beat: beatIndex,
+      actor: `at://${check.characterId}`,
+      kind: check.kind ?? "check",
+      label,
+      roll,
+      effects,
+    });
+  }
+
+  return { rollLog, chapterBeats, pendingActions, resolvedChecks };
+}
+
+async function resolveVoicesForChapter(
+  svc: CoreServices,
+  campaignId: string,
+  campaign: Campaign,
+  script: readonly ScriptLine[],
+  characterIds?: string[],
+): Promise<{ voiceRefs: Record<string, string>; narratorVoiceRef?: string; nameById: Record<string, string> }> {
+  const party = await partyOf(svc, campaignId);
+  const ids = new Set<string>(characterIds ?? []);
+  for (const member of party) ids.add(member.id);
+  for (const line of script) {
+    if (line.spoken !== false && line.speaker && line.speaker !== "narrator") {
+      ids.add(line.speaker);
+    }
+  }
+
+  const voiceRefs: Record<string, string> = {};
+  const nameById: Record<string, string> = {};
+  await Promise.all(
+    [...ids].map(async (id) => {
+      const [profile, voice] = await Promise.all([
+        svc.store.getCharacter(id),
+        resolveCharacterVoice(svc, id),
+      ]);
+      if (profile?.displayName) nameById[id] = profile.displayName;
+      const ref = usableVoiceRef(voice);
+      if (ref) voiceRefs[id] = ref;
+    }),
+  );
+
+  const dmVoice = await svc.store.getVoice(campaign.dm);
+  const narratorVoiceRef = usableVoiceRef(dmVoice);
+  return { voiceRefs, ...(narratorVoiceRef ? { narratorVoiceRef } : {}), nameById };
+}
+
+async function announceEpisodeIfVisible(
+  svc: CoreServices,
+  campaignId: string,
+  campaign: Campaign,
+  chapter: Chapter,
+): Promise<void> {
+  if (chapter.status !== "ready" || chapter.visibility === "dm_draft") return;
+  try {
+    await svc.engagement.announceEpisode({
+      campaignTitle: campaign.title,
+      title: chapter.title,
+      url: `/campaigns/${encodeURIComponent(campaignId)}?episode=${chapter.index}`,
+      audience: campaign.party
+        .map((uri) => uri.replace(/^at:\/\//, "") as `did:${string}`)
+        .filter((did) => did !== campaign.dm),
+    });
+  } catch (err) {
+    console.warn(`[generate-chapter] couldn't announce chapter.${campaignId}.${chapter.index}:`, err);
+  }
+}
+
+async function findChapterOrThrow(
+  svc: CoreServices,
+  campaignId: string,
+  chapterId: string,
+): Promise<{ campaign: Campaign; chapter: Chapter }> {
+  const campaign = await svc.store.getCampaign(campaignId);
+  if (!campaign) throw new ChapterError("not_found", `Unknown campaign ${campaignId}`);
+  const chapters = await svc.store.listChapters(campaignId);
+  const chapter = chapters.find((ch) => `chapter.${campaignId}.${ch.index}` === chapterId);
+  if (!chapter) throw new ChapterError("not_found", `Chapter ${chapterId} not found.`);
+  return { campaign, chapter };
+}
+
+/**
+ * Step 4a of the loop: plan, resolve SRD dice, and write the speaker-tagged
+ * chapter script without calling ElevenLabs yet. Saves the chapter at
+ * `script_ready` with staged `pendingActions` and returns a dry-run render plan
+ * so the DM can inspect/edit the script and see character cost before rendering.
+ */
+export async function draftChapterScript(
+  svc: CoreServices,
+  input: DraftChapterScriptInput,
+): Promise<{ chapter: Chapter; chapterId: string; events: CharacterStateEvent[]; renderPlan: RenderPlan }> {
   const readiness = await checkReadiness(svc, {
     campaignId: input.campaignId,
     characterIds: input.characterIds,
@@ -62,10 +409,11 @@ export async function generateChapter(
   const index = prior.length + 1;
   const chapterId = `chapter.${input.campaignId}.${index}`;
   const now = () => svc.clock().toISOString();
+  const visibility: ChapterVisibility = input.visibility ?? "dm_draft";
 
-  // Assemble the ready party for the writer.
   const characters: NarrativeCharacter[] = [];
   const playedByCharacter = new Map<string, PlayedSheet | null>();
+  const currentHpByCharacter = new Map<string, number | null>();
   const voiceRefs: Record<string, string> = {};
   for (const id of input.characterIds) {
     const profile = await svc.store.getCharacter(id);
@@ -88,16 +436,23 @@ export async function generateChapter(
       behavior: behavior && openBehavior(behavior),
       ...(keepsakes && keepsakes.length > 0 ? { keepsakes } : {}),
     });
-    playedByCharacter.set(id, seat ? playSeat(seat) : null);
+    const played = seat ? playSeat(seat) : null;
+    playedByCharacter.set(id, played);
+    currentHpByCharacter.set(id, seat?.state?.hitPoints ?? played?.maxHitPoints ?? null);
     const voiceRef = usableVoiceRef(voice);
     if (voiceRef) voiceRefs[id] = voiceRef;
   }
 
-  // If the DM linked a narrator voice clone, let ElevenLabs narrate in it.
   const dmVoice = await svc.store.getVoice(campaign.dm);
   const narratorVoiceRef = usableVoiceRef(dmVoice);
+  const { roundPrompts, sourcePrompts } = await gatherRoundPrompts(
+    svc,
+    input.campaignId,
+    characters,
+    prior,
+    input.promptUris,
+  );
 
-  // --- writing ---
   const seed = newMasterSeed();
   let chapter: Chapter = {
     campaign: `at://${input.campaignId}`,
@@ -105,6 +460,8 @@ export async function generateChapter(
     title: `Chapter ${index}`,
     script: [],
     status: "writing",
+    visibility,
+    ...(sourcePrompts.length > 0 ? { sourcePrompts } : {}),
     seed,
     rollLog: [],
     beats: [],
@@ -112,88 +469,242 @@ export async function generateChapter(
   };
   await svc.store.putChapter(chapterId, chapter);
 
-  const written = await svc.narrative.writeChapter({
-    campaign,
-    characters,
-    priorChapters: prior.map((c) => c.transcript ?? "").filter(Boolean),
-    ...(input.directorNote !== undefined ? { directorNote: input.directorNote } : {}),
+  const priorTranscripts = prior.map((c) => c.transcript ?? "").filter(Boolean);
+  let title: string;
+  let transcript: string;
+  let script: ScriptLine[];
+  let storyDate: string | undefined;
+  let rollLog: RollLogEntry[];
+  let chapterBeats: ChapterBeat[];
+  let pendingActions: StagedChapterAction[];
+  let eventBeats: Array<{ characterId: string; state: string; storyDate: string }>;
+
+  try {
+    if (svc.narrative.planChapter) {
+      // Two-stage: Plan -> Resolve SRD dice -> Draft script matching outcomes.
+      const plan = await svc.narrative.planChapter({
+        campaign,
+        characters,
+        priorChapters: priorTranscripts,
+        ...(roundPrompts.length > 0 ? { roundPrompts } : {}),
+        ...(input.directorNote !== undefined ? { directorNote: input.directorNote } : {}),
+      });
+      const resolved = resolveProposedChecks(plan.checks ?? [], playedByCharacter, currentHpByCharacter, seed, now);
+      const written = await svc.narrative.writeChapter({
+        campaign,
+        characters,
+        priorChapters: priorTranscripts,
+        ...(roundPrompts.length > 0 ? { roundPrompts } : {}),
+        ...(input.directorNote !== undefined ? { directorNote: input.directorNote } : {}),
+        seed,
+        plan,
+        resolvedChecks: resolved.resolvedChecks,
+      });
+      title = written.title;
+      transcript = written.transcript;
+      script = written.script ?? [];
+      storyDate = written.storyDate ?? plan.storyDate;
+      rollLog = resolved.rollLog;
+      chapterBeats = resolved.chapterBeats;
+      pendingActions = [...resolved.pendingActions, ...(plan.actions ?? written.actions ?? [])];
+      eventBeats = written.beats.length > 0 ? written.beats : plan.beats;
+    } else {
+      // Single-stage fallback (e.g. StubNarrativeWriter or minimal test writers).
+      const written = await svc.narrative.writeChapter({
+        campaign,
+        characters,
+        priorChapters: priorTranscripts,
+        ...(roundPrompts.length > 0 ? { roundPrompts } : {}),
+        ...(input.directorNote !== undefined ? { directorNote: input.directorNote } : {}),
+        seed,
+      });
+      const resolved = resolveProposedChecks(written.checks ?? [], playedByCharacter, currentHpByCharacter, seed, now);
+      title = written.title;
+      transcript = written.transcript;
+      script = written.script ?? [];
+      storyDate = written.storyDate;
+      rollLog = resolved.rollLog;
+      chapterBeats = resolved.chapterBeats;
+      pendingActions = [...resolved.pendingActions, ...(written.actions ?? [])];
+      eventBeats = written.beats;
+    }
+  } catch (err) {
+    await svc.store.putChapter(chapterId, { ...chapter, status: "failed" });
+    throw err;
+  }
+
+  const renderPlan = await computeRenderPlan(svc, {
+    transcript,
+    script,
+    voices: voiceRefs,
+    ...(narratorVoiceRef ? { narratorVoiceRef } : {}),
   });
 
-  // --- resolve ---
-  // Deterministically resolve proposed checks against the chapter's master seed
-  // using each character's played sheet modifier. Actions are staged here and
-  // committed to the campaign log only after the chapter reaches `ready`.
-  const rollLog: RollLogEntry[] = [];
-  const chapterBeats: ChapterBeat[] = [];
-  const pendingActions: Array<Omit<CampaignAction, "campaign" | "chapter" | "createdAt">> = [];
-
-  for (const [beatIndex, check] of (written.checks ?? []).entries()) {
-    const played = playedByCharacter.get(check.characterId) ?? null;
-    const modifier = modifierFor(played, check.ability);
-    const label = `${check.characterId}: ${check.label}`;
-    const roll = abilityCheck({
-      masterSeed: seed,
-      label,
-      dc: check.dc,
-      modifier,
-      ability: check.ability,
-      ...(check.mode !== undefined ? { mode: check.mode } : {}),
-    });
-    rollLog.push(roll);
-    chapterBeats.push({
-      index: beatIndex,
-      summary: label,
-      decisionNode: check.decisionNode ?? false,
-      outcome: roll.outcome,
-      createdAt: now(),
-    });
-    pendingActions.push({
-      beat: beatIndex,
-      actor: `at://${check.characterId}`,
-      kind: check.kind ?? "check",
-      label,
-      roll,
-      effects: isFailure(roll.outcome) ? (check.onFailure ?? []) : (check.onSuccess ?? []),
-    });
-  }
-
-  for (const action of written.actions ?? []) {
-    pendingActions.push(action);
-  }
-
-  // --- rendering ---
   chapter = {
     ...chapter,
-    title: written.title,
-    transcript: written.transcript,
-    script: written.script ?? [],
+    title,
+    transcript,
+    script,
     rollLog,
     beats: chapterBeats,
-    ...(written.storyDate !== undefined ? { storyDate: written.storyDate } : {}),
-    status: "rendering",
+    pendingActions,
+    ...(storyDate !== undefined ? { storyDate } : {}),
+    status: "script_ready",
   };
   await svc.store.putChapter(chapterId, chapter);
 
-  const rendered = await svc.audio.render({
-    transcript: written.transcript,
-    script: written.script,
+  const events: CharacterStateEvent[] = eventBeats.map((b) => ({
+    subject: `at://${b.characterId}`,
+    state: b.state,
+    storyDate: b.storyDate,
+    chapterRef: `at://${chapterId}`,
+    createdAt: now(),
+  }));
+
+  return { chapter, chapterId, events, renderPlan };
+}
+
+/**
+ * Update a chapter's title, speaker-tagged script, or visibility (`dm_draft` <-> `party`).
+ * Promoting an already-`ready` chapter from `dm_draft` to `party` announces it to the party.
+ */
+export async function updateChapterScript(
+  svc: CoreServices,
+  input: UpdateChapterScriptInput,
+): Promise<{ chapter: Chapter; chapterId: string; renderPlan: RenderPlan }> {
+  const { campaign, chapter: existing } = await findChapterOrThrow(svc, input.campaignId, input.chapterId);
+  if (existing.status === "writing" || existing.status === "rendering") {
+    throw new ChapterError("conflict", "Cannot edit a chapter while it is being processed.");
+  }
+
+  const { voiceRefs, narratorVoiceRef, nameById } = await resolveVoicesForChapter(
+    svc,
+    input.campaignId,
+    campaign,
+    input.script ?? existing.script,
+  );
+
+  const nextScript = input.script ?? existing.script;
+  const nextTranscript = input.script
+    ? renderTranscriptFromScript(nextScript, nameById)
+    : (existing.transcript ?? renderTranscriptFromScript(nextScript, nameById));
+  const nextVisibility = input.visibility ?? existing.visibility;
+  const wasDraft = existing.visibility === "dm_draft";
+
+  const updated: Chapter = {
+    ...existing,
+    ...(input.title !== undefined ? { title: input.title } : {}),
+    script: nextScript,
+    transcript: nextTranscript,
+    ...(nextVisibility !== undefined ? { visibility: nextVisibility } : {}),
+  };
+  await svc.store.putChapter(input.chapterId, updated);
+
+  if (wasDraft && nextVisibility === "party" && updated.status === "ready") {
+    await announceEpisodeIfVisible(svc, input.campaignId, campaign, updated);
+  }
+
+  const renderPlan = await computeRenderPlan(svc, {
+    transcript: nextTranscript,
+    script: nextScript,
     voices: voiceRefs,
     ...(narratorVoiceRef ? { narratorVoiceRef } : {}),
-    campaignId: input.campaignId,
-    chapterId,
   });
 
-  // Publish finished episode audio into the campaign's Antiphony space so
-  // `/your-data`'s "for the party only" promise holds for episodes too.
-  // Chapters belong to the table (authority), not an individual player.
-  let antiphonyPostUri: string | undefined;
-  if (rendered.bytes && rendered.bytes.byteLength > 0) {
+  return { chapter: updated, chapterId: input.chapterId, renderPlan };
+}
+
+/** Dry-run render plan for an existing chapter (zero ElevenLabs calls). */
+export async function planChapterRender(
+  svc: CoreServices,
+  input: { campaignId: string; chapterId: string; characterIds?: string[] },
+): Promise<{ chapterId: string; renderPlan: RenderPlan; estimatedSeconds: number }> {
+  const { campaign, chapter } = await findChapterOrThrow(svc, input.campaignId, input.chapterId);
+  const { voiceRefs, narratorVoiceRef } = await resolveVoicesForChapter(
+    svc,
+    input.campaignId,
+    campaign,
+    chapter.script,
+    input.characterIds,
+  );
+  const renderPlan = await computeRenderPlan(svc, {
+    transcript: chapter.transcript ?? "",
+    script: chapter.script,
+    voices: voiceRefs,
+    ...(narratorVoiceRef ? { narratorVoiceRef } : {}),
+  });
+  return {
+    chapterId: input.chapterId,
+    renderPlan,
+    estimatedSeconds: estimateSecondsFromPlan(renderPlan),
+  };
+}
+
+/**
+ * Step 4b of the loop: synthesize multi-voice MP3 audio for an already-scripted
+ * chapter, persist exact duration + timings, optionally publish into the
+ * campaign's Antiphony space, commit staged `pendingActions` once, and announce
+ * if visible to the party.
+ */
+export async function renderChapterAudio(
+  svc: CoreServices,
+  input: RenderChapterAudioInput,
+): Promise<{ chapter: Chapter; chapterId: string }> {
+  const { campaign, chapter: existing } = await findChapterOrThrow(svc, input.campaignId, input.chapterId);
+  if (existing.status === "writing" || existing.status === "rendering") {
+    throw new ChapterError("conflict", "Chapter is already being processed.");
+  }
+  const hasScript = existing.script.length > 0;
+  const hasTranscript = Boolean(existing.transcript?.trim());
+  if (!hasScript && !hasTranscript) {
+    throw new ChapterError("conflict", "Chapter has no script or transcript to render.");
+  }
+
+  const { voiceRefs, narratorVoiceRef } = await resolveVoicesForChapter(
+    svc,
+    input.campaignId,
+    campaign,
+    existing.script,
+    input.characterIds,
+  );
+
+  const effectiveVisibility: ChapterVisibility = input.visibility ?? existing.visibility ?? "dm_draft";
+  const rendering: Chapter = {
+    ...existing,
+    visibility: effectiveVisibility,
+    status: "rendering",
+  };
+  await svc.store.putChapter(input.chapterId, rendering);
+
+  let rendered;
+  try {
+    rendered = await svc.audio.render({
+      transcript: existing.transcript ?? "",
+      ...(hasScript ? { script: existing.script } : {}),
+      voices: voiceRefs,
+      ...(narratorVoiceRef ? { narratorVoiceRef } : {}),
+      campaignId: input.campaignId,
+      chapterId: input.chapterId,
+      pauses: DEFAULT_CHAPTER_PAUSES,
+      stripDialogueQuotes: true,
+    });
+  } catch (err) {
+    await svc.store.putChapter(input.chapterId, {
+      ...existing,
+      status: hasScript || hasTranscript ? "script_ready" : "failed",
+    });
+    throw err;
+  }
+
+  const shouldPublishToAntiphony = input.publishToAntiphony ?? effectiveVisibility !== "dm_draft";
+  let antiphonyPostUri = existing.antiphonyPostUri;
+  if (shouldPublishToAntiphony && rendered.bytes && rendered.bytes.byteLength > 0) {
     try {
       const space = campaignSpace(input.campaignId);
       await svc.antiphony.ensureSpace(space);
       const posted = await svc.antiphony.createPrompt({
-        title: written.title,
-        ...(written.storyDate !== undefined ? { scene: written.storyDate } : {}),
+        title: existing.title,
+        ...(existing.storyDate !== undefined ? { scene: existing.storyDate } : {}),
         audio: new Blob([rendered.bytes.slice().buffer], { type: "audio/mpeg" }),
         actingDid: campaign.dm as `did:${string}`,
         space,
@@ -205,43 +716,60 @@ export async function generateChapter(
     }
   }
 
-  // --- ready ---
-  chapter = {
-    ...chapter,
-    audioRef: rendered.audioRef,
-    ...(antiphonyPostUri !== undefined ? { antiphonyPostUri } : {}),
-    status: "ready",
-  };
-  await svc.store.putChapter(chapterId, chapter);
-
-  // Actions land on the append-only campaign log only once the chapter is finished.
-  if (pendingActions.length > 0) {
-    await commitChapterActions(svc, {
-      campaignId: input.campaignId,
-      chapter: `at://${chapterId}`,
-      actions: pendingActions,
-    });
-  }
-
-  const events: CharacterStateEvent[] = written.beats.map((b) => ({
-    subject: `at://${b.characterId}`,
-    state: b.state,
-    storyDate: b.storyDate,
-    chapterRef: `at://${chapterId}`,
-    createdAt: now(),
+  const timings: ChapterTiming[] | undefined = rendered.timings?.map((t) => ({
+    index: t.index,
+    speaker: t.speaker,
+    ...(t.paragraph !== undefined ? { paragraph: t.paragraph } : {}),
+    spoken: t.spoken,
+    startMs: t.startMs,
+    endMs: t.endMs,
+    ...(t.characterCount !== undefined ? { characterCount: t.characterCount } : {}),
   }));
 
-  // The chapter is told whether or not anyone's phone rings.
-  try {
-    await svc.engagement.announceEpisode({
-      campaignTitle: campaign.title,
-      title: chapter.title,
-      url: `/campaigns/${encodeURIComponent(input.campaignId)}?episode=${chapter.index}`,
-      audience: campaign.party.map((uri) => uri.replace(/^at:\/\//, "") as `did:${string}`).filter((did) => did !== campaign.dm),
+  const stagedActions = existing.pendingActions ?? [];
+  const { pendingActions: _cleared, ...withoutPending } = rendering;
+  const ready: Chapter = {
+    ...withoutPending,
+    audioRef: rendered.audioRef,
+    ...(rendered.durationMs !== undefined ? { durationMs: rendered.durationMs } : {}),
+    ...(timings ? { timings } : {}),
+    ...(antiphonyPostUri !== undefined ? { antiphonyPostUri } : {}),
+    visibility: effectiveVisibility,
+    status: "ready",
+  };
+  await svc.store.putChapter(input.chapterId, ready);
+
+  // Actions land on the append-only campaign log only once the chapter finishes rendering,
+  // and `pendingActions` is cleared so re-rendering audio never double-commits them.
+  if (stagedActions.length > 0) {
+    await commitChapterActions(svc, {
+      campaignId: input.campaignId,
+      chapter: `at://${input.chapterId}`,
+      actions: stagedActions,
     });
-  } catch (err) {
-    console.warn(`[generate-chapter] couldn't announce ${chapterId}:`, err);
   }
 
-  return { chapter, chapterId, events };
+  await announceEpisodeIfVisible(svc, input.campaignId, campaign, ready);
+
+  return { chapter: ready, chapterId: input.chapterId };
+}
+
+/**
+ * Full Step 4 pipeline (kept for backwards compatibility): scripts the chapter
+ * and immediately renders its audio, releasing it to the party by default.
+ */
+export async function generateChapter(
+  svc: CoreServices,
+  input: GenerateChapterInput,
+): Promise<{ chapter: Chapter; chapterId: string; events: CharacterStateEvent[] }> {
+  const visibility: ChapterVisibility = input.visibility ?? "party";
+  const drafted = await draftChapterScript(svc, { ...input, visibility });
+  const rendered = await renderChapterAudio(svc, {
+    campaignId: input.campaignId,
+    chapterId: drafted.chapterId,
+    characterIds: input.characterIds,
+    visibility,
+    publishToAntiphony: visibility !== "dm_draft",
+  });
+  return { chapter: rendered.chapter, chapterId: rendered.chapterId, events: drafted.events };
 }

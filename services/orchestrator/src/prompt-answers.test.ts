@@ -82,6 +82,25 @@ describe("who has answered", () => {
     expect(t.looked).toEqual(["last"]);
   });
 
+  it("does not treat a ready dm_draft chapter as told for players", async () => {
+    const t = await table({ old: [WREN] });
+    await t.ask("old", 1, [], "party");
+    await t.ask("last", 2, [], "party");
+    await t.store.putChapter("ch1", {
+      campaign: `at://${CAMPAIGN}`,
+      index: 1,
+      title: "Held Draft",
+      status: "ready",
+      visibility: "dm_draft",
+      createdAt: "2026-01-03T00:00:00.000Z",
+    } as Chapter);
+    const forPlayer = Object.fromEntries(
+      (await listPromptsWithAnswers(t.svc, CAMPAIGN, { did: WREN, isDm: false })).map((p) => [p.title, p.answers]),
+    );
+    expect(forPlayer.old).toEqual({ answered: [WREN], waiting: [BRAM] });
+    expect(forPlayer.last).toBeDefined();
+  });
+
   it("says unknown, not nobody, when Antiphony can't be read", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const t = await table({});

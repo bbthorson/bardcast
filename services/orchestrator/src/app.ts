@@ -27,14 +27,19 @@ import {
   syncCampaignReplies,
   trainVoiceIvc,
   VoiceError,
+  ChapterError,
+  draftChapterScript,
   generateChapter,
   ingestReplies,
   NotReadyError,
   partyOf,
+  planChapterRender,
+  renderChapterAudio,
   SeatError,
   takeSeat,
   publishPrompt,
   suggestPrompts,
+  updateChapterScript,
   campaignRole,
   checkSpaceAccess,
   tableCharacterIds,
@@ -62,6 +67,7 @@ import {
   AtUri,
   BackgroundIncreases,
   campaignSpace,
+  ChapterVisibility,
   whisperSpace,
   Did,
   isAllowedAudioMimeType,
@@ -73,6 +79,7 @@ import {
   playSeat,
   playSheet,
   ReadinessThresholds,
+  ScriptLine,
   SrdClass,
   type Campaign,
   type PlayedSeat,
@@ -120,7 +127,24 @@ const GenerateChapterSchema = z.object({
   characterIds: z.array(z.string()).min(1),
   directorNote: z.string().max(2000).optional(),
   thresholds: ReadinessThresholds.optional(),
+  mode: z.enum(["full", "script_only"]).default("full"),
+  visibility: ChapterVisibility.optional(),
+  promptUris: z.array(AtUri).max(32).optional(),
 });
+
+const UpdateChapterScriptSchema = z.object({
+  title: z.string().min(1).max(300).optional(),
+  script: z.array(ScriptLine).max(4096).optional(),
+  visibility: ChapterVisibility.optional(),
+});
+
+const RenderChapterSchema = z.object({
+  characterIds: z.array(z.string()).optional(),
+  visibility: ChapterVisibility.optional(),
+  publishToAntiphony: z.boolean().optional(),
+});
+
+const CHAPTER_ERROR_STATUS = { not_found: 404, conflict: 409 } as const;
 
 const LinkPvcSchema = z.object({
   sharingLink: z.string().min(1).max(500),
@@ -536,7 +560,14 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     const access = await requireCampaignMember(c, svc, campaignId);
     if (access instanceof Response) return access;
 
-    const [chapters, heardThrough] = await Promise.all([svc.store.listChapters(campaignId), svc.store.getHeard(campaignId, access.player.did)]);
+    const [allChapters, heardThrough] = await Promise.all([
+      svc.store.listChapters(campaignId),
+      svc.store.getHeard(campaignId, access.player.did),
+    ]);
+    const chapters =
+      access.role === "dm"
+        ? allChapters
+        : allChapters.filter((ch) => ch.visibility !== "dm_draft" && ch.status !== "script_ready");
     // Each player and the character they brought (found through their seat).
     const party = (await partyOf(svc, campaignId)).map(({ player, id, profile }) => ({ player, id, profile }));
 
@@ -552,7 +583,13 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     const parsed = z.object({ chapter: z.number().int().positive() }).safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
     const { chapter } = parsed.data;
-    if (!(await svc.store.listChapters(campaignId)).some((ch) => ch.index === chapter && ch.status === "ready")) {
+    const exists = (await svc.store.listChapters(campaignId)).some(
+      (ch) =>
+        ch.index === chapter &&
+        ch.status === "ready" &&
+        (access.role === "dm" || ch.visibility !== "dm_draft"),
+    );
+    if (!exists) {
       return c.json({ error: "not_found", message: "That chapter hasn't been told." }, 404);
     }
     await svc.store.putHeard(campaignId, access.player.did, chapter);
@@ -1165,7 +1202,7 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     }
   });
 
-  // --- Step 4: Generate a chapter & stream its rendered audio ----------------
+  // --- Step 4: Script-first chapters, dry-run plan, edit & audio render -----
   app.post("/api/campaigns/:campaignId/chapters", async (c) => {
     const campaignId = c.req.param("campaignId");
     const access = await requireCampaignMember(c, svc, campaignId, { dmOnly: true });
@@ -1178,12 +1215,18 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     }
 
     try {
-      const result = await generateChapter(svc, {
+      const common = {
         campaignId,
         characterIds: parsed.data.characterIds,
         ...(parsed.data.directorNote ? { directorNote: parsed.data.directorNote } : {}),
         ...(parsed.data.thresholds ? { thresholds: parsed.data.thresholds } : {}),
-      });
+        ...(parsed.data.visibility ? { visibility: parsed.data.visibility } : {}),
+        ...(parsed.data.promptUris ? { promptUris: parsed.data.promptUris } : {}),
+      };
+      const result =
+        parsed.data.mode === "script_only"
+          ? await draftChapterScript(svc, common)
+          : await generateChapter(svc, common);
       return c.json(result, 201);
     } catch (err) {
       if (err instanceof SeatError) {
@@ -1196,11 +1239,96 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     }
   });
 
+  app.get("/api/campaigns/:campaignId/chapters/:chapterId/plan", async (c) => {
+    const campaignId = c.req.param("campaignId");
+    const chapterId = c.req.param("chapterId");
+    const access = await requireCampaignMember(c, svc, campaignId, { dmOnly: true });
+    if (access instanceof Response) return access;
+
+    try {
+      const result = await planChapterRender(svc, { campaignId, chapterId });
+      return c.json(result);
+    } catch (err) {
+      if (err instanceof ChapterError) {
+        return c.json({ error: err.code, message: err.message }, CHAPTER_ERROR_STATUS[err.code]);
+      }
+      throw err;
+    }
+  });
+
+  app.put("/api/campaigns/:campaignId/chapters/:chapterId/script", async (c) => {
+    const campaignId = c.req.param("campaignId");
+    const chapterId = c.req.param("chapterId");
+    const access = await requireCampaignMember(c, svc, campaignId, { dmOnly: true });
+    if (access instanceof Response) return access;
+
+    const raw = await c.req.json().catch(() => null);
+    const parsed = UpdateChapterScriptSchema.safeParse(raw);
+    if (!parsed.success) {
+      return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    }
+
+    try {
+      const result = await updateChapterScript(svc, {
+        campaignId,
+        chapterId,
+        ...(parsed.data.title !== undefined ? { title: parsed.data.title } : {}),
+        ...(parsed.data.script !== undefined ? { script: parsed.data.script } : {}),
+        ...(parsed.data.visibility !== undefined ? { visibility: parsed.data.visibility } : {}),
+      });
+      return c.json(result);
+    } catch (err) {
+      if (err instanceof ChapterError) {
+        return c.json({ error: err.code, message: err.message }, CHAPTER_ERROR_STATUS[err.code]);
+      }
+      throw err;
+    }
+  });
+
+  app.post("/api/campaigns/:campaignId/chapters/:chapterId/render", async (c) => {
+    const campaignId = c.req.param("campaignId");
+    const chapterId = c.req.param("chapterId");
+    const access = await requireCampaignMember(c, svc, campaignId, { dmOnly: true });
+    if (access instanceof Response) return access;
+
+    const raw = await c.req.json().catch(() => ({}));
+    const parsed = RenderChapterSchema.safeParse(raw ?? {});
+    if (!parsed.success) {
+      return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    }
+
+    try {
+      const result = await renderChapterAudio(svc, {
+        campaignId,
+        chapterId,
+        ...(parsed.data.characterIds ? { characterIds: parsed.data.characterIds } : {}),
+        ...(parsed.data.visibility !== undefined ? { visibility: parsed.data.visibility } : {}),
+        ...(parsed.data.publishToAntiphony !== undefined
+          ? { publishToAntiphony: parsed.data.publishToAntiphony }
+          : {}),
+      });
+      return c.json(result);
+    } catch (err) {
+      if (err instanceof ChapterError) {
+        return c.json({ error: err.code, message: err.message }, CHAPTER_ERROR_STATUS[err.code]);
+      }
+      throw err;
+    }
+  });
+
   app.get("/api/campaigns/:campaignId/chapters/:chapterId/audio", async (c) => {
     const campaignId = c.req.param("campaignId");
     const chapterId = c.req.param("chapterId");
     const access = await requireCampaignMember(c, svc, campaignId);
     if (access instanceof Response) return access;
+
+    if (access.role !== "dm") {
+      const chapters = await svc.store.listChapters(campaignId);
+      const chapter = chapters.find((ch) => `chapter.${campaignId}.${ch.index}` === chapterId);
+      if (!chapter || chapter.visibility === "dm_draft" || chapter.status === "script_ready") {
+        return c.json({ error: "not_found", message: "Chapter audio not found." }, 404);
+      }
+    }
 
     if (svc.audioStorage) {
       const audio = await svc.audioStorage.get(chapterAudioKey(campaignId, chapterId));
@@ -1342,8 +1470,10 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     if (access instanceof Response) return access;
 
     const characterIds = c.req.queries("character") ?? [];
+    const storyParam = c.req.query("story");
+    const includeStory = access.role === "dm" && (storyParam === "true" || storyParam === "1");
     try {
-      const suggestions = await suggestPrompts(svc, { campaignId, characterIds });
+      const suggestions = await suggestPrompts(svc, { campaignId, characterIds, includeStory });
       return c.json({ suggestions });
     } catch (err) {
       if (err instanceof SeatError) return c.json({ error: err.code, message: err.message }, SEAT_ERROR_STATUS[err.code]);

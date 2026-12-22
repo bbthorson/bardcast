@@ -649,4 +649,98 @@ describe("Orchestrator HTTP App", () => {
     expect(errBody.message).toBe("Internal server error.");
     expect(errBody.message).not.toContain("secret-db");
   });
+
+  it("supports script_only drafting, hides dm_draft from players, exposes plan/script/render to DM, and gates ?story=true to DM", async () => {
+    const svc = mockServices();
+    const T = "2026-01-01T00:00:00Z";
+    const app = createApp(svc);
+    const dm = { "X-Acting-Did": "did:plc:dm", "content-type": "application/json" };
+    const alice = { "X-Acting-Did": "did:plc:alice", "content-type": "application/json" };
+
+    const { id: camp } = (await (
+      await app.request("/api/campaigns", { method: "POST", headers: dm, body: JSON.stringify({ title: "Drafts" }) })
+    ).json()) as { id: string };
+
+    await svc.store.putCharacter("char.alice", { player: "did:plc:alice", displayName: "Alice", drives: [], createdAt: T });
+    await writeSheetVersion(svc, "char.alice", {
+      character: "at://did:plc:alice/app.bardcast.character.profile/alice",
+      class: "fighter",
+      abilities: { strength: 14, dexterity: 12, constitution: 12, intelligence: 10, wisdom: 10, charisma: 10 },
+      features: [],
+      advancements: [],
+      traits: [],
+      quirks: [],
+      equipment: [],
+      createdAt: T,
+    });
+    await takeSeat(svc, { campaignId: camp, did: "did:plc:alice", characterId: "char.alice" });
+
+    // Script-only creates a dm_draft chapter at script_ready
+    const scriptRes = await app.request(`/api/campaigns/${camp}/chapters`, {
+      method: "POST",
+      headers: dm,
+      body: JSON.stringify({
+        characterIds: ["char.alice"],
+        mode: "script_only",
+        visibility: "dm_draft",
+        thresholds: { minConfidentTraits: 0, minTraitConfidence: 60, minBehaviorExemplars: 0, requireVoice: false },
+      }),
+    });
+    expect(scriptRes.status).toBe(201);
+    const drafted = (await scriptRes.json()) as { chapterId: string; chapter: { status: string; visibility: string }; renderPlan: { spokenCount: number } };
+    expect(drafted.chapter.status).toBe("script_ready");
+    expect(drafted.chapter.visibility).toBe("dm_draft");
+    expect(drafted.renderPlan.spokenCount).toBeGreaterThan(0);
+
+    // Non-DM cannot see dm_draft/script_ready chapter, nor access plan/script/render
+    const playerCamp = (await (await app.request(`/api/campaigns/${camp}`, { headers: alice })).json()) as { chapters: unknown[] };
+    expect(playerCamp.chapters).toHaveLength(0);
+    expect((await app.request(`/api/campaigns/${camp}/chapters/${drafted.chapterId}/audio`, { headers: alice })).status).toBe(404);
+    expect((await app.request(`/api/campaigns/${camp}/chapters/${drafted.chapterId}/plan`, { headers: alice })).status).toBe(403);
+    expect((await app.request(`/api/campaigns/${camp}/chapters/${drafted.chapterId}/script`, { method: "PUT", headers: alice, body: JSON.stringify({ title: "Nope" }) })).status).toBe(403);
+    expect((await app.request(`/api/campaigns/${camp}/chapters/${drafted.chapterId}/render`, { method: "POST", headers: alice })).status).toBe(403);
+
+    // DM sees chapter, can inspect plan, edit script, render audio, and release to party
+    const dmCamp = (await (await app.request(`/api/campaigns/${camp}`, { headers: dm })).json()) as { chapters: unknown[] };
+    expect(dmCamp.chapters).toHaveLength(1);
+    expect((await app.request(`/api/campaigns/${camp}/chapters/${drafted.chapterId}/plan`, { headers: dm })).status).toBe(200);
+
+    const editRes = await app.request(`/api/campaigns/${camp}/chapters/${drafted.chapterId}/script`, {
+      method: "PUT",
+      headers: dm,
+      body: JSON.stringify({ title: "Edited Draft", script: [{ speaker: "narrator", text: "Quiet snow." }] }),
+    });
+    expect(editRes.status).toBe(200);
+
+    const renderRes = await app.request(`/api/campaigns/${camp}/chapters/${drafted.chapterId}/render`, {
+      method: "POST",
+      headers: dm,
+      body: JSON.stringify({ visibility: "dm_draft" }),
+    });
+    expect(renderRes.status).toBe(200);
+    expect(((await renderRes.json()) as { chapter: { status: string; title: string } }).chapter).toMatchObject({
+      status: "ready",
+      title: "Edited Draft",
+    });
+
+    // Still hidden from player until released
+    const stillHidden = (await (await app.request(`/api/campaigns/${camp}`, { headers: alice })).json()) as { chapters: unknown[] };
+    expect(stillHidden.chapters).toHaveLength(0);
+
+    // DM releases to party -> player now sees it
+    const releaseRes = await app.request(`/api/campaigns/${camp}/chapters/${drafted.chapterId}/script`, {
+      method: "PUT",
+      headers: dm,
+      body: JSON.stringify({ visibility: "party" }),
+    });
+    expect(releaseRes.status).toBe(200);
+    const visible = (await (await app.request(`/api/campaigns/${camp}`, { headers: alice })).json()) as { chapters: unknown[] };
+    expect(visible.chapters).toHaveLength(1);
+
+    // ?story=true runs only for DM
+    const dmIdeas = (await (await app.request(`/api/campaigns/${camp}/suggested-prompts?character=char.alice&story=true`, { headers: dm })).json()) as { suggestions: Array<{ intent: string }> };
+    expect(dmIdeas.suggestions.some((s) => s.intent === "story")).toBe(true);
+    const playerIdeas = (await (await app.request(`/api/campaigns/${camp}/suggested-prompts?character=char.alice&story=true`, { headers: alice })).json()) as { suggestions: Array<{ intent: string }> };
+    expect(playerIdeas.suggestions.some((s) => s.intent === "story")).toBe(false);
+  });
 });

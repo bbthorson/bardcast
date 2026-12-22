@@ -1,6 +1,15 @@
 import { color, font, shape } from "@bardcast/brand";
 import { episodeMessage, questionMessage, type GroupMessage } from "@bardcast/domain";
-import type { CharacterReadiness, PartyReadiness, Prompt, PromptAnswer, PromptWithAnswers, Chapter, ReadinessThresholds } from "@bardcast/domain";
+import type {
+  CharacterReadiness,
+  PartyReadiness,
+  Prompt,
+  PromptAnswer,
+  PromptWithAnswers,
+  Chapter,
+  ReadinessThresholds,
+  ScriptLine,
+} from "@bardcast/domain";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import {
   fetchSession,
@@ -14,7 +23,9 @@ import {
   createInviteApi,
   syncCampaignApi,
   publishPromptApi,
-  generateChapterApi,
+  draftChapterScriptApi,
+  updateChapterScriptApi,
+  renderChapterAudioApi,
   type DmSession,
   type CampaignSummary,
   type CampaignDetail,
@@ -24,6 +35,7 @@ import {
 const CHAPTER_STATUS: Record<Chapter["status"], string> = {
   drafting: "draft",
   writing: "being written",
+  script_ready: "script ready",
   rendering: "recording voices",
   awaiting_input: "waiting on the party",
   ready: "ready",
@@ -158,6 +170,12 @@ export function App() {
   const [status, setStatus] = useState<string>("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isLoadingStoryPrompts, setIsLoadingStoryPrompts] = useState(false);
+  const [renderingChapterIndex, setRenderingChapterIndex] = useState<number | null>(null);
+  const [editingChapterIndex, setEditingChapterIndex] = useState<number | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editLines, setEditLines] = useState<ScriptLine[]>([]);
+  const [isSavingScript, setIsSavingScript] = useState(false);
   const [playtestMode, setPlaytestMode] = useState(true);
   const [directorNote, setDirectorNote] = useState("");
 
@@ -323,20 +341,118 @@ export function App() {
   async function handleGenerate() {
     if (!readiness?.ready || characterIds.length === 0) return;
     setIsGenerating(true);
-    setStatus("Writing the chapter and recording the voices…");
+    setStatus("Writing the chapter script…");
     try {
-      const { chapter } = await generateChapterApi(selectedCampaignId, characterIds, {
+      const { chapter, renderPlan } = await draftChapterScriptApi(selectedCampaignId, characterIds, {
         ...(directorNote.trim() ? { directorNote: directorNote.trim() } : {}),
         ...(activeThresholds ? { thresholds: activeThresholds } : {}),
+        visibility: "dm_draft",
         ...(session?.did ? { actingDid: session.did } : {}),
       });
       setDirectorNote("");
-      setStatus(`“${chapter.title}”: ${CHAPTER_STATUS[chapter.status]}`);
+      const estMin = Math.max(1, Math.round(renderPlan.totalCharacters / 15 / 60));
+      setStatus(
+        `“${chapter.title}” scripted (${renderPlan.spokenCount} spoken lines, ${renderPlan.totalCharacters.toLocaleString()} chars, ~${estMin} min). Review it below, then render audio.`,
+      );
       await refreshCampaign(selectedCampaignId);
     } catch (err) {
-      setStatus(`Couldn't make the chapter: ${err instanceof Error ? err.message : String(err)}`);
+      setStatus(`Couldn't write the script: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setIsGenerating(false);
+    }
+  }
+
+  async function handleSuggestStoryPrompts() {
+    if (!selectedCampaignId || characterIds.length === 0) return;
+    setIsLoadingStoryPrompts(true);
+    setStatus("Asking the narrator for story prompts…");
+    try {
+      const next = await fetchSuggestedPrompts(selectedCampaignId, characterIds, { story: true });
+      setSuggestions(next);
+      setStatus(next.length > 0 ? `Loaded ${next.length} prompt suggestions.` : "No new prompt suggestions yet.");
+    } catch (err) {
+      setStatus(`Couldn't suggest prompts: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setIsLoadingStoryPrompts(false);
+    }
+  }
+
+  function openScriptEditor(ch: Chapter) {
+    setEditingChapterIndex(ch.index);
+    setEditTitle(ch.title);
+    setEditLines(ch.script.map((line) => ({ ...line })));
+  }
+
+  async function handleSaveScript(ch: Chapter) {
+    if (!selectedCampaignId) return;
+    const chapterId = `chapter.${selectedCampaignId}.${ch.index}`;
+    setIsSavingScript(true);
+    setStatus(`Saving script for Chapter ${ch.index}…`);
+    try {
+      const cleaned = editLines
+        .map((line): ScriptLine => {
+          const base: ScriptLine = {
+            speaker: line.speaker.trim() || "narrator",
+            text: line.text.trim(),
+            ...(line.direction?.trim() ? { direction: line.direction.trim() } : {}),
+            ...(line.spoken === false ? { spoken: false } : {}),
+            ...(line.pauseAfterMs !== undefined ? { pauseAfterMs: line.pauseAfterMs } : {}),
+            ...(line.paragraph !== undefined ? { paragraph: line.paragraph } : {}),
+            ...(line.musicCue ? { musicCue: line.musicCue } : {}),
+          };
+          return base;
+        })
+        .filter((line) => line.text.length > 0);
+      const { renderPlan } = await updateChapterScriptApi(
+        selectedCampaignId,
+        chapterId,
+        { title: editTitle.trim() || ch.title, script: cleaned },
+        session?.did,
+      );
+      setEditingChapterIndex(null);
+      setStatus(
+        `Saved Chapter ${ch.index} (${renderPlan.spokenCount} spoken lines, ${renderPlan.totalCharacters.toLocaleString()} chars).`,
+      );
+      await refreshCampaign(selectedCampaignId);
+    } catch (err) {
+      setStatus(`Couldn't save script: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setIsSavingScript(false);
+    }
+  }
+
+  async function handleRenderAudio(ch: Chapter) {
+    if (!selectedCampaignId) return;
+    const chapterId = `chapter.${selectedCampaignId}.${ch.index}`;
+    setRenderingChapterIndex(ch.index);
+    setStatus(`Rendering voices for “${ch.title}”…`);
+    try {
+      const { chapter } = await renderChapterAudioApi(selectedCampaignId, chapterId, {
+        characterIds,
+        visibility: ch.visibility ?? "dm_draft",
+        ...(session?.did ? { actingDid: session.did } : {}),
+      });
+      const dur = chapter.durationMs ? ` (${formatDurationMs(chapter.durationMs)})` : "";
+      setStatus(`Audio ready for “${chapter.title}”${dur}.`);
+      await refreshCampaign(selectedCampaignId);
+    } catch (err) {
+      setStatus(`Couldn't render audio: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setRenderingChapterIndex(null);
+    }
+  }
+
+  async function handleToggleVisibility(ch: Chapter) {
+    if (!selectedCampaignId) return;
+    const chapterId = `chapter.${selectedCampaignId}.${ch.index}`;
+    const nextVis = ch.visibility === "dm_draft" ? "party" : "dm_draft";
+    setStatus(nextVis === "party" ? `Releasing “${ch.title}” to the party…` : `Holding “${ch.title}” as DM draft…`);
+    try {
+      await updateChapterScriptApi(selectedCampaignId, chapterId, { visibility: nextVis }, session?.did);
+      setStatus(nextVis === "party" ? `“${ch.title}” is now live for the party.` : `“${ch.title}” is held as a DM draft.`);
+      await refreshCampaign(selectedCampaignId);
+    } catch (err) {
+      setStatus(`Couldn't update visibility: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
@@ -557,7 +673,7 @@ export function App() {
                 disabled={!readiness?.ready || isGenerating || !isOwner}
                 onClick={() => void handleGenerate()}
               >
-                {isGenerating ? "Making it…" : "Make the next chapter"}
+                {isGenerating ? "Writing script…" : "Write chapter script"}
               </button>
             </div>
           </div>
@@ -601,10 +717,24 @@ export function App() {
 
         {/* Ask the party: Compose & Suggestions */}
         <section style={styles.section}>
-          <h2 style={styles.h2}>Ask the party</h2>
-          <p style={{ ...styles.muted, marginTop: 0 }}>
-            Players answer out loud. What they say shapes their characters and the next chapter.
-          </p>
+          <div style={styles.sectionHeader}>
+            <div>
+              <h2 style={styles.h2}>Ask the party</h2>
+              <p style={{ ...styles.muted, margin: 0 }}>
+                Players answer out loud. What they say shapes their characters and the next chapter.
+              </p>
+            </div>
+            {isOwner && selectedCampaignId && (
+              <button
+                type="button"
+                style={styles.btnSecondary}
+                disabled={isLoadingStoryPrompts || characterIds.length === 0}
+                onClick={() => void handleSuggestStoryPrompts()}
+              >
+                {isLoadingStoryPrompts ? "Thinking…" : "Suggest story prompts"}
+              </button>
+            )}
+          </div>
 
           {/* Suggestions from the loop */}
           {suggestions.length > 0 && (
@@ -795,14 +925,26 @@ export function App() {
                 const badgeTone =
                   ch.status === "ready"
                     ? { background: color.moss, color: color.felt }
-                    : ch.status === "writing" || ch.status === "rendering"
-                      ? { background: color.feltWorn, color: color.chalk }
-                      : ch.status === "awaiting_input"
-                        ? { background: color.hearthSoft, color: color.felt }
-                        : ch.status === "failed"
-                          ? { background: color.hearth, color: color.chalk }
-                          : { background: color.feltLine, color: color.chalkDim };
+                    : ch.status === "script_ready"
+                      ? { background: color.feltWorn, color: color.candle }
+                      : ch.status === "writing" || ch.status === "rendering"
+                        ? { background: color.feltWorn, color: color.chalk }
+                        : ch.status === "awaiting_input"
+                          ? { background: color.hearthSoft, color: color.felt }
+                          : ch.status === "failed"
+                            ? { background: color.hearth, color: color.chalk }
+                            : { background: color.feltLine, color: color.chalkDim };
                 const unpairedRolls = (ch.rollLog ?? []).slice(ch.beats?.length ?? 0);
+                const spokenLines = (ch.script ?? []).filter((l) => l.spoken !== false && l.text.trim());
+                const totalChars = spokenLines.reduce((sum, l) => sum + l.text.trim().length, 0);
+                const estMinutes = totalChars > 0 ? Math.max(1, Math.round(totalChars / 15 / 60)) : 0;
+                const isEditing = editingChapterIndex === ch.index;
+                const isBusy =
+                  renderingChapterIndex === ch.index || ch.status === "writing" || ch.status === "rendering";
+                const canRender =
+                  isOwner &&
+                  !isBusy &&
+                  ((ch.script?.length ?? 0) > 0 || Boolean(ch.transcript?.trim()));
                 return (
                 <article key={ch.index} style={styles.chapterCard}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
@@ -817,19 +959,32 @@ export function App() {
                             seed {ch.seed}
                           </span>
                         )}
+                        {spokenLines.length > 0 && (
+                          <span style={{ ...styles.muted, fontFamily: font.mono, fontSize: "0.7rem" }}>
+                            {spokenLines.length} lines · {totalChars.toLocaleString()} chars ·{" "}
+                            {ch.durationMs ? formatDurationMs(ch.durationMs) : `~${estMinutes} min`}
+                          </span>
+                        )}
                       </div>
                       <h3 style={{ margin: "2px 0 6px", fontFamily: font.display, fontSize: "1.3rem" }}>
                         {ch.title}
                       </h3>
                     </div>
-                    <span
-                      style={{
-                        ...styles.tag,
-                        ...badgeTone,
-                      }}
-                    >
-                      {CHAPTER_STATUS[ch.status]}
-                    </span>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      {ch.visibility && (
+                        <span style={styles.tag}>
+                          {ch.visibility === "dm_draft" ? "DM draft" : "Party"}
+                        </span>
+                      )}
+                      <span
+                        style={{
+                          ...styles.tag,
+                          ...badgeTone,
+                        }}
+                      >
+                        {CHAPTER_STATUS[ch.status]}
+                      </span>
+                    </div>
                   </div>
 
                   {/* Audio player if audio is rendered */}
@@ -839,12 +994,161 @@ export function App() {
                     </div>
                   ) : (
                     <p style={{ ...styles.muted, fontSize: "0.85rem", margin: "6px 0" }}>
-                      No audio yet.
+                      {ch.status === "script_ready"
+                        ? "Script ready for review. Edit below if needed, then render audio."
+                        : "No audio yet."}
                     </p>
                   )}
 
-                  {ch.status === "ready" && campaignDetail && (
+                  {/* DM controls: edit script, render/re-render audio, release/hold */}
+                  {isOwner && (
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                      {!isEditing && ch.status !== "writing" && ch.status !== "rendering" && (
+                        <button
+                          type="button"
+                          style={styles.btnSecondary}
+                          onClick={() => openScriptEditor(ch)}
+                        >
+                          Edit script
+                        </button>
+                      )}
+                      {canRender && (
+                        <button
+                          type="button"
+                          style={styles.btnSecondary}
+                          disabled={isBusy}
+                          onClick={() => void handleRenderAudio(ch)}
+                        >
+                          {renderingChapterIndex === ch.index
+                            ? "Rendering…"
+                            : ch.audioRef
+                              ? "Re-render audio"
+                              : "Render audio"}
+                        </button>
+                      )}
+                      {ch.status === "ready" && (
+                        <button
+                          type="button"
+                          style={styles.btnSecondary}
+                          onClick={() => void handleToggleVisibility(ch)}
+                        >
+                          {ch.visibility === "dm_draft" ? "Release to party" : "Hold as draft"}
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {ch.status === "ready" && ch.visibility !== "dm_draft" && campaignDetail && (
                     <ShareButton message={episodeMessage(selectedCampaignId, campaignDetail.campaign.title, ch)} />
+                  )}
+
+                  {/* Inline script editor */}
+                  {isEditing && (
+                    <div style={{ marginTop: 12, padding: "1rem", background: color.feltRaised, borderRadius: shape.radius.card, border: `1px solid ${color.feltLine}`, display: "flex", flexDirection: "column", gap: 10 }}>
+                      <label style={styles.label}>
+                        Chapter title
+                        <input
+                          type="text"
+                          value={editTitle}
+                          onChange={(e) => setEditTitle(e.target.value)}
+                          style={{ ...styles.input, width: "100%", marginTop: 4, boxSizing: "border-box" }}
+                        />
+                      </label>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 360, overflowY: "auto", paddingRight: 4 }}>
+                        {editLines.map((line, li) => (
+                          <div key={li} style={{ padding: 8, background: color.felt, borderRadius: shape.radius.well, border: `1px solid ${color.feltLine}`, display: "flex", flexDirection: "column", gap: 6 }}>
+                            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                              <select
+                                value={line.speaker}
+                                onChange={(e) => {
+                                  const next = [...editLines];
+                                  next[li] = { ...line, speaker: e.target.value };
+                                  setEditLines(next);
+                                }}
+                                style={styles.select}
+                              >
+                                <option value="narrator">Narrator</option>
+                                {characterIds.map((cid) => (
+                                  <option key={cid} value={cid}>
+                                    {nameById[cid] ?? cid}
+                                  </option>
+                                ))}
+                                {line.speaker !== "narrator" && !characterIds.includes(line.speaker) && (
+                                  <option value={line.speaker}>{line.speaker}</option>
+                                )}
+                              </select>
+                              <input
+                                type="text"
+                                placeholder="direction (optional)"
+                                value={line.direction ?? ""}
+                                onChange={(e) => {
+                                  const next = [...editLines];
+                                  next[li] = { ...line, direction: e.target.value };
+                                  setEditLines(next);
+                                }}
+                                style={{ ...styles.input, flex: "1 1 140px", padding: "0.4rem 0.6rem", fontSize: "0.8rem" }}
+                              />
+                              <label style={{ ...styles.muted, fontSize: "0.75rem", display: "inline-flex", alignItems: "center", gap: 4 }}>
+                                <input
+                                  type="checkbox"
+                                  checked={line.spoken !== false}
+                                  onChange={(e) => {
+                                    const next = [...editLines];
+                                    next[li] = { ...line, spoken: e.target.checked };
+                                    setEditLines(next);
+                                  }}
+                                />
+                                spoken
+                              </label>
+                              <button
+                                type="button"
+                                style={styles.btnSmall}
+                                onClick={() => setEditLines(editLines.filter((_, idx) => idx !== li))}
+                              >
+                                Remove
+                              </button>
+                            </div>
+                            <textarea
+                              rows={2}
+                              value={line.text}
+                              onChange={(e) => {
+                                const next = [...editLines];
+                                next[li] = { ...line, text: e.target.value };
+                                setEditLines(next);
+                              }}
+                              style={{ ...styles.textarea, width: "100%", boxSizing: "border-box", fontSize: "0.85rem" }}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "space-between" }}>
+                        <button
+                          type="button"
+                          style={styles.btnSmall}
+                          onClick={() => setEditLines([...editLines, { speaker: "narrator", text: "" }])}
+                        >
+                          Add line
+                        </button>
+                        <div style={{ display: "flex", gap: 8 }}>
+                          <button
+                            type="button"
+                            style={styles.btnSecondary}
+                            disabled={isSavingScript}
+                            onClick={() => setEditingChapterIndex(null)}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            style={styles.btnSecondary}
+                            disabled={isSavingScript}
+                            onClick={() => void handleSaveScript(ch)}
+                          >
+                            {isSavingScript ? "Saving…" : "Save script"}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   )}
 
                   {/* Beats & dice rolls */}
@@ -878,8 +1182,8 @@ export function App() {
                   )}
 
                   {/* Script dialogue excerpts */}
-                  {ch.script && ch.script.length > 0 && (
-                    <details style={{ marginTop: 10, cursor: "pointer" }}>
+                  {!isEditing && ch.script && ch.script.length > 0 && (
+                    <details style={{ marginTop: 10, cursor: "pointer" }} open={ch.status === "script_ready"}>
                       <summary style={{ ...styles.muted, fontSize: "0.85rem" }}>
                         Read script ({ch.script.length} lines)
                       </summary>
@@ -898,7 +1202,7 @@ export function App() {
                                 color: color.chalkDim,
                               }}
                             >
-                              {line.text}
+                              {line.musicCue ? `[music: ${line.musicCue}]` : line.text}
                             </div>
                           ) : (
                             <div key={li} style={{ marginBottom: 6 }}>
@@ -928,6 +1232,13 @@ export function App() {
       </div>
     </main>
   );
+}
+
+function formatDurationMs(ms: number): string {
+  const totalSec = Math.max(0, Math.round(ms / 1000));
+  const min = Math.floor(totalSec / 60);
+  const sec = totalSec % 60;
+  return `${min}:${String(sec).padStart(2, "0")}`;
 }
 
 function formatBeatLabel(label: string, nameById: Record<string, string>): string {

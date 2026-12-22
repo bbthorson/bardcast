@@ -1,10 +1,11 @@
-import type { CoreServices } from "../ports/index.js";
+import { openBehavior } from "@bardcast/domain";
+import type { CoreServices, NarrativeCharacter } from "../ports/index.js";
 import { checkReadiness } from "./check-readiness.js";
 
 export interface PromptSuggestion {
   title: string;
   scene: string;
-  /** Which character the prompt is aimed at. */
+  /** Which character the prompt is aimed at (empty string for whole party). */
   characterId: string;
   /** Which readiness axis it's meant to advance. */
   intent: "sheet" | "behavior" | "voice" | "story";
@@ -16,14 +17,12 @@ export interface PromptSuggestion {
  * Step 5 of the loop: hand the DM new prompt ideas. Two sources feed this:
  *  1. Readiness gaps — for any not-yet-ready character, suggest a prompt aimed
  *     at their weakest axis (`nextFocus`).
- *  2. Story momentum — given the latest chapter, suggest prompts that pull the
- *     narrative forward (delegated to the narrative provider; TODO).
- *
- * The scaffold implements (1) deterministically and stubs (2).
+ *  2. Story momentum — given the latest chapter and premise, consult
+ *     `NarrativeWriter.suggestPrompts` when `includeStory` is enabled.
  */
 export async function suggestPrompts(
   svc: CoreServices,
-  input: { campaignId: string; characterIds: string[] },
+  input: { campaignId: string; characterIds: string[]; includeStory?: boolean },
 ): Promise<PromptSuggestion[]> {
   const readiness = await checkReadiness(svc, {
     campaignId: input.campaignId,
@@ -36,8 +35,66 @@ export async function suggestPrompts(
     suggestions.push(gapPrompt(characterId, nextFocus));
   }
 
-  // TODO(bardcast): ask the NarrativeWriter for story-momentum prompts based on
-  // the latest chapter + campaign premise, and append them here.
+  if (input.includeStory !== false && svc.narrative.suggestPrompts) {
+    try {
+      const campaign = await svc.store.getCampaign(input.campaignId);
+      if (campaign) {
+        const [chapters, prompts] = await Promise.all([
+          svc.store.listChapters(input.campaignId),
+          svc.store.listPrompts(input.campaignId),
+        ]);
+        const characters: NarrativeCharacter[] = [];
+        for (const id of input.characterIds) {
+          const profile = await svc.store.getCharacter(id);
+          if (!profile) continue;
+          const [seat, behavior] = await Promise.all([
+            svc.store.getSeat(input.campaignId, id),
+            svc.store.getBehavior(id),
+          ]);
+          characters.push({
+            id,
+            profile,
+            seat,
+            behavior: behavior && openBehavior(behavior),
+          });
+        }
+        const allowedIds = new Set(characters.map((c) => c.id));
+        const ideas = await svc.narrative.suggestPrompts({
+          campaign,
+          characters,
+          priorChapters: chapters
+            .filter((ch) => ch.status === "ready" || ch.status === "script_ready")
+            .slice(-3)
+            .map((ch) => ({
+              index: ch.index,
+              title: ch.title,
+              ...(ch.transcript !== undefined ? { transcript: ch.transcript } : {}),
+              ...(ch.storyDate !== undefined ? { storyDate: ch.storyDate } : {}),
+            })),
+          recentPrompts: prompts
+            .filter((p) => !p.whisperTo && p.heardBy === "party")
+            .slice(-8)
+            .map((p) => ({
+              title: p.title,
+              ...(p.scene ? { scene: p.scene } : {}),
+              intent: p.intent ?? "story",
+            })),
+          count: 3,
+        });
+        for (const idea of ideas) {
+          suggestions.push({
+            title: idea.title,
+            scene: idea.scene,
+            characterId: allowedIds.has(idea.characterId) ? idea.characterId : "",
+            intent: idea.intent,
+            rationale: idea.rationale,
+          });
+        }
+      }
+    } catch (err) {
+      console.warn(`[suggest-prompts] story suggestions failed for ${input.campaignId}:`, err);
+    }
+  }
 
   return suggestions;
 }
