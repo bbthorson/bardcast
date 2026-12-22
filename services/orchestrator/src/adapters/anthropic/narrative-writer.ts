@@ -338,7 +338,8 @@ Return valid JSON matching the schema.`,
       if (/refus/i.test(msg)) {
         throw new NarrativeRefusedError(null);
       }
-      throw new Error(`Pinakes script draft failed: ${msg}`);
+      // Never the secret itself: whoever runs Bardcast sees this, and may be playing.
+      throw new Error(`Pinakes script draft failed: ${msg.replace(/(held-secret rule\(s\)).*/s, "$1")}`);
     }
 
     const script = normalizeScriptLines(draftRes.script, input.characters);

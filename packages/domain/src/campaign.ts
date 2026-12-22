@@ -133,6 +133,8 @@ export const Chapter = z.object({
   pendingActions: z.array(StagedChapterAction).optional(),
   storyDate: StoryDate.optional(),
   status: ChapterStatus,
+  /** When writing or voicing last began, so one that never finished can be told apart. App state, not in the record. */
+  workStartedAt: IsoDateTime.optional(),
   /** Master seed for this run — reproducibility + branch replay. */
   seed: z.number().int().optional(),
   /** Every roll made while generating this chapter (internal; reproducibility). */

@@ -46,6 +46,8 @@ export interface CoreServices {
   groupHost?: GroupHostGateway;
   /** Alerts on players' devices. Absent without a `VAPID_PRIVATE_KEY`, and then nobody is offered them. */
   alerts?: { publicKey(): string; accepts(endpoint: string): boolean };
+  /** DIDs of whoever runs Bardcast: told when something fails, and nobody else is. */
+  operators?: Array<`did:${string}`>;
   clock: () => Date;
   managingApp?: ManagingApp;
 }

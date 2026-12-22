@@ -1,6 +1,6 @@
 import { alertKindsFor, type AlertKind } from "@bardcast/domain";
 import { useCallback, useEffect, useState } from "react";
-import { fetchAlertsKey, forgetDeviceApi, saveDeviceApi } from "./api.js";
+import { fetchAlertsSetup, forgetDeviceApi, saveDeviceApi } from "./api.js";
 
 /**
  * Alerts on this device (Web Push; public/sw.js shows them).
@@ -20,6 +20,8 @@ export interface Alerts {
   kinds: readonly AlertKind[];
   /** Whether they run a campaign, and so could be told a secret. */
   runsCampaign: boolean;
+  /** Whether they run Bardcast itself, and so hear when it breaks. */
+  operator: boolean;
   turnOn: () => Promise<void>;
   setKind: (kind: AlertKind, on: boolean) => Promise<void>;
   turnOff: () => Promise<void>;
@@ -47,6 +49,7 @@ export function useAlerts(did: string, simulated: boolean, runsCampaign: boolean
   const [key, setKey] = useState<string | null>(null);
   const [state, setState] = useState<AlertsState>("hidden");
   const [kinds, setKinds] = useState<AlertKind[]>([]);
+  const [operator, setOperator] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,7 +57,8 @@ export function useAlerts(did: string, simulated: boolean, runsCampaign: boolean
     if (simulated) return;
     let cancelled = false;
     (async (): Promise<AlertsState> => {
-      const publicKey = await fetchAlertsKey();
+      const { publicKey, operator: runs } = await fetchAlertsSetup();
+      if (!cancelled) setOperator(runs);
       if (cancelled || !publicKey) return "hidden";
       setKey(publicKey);
       if (!supported()) return isApplePhone() ? "install" : "unsupported";
@@ -95,14 +99,14 @@ export function useAlerts(did: string, simulated: boolean, runsCampaign: boolean
       }
       subscription ??= await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
       // Only what the offer named: nobody who doesn't run a campaign was told about secrets.
-      setKinds(await saveDeviceApi(subscription, alertKindsFor(runsCampaign)));
+      setKinds(await saveDeviceApi(subscription, alertKindsFor({ dm: runsCampaign, operator })));
       setState("on");
     } catch {
       setError("We couldn't turn on alerts. Try again.");
     } finally {
       setBusy(false);
     }
-  }, [key, runsCampaign]);
+  }, [key, runsCampaign, operator]);
 
   const turnOff = useCallback(async () => {
     setBusy(true);
@@ -138,7 +142,7 @@ export function useAlerts(did: string, simulated: boolean, runsCampaign: boolean
     [kinds],
   );
 
-  return { state, busy, error, kinds, runsCampaign, turnOn, setKind, turnOff };
+  return { state, busy, error, kinds, runsCampaign, operator, turnOn, setKind, turnOff };
 }
 
 /** Unsubscribing here is what stops them; telling the server just saves it trying. */

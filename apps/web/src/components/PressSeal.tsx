@@ -1,3 +1,4 @@
+import { useReportMicrophone } from "@bardcast/app-kit";
 import { useAudioRecorder } from "@antiphony/capture-kit";
 import { color } from "@bardcast/brand";
 import type { SealImprint } from "@bardcast/domain";
@@ -8,6 +9,7 @@ import { SealMark, styles } from "../ui.js";
 /** Say something, see the seal it makes, keep it or try again. The recording never leaves this component. */
 export function PressSeal({ did, mine }: { did: string; mine: MySeal }) {
   const { status, start, stop, recording, reset, error, errorKind } = useAudioRecorder({ maxDurationMs: PRESS_MS });
+  useReportMicrophone({ error, errorKind });
   const [pressed, setPressed] = useState<{ blob: Blob; imprint: SealImprint | null } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);

@@ -1,4 +1,4 @@
-import { ORCHESTRATOR } from "@bardcast/app-kit";
+import { ORCHESTRATOR, useReportMicrophone } from "@bardcast/app-kit";
 import { color, font } from "@bardcast/brand";
 import { MAX_AUDIO_DURATION_MS, PromptIntent, type Prompt } from "@bardcast/domain";
 import { useAudioRecorder } from "@antiphony/capture-kit";
@@ -23,6 +23,7 @@ export function App() {
   const { status, elapsedMs, start, stop, recording, reset, error, errorKind } = useAudioRecorder({
     maxDurationMs: MAX_AUDIO_DURATION_MS,
   });
+  useReportMicrophone({ error, errorKind });
   const blob = recording?.blob;
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);

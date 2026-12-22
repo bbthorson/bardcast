@@ -156,6 +156,24 @@ are the same text every time. `AI_GATEWAY_TOKEN` is only for an authenticated ga
   whose recordings are otherwise kept private in their space. Turn logging off on the gateway, or
   set a short retention, before real players use it.
 
+## When something breaks
+
+Failures a person would notice go through `reportFailure` (`use-cases/failures.ts`): logged, kept
+in the `failures` table (one row per kind, `FAILURE_KINDS` in `@bardcast/domain`), and sent as an
+alert to whoever runs Bardcast, at most once an hour per kind. The apps report crashes and
+microphones that don't work, for people who are signed in.
+
+- **Set it up.** `npx wrangler secret put BARDCAST_OPERATORS` with your DID (commas between
+  several). Then "What went wrong" appears on your You page, and "When something breaks in
+  Bardcast" among your alerts. Alerts need `VAPID_PRIVATE_KEY`; the list doesn't.
+- **Stuck chapters.** Every 15 minutes the Worker puts back chapters that have been written or
+  voiced for over half an hour (`freeStuckChapters`): the server stopped partway, and the DM can
+  try again.
+- **Never a player's words.** Whoever runs Bardcast may be playing too, so an error's text must
+  not quote a transcript or a secret.
+- **Not covered.** The Worker being down altogether, a database it can't reach, and crashes
+  before sign-in. For the first two, look at the Worker's logs in Cloudflare.
+
 ## What deploy setup is automatable
 
 Can be authored in-repo: `wrangler` configs for each Worker, R2 buckets, Queues,

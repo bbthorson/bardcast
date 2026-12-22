@@ -51,6 +51,7 @@ const svc = buildServices({
   ...(antiphonyServiceDid !== undefined ? { antiphonyServiceDid } : {}),
   ...(antiphonyServiceAuthKid !== undefined ? { antiphonyServiceAuthKid } : {}),
   ...(process.env["VAPID_PRIVATE_KEY"] !== undefined ? { vapidPrivateKey: process.env["VAPID_PRIVATE_KEY"] } : {}),
+  ...(process.env["BARDCAST_OPERATORS"] !== undefined ? { operators: process.env["BARDCAST_OPERATORS"] } : {}),
   ...(databaseUrl !== undefined ? { databaseUrl } : {}),
   ...(elevenLabsApiKey !== undefined ? { elevenLabsApiKey } : {}),
   ...(defaultNarratorVoiceId !== undefined ? { defaultNarratorVoiceId } : {}),

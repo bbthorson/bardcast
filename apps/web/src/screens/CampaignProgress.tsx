@@ -1,5 +1,5 @@
 import { useAudioRecorder } from "@antiphony/capture-kit";
-import { HearAnswers, ShareButton } from "@bardcast/app-kit";
+import { HearAnswers, ShareButton, useReportMicrophone } from "@bardcast/app-kit";
 import { color, font, shape, trail, voice, voiceColor, voiceHues, type Seal, type SpeakerSegment } from "@bardcast/brand";
 import {
   MAX_AUDIO_DURATION_MS,
@@ -835,6 +835,7 @@ function InlineRecorder({
   const { status, elapsedMs, start, stop, recording, reset, error, errorKind } = useAudioRecorder({
     maxDurationMs: MAX_AUDIO_DURATION_MS,
   });
+  useReportMicrophone({ error, errorKind });
   const blob = recording?.blob;
   const previewUrl = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob]);
   const [note, setNote] = useState("");

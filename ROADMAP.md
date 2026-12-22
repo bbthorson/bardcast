@@ -236,6 +236,7 @@ The player makes and owns their characters; a campaign seats them. Design and de
 - [x] Bundle `apps/dm` under `/dm/` on the single `bardcast` Cloudflare Worker (same-origin `bsky_sid` cookie)
       and bind R2 `AUDIO_BUCKET` (`bardcast-audio`) for rendered chapter MP3s; Queues for long async renders
       wait on M5.
+- [x] Failures are kept, shown and sent to whoever runs Bardcast (docs/hosting.md, "When something breaks").
 - [ ] **MVP exit**: run one full episode loop end-to-end on the deployed stack with real players.
 
 ## After MVP — Places: the tavern, the road and the camp

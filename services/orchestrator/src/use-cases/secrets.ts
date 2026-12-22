@@ -2,6 +2,7 @@ import { whisperSpace, type PromptAnswer, type Whisper } from "@bardcast/domain"
 import type { CoreServices } from "../ports/index.js";
 import { toAnswer, type Reader } from "./prompt-answers.js";
 import { partyOf } from "./seats.js";
+import { reportFailure } from "./failures.js";
 
 /**
  * The player's open line to their DM. Antiphony requires every recording to
@@ -51,7 +52,7 @@ export async function tellSecret(svc: CoreServices, input: { campaignId: string;
       });
     }
   } catch (err) {
-    console.warn(`[secrets] couldn't tell the DM about ${uri}:`, err);
+    await reportFailure(svc, "alerts", uri, err);
   }
   return uri;
 }

@@ -18,6 +18,7 @@ import {
   questionAudio,
   resolveCharacterVoice,
   reviseLine,
+  reportFailure,
   revokeVoice,
   startCreation,
   listAnswers,
@@ -83,6 +84,8 @@ import {
   isAllowedAudioMimeType,
   managingAppRef,
   MAX_AUDIO_UPLOAD_BYTES,
+  AppFailureReport,
+  FailureKind,
   HeardBy,
   Moment,
   PromptIntent,
@@ -359,8 +362,9 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
       ),
   });
 
-  app.onError((err, c) => {
-    console.error("[orchestrator]", c.req.method, c.req.path, err);
+  app.onError(async (err, c) => {
+    const kind = err instanceof AntiphonyError ? "recording" : c.req.path.startsWith("/api/voice") ? "voice_clone" : "server";
+    await reportFailure(svc, kind, `${c.req.method} ${c.req.path}`, err);
     if (err instanceof AntiphonyError) {
       return c.json({ error: err.code ?? "antiphony_error", message: err.message }, 502);
     }
@@ -653,7 +657,35 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
   });
 
   // --- Alerts on a player's own devices ---------------------------------------
-  app.get("/api/alerts", (c) => c.json({ publicKey: svc.alerts?.publicKey() ?? null }));
+  const isOperator = (player: Player | null) => Boolean(player && svc.operators?.some((did) => did === player.did));
+
+  app.get("/api/alerts", async (c) =>
+    c.json({ publicKey: svc.alerts?.publicKey() ?? null, operator: Boolean(svc.operators?.length) && isOperator(await resolvePlayer(c, svc)) }),
+  );
+
+  // --- What went wrong: anyone signed in can report it, only whoever runs Bardcast sees it ---
+  app.post("/api/failures", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    const parsed = AppFailureReport.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    const { kind, detail } = parsed.data;
+    await reportFailure(svc, kind, `${player.did}: ${detail.slice(0, 80)}`, new Error(detail));
+    return c.body(null, 204);
+  });
+
+  app.get("/api/failures", async (c) => {
+    if (!isOperator(await resolvePlayer(c, svc))) return c.json({ error: "not_found", message: "Not found." }, 404);
+    return c.json({ failures: await svc.store.listFailures() });
+  });
+
+  app.delete("/api/failures/:kind", async (c) => {
+    if (!isOperator(await resolvePlayer(c, svc))) return c.json({ error: "not_found", message: "Not found." }, 404);
+    const kind = FailureKind.safeParse(c.req.param("kind"));
+    if (!kind.success) return c.json({ error: "not_found", message: "Not found." }, 404);
+    await svc.store.deleteFailure(kind.data);
+    return c.body(null, 204);
+  });
 
   app.post("/api/alerts/devices", async (c) => {
     const player = await resolvePlayer(c, svc);
@@ -1244,7 +1276,7 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
         intent,
       });
     } catch (err) {
-      console.warn(`reply ${replyUri} saved, but ingesting it failed:`, err);
+      await reportFailure(svc, "reading", replyUri, err);
     }
 
     return c.json({ success: true, replyUri }, 201);
@@ -1465,6 +1497,7 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
         if (err instanceof CreationError) {
           return c.json({ error: err.code, message: err.message }, CREATION_ERROR_STATUS[err.code]);
         }
+        await reportFailure(svc, "creation", c.req.path, err);
         throw err;
       }
     };

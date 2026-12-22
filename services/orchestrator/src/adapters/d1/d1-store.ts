@@ -9,6 +9,8 @@ import type {
   Creation,
   Place,
   Prompt,
+  Failure,
+  FailureKind,
   PushSubscription,
   SealImprint,
   StrongRef,
@@ -333,6 +335,33 @@ export class D1Store implements Store {
       playerDid,
       JSON.stringify(imprint),
     );
+  }
+
+  async listWorkingChapters(): Promise<Array<{ id: string; chapter: Chapter }>> {
+    const { results } = await this.db
+      .prepare("SELECT id, data FROM chapters WHERE json_extract(data, '$.status') IN ('writing', 'rendering')")
+      .bind()
+      .all<{ id: string; data: string }>();
+    return results.flatMap(({ id, data }) => {
+      const chapter = parseJson<Chapter>(data);
+      return chapter ? [{ id, chapter }] : [];
+    });
+  }
+
+  async listFailures(): Promise<Failure[]> {
+    return this.many<Failure>("SELECT data FROM failures ORDER BY json_extract(data, '$.lastAt') DESC");
+  }
+
+  async putFailure(failure: Failure): Promise<void> {
+    await this.exec(
+      "INSERT INTO failures (kind, data) VALUES (?1, ?2) ON CONFLICT (kind) DO UPDATE SET data = excluded.data",
+      failure.kind,
+      JSON.stringify(failure),
+    );
+  }
+
+  async deleteFailure(kind: FailureKind): Promise<void> {
+    await this.exec("DELETE FROM failures WHERE kind = ?1", kind);
   }
 
   async putPushSubscription(playerDid: string, subscription: PushSubscription): Promise<void> {

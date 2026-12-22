@@ -10,6 +10,8 @@ import type {
   PlayedSeat,
   VoiceProfile,
   PromptAnswer,
+  Failure,
+  FailureKind,
   PromptIntent,
   PromptWithAnswers,
   PartyReadiness,
@@ -36,7 +38,7 @@ async function read<T>(path: string, actingDid?: string): Promise<T | null> {
   return (await res.json()) as T;
 }
 
-async function send(method: "POST" | "DELETE", path: string, body: unknown): Promise<Response> {
+async function send(method: "POST" | "DELETE", path: string, body: unknown = {}): Promise<Response> {
   const res = await fetch(`${ORCHESTRATOR}${path}`, {
     method,
     headers: { "content-type": "application/json" },
@@ -242,9 +244,20 @@ export async function pressSealApi(imprint: SealImprint): Promise<void> {
   await send("POST", "/api/seal", { imprint });
 }
 
-/** The key a browser subscribes to alerts with, or null if Bardcast isn't set up to send them. */
-export async function fetchAlertsKey(): Promise<string | null> {
-  return (await read<{ publicKey: string | null }>("/api/alerts"))?.publicKey ?? null;
+/** The key a browser subscribes to alerts with (null if Bardcast isn't set up to send them), and whether this player runs Bardcast. */
+export async function fetchAlertsSetup(): Promise<{ publicKey: string | null; operator: boolean }> {
+  return (await read<{ publicKey: string | null; operator: boolean }>("/api/alerts")) ?? { publicKey: null, operator: false };
+}
+
+/** What has gone wrong lately. Only for whoever runs Bardcast. */
+export async function fetchFailures(): Promise<Failure[]> {
+  const body = await read<{ failures: Failure[] }>("/api/failures");
+  if (!body) throw new Error("We couldn't load that. Try again.");
+  return body.failures;
+}
+
+export async function clearFailureApi(kind: FailureKind): Promise<void> {
+  await send("DELETE", `/api/failures/${kind}`);
 }
 
 /** Without `kinds`, the player's choices for this device stay as they were. Returns what they are now. */

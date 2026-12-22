@@ -33,6 +33,7 @@ import { commitChapterActions } from "./actions.js";
 import { checkReadiness } from "./check-readiness.js";
 import { partyOf } from "./seats.js";
 import { resolveCharacterVoice, usableVoiceRef } from "./voice.js";
+import { reportFailure } from "./failures.js";
 
 /** Default silence cadence between spoken turns, paragraphs, and scene breaks. */
 export const DEFAULT_CHAPTER_PAUSES: PauseConfig = {
@@ -233,7 +234,7 @@ async function gatherRoundPrompts(
         });
       }
     } catch (err) {
-      console.warn(`[generate-chapter] could not list replies for ${uri}:`, err);
+      await reportFailure(svc, "recording", uri, err);
     }
     roundPrompts.push({
       title: prompt.title,
@@ -372,7 +373,7 @@ async function announceEpisodeIfVisible(
         .filter((did) => did !== campaign.dm),
     });
   } catch (err) {
-    console.warn(`[generate-chapter] couldn't announce chapter.${campaignId}.${chapter.index}:`, err);
+    await reportFailure(svc, "alerts", `chapter.${campaignId}.${chapter.index}`, err);
   }
 }
 
@@ -464,6 +465,7 @@ export async function draftChapterScript(
     title: `Chapter ${index}`,
     script: [],
     status: "writing",
+    workStartedAt: now(),
     visibility,
     ...(sourcePrompts.length > 0 ? { sourcePrompts } : {}),
     seed,
@@ -534,6 +536,7 @@ export async function draftChapterScript(
     }
   } catch (err) {
     await svc.store.putChapter(chapterId, { ...chapter, status: "failed" });
+    await reportFailure(svc, "chapter", chapterId, err);
     throw err;
   }
 
@@ -677,6 +680,7 @@ export async function renderChapterAudio(
     ...existing,
     visibility: effectiveVisibility,
     status: "rendering",
+    workStartedAt: svc.clock().toISOString(),
   };
   await svc.store.putChapter(input.chapterId, rendering);
 
@@ -697,6 +701,7 @@ export async function renderChapterAudio(
       ...existing,
       status: hasScript || hasTranscript ? "script_ready" : "failed",
     });
+    await reportFailure(svc, "voicing", input.chapterId, err);
     throw err;
   }
 
@@ -716,7 +721,7 @@ export async function renderChapterAudio(
       });
       antiphonyPostUri = posted.uri;
     } catch (err) {
-      console.warn(`[generate-chapter] could not publish episode to Antiphony space:`, err);
+      await reportFailure(svc, "recording", input.chapterId, err);
     }
   }
 

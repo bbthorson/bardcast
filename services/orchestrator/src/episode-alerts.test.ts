@@ -196,7 +196,7 @@ describe("alerts: a new episode", () => {
   });
 
   it("lets a player turn alerts on and off for a device", async () => {
-    expect(await (await as(WREN, "/api/alerts")).json()).toEqual({ publicKey: "key" });
+    expect(await (await as(WREN, "/api/alerts")).json()).toEqual({ publicKey: "key", operator: false });
     expect((await as(WREN, "/api/alerts/devices", "POST", { ...device, endpoint: "https://internal.test/x" })).status).toBe(400);
     expect((await as(WREN, "/api/alerts/devices", "POST", { endpoint: ENDPOINT })).status).toBe(400);
     expect((await as(WREN, "/api/alerts/devices", "POST", device)).status).toBe(200);
@@ -211,7 +211,7 @@ describe("alerts: a new episode", () => {
     expect((await as(WREN, "/api/alerts/devices", "DELETE", { endpoint: ENDPOINT })).status).toBe(204);
     expect(await store.listPushSubscriptions(WREN)).toEqual([]);
     delete svc.alerts;
-    expect(await (await as(WREN, "/api/alerts")).json()).toEqual({ publicKey: null });
+    expect(await (await as(WREN, "/api/alerts")).json()).toEqual({ publicKey: null, operator: false });
     expect((await as(WREN, "/api/alerts/devices", "POST", device)).status).toBe(501);
   });
 });

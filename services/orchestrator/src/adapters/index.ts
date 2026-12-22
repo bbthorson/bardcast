@@ -68,6 +68,8 @@ export interface BuildServicesConfig {
   appName?: string;
   /** ES256 private JWK (JSON) that makes sign-in a confidential OAuth client. The `OAUTH_PRIVATE_KEY` secret. */
   oauthPrivateKey?: string;
+  /** DIDs of whoever runs Bardcast, separated by commas: told when something fails. */
+  operators?: string;
   /** ES256 private JWK (JSON) that signs alerts to players' devices. The `VAPID_PRIVATE_KEY` secret. */
   vapidPrivateKey?: string;
   /**
@@ -285,6 +287,7 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
     ...(rpgActor ? { rpgActor } : {}),
     ...(rpgActorWriter ? { rpgActorWriter } : {}),
     ...(groupHost ? { groupHost } : {}),
+    operators: (config.operators ?? "").split(",").map((did) => did.trim()).filter((did): did is `did:${string}` => did.startsWith("did:")),
     clock: () => new Date(),
     ...(managingApp ? { managingApp } : {}),
   };
