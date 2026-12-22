@@ -98,6 +98,15 @@ CREATE TABLE IF NOT EXISTS prompts (
 
 CREATE INDEX IF NOT EXISTS idx_prompts_campaign_id ON prompts (campaign_id);
 
+-- Where the party lingers between chapters (docs/places.md).
+CREATE TABLE IF NOT EXISTS places (
+    campaign_id VARCHAR(128) NOT NULL,
+    place_index INT NOT NULL,
+    data JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (campaign_id, place_index)
+);
+
 -- The last chapter each player has played, so a new episode is new on every device.
 CREATE TABLE IF NOT EXISTS heard_chapters (
     campaign_id VARCHAR(128) NOT NULL,

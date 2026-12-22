@@ -1,6 +1,6 @@
 # Places: the tavern, the road and the camp
 
-**Status: decided 2026-12-22, not built.** How a campaign stays playable between chapters, and the
+**Status: decided 2026-12-22. The tavern (step 1) is built; the rest isn't.** How a campaign stays playable between chapters, and the
 order to build it in. Mocked up on one canvas: character creation as a path, the tavern, and the
 DM's map.
 
@@ -38,13 +38,29 @@ So answers given at a camp reach the next chapter with no new plumbing.
 
 | Field | |
 |---|---|
-| `campaign`, `index` | Order in the campaign. 0 is the tavern. |
-| `kind` | `tavern`, `camp` or `stop` |
+| `campaign`, `index` | Order in the campaign, from 0. |
+| `template` | Which template it's made from: `tavern` or `camp` so far. |
 | `name`, `aim` | "The Lantern"; what the DM wants from it, in their words. |
-| `status` | `preparing`, `open`, `closed` |
-| `moments` | Draft or kept. A kept moment gets a `promptId` when the place opens. |
-| `ready` | DIDs of the players who've said they're ready to go. |
-| `chapter` | The chapter written from it, once there is one. |
+| `moments` | Draft or kept, each at one of the template's spots. A kept one gets a `promptUri` when the place opens. |
+| `openedAt` | When the DM opened the doors. Absent while it's being prepared. |
+
+A place is over once a chapter written after it opened is told to the party (`placeIsOver`), so nothing
+has to close it. Setting out (step 2) adds who's ready. A place nobody has touched isn't stored: it's
+described from the campaign, so existing campaigns need no migration.
+
+## Templates
+
+A place is made from a **template**, which is plain data in `packages/domain/src/place.ts`:
+
+- a `setting` (`indoor`, `outdoor`) for what's behind everything;
+- `pieces`: furniture from a shared box (`bar`, `table`, `hearth`, `tent`, …), each with where it stands;
+- `spots`: where a moment can happen, what's there (for the writer), and where a character stands to do it;
+- `standing`: where the party waits.
+
+The room, the DM's list and the writer all read the template, so **a new place is a new entry in
+`PLACE_TEMPLATES`**, not a new screen. A new kind of furniture is a `PieceKind` and its drawing in
+`apps/web/src/components/place/pieces.tsx`; the typecheck fails until both exist. Tests keep every
+template inside the scene, with room to tap each spot.
 
 Rules:
 
@@ -88,12 +104,14 @@ The smallest version that changes how it feels to play.
 - Creating a campaign creates its tavern. An existing campaign gets one the next time its DM opens it,
   as a camp if it already has chapters.
 - `use-cases/places.ts`: draft moments, keep, change, swap, open. Drafting reuses `suggestPrompts`
-  (readiness gaps plus `NarrativeWriter` ideas), extended to take the place and the DM's `aim`.
+  (readiness gaps plus `NarrativeWriter` ideas), extended to take the place and the DM's `aim`. If
+  the writer can't be reached, each player still gets a stand-by question.
 - Every player gets at least one moment of their own before the DM can open the doors.
 - **One alert when the doors open.** `publishPrompt` alerts players on each call, so five moments
   would be five notifications.
 - DM console: the approval list. Web app: the room, with a marker for each moment.
-- Spoken and typed moments only. No dice, no letter.
+- Spoken moments only, with a written note if the player likes. Typing instead waits on Antiphony, whose
+  replies are recordings. No dice, no letter.
 
 **Done when** a real table has answered at least one moment each, and the DM wrote none of them from
 scratch.
@@ -105,6 +123,9 @@ scratch.
 - Leaving a table, and the DM giving up a seat.
 
 ### 3. Camp
+
+Built with the tavern: the camp template, and the DM getting an empty camp to fill once a chapter is
+told. Still to do:
 
 - When a chapter is released to the party, a camp opens where it ended, with moments drafted from
   what just happened.

@@ -7,6 +7,7 @@ import type {
   CampaignSeat,
   CharacterSheet,
   Creation,
+  Place,
   Prompt,
   PushSubscription,
   SealImprint,
@@ -93,6 +94,9 @@ export interface Store {
   listPrompts(campaignId: string): Promise<Prompt[]>;
   putPrompt(id: string, prompt: Prompt): Promise<void>;
   getPrompt(id: string): Promise<Prompt | null>;
+  /** A campaign's places, in order. App state: what's in one that players haven't been shown stays with the DM. */
+  listPlaces(campaignId: string): Promise<Place[]>;
+  putPlace(campaignId: string, place: Place): Promise<void>;
   /** The last chapter (by index) a player has played in a campaign; 0 for none. */
   getHeard(campaignId: string, playerDid: string): Promise<number>;
   /** Only ever moves forward: replaying an old episode doesn't make newer ones new again. */

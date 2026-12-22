@@ -107,6 +107,14 @@ export const D1_SCHEMA: readonly string[] = [
     created_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_prompts_campaign_id ON prompts (campaign_id)`,
+  // Where the party lingers between chapters (docs/places.md).
+  `CREATE TABLE IF NOT EXISTS places (
+    campaign_id TEXT NOT NULL,
+    place_index INTEGER NOT NULL,
+    data TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (campaign_id, place_index)
+  )`,
   // The last chapter each player has played, so a new episode is new on every device.
   `CREATE TABLE IF NOT EXISTS heard_chapters (
     campaign_id TEXT NOT NULL,

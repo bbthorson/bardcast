@@ -118,6 +118,11 @@ export function answersOf(prompt: PromptWithAnswers, me: string | null, sent: Re
   return { answered: [...answers.answered, me], waiting: answers.waiting.filter((id) => id !== me) };
 }
 
+/** Whether this character has answered, as far as we know. */
+export function isAnswered(prompt: PromptWithAnswers, me: string, sent: ReadonlySet<string>): boolean {
+  return Boolean((prompt.antiphonyPromptUri && sent.has(prompt.antiphonyPromptUri)) || prompt.answers?.answered.includes(me));
+}
+
 /** A chapter has been told since this was asked, so nobody is waiting on it any more. */
 export function toldSince(prompt: Prompt, chapters: readonly Chapter[]): boolean {
   return chapters.some((c) => c.status === "ready" && c.createdAt > prompt.createdAt);
@@ -138,8 +143,7 @@ export function myQuestions(
 ): { ask: PromptWithAnswers[]; answered: PromptWithAnswers | null } {
   const me = characterId ?? did;
   const mine = prompts.filter((p) => promptIsFor(p, did, characterId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const done = (p: PromptWithAnswers) =>
-    Boolean((p.antiphonyPromptUri && sent.has(p.antiphonyPromptUri)) || p.answers?.answered.includes(me));
+  const done = (p: PromptWithAnswers) => isAnswered(p, me, sent);
   return {
     ask: mine.filter((p, i) => !done(p) && (i === 0 || (p.answers !== undefined && !toldSince(p, chapters)))),
     answered: mine.find((p) => done(p) && !toldSince(p, chapters)) ?? null,

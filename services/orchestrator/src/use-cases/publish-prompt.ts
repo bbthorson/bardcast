@@ -15,6 +15,8 @@ export interface PublishPromptInput {
   intent?: Prompt["intent"];
   /** Who may hear the answers. Only the DM, unless they say otherwise. */
   heardBy?: Prompt["heardBy"];
+  /** Don't alert anyone: the caller tells players once about several questions. */
+  quiet?: boolean;
 }
 
 /**
@@ -57,6 +59,8 @@ export async function publishPrompt(svc: CoreServices, input: PublishPromptInput
     createdAt: svc.clock().toISOString(),
   };
   await svc.store.putPrompt(input.promptId, prompt);
+
+  if (input.quiet) return prompt;
 
   // The question is asked and waiting in Bardcast whether or not anyone's phone rings.
   try {

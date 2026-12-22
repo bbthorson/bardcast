@@ -1,8 +1,8 @@
 /**
  * The home page's night at the table: the sky over a day at the table, the
  * hearth fire, and the voice strands that rise out of it (see docs/brand.md,
- * "Home"). These are illustration colours, not UI tokens — nothing else on a
- * screen should reach for them.
+ * "Home"), and the paint box for places (`placeScene`). These are illustration
+ * colours, not UI tokens — nothing else on a screen should reach for them.
  */
 
 /** The sky by hour (0–24): night, dawn, a vellum-pale day, dusk, night again. */
@@ -66,4 +66,35 @@ export const scene = {
   /** The DM's strand is bone; each player's is their voice hue, a little brighter than on felt. */
   strandBone: "#CFC4AA",
   strand: (hue: number, alpha?: number) => `oklch(0.68 0.13 ${hue}${alpha === undefined ? "" : ` / ${alpha}`})`,
+} as const;
+
+/** What places are painted in: the tavern, the camp and whatever comes after (docs/brand.md, "Places"). */
+export const placeScene = {
+  indoor: { wall: "#1B2620", floor: "#2B231A", seam: "#1C1712", edge: "#14100C" },
+  outdoor: { sky: "#0E1714", trees: "#14201A", ground: "#1D2A22", grass: "#2C3D33" },
+  wood: { light: "#8A6238", mid: "#5A4028", dark: "#3A2A1A", post: "#3A3226" },
+  stone: "#3B453F",
+  soot: "#0F0D0A",
+  brass: "#C9A56A",
+  bone: "#D9D0BC",
+  glass: "#5F7469",
+  amber: "#7A5A32",
+  rug: { fill: "#223329", stitch: "#4A5C53" },
+  canvas: { light: "#6E6650", dark: "#4E463A" },
+  /** The fire's light on the room, and the dark at its edges. */
+  glow: "#C4743F",
+  dusk: "#111A16",
+  /** One pixel figure: what every one has in common. */
+  figure: { outline: "#1E1A15", belt: "#5A4028", legs: "#5E5344", boots: "#3A3226", trim: "#D9D0BC" },
+  /** The paper edge round a figure: yours, a friend's, a stranger's. */
+  cutout: { me: "#EFE8D8", party: "#A2AA9E", stranger: "#3B453F" },
+  /** Hair, skin and shirt, dealt out in order. */
+  looks: [
+    { hair: "#A8502E", skin: "#DDAA86", shirt: "#8C99A3" },
+    { hair: "#2C2622", skin: "#A8734E", shirt: "#5C6C8C" },
+    { hair: "#C98B4A", skin: "#E7BE9A", shirt: "#6E8C5C" },
+    { hair: "#4B3A2A", skin: "#D3A27E", shirt: "#6B5A44" },
+    { hair: "#1E1A15", skin: "#7A4E36", shirt: "#A89E8A" },
+    { hair: "#9A978F", skin: "#C99A78", shirt: "#7A4B42" },
+  ],
 } as const;
