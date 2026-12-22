@@ -57,8 +57,6 @@ export * from "./atproto/did-document.js";
 export interface BuildServicesConfig {
   /** Base URL of the (Bardcast-controlled) Antiphony deployment. */
   antiphonyBaseUrl?: string;
-  /** @deprecated use antiphonyBaseUrl */
-  voxPopBaseUrl?: string;
   /** Player PWA base URL — engagement deep links + post-login redirect. */
   appBaseUrl: string;
   /** This service's own public URL. (Sign-in derives its OAuth URLs from each request's origin.) */
@@ -145,7 +143,7 @@ export interface BuildServicesConfig {
  * the use-cases run against.
  */
 export function buildServices(config: BuildServicesConfig): CoreServices {
-  const baseUrl = config.antiphonyBaseUrl ?? config.voxPopBaseUrl ?? "http://localhost:8080";
+  const baseUrl = config.antiphonyBaseUrl ?? "http://localhost:8080";
 
   let sql: SqlClient | undefined = config.sqlClient;
   if (!sql && config.databaseUrl) {

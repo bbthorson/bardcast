@@ -1,6 +1,7 @@
 name: CI
 
-# Every PR and every push to main: install, typecheck, test, build.
+# Every PR and every push to main: install, typecheck, lint, test, build,
+# and a trial bundle of the Worker.
 #
 # Bardcast had no CI before 2026-10-11. Cloudflare Workers Builds deployed main
 # straight from the dashboard with no typecheck or tests in front of it, so a
@@ -47,3 +48,8 @@ jobs:
       - run: npm run lint:lore
       - run: npm test
       - run: npm run build
+
+      # Bundles the Worker as deploy.yml will, but uploads nothing and needs no
+      # Cloudflare credentials. After the build: it packs apps/web/dist.
+      - name: Check the Worker bundles
+        run: npx wrangler deploy --dry-run

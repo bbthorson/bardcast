@@ -34,10 +34,14 @@ concurrency:
 jobs:
   deploy:
     # Only a GREEN main. `workflow_run` fires on completion whatever the
-    # outcome, so the conclusion is checked, not assumed.
+    # outcome, so the conclusion is checked, not assumed. The event is checked
+    # too: `branches: [main]` above matches the branch's NAME, so CI on a pull
+    # request from a fork's own `main` would otherwise deploy that fork's code,
+    # with the Cloudflare token in reach. Run by hand, only main deploys.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      github.event.workflow_run.conclusion == 'success'
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
     name: build · deploy · smoke
     runs-on: ubuntu-latest
     timeout-minutes: 15
