@@ -8,7 +8,7 @@ import { StubIdentityProvider } from "./stub-identity-provider.js";
 import { StubNarrativeWriter } from "./stub-narrative-writer.js";
 import { StubVoiceCloner } from "./stub-voice-cloner.js";
 import { StubDecisionModel } from "./stub-decision-model.js";
-import { WorkersAiDecisionModel } from "./workers-ai-decision-model.js";
+import { WorkersAiDecisionModel, type WorkersAiBinding } from "./workers-ai-decision-model.js";
 import { buildAntiphonyClient, ClientAntiphonyGateway } from "./antiphony-gateway.js";
 import { PostgresStore } from "./postgres/postgres-store.js";
 import { neonSqlClient, pgSqlClient } from "./postgres/client.js";
@@ -86,7 +86,9 @@ export interface BuildServicesConfig {
   elevenLabsApiKey?: string;
   /** Default ElevenLabs voice ID for DM narration. */
   defaultNarratorVoiceId?: string;
-  /** Cloudflare account + Workers AI token for the DecisionModel (Clef). Both or neither. */
+  /** Native Cloudflare Workers AI binding (`env.AI`) for the DecisionModel (Clef). */
+  ai?: WorkersAiBinding;
+  /** Cloudflare account + Workers AI token for the DecisionModel (Clef) REST API fallback. Both or neither. */
   cloudflareAccountId?: string;
   cloudflareAiToken?: string;
   /** Workers AI model id for decisions; defaults to Clef-flash. */
@@ -213,8 +215,13 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
       })
     : new StubAudioRenderer();
 
-  const decisions =
-    config.cloudflareAccountId && config.cloudflareAiToken
+  const decisions = config.ai
+    ? new WorkersAiDecisionModel({
+        ai: config.ai,
+        ...(config.decisionModel ? { model: config.decisionModel } : {}),
+        ...(config.aiGatewayId ? { gateway: { gatewayId: config.aiGatewayId } } : {}),
+      })
+    : config.cloudflareAccountId && config.cloudflareAiToken
       ? new WorkersAiDecisionModel({
           accountId: config.cloudflareAccountId,
           apiToken: config.cloudflareAiToken,

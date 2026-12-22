@@ -1,6 +1,6 @@
 import type { DurableObjectNamespaceLike } from "@bbthorson/atproto-cf-auth/server";
 import type { Hono } from "hono";
-import { buildServices, migrateD1, type D1Database, type R2Bucket } from "./adapters/index.js";
+import { buildServices, migrateD1, type D1Database, type R2Bucket, type WorkersAiBinding } from "./adapters/index.js";
 import { createApp } from "./app.js";
 
 // The Durable Object behind sign-in's refresh lock (`AUTH_LOCK` in wrangler.jsonc).
@@ -18,6 +18,8 @@ export { AuthLock } from "@bbthorson/atproto-cf-auth/server";
 export interface Env {
   DB: D1Database;
   ASSETS: { fetch(request: Request): Promise<Response> };
+  /** Native Workers AI binding for Clef (`"ai": { "binding": "AI" }` in wrangler.jsonc). */
+  AI?: WorkersAiBinding;
   /** R2 bucket for rendered chapter MP3s (`r2_buckets` in wrangler.jsonc). */
   AUDIO_BUCKET?: R2Bucket;
   /** Seals sign-in sessions in D1. Set with `wrangler secret put SESSION_SECRET`. */
@@ -77,6 +79,7 @@ function appFor(origin: string, env: Env): Hono {
     const svc = buildServices({
       d1: env.DB,
       ...(env.AUDIO_BUCKET !== undefined ? { r2AudioBucket: env.AUDIO_BUCKET } : {}),
+      ...(env.AI !== undefined ? { ai: env.AI } : {}),
       auth: "atproto",
       appBaseUrl: `${origin}/`,
       orchestratorBaseUrl: origin,

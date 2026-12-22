@@ -70,4 +70,38 @@ describe("WorkersAiDecisionModel", () => {
     });
     await expect(empty.decide({ state: "x", questions })).rejects.toThrow(/no answer for "team"/);
   });
+
+  it("calls native env.AI binding directly and unwraps direct or enveloped answers", async () => {
+    const calls: { model: string; inputs: Record<string, unknown>; options?: { gateway?: { id: string } } }[] = [];
+    const ai = {
+      async run(model: string, inputs: Record<string, unknown>, options?: { gateway?: { id: string } }) {
+        calls.push({ model, inputs, ...(options ? { options } : {}) });
+        return { answers };
+      },
+    };
+    const model = new WorkersAiDecisionModel({ ai });
+    const result = await model.decide({ state: "Checkout is down", questions });
+
+    expect(result.team.choice).toBe("technical");
+    expect(calls[0]).toEqual({
+      model: "@cf/cloudflare/clef-flash",
+      inputs: { model: "clef-flash", state: "Checkout is down", questions },
+    });
+
+    const envelopedAi = {
+      async run(model: string, inputs: Record<string, unknown>, options?: { gateway?: { id: string } }) {
+        calls.push({ model, inputs, ...(options ? { options } : {}) });
+        return { success: true, result: { answers } };
+      },
+    };
+    const gwModel = new WorkersAiDecisionModel({ ai: envelopedAi, gateway: { gatewayId: "bardcast" } });
+    const gwResult = await gwModel.decide({ state: "x", questions });
+    expect(gwResult.team.choice).toBe("technical");
+    expect(calls[1]?.options).toEqual({ gateway: { id: "bardcast" } });
+
+    const missingAi = { async run() { return { answers: {} }; } };
+    await expect(new WorkersAiDecisionModel({ ai: missingAi }).decide({ state: "x", questions })).rejects.toThrow(
+      /no answer for "team"/,
+    );
+  });
 });

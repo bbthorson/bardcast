@@ -49,6 +49,10 @@
       "bucket_name": "bardcast-audio"
     }
   ],
+  // Native Workers AI binding for Clef (no CLOUDFLARE_AI_TOKEN needed on Workers).
+  "ai": {
+    "binding": "AI"
+  },
   // Sign-in's refresh lock: one AuthLock instance per player DID, so two
   // isolates never spend the same single-use refresh token (the loser would be
   // signed out). Exported from services/orchestrator/src/worker.ts. It keeps
@@ -59,7 +63,8 @@
   "migrations": [{ "tag": "atproto-cf-auth-lock-v1", "new_sqlite_classes": ["AuthLock"] }],
   "vars": {
     "APP_NAME": "Bardcast",
-    "BARDCAST_DID": "did:web:bardcast.app"
+    "BARDCAST_DID": "did:web:bardcast.app",
+    "CLOUDFLARE_ACCOUNT_ID": "dd03fe171a20e2a1728b90c2f16ae4f4"
   }
   // Secrets (dashboard → Worker → Settings → Variables and Secrets, or
   // `npx wrangler secret put <NAME>`):
@@ -72,7 +77,7 @@
   //   ANTIPHONY_SERVICE_AUTH_KID   optional; key fragment in BARDCAST_DID's DID doc (defaults to atproto)
   //   ELEVENLABS_API_KEY           optional; stubs voice and audio without it
   //   ELEVENLABS_NARRATOR_VOICE_ID optional; default ElevenLabs voice ID for narrator lines
-  //   CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_TOKEN  optional; stubs trait inference without them
+  //   CLOUDFLARE_AI_TOKEN          optional; local Node dev only (Workers uses the native `AI` binding above)
   //   DECISION_MODEL               optional; Workers AI decision model (defaults to @cf/cloudflare/clef-flash)
   //   ANTHROPIC_API_KEY        optional; Claude writes session zero's questions and card (stubbed without it)
   //   NARRATIVE_MODEL          optional; defaults to claude-opus-5-5
