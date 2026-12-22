@@ -47,6 +47,12 @@ const MEMBER: SpaceAccess = { read: true, write: true };
  * `clientId` (the OAuth client the account is using) is not checked: any app a
  * member uses may read what the member may read. TODO(bardcast): decide whether
  * campaign audio is readable only through Bardcast's own client.
+ *
+ * TODO(bardcast): answers the DM asked to hear alone (`Prompt.heardBy: "dm"`)
+ * sit in the campaign's space with the rest. Bardcast's own routes keep them
+ * from the party, and every read goes through those today, but this answer
+ * would let a member's own client read them. Before a PDS hosts campaign
+ * spaces, build the whisper space (docs/behavior-model-and-secrets.md §5.1).
  */
 export async function checkSpaceAccess(
   svc: CoreServices,

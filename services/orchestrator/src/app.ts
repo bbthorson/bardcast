@@ -20,6 +20,7 @@ import {
   reviseLine,
   revokeVoice,
   startCreation,
+  listAnswers,
   listPromptsWithAnswers,
   syncCampaignReplies,
   trainVoiceIvc,
@@ -63,6 +64,7 @@ import {
   isAllowedAudioMimeType,
   managingAppRef,
   MAX_AUDIO_UPLOAD_BYTES,
+  openBehavior,
   parseSpaceRef,
   playSeat,
   playSheet,
@@ -91,6 +93,7 @@ const PublishPromptSchema = z.object({
   scene: z.string().max(3000).optional(),
   audience: z.array(z.string()).default([]),
   audienceDids: z.array(z.string()).default([]),
+  heardBy: z.enum(["party", "dm"]).default("dm"),
   intent: z.enum(["sheet", "behavior", "voice", "story"]).default("story"),
 });
 
@@ -723,7 +726,7 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
       return c.json({ error: "not_found", message: `Character ${characterId} is not in this campaign.` }, 404);
     }
 
-    const [profile, sheet, seat, behavior, voice, allActions, chapters] = await Promise.all([
+    const [profile, sheet, seat, storedBehavior, voice, allActions, chapters] = await Promise.all([
       svc.store.getCharacter(characterId),
       currentSheet(svc, characterId).then((v) => v?.sheet ?? null),
       svc.store.getSeat(campaignId, characterId),
@@ -736,6 +739,13 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     if (!profile) {
       return c.json({ error: "not_found", message: `Character ${characterId} not found` }, 404);
     }
+
+    // Quotes come from what a player said, some of it only to a DM. Everyone but
+    // the player sees the rest: behavior follows the character between campaigns,
+    // so even this DM may not be the one it was said to.
+    const mine = (profile.player ?? characterId) === access.player.did;
+    const behavior = storedBehavior && { ...(mine ? storedBehavior : openBehavior(storedBehavior)) };
+    delete behavior?.privateExemplars;
 
     let played: PlayedSeat | null = seat ? playSeat(seat) : null;
     if (!played && sheet) {
@@ -848,7 +858,24 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     const access = await requireCampaignMember(c, svc, campaignId);
     if (access instanceof Response) return access;
 
-    return c.json({ prompts: await listPromptsWithAnswers(svc, campaignId) });
+    return c.json({ prompts: await listPromptsWithAnswers(svc, campaignId, { did: access.player.did, isDm: access.role === "dm" }) });
+  });
+
+  // The recorded answers to one question, as far as this member may hear them.
+  app.get("/api/campaigns/:campaignId/answers", async (c) => {
+    const campaignId = c.req.param("campaignId");
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
+
+    const answers = await listAnswers(svc, {
+      campaignId,
+      promptUri: c.req.query("promptUri") ?? "",
+      reader: { did: access.player.did, isDm: access.role === "dm" },
+    });
+    if (!answers) return c.json({ error: "not_found", message: "No such question in this campaign." }, 404);
+    // Signed, short-lived links to private recordings.
+    c.header("cache-control", "no-store");
+    return c.json({ answers });
   });
 
   app.post("/api/campaigns/:campaignId/prompts", async (c) => {
@@ -873,6 +900,7 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
       audience: parsed.data.audience,
       audienceDids: parsed.data.audienceDids as `did:${string}`[],
       intent: parsed.data.intent,
+      heardBy: parsed.data.heardBy,
     });
     return c.json(prompt, 201);
   });

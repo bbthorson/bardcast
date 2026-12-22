@@ -1,11 +1,12 @@
 import { color, font, shape } from "@bardcast/brand";
-import type { CharacterReadiness, PartyReadiness, Prompt, PromptWithAnswers, Chapter, ReadinessThresholds } from "@bardcast/domain";
+import type { CharacterReadiness, PartyReadiness, Prompt, PromptAnswer, PromptWithAnswers, Chapter, ReadinessThresholds } from "@bardcast/domain";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import {
   fetchSession,
   fetchCampaigns,
   fetchCampaignDetail,
   fetchReadiness,
+  fetchAnswers,
   fetchPrompts,
   fetchSuggestedPrompts,
   createInviteApi,
@@ -40,6 +41,39 @@ const PLAYTEST_THRESHOLDS: ReadinessThresholds = {
   minBehaviorExemplars: 1,
   requireVoice: true,
 };
+
+/** Opens the recorded answers to a question. Their links expire within the hour, so they're fetched on each opening. */
+function HearAnswers({ campaignId, promptUri, nameById }: { campaignId: string; promptUri: string; nameById: Record<string, string> }) {
+  const [state, setState] = useState<"closed" | "loading" | "failed" | PromptAnswer[]>("closed");
+  const open = Array.isArray(state);
+
+  async function toggle() {
+    if (open) return setState("closed");
+    setState("loading");
+    setState(await fetchAnswers(campaignId, promptUri).catch(() => "failed" as const));
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 10, marginTop: 10 }}>
+      <button type="button" style={styles.btnSecondary} aria-expanded={open} disabled={state === "loading"} onClick={() => void toggle()}>
+        {open ? "Close" : state === "loading" ? "Loading…" : "Hear the answers"}
+      </button>
+      {state === "failed" && <p role="alert" style={{ color: color.hearthSoft, fontSize: "0.85rem", margin: 0 }}>We couldn't load the answers. Try again.</p>}
+      {open && state.length === 0 && <p style={{ ...styles.muted, fontSize: "0.85rem", margin: 0 }}>No answers yet.</p>}
+      {open &&
+        state.map((a) => {
+          const name = nameById[a.characterId] ?? "A new player";
+          return (
+            <figure key={a.replyUri} style={{ margin: 0, width: "100%", display: "flex", flexDirection: "column", gap: 4 }}>
+              <figcaption style={{ fontSize: "0.85rem", fontWeight: 600 }}>{name}</figcaption>
+              {a.audioUrl && <audio controls preload="none" src={a.audioUrl} aria-label={`${name}'s answer`} style={{ width: "100%" }} />}
+              {a.transcript && <blockquote style={{ ...styles.muted, fontSize: "0.85rem", margin: 0 }}>“{a.transcript}”</blockquote>}
+            </figure>
+          );
+        })}
+    </div>
+  );
+}
 
 /**
  * DM console: gives the DM full control over their table:
@@ -81,6 +115,9 @@ export function App() {
   const [promptScene, setPromptScene] = useState("");
   const [promptIntent, setPromptIntent] = useState<"sheet" | "behavior" | "voice" | "story">("story");
   const [promptAudience, setPromptAudience] = useState<string>("all");
+  // Until the DM picks: a question to the table is answered at the table, one to a single player stays between them.
+  const [heardByChoice, setHeardByChoice] = useState<"party" | "dm" | null>(null);
+  const heardBy = heardByChoice ?? (promptAudience === "all" ? "party" : "dm");
   const [isPublishing, setIsPublishing] = useState(false);
 
   // Resolve AT-Proto session (same-origin cookie from apps/web)
@@ -264,11 +301,13 @@ export function App() {
           intent: promptIntent,
           audience,
           audienceDids,
+          heardBy,
         },
         session?.did,
       );
       setPromptTitle("");
       setPromptScene("");
+      setHeardByChoice(null);
       setStatus("Sent. Your players can answer now.");
       await refreshCampaign(selectedCampaignId);
     } catch (err) {
@@ -581,7 +620,24 @@ export function App() {
               />
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "1rem", flexWrap: "wrap" }}>
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6, flex: "1 1 260px" }}>
+                <label htmlFor="heard-by" style={styles.label}>Who can hear the answers</label>
+                <select
+                  id="heard-by"
+                  aria-describedby="heard-by-note"
+                  value={heardBy}
+                  onChange={(e) => setHeardByChoice(e.target.value as "party" | "dm")}
+                  style={styles.select}
+                >
+                  <option value="party">The whole party</option>
+                  <option value="dm">Only me</option>
+                </select>
+                <span id="heard-by-note" style={{ ...styles.muted, fontSize: "0.8rem" }}>
+                  {heardBy === "dm" ? "What they say stays out of the episode, unless you put it in the chapter note. " : ""}
+                  Players see this choice before they record, and it can't be changed later.
+                </span>
+              </div>
               <button
                 type="submit"
                 disabled={isPublishing || !promptTitle.trim() || !selectedCampaignId || !isOwner}
@@ -623,7 +679,11 @@ export function App() {
                           </span>
                         </>
                       )}
+                      {p.heardBy === "party" ? " · the party can hear" : " · only you can hear"}
                     </span>
+                    {p.antiphonyPromptUri && (!p.answers || p.answers.answered.length > 0) && (
+                      <HearAnswers campaignId={selectedCampaignId} promptUri={p.antiphonyPromptUri} nameById={nameById} />
+                    )}
                   </div>
                 ))}
               </div>

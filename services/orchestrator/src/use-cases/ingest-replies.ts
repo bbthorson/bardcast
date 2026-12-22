@@ -76,6 +76,11 @@ export async function ingestReplies(svc: CoreServices, input: IngestRepliesInput
     };
     const newExemplars = replies.map((r) => r.transcript).filter((t): t is string => Boolean(t));
     behavior.exemplars = dedupe([...behavior.exemplars, ...newExemplars]).slice(0, 256);
+    // Read from the stored question, not the caller: what was said only to the DM stays marked.
+    const prompt = (await svc.store.listPrompts(input.campaignId)).find((p) => p.antiphonyPromptUri === input.antiphonyPromptUri);
+    if (prompt?.heardBy === "dm" && newExemplars.length > 0) {
+      behavior.privateExemplars = dedupe([...(behavior.privateExemplars ?? []), ...newExemplars]).slice(0, 256);
+    }
     behavior.sourceReplies = dedupe([...behavior.sourceReplies, ...replyUris]);
     behavior.updatedAt = now;
     await svc.store.putBehavior(input.characterId, behavior);

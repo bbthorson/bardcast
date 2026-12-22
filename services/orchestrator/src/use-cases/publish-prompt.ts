@@ -12,6 +12,8 @@ export interface PublishPromptInput {
   audience: string[];
   audienceDids: `did:${string}`[];
   intent?: Prompt["intent"];
+  /** Who may hear the answers. Only the DM, unless they say otherwise. */
+  heardBy?: Prompt["heardBy"];
 }
 
 /**
@@ -36,6 +38,7 @@ export async function publishPrompt(svc: CoreServices, input: PublishPromptInput
     ...(input.scene !== undefined ? { scene: input.scene } : {}),
     audience: input.audience.map((id) => `at://${id}`),
     intent: input.intent ?? "story",
+    heardBy: input.heardBy ?? "dm",
     antiphonyPromptUri: vp.uri,
     // Kept with the uri: a reply must name the prompt's real CID.
     antiphonyPromptCid: vp.cid,

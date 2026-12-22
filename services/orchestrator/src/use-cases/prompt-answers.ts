@@ -1,4 +1,4 @@
-import type { Prompt, PromptAnswers, PromptWithAnswers } from "@bardcast/domain";
+import type { Prompt, PromptAnswer, PromptAnswers, PromptWithAnswers } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
 import { partyOf, type PartyMember } from "./seats.js";
 
@@ -10,6 +10,48 @@ const LOOKUP_TIMEOUT_MS = 3_000;
 const asks = (prompt: Prompt, member: PartyMember) =>
   prompt.audience.length === 0 || prompt.audience.some((uri) => uri === `at://${member.id}` || uri === `at://${member.player}`);
 
+/** Who is reading: their DID, and whether they run this campaign. */
+export interface Reader {
+  did: string;
+  isDm: boolean;
+}
+
+/** A question put to someone else privately is not even mentioned to the rest of the party. */
+function maySee(prompt: Prompt, reader: Reader, party: PartyMember[]): boolean {
+  return reader.isDm || prompt.heardBy !== "dm" || party.some((m) => m.player === reader.did && asks(prompt, m));
+}
+
+/**
+ * The recorded answers to one question that this reader may hear: all of them
+ * for the DM, and for the party when the DM opened it to the party; otherwise
+ * a player hears only their own. Null when there's no such question for them.
+ */
+export async function listAnswers(svc: CoreServices, input: { campaignId: string; promptUri: string; reader: Reader }): Promise<PromptAnswer[] | null> {
+  const { campaignId, promptUri, reader } = input;
+  const [prompts, party] = await Promise.all([svc.store.listPrompts(campaignId), partyOf(svc, campaignId)]);
+  const prompt = prompts.find((p) => p.antiphonyPromptUri === promptUri);
+  if (!prompt?.antiphonyPromptUri || !maySee(prompt, reader, party)) return null;
+
+  const hearsAll = reader.isDm || prompt.heardBy === "party";
+  const replies = await svc.antiphony.listReplies(prompt.antiphonyPromptUri);
+  return replies
+    .flatMap((r) => {
+      const author = r.authorDid ?? r.author;
+      const member = party.find((m) => m.player === author && asks(prompt, m));
+      if (!member || !(hearsAll || author === reader.did)) return [];
+      return [
+        {
+          characterId: member.id,
+          replyUri: r.uri,
+          ...(r.audioUrl ? { audioUrl: r.audioUrl } : {}),
+          ...(r.transcript ? { transcript: r.transcript } : {}),
+          createdAt: r.createdAt,
+        },
+      ];
+    })
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
 /**
  * A campaign's questions, with who has answered the ones still in play: every
  * question asked since the last chapter was told, and each player's newest.
@@ -18,12 +60,13 @@ const asks = (prompt: Prompt, member: PartyMember) =>
  * second copy that could disagree. A question whose replies can't be read comes
  * back without `answers`, which means "unknown", never "nobody".
  */
-export async function listPromptsWithAnswers(svc: CoreServices, campaignId: string): Promise<PromptWithAnswers[]> {
-  const [prompts, chapters, party] = await Promise.all([
+export async function listPromptsWithAnswers(svc: CoreServices, campaignId: string, reader: Reader): Promise<PromptWithAnswers[]> {
+  const [all, chapters, party] = await Promise.all([
     svc.store.listPrompts(campaignId),
     svc.store.listChapters(campaignId),
     partyOf(svc, campaignId),
   ]);
+  const prompts = all.filter((p) => maySee(p, reader, party));
   const newestFirst = [...prompts].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const lastTold = chapters.reduce((latest, ch) => (ch.status === "ready" && ch.createdAt > latest ? ch.createdAt : latest), "");
 

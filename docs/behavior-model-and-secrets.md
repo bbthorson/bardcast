@@ -1,6 +1,7 @@
 # Behavior model, emergent contradictions and secrets
 
-**Status: proposed 2026-12-05.** Nothing here is built. It is Bardcast's half of
+**Status: proposed 2026-12-05.** Only a first step is built: the DM chooses who hears each
+question's answers (§5.1). It is Bardcast's half of
 a shared design; the schema half (the behavior model, trait axes as evidence,
 dated secrets) is Pinakes' [`design/behavior-model-and-secrets.md`](https://github.com/bbthorson/pinakes/blob/main/design/behavior-model-and-secrets.md).
 It sets what M5 (chapter generation) is built on, so it should be decided before
@@ -122,6 +123,14 @@ managing-app policy as the campaign space. Its key and type are sealed into
 every URI in it, so it must be decided before any recording is kept, along with
 the open question in `use-cases/space-access.ts` about which clients may read
 campaign audio. See [`spaces-beta-readiness.md`](spaces-beta-readiness.md).
+
+**Built so far: `Prompt.heardBy`.** The DM picks, per question, whether the whole party can hear the
+answers or only the DM. Players are told before they record, and it can't change afterwards. Bardcast
+enforces it, not the space: a DM-only answer still sits in the campaign space, which is safe only while
+every read goes through Bardcast. DM-only answers are played to the DM and their own player, their
+quotes are hidden from everyone else (`openBehavior`), and until there are reveals (§5.3) and a leak
+gate (§5.4) they never reach the chapter writer. They do still shape traits. The DM can put a
+secret in play through the chapter note.
 
 **A player can whisper first.** Secrets don't only come from DM whispers: a
 player may tell the DM something about their character unprompted. Antiphony

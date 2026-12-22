@@ -4,6 +4,7 @@ import {
   MAX_AUDIO_DURATION_MS,
   PROCESSING_STATUSES,
   type PartyReadiness,
+  type PromptAnswer,
   type PromptAnswers,
   type Player,
   type PromptWithAnswers,
@@ -21,9 +22,10 @@ import {
   type PartyMember,
   type Roll,
 } from "../fixtures/gawain.js";
-import { answerCount, answersOf, myQuestions, toldSince } from "../tables.js";
+import { answerCount, answersOf, myQuestions, promptIsFor, toldSince } from "../tables.js";
 import { CrookedCard, Die, EpisodeWave, HandNote, HexKey, LoadFailed, PlayGlyph, SealMark, SplatterStain, Stop, styles } from "../ui.js";
 import {
+  fetchAnswers,
   fetchCampaignDetail,
   fetchCampaignPrompts,
   fetchPartyReadiness,
@@ -224,6 +226,9 @@ export function CampaignProgress({
         scene: p.scene,
         intent: p.intent ?? ("story" as const),
         antiphonyPromptUri: p.antiphonyPromptUri,
+        heardBy: p.heardBy,
+        // What there is to listen to: everyone's if it was asked in the open (or you're the DM), otherwise your own.
+        hear: !answers || answers.answered.length === 0 ? null : isDm || p.heardBy === "party" ? "Hear the answers" : done ? "Hear your answer" : null,
         answerAs: me,
       };
     }
@@ -240,9 +245,22 @@ export function CampaignProgress({
       scene: undefined,
       intent: "story" as const,
       antiphonyPromptUri: undefined,
+      heardBy: undefined,
+      hear: null,
       answerAs: { id: campaign.prompt.to, name: sampleName },
     };
   }, [prompts, partyList, isSample, isDm, player.did, mySeat, campaignData, sent, justSent]);
+
+  /** Questions put to someone else in the open, once there's something to hear. The DM has these in the console. */
+  const overheard = useMemo(
+    () =>
+      isDm
+        ? []
+        : prompts
+            .filter((p) => p.heardBy === "party" && p.antiphonyPromptUri && p.answers?.answered.length && !promptIsFor(p, player.did, mySeat?.id) && !toldSince(p, campaignData?.chapters ?? []))
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [prompts, isDm, player.did, mySeat, campaignData],
+  );
 
   const chapterList: ChapterView[] = useMemo(() => {
     if (isSample && !campaignData?.chapters.length) return campaign.chapters;
@@ -409,6 +427,17 @@ export function CampaignProgress({
             <AnswerStatus answers={activePrompt.answers} mine={activePrompt.done} seals={seals} partyList={partyList} />
           )}
 
+          {!answering && activePrompt.hear && activePrompt.antiphonyPromptUri && (
+            <HearAnswers key={activePrompt.antiphonyPromptUri} label={activePrompt.hear} campaignId={liveCampaignId} promptUri={activePrompt.antiphonyPromptUri} partyList={partyList} />
+          )}
+
+          {/* Said before recording, not after: who will hear this. */}
+          {answerAs && activePrompt.heardBy && (answering || !activePrompt.done) && (
+            <p style={{ ...styles.muted, fontSize: 14, margin: 0 }}>
+              {activePrompt.heardBy === "party" ? "Your whole party will be able to hear your answer." : "Only your DM will hear your answer."}
+            </p>
+          )}
+
           {!answerAs ? null : answering ? (
             <InlinePromptRecorder
               campaignId={liveCampaignId}
@@ -449,6 +478,21 @@ export function CampaignProgress({
             </button>
           )}
         </CrookedCard>
+      )}
+
+      {overheard.length > 0 && (
+        <section style={{ margin: "26px 24px 0", display: "flex", flexDirection: "column", gap: 16 }}>
+          <h2 style={{ ...styles.h2, margin: 0 }}>Said in front of everyone</h2>
+          {overheard.map((p) => (
+            <div key={p.antiphonyPromptUri} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
+              <span style={styles.meta}>
+                {p.answers!.answered.map((id) => partyList.find((m) => m.id === id)?.shortName ?? "a new player").join(" and ")} answered
+              </span>
+              <p style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1.35, margin: 0 }}>{p.title}</p>
+              <HearAnswers label="Hear the answer" campaignId={liveCampaignId} promptUri={p.antiphonyPromptUri!} partyList={partyList} />
+            </div>
+          ))}
+        </section>
       )}
 
       <div style={{ padding: "34px 24px 44px", position: "relative" }}>
@@ -499,6 +543,39 @@ function AnswerStatus({ answers, mine, seals, partyList }: { answers: PromptAnsw
       <p style={{ fontSize: 14, lineHeight: 1.45, margin: 0, color: everyone ? color.moss : color.chalkDim }}>
         {mine && ids.length === 1 ? "Your DM takes it from here." : `${answerCount(answers!, nameOf)}${mine && everyone ? " Your DM takes it from here." : ""}`}
       </p>
+    </div>
+  );
+}
+
+/** Opens the recorded answers. Their links expire within the hour, so they're fetched on each opening. */
+function HearAnswers({ label, campaignId, promptUri, partyList }: { label: string; campaignId: string; promptUri: string; partyList: PartyMember[] }) {
+  const [state, setState] = useState<"closed" | "loading" | "failed" | PromptAnswer[]>("closed");
+  const open = Array.isArray(state);
+
+  async function toggle() {
+    if (open) return setState("closed");
+    setState("loading");
+    setState(await fetchAnswers(campaignId, promptUri).catch(() => "failed" as const));
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12, width: "100%" }}>
+      <button style={styles.compact} aria-expanded={open} disabled={state === "loading"} onClick={() => void toggle()}>
+        {open ? "Close" : state === "loading" ? "Loading…" : label}
+      </button>
+      {state === "failed" && <p role="alert" style={{ color: color.hearthSoft, fontSize: 14, margin: 0 }}>We couldn't load that. Try again.</p>}
+      {open && state.length === 0 && <p style={{ ...styles.muted, margin: 0 }}>Nothing to hear yet. Try again in a moment.</p>}
+      {open &&
+        state.map((a) => {
+          const name = partyList.find((p) => p.id === a.characterId)?.shortName ?? "A new player";
+          return (
+            <figure key={a.replyUri} style={{ margin: 0, width: "100%", display: "flex", flexDirection: "column", gap: 6 }}>
+              <figcaption style={{ fontSize: 14, fontWeight: 600 }}>{name}</figcaption>
+              {a.audioUrl && <audio controls preload="none" src={a.audioUrl} aria-label={`${name}'s answer`} style={{ width: "100%" }} />}
+              {a.transcript && <blockquote style={{ ...styles.muted, fontSize: 14, margin: 0 }}>“{a.transcript}”</blockquote>}
+            </figure>
+          );
+        })}
     </div>
   );
 }

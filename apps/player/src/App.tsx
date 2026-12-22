@@ -1,7 +1,7 @@
 import { color, font } from "@bardcast/brand";
-import { MAX_AUDIO_DURATION_MS } from "@bardcast/domain";
+import { MAX_AUDIO_DURATION_MS, type Prompt } from "@bardcast/domain";
 import { useAudioRecorder } from "@antiphony/capture-kit";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 const ORCHESTRATOR = (import.meta.env["VITE_ORCHESTRATOR_URL"] as string | undefined) ?? "http://localhost:8787";
 
@@ -28,6 +28,21 @@ export function App() {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+
+  // Who will hear this, from the question itself rather than the link: a player is told before they record.
+  const [heardBy, setHeardBy] = useState<Prompt["heardBy"]>(undefined);
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/prompts`, { credentials: "include" })
+      .then(async (res) => (res.ok ? ((await res.json()) as { prompts: Prompt[] }).prompts : []))
+      .then((prompts) => {
+        if (!cancelled) setHeardBy(prompts.find((p) => p.antiphonyPromptUri === promptUri)?.heardBy);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [campaignId, promptUri]);
 
   async function send() {
     if (!blob || sending) return;
@@ -62,6 +77,12 @@ export function App() {
     <main style={styles.main}>
       <p style={styles.scene}>{promptScene}</p>
       <h1 style={styles.title}>{promptTitle}</h1>
+
+      {heardBy && !sent && (
+        <p style={{ ...styles.scene, fontStyle: "normal" }}>
+          {heardBy === "party" ? "Your whole party will be able to hear your answer." : "Only your DM will hear your answer."}
+        </p>
+      )}
 
       {sent ? (
         <p style={styles.sent}>Sent. The bard will weave it in. ✨</p>

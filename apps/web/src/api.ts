@@ -7,6 +7,7 @@ import type {
   BehaviorModel,
   PlayedSeat,
   VoiceProfile,
+  PromptAnswer,
   PromptWithAnswers,
   PartyReadiness,
   Chapter,
@@ -184,6 +185,11 @@ export async function fetchCharacterDetail(
 
 export async function fetchCampaignPrompts(campaignId: string): Promise<PromptWithAnswers[]> {
   return (await read<{ prompts: PromptWithAnswers[] }>(`/api/campaigns/${encodeURIComponent(campaignId)}/prompts`))?.prompts ?? [];
+}
+
+/** The recorded answers to a question, as far as this player may hear them. The links expire: fetch when someone listens. */
+export async function fetchAnswers(campaignId: string, promptUri: string): Promise<PromptAnswer[]> {
+  return (await read<{ answers: PromptAnswer[] }>(`/api/campaigns/${encodeURIComponent(campaignId)}/answers?promptUri=${encodeURIComponent(promptUri)}`))?.answers ?? [];
 }
 
 export async function fetchPartyReadiness(

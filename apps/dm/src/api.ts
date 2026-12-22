@@ -3,6 +3,7 @@ import type {
   CharacterProfile,
   Chapter,
   Prompt,
+  PromptAnswer,
   PromptWithAnswers,
   PartyReadiness,
   ReadinessThresholds,
@@ -46,6 +47,8 @@ export interface PublishPromptParams {
   audience?: string[] | undefined;
   audienceDids?: string[] | undefined;
   intent?: ("sheet" | "behavior" | "voice" | "story") | undefined;
+  /** Who may hear the answers: everyone in the party, or only the DM. */
+  heardBy: "party" | "dm";
   dmDid?: string | undefined;
 }
 
@@ -133,6 +136,16 @@ export async function fetchPrompts(campaignId: string): Promise<PromptWithAnswer
   }
 }
 
+/** The recorded answers to a question. The links expire: fetch when the DM listens. */
+export async function fetchAnswers(campaignId: string, promptUri: string): Promise<PromptAnswer[]> {
+  const res = await fetch(
+    `${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/answers?promptUri=${encodeURIComponent(promptUri)}`,
+    { credentials: "include" },
+  );
+  if (!res.ok) throw new Error(`Couldn't load the answers (${res.status}).`);
+  return ((await res.json()) as { answers: PromptAnswer[] }).answers;
+}
+
 export async function fetchSuggestedPrompts(
   campaignId: string,
   characterIds: string[],
@@ -205,6 +218,7 @@ export async function publishPromptApi(
         audience: params.audience ?? [],
         audienceDids: params.audienceDids ?? [],
         intent: params.intent ?? "story",
+        heardBy: params.heardBy,
         ...(params.dmDid ? { dmDid: params.dmDid } : {}),
       }),
     },

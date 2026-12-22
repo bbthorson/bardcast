@@ -121,6 +121,13 @@ export const Prompt = z.object({
   audience: z.array(AtUri).max(32).default([]),
   /** What the answer is meant to develop — drives sheet/behavior/voice growth. */
   intent: z.enum(["sheet", "behavior", "voice", "story"]).default("story"),
+  /**
+   * Who may hear the answers: the whole party, as if said at the table, or only
+   * the DM. The DM decides when asking, players are told before they record, and
+   * it never changes afterwards. Unset on questions asked before the choice
+   * existed: nobody was told, so those stay with the DM.
+   */
+  heardBy: z.enum(["party", "dm"]).optional(),
   /** Set once published to Antiphony. */
   antiphonyPromptUri: AtUri.optional(),
   /** The Antiphony prompt's CID, set with `antiphonyPromptUri`. Replies name it. */
@@ -136,6 +143,15 @@ export type Prompt = z.infer<typeof Prompt>;
 export interface PromptAnswers {
   answered: string[];
   waiting: string[];
+}
+
+/** One recorded answer. `audioUrl` is a signed link that expires within the hour: play it, never store it. */
+export interface PromptAnswer {
+  characterId: string;
+  replyUri: string;
+  audioUrl?: string;
+  transcript?: string;
+  createdAt: string;
 }
 
 /** A question as clients read it. No `answers` means unknown or no longer in play, never "nobody". */

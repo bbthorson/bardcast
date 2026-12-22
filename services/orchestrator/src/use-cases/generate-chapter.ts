@@ -4,6 +4,7 @@ import {
   isFailure,
   modifierFor,
   newMasterSeed,
+  openBehavior,
   playSeat,
   type CampaignAction,
   type Chapter,
@@ -82,7 +83,9 @@ export async function generateChapter(
       id,
       profile,
       seat,
-      behavior,
+      // The whole party hears the chapter, so the writer never sees what was said only to
+      // the DM. TODO(bardcast): let the DM reveal a secret (docs/behavior-model-and-secrets.md §5.3).
+      behavior: behavior && openBehavior(behavior),
       ...(keepsakes && keepsakes.length > 0 ? { keepsakes } : {}),
     });
     playedByCharacter.set(id, seat ? playSeat(seat) : null);
