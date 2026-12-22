@@ -112,7 +112,8 @@ walks into it. They come back to a page already full of smoke, and it clears on 
 1. the page they were on, if they followed a link;
 2. the character they were halfway through making;
 3. the last campaign they opened on this device, or else their newest;
-4. a new character, if they have neither.
+4. the campfire, at the start of the walk to the tavern, if they have no character and no campaign
+   (`docs/character-creation.md`, "The walk").
 
 It takes about a second each way, never waits more than four for a slow page, and is a plain fade with
 reduced motion. A mistyped handle stays in the dialog and never sees it.

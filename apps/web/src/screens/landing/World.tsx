@@ -55,17 +55,17 @@ export function landmarkAt(ground: Ground, stop: number): { x: number; y: number
   return { x: x + (ground.wide || x < 0 ? 108 : -108), y: ground.lead - up };
 }
 
-/** Trail, trees and grass. `fork` is the stop where the road splits, `taken` once somebody has picked. */
-export const Woods = memo(function Woods({ ground, fork, taken }: { ground: Ground; fork: number; taken: boolean }) {
+/** Trail, trees and grass. `fork` is the stop where the road splits (if it does), `taken` once somebody has picked. */
+export const Woods = memo(function Woods({ ground, fork, taken = false }: { ground: Ground; fork?: number; taken?: boolean }) {
   const { walk, half, height, lead, fireY } = ground;
   const r = dealer(11);
   const top = -walk.length - ABOVE;
   const x = (y: number) => trailX(walk, lead - y);
 
-  const forkY = lead - (walk.stops[fork]?.up ?? 0) - 40;
+  const forkY = lead - (walk.stops[fork ?? 0]?.up ?? 0) - 40;
   const forkX = x(forkY);
   const branch = `M${forkX.toFixed(1)} ${forkY}C${forkX + 10} ${forkY - 80} ${forkX + 60} ${forkY - 110} ${forkX + 110} ${forkY - 170}S${forkX + 240} ${forkY - 330} ${half + 80} ${forkY - 400}`;
-  const onBranch = (tx: number, ty: number) => tx > forkX + 20 && ty < forkY && ty > forkY - 460 && (half < 300 || Math.abs(ty - (forkY - 130 - 270 * ((tx - forkX) / (half - forkX)))) < 110);
+  const onBranch = (tx: number, ty: number) => fork !== undefined && tx > forkX + 20 && ty < forkY && ty > forkY - 460 && (half < 300 || Math.abs(ty - (forkY - 130 - 270 * ((tx - forkX) / (half - forkX)))) < 110);
 
   let trail = "";
   for (let y = top; y <= height + BELOW; y += 20) trail += `${trail ? "L" : "M"}${x(y).toFixed(1)} ${y}`;
@@ -97,10 +97,12 @@ export const Woods = memo(function Woods({ ground, fork, taken }: { ground: Grou
   return (
     <Layer ground={ground}>
       <path d={grass} fill="none" stroke={placeScene.outdoor.grass} strokeWidth={2} />
-      <g fill="none" strokeLinecap="round" style={{ opacity: taken ? 0.25 : 1, transition: "opacity 900ms ease" }}>
-        <path d={branch} stroke={paint.edge} strokeWidth={60} />
-        <path d={branch} stroke={paint.path} strokeWidth={48} />
-      </g>
+      {fork !== undefined && (
+        <g fill="none" strokeLinecap="round" style={{ opacity: taken ? 0.25 : 1, transition: "opacity 900ms ease" }}>
+          <path d={branch} stroke={paint.edge} strokeWidth={60} />
+          <path d={branch} stroke={paint.path} strokeWidth={48} />
+        </g>
+      )}
       <g fill="none" strokeLinecap="round">
         <path d={trail} stroke={paint.edge} strokeWidth={66} />
         <path d={trail} stroke={paint.path} strokeWidth={54} />

@@ -2,7 +2,7 @@ import { color, font, placeScene, scene, shadow, shape, texture, voice, voiceCol
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Pose } from "../components/place/Figure.js";
 import { campaign, party, speakerColor } from "../fixtures/gawain.js";
-import { useReducedMotion } from "../motion.js";
+import { useReducedMotion, useViewport } from "../motion.js";
 import { CrookedCard, Die, EpisodeWave, HexKey, Logo, PlayGlyph, styles, Waveform } from "../ui.js";
 import { Fire } from "./landing/Fire.js";
 import { beatAt, between, cardShown, clamp, clockOf, ease, planWalk, trailX, travelled, type Beat } from "./landing/path.js";
@@ -55,17 +55,6 @@ const CAST: Record<string, { look: number; seat: [number, number]; row: [number,
   morwen: { look: 4, seat: [97, -80], row: [125, 48] },
 };
 const byId = (id: string) => party.find((p) => p.id === id)!;
-
-/** The window, held still while a phone's address bar comes and goes. */
-function useViewport(): { vw: number; vh: number } {
-  const [size, setSize] = useState(() => ({ vw: innerWidth, vh: innerHeight }));
-  useEffect(() => {
-    const onResize = () => setSize((s) => (s.vw === innerWidth && Math.abs(s.vh - innerHeight) < 120 ? s : { vw: innerWidth, vh: innerHeight }));
-    addEventListener("resize", onResize);
-    return () => removeEventListener("resize", onResize);
-  }, []);
-  return size;
-}
 
 /** Scroll position, whether the party is on the move, and which way they're facing. */
 function useScroll(onScroll: (scroll: number) => void) {

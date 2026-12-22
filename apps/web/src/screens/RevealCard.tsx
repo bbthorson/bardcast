@@ -35,11 +35,14 @@ const mod = (score: number) => {
 export function RevealCard({
   view,
   busy,
+  keep,
   onRevise,
   onConfirm,
 }: {
   view: CreationView;
   busy: string | null;
+  /** What the button that saves them says. */
+  keep: string;
   onRevise: (line: CardLine) => void;
   onConfirm: (abilities: AbilityScores, increases: BackgroundIncreases) => void;
 }) {
@@ -91,7 +94,7 @@ export function RevealCard({
             </figure>
           </>
         ) : (
-          <Back view={view} busy={busy === "confirm"} onConfirm={onConfirm} />
+          <Back view={view} busy={busy === "confirm"} keep={keep} onConfirm={onConfirm} />
         )}
       </CrookedCard>
       <div style={styles.row}>
@@ -132,10 +135,12 @@ function Line({ children, action }: { children: ReactNode; action: ReactNode }) 
 function Back({
   view,
   busy,
+  keep,
   onConfirm,
 }: {
   view: CreationView;
   busy: boolean;
+  keep: string;
   onConfirm: (abilities: AbilityScores, increases: BackgroundIncreases) => void;
 }) {
   const { creation } = view;
@@ -232,7 +237,7 @@ function Back({
       )}
 
       <button style={{ ...styles.candle, alignSelf: "flex-start" }} disabled={busy || !ready} onClick={() => onConfirm(abilities, increases)}>
-        {busy ? "Saving…" : `Keep ${name}`}
+        {busy ? "Saving…" : keep}
       </button>
     </>
   );

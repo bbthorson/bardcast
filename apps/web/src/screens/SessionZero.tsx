@@ -1,11 +1,14 @@
 import { useReportMicrophone } from "@bardcast/app-kit";
 import { useAudioRecorder } from "@antiphony/capture-kit";
-import { color, font, voiceColor } from "@bardcast/brand";
-import { isPersonality, MAX_AUDIO_DURATION_MS, optionLabel, type CreationAttribute, type CreationTurn } from "@bardcast/domain";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { color, font, shadow, texture, voiceColor } from "@bardcast/brand";
+import { isPersonality, MAX_AUDIO_DURATION_MS, optionLabel, placeTemplate, type CreationAttribute, type CreationTurn } from "@bardcast/domain";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { joinCampaignApi } from "../api.js";
+import { PlaceScene } from "../components/place/PlaceScene.js";
 import { creations, type CreationView } from "../creations.js";
-import { Dot, HexKey, PlayGlyph, styles } from "../ui.js";
+import { CrookedCard, Dot, HexKey, PlayGlyph, styles } from "../ui.js";
+import { CreationWalk, lookOf } from "./CreationWalk.js";
+import { stillToGo, walked } from "./creationWalk.js";
 import { RevealCard } from "./RevealCard.js";
 
 /** How often to check back while the narrator listens to an answer. */
@@ -14,12 +17,19 @@ const POLL_MS = 4000;
 const SLOW_MS = 25_000;
 /** Matches Antiphony's 90-second audio post cap. */
 const MAX_ANSWER_MS = MAX_AUDIO_DURATION_MS;
+/** From keeping the character to being in the room: the steps to the door, and through it. */
+const GOING_IN_MS = 1400;
+
+/** Words over the woods. */
+const overWoods: CSSProperties = { color: color.chalk, textShadow: shadow.text };
 
 /**
  * Session zero (docs/character-creation.md): the narrator asks, the player
  * answers out loud (or types), one question at a time, until who they are is
- * settled. Then the card. It can take as long as the player likes: everything
- * is saved after each answer, and this screen picks up wherever it was left.
+ * settled. Then the card. All the while whoever they're making walks up to the
+ * tavern (CreationWalk), and keeping the character takes them inside. It can
+ * take as long as the player likes: everything is saved after each answer, and
+ * this screen picks up wherever it was left.
  */
 export function SessionZero({
   did,
@@ -30,6 +40,8 @@ export function SessionZero({
   onBack,
   onStartedOver,
   onVoice,
+  onRunGame,
+  onHome,
   onSeated,
 }: {
   did: string;
@@ -43,11 +55,14 @@ export function SessionZero({
   /** They threw this one away and began another. */
   onStartedOver: (id: string) => void;
   onVoice: () => void;
+  onRunGame: () => void;
+  onHome: () => void;
   onSeated: (campaignId: string) => void;
 }) {
   const [view, setView] = useState<CreationView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [inside, setInside] = useState(false);
 
   const run = useCallback(
     async (label: string, step: () => Promise<CreationView>) => {
@@ -74,6 +89,8 @@ export function SessionZero({
         if (!cancelled) {
           setView(next);
           setError(null);
+          // Saved on another visit: they're already in there.
+          if (next.creation.status === "confirmed") setInside(true);
         }
       })
       .catch((err) => {
@@ -85,6 +102,14 @@ export function SessionZero({
   }, [did, id]);
 
   const creation = view?.creation;
+  // Kept just now: they walk in. Someone made for a table goes in there instead, when they join.
+  const goingIn = creation?.status === "confirmed" && !inviteCode && !inside;
+  useEffect(() => {
+    if (!goingIn) return;
+    window.scrollTo({ top: 0 });
+    const timer = window.setTimeout(() => setInside(true), GOING_IN_MS);
+    return () => window.clearTimeout(timer);
+  }, [goingIn]);
   const last = creation?.turns.at(-1);
   const unheard = Boolean(last?.reply?.unheard);
   // An answer is in but not read yet (transcribing, or the narrator thinking): check back.
@@ -134,59 +159,64 @@ export function SessionZero({
   }
 
   const name = creation.name.confirmed;
-  const ink = voiceColor(hue);
+  const ink = voiceColor(hue, "vellum");
   const done = creation.turns.filter((t) => t !== last);
 
+  if (inside && !inviteCode) {
+    return <InTheTavern id={id} name={name ?? "They"} hue={hue} voiceConsent={voiceConsent} onVoice={onVoice} onRunGame={onRunGame} onHome={onHome} />;
+  }
+
   return (
-    <div style={styles.page}>
+    <div style={{ ...styles.page, paddingTop: 8, paddingBottom: 170 }}>
+      <CreationWalk id={id} creation={creation} hue={hue} entering={goingIn} />
       <BackLink onBack={onBack} />
-      <p style={styles.eyebrow}>Session zero</p>
-      <h1 style={{ ...styles.h1, marginBottom: 4 }}>{name ?? "Someone new"}</h1>
+      <h1 style={{ ...styles.h1, ...overWoods, marginBottom: 4 }}>{name ?? "Someone new"}</h1>
+      <p role="status" style={{ ...styles.muted, ...overWoods, margin: "0 0 8px" }}>
+        {goingIn ? "In they go." : stillToGo(walked(creation))}
+      </p>
       <Settled creation={creation} />
 
       {done.length > 0 && creation.status === "talking" && (
-        <details style={{ marginTop: 20 }}>
+        <details style={{ ...styles.card, padding: "10px 14px", marginTop: 14 }}>
           <summary style={{ ...styles.meta, cursor: "pointer" }}>So far · {done.length} {done.length === 1 ? "answer" : "answers"}</summary>
           <ol style={{ listStyle: "none", padding: 0, margin: "12px 0 0", display: "flex", flexDirection: "column", gap: 14 }}>
             {done.map((t, i) => (
               <li key={i} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 <span style={{ ...styles.muted, fontSize: 14 }}>{t.question}</span>
-                {t.reply?.transcript && <span style={{ fontSize: 15, color: ink }}>“{t.reply.transcript}”</span>}
+                {t.reply?.transcript && <span style={{ fontSize: 15, color: voiceColor(hue) }}>“{t.reply.transcript}”</span>}
               </li>
             ))}
           </ol>
         </details>
       )}
 
-      <div style={{ marginTop: 24, display: "flex", flexDirection: "column", gap: 16 }}>
+      <div style={{ marginTop: 16, display: goingIn ? "none" : "flex", flexDirection: "column", gap: 16 }}>
         {creation.name.heard && !name && creation.status !== "confirmed" && (
           <NameCheck heard={creation.name.heard} busy={busy === "name"} onConfirm={(n) => run("name", () => creations.name(did, id, n))} />
         )}
 
         {creation.status === "confirmed" ? (
-          inviteCode && creation.character ? (
-            <TakeSeat did={did} name={name ?? "them"} code={inviteCode} characterId={creation.character} onSeated={onSeated} />
-          ) : (
-            <Sealed name={name ?? "They"} voiceConsent={voiceConsent} onVoice={onVoice} onDone={onBack} />
-          )
+          inviteCode &&
+          creation.character && <TakeSeat did={did} name={name ?? "them"} code={inviteCode} characterId={creation.character} onSeated={onSeated} />
         ) : creation.status === "ready" ? (
           creation.card ? (
             <RevealCard
               view={view}
               busy={busy}
+              keep={inviteCode ? `Keep ${name}` : `Go in as ${name}`}
               onRevise={(line) => run("revise", () => creations.revise(did, id, line))}
               onConfirm={(abilities, increases) => run("confirm", () => creations.confirm(did, id, abilities, increases))}
             />
           ) : name ? (
-            <article style={styles.card}>
-              <h2 style={styles.h2}>That's enough to go on.</h2>
-              <p style={{ ...styles.muted, marginTop: 0 }}>We have a good sense of {name} now. Take a look, and change anything that's off.</p>
-              <button style={{ ...styles.candle, marginTop: 8 }} disabled={busy === "propose"} onClick={() => run("propose", () => creations.propose(did, id))}>
+            <Sheet>
+              <h2 style={{ ...styles.h2, margin: 0 }}>So that's who you are.</h2>
+              <p style={onVellum.muted}>Have a look at {name} before you go in, and change anything that's off.</p>
+              <button style={{ ...styles.candle, alignSelf: "flex-start" }} disabled={busy === "propose"} onClick={() => run("propose", () => creations.propose(did, id))}>
                 {busy === "propose" ? "Writing their card…" : `Meet ${name}`}
               </button>
-            </article>
+            </Sheet>
           ) : (
-            <p style={styles.muted}>One last thing: confirm their name above.</p>
+            <p style={{ ...styles.muted, ...overWoods }}>One last thing: confirm their name above.</p>
           )
         ) : view.next.kind === "pick" ? (
           <Pick
@@ -197,9 +227,9 @@ export function SessionZero({
             onPick={(value) => run("pick", () => creations.pick(did, id, view.next.kind === "pick" ? view.next.attribute : "", value))}
           />
         ) : listening && replacing !== answeredAt ? (
-          <article style={styles.card}>
-            <p style={{ ...styles.muted, margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-              <Dot tone={color.chalkDim} />
+          <Sheet>
+            <p style={{ ...onVellum.muted, display: "flex", alignItems: "center", gap: 10 }}>
+              <Dot tone={color.inkDim} />
               {troubled === answeredAt
                 ? "Your answer is saved, but we're having trouble reading it. We'll keep trying."
                 : slow === answeredAt
@@ -207,11 +237,11 @@ export function SessionZero({
                   : "Listening to your answer. This can take a moment."}
             </p>
             {!last?.reply?.transcript && (slow === answeredAt || troubled === answeredAt) && (
-              <button style={{ ...styles.compact, marginTop: 12 }} onClick={() => setReplacing(answeredAt ?? null)}>
+              <button style={{ ...styles.compact, alignSelf: "flex-start" }} onClick={() => setReplacing(answeredAt ?? null)}>
                 Answer again instead
               </button>
             )}
-          </article>
+          </Sheet>
         ) : last && (!last.reply || unheard || (listening && !last.reply.transcript)) ? (
           <Question
             // A fresh recorder and text box for every question, and for every try at one.
@@ -227,15 +257,15 @@ export function SessionZero({
             onPick={(attribute, value) => run("pick", () => creations.pick(did, id, attribute, value))}
           />
         ) : (
-          <article style={styles.card}>
-            <p style={{ ...styles.muted, margin: 0 }}>We couldn't get the next question.</p>
-            <button style={{ ...styles.compact, marginTop: 12 }} onClick={() => run("advance", () => creations.advance(did, id))}>
+          <Sheet>
+            <p style={{ ...onVellum.muted }}>We couldn't get the next question.</p>
+            <button style={{ ...styles.compact, alignSelf: "flex-start" }} onClick={() => run("advance", () => creations.advance(did, id))}>
               Try again
             </button>
-          </article>
+          </Sheet>
         )}
 
-        {error && <p style={{ ...styles.muted, color: color.hearthSoft, margin: 0 }}>{error}</p>}
+        {error && <p role="alert" style={{ ...styles.card, ...styles.muted, color: color.hearthSoft, margin: 0 }}>{error}</p>}
       </div>
 
       {creation.status !== "confirmed" && creation.turns.some((t) => t.reply) && (
@@ -247,9 +277,26 @@ export function SessionZero({
 
 function BackLink({ onBack }: { onBack: () => void }) {
   return (
-    <button style={{ ...styles.back, marginLeft: -10 }} onClick={onBack}>
+    <button style={{ ...styles.back, ...overWoods, marginLeft: -10 }} onClick={onBack}>
       ‹ You
     </button>
+  );
+}
+
+const onVellum = {
+  muted: { ...styles.muted, color: color.inkDim, margin: 0 },
+  quiet: { ...styles.quiet, color: color.inkDim },
+  input: { ...styles.input, background: color.vellumRaised, color: color.ink, border: `1px solid ${color.vellumLine}` },
+} satisfies Record<string, CSSProperties>;
+
+/** What the narrator hands them along the way. */
+function Sheet({ children }: { children: ReactNode }) {
+  return (
+    <article>
+      <CrookedCard tilt={-0.8} paper={{ ...texture.vellum, boxShadow: shadow.sheet }} style={{ color: color.ink, padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
+        {children}
+      </CrookedCard>
+    </article>
   );
 }
 
@@ -298,7 +345,7 @@ function StartOver({
 
   if (!asking) {
     return (
-      <button style={{ ...styles.quiet, marginTop: 20, marginLeft: -10 }} disabled={disabled} onClick={() => setAsking(true)}>
+      <button style={{ ...styles.quiet, ...overWoods, marginTop: 12, marginLeft: -10 }} disabled={disabled} onClick={() => setAsking(true)}>
         Start over
       </button>
     );
@@ -325,7 +372,7 @@ function StartOver({
 /** What's settled so far, as the character takes shape. Shown, not hidden: the card is where it changes. */
 function Settled({ creation }: { creation: CreationView["creation"] }) {
   const entries = Object.entries(creation.settled);
-  if (!entries.length) return <p style={{ ...styles.meta, margin: 0 }}>This fills in as you talk.</p>;
+  if (!entries.length) return null;
   return (
     <div style={{ ...styles.row, gap: 6, marginTop: 6 }}>
       {entries.map(([attribute, s]) => (
@@ -393,15 +440,15 @@ function Question({
   const choose = turn.kind === "choose" && turn.attribute && turn.candidates?.length === 2;
 
   return (
-    <article style={{ ...styles.card, display: "flex", flexDirection: "column", gap: 18 }}>
+    <Sheet>
       <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
-        <HexKey size={44} background={color.feltLine} label="Hear the narrator ask" onClick={() => void hear()}>
-          <PlayGlyph size={40} fill={color.chalk} />
+        <HexKey size={44} background={color.ink} label="Hear the narrator ask" onClick={() => void hear()}>
+          <PlayGlyph size={40} fill={color.vellum} />
         </HexKey>
         <p style={{ fontFamily: font.display, fontSize: 22, lineHeight: 1.3, margin: 0 }}>{turn.question}</p>
       </div>
-      {note && <p style={{ ...styles.muted, color: color.hearthSoft, margin: 0 }}>{note}</p>}
-      {hearing === "none" && <p style={{ ...styles.meta, margin: 0 }}>There's no audio for this question yet.</p>}
+      {note && <p style={{ ...onVellum.muted, color: color.hearth }}>{note}</p>}
+      {hearing === "none" && <p style={{ ...styles.meta, color: color.inkDim, margin: 0 }}>There's no audio for this question yet.</p>}
 
       {choose && (
         <div style={{ ...styles.row }}>
@@ -420,13 +467,13 @@ function Question({
             onChange={(e) => setText(e.target.value)}
             rows={4}
             placeholder="Say it how they'd say it."
-            style={{ ...styles.input, height: "auto", padding: 12, resize: "vertical", color: ink }}
+            style={{ ...onVellum.input, height: "auto", padding: 12, resize: "vertical", color: ink }}
           />
           <div style={styles.row}>
             <button style={styles.candle} disabled={busy || !text.trim()} onClick={() => onAnswer({ text })}>
               {busy ? "Sending…" : "Answer"}
             </button>
-            <button style={styles.quiet} onClick={() => setTyping(false)}>
+            <button style={onVellum.quiet} onClick={() => setTyping(false)}>
               Speak instead
             </button>
           </div>
@@ -444,7 +491,7 @@ function Question({
             <button style={styles.candle} disabled={busy} onClick={() => onAnswer({ audio: recorder.recording!.blob })}>
               {busy ? "Sending…" : "Send answer"}
             </button>
-            <button style={styles.quiet} disabled={busy} onClick={recorder.reset}>
+            <button style={onVellum.quiet} disabled={busy} onClick={recorder.reset}>
               Record again
             </button>
           </div>
@@ -455,12 +502,12 @@ function Question({
             <button style={styles.candle} onClick={() => void recorder.start()}>
               ● Answer out loud
             </button>
-            <button style={styles.quiet} onClick={() => setTyping(true)}>
+            <button style={onVellum.quiet} onClick={() => setTyping(true)}>
               Type instead
             </button>
           </div>
           {recorder.status === "error" && (
-            <p style={{ ...styles.meta, color: color.hearthSoft, margin: 0 }}>
+            <p style={{ ...styles.meta, color: color.hearth, margin: 0 }}>
               {recorder.errorKind === "permission-denied"
                 ? "Your browser said no to the microphone. Allow it in your settings, or type instead."
                 : recorder.errorKind === "no-device"
@@ -470,7 +517,7 @@ function Question({
           )}
         </div>
       )}
-    </article>
+    </Sheet>
   );
 }
 
@@ -489,8 +536,8 @@ function Pick({
   onPick: (value: string) => void;
 }) {
   return (
-    <article style={styles.card}>
-      <p style={{ fontFamily: font.display, fontSize: 22, lineHeight: 1.3, margin: "0 0 16px" }}>{question}</p>
+    <Sheet>
+      <p style={{ fontFamily: font.display, fontSize: 22, lineHeight: 1.3, margin: 0 }}>{question}</p>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {candidates.map((value) => (
           <button key={value} style={{ ...styles.secondary, justifyContent: "flex-start" }} disabled={busy} onClick={() => onPick(value)}>
@@ -498,7 +545,7 @@ function Pick({
           </button>
         ))}
       </div>
-    </article>
+    </Sheet>
   );
 }
 
@@ -506,51 +553,72 @@ function Pick({
 function NameCheck({ heard, busy, onConfirm }: { heard: string; busy: boolean; onConfirm: (name: string) => void }) {
   const [name, setName] = useState(heard.replace(/[.!?]+$/, ""));
   return (
-    <article style={{ ...styles.card, display: "flex", flexDirection: "column", gap: 10 }}>
-      <label style={styles.label} htmlFor="character-name">
+    <Sheet>
+      <label style={{ ...styles.label, color: color.inkDim }} htmlFor="character-name">
         Did we hear that right?
       </label>
-      <input id="character-name" value={name} onChange={(e) => setName(e.target.value)} style={styles.input as CSSProperties} />
+      <input id="character-name" value={name} onChange={(e) => setName(e.target.value)} style={onVellum.input} />
       <div style={styles.row}>
         <button style={styles.compact} disabled={busy || !name.trim()} onClick={() => onConfirm(name.trim())}>
           {busy ? "Saving…" : "That's their name"}
         </button>
       </div>
-    </article>
+    </Sheet>
   );
 }
 
-/** Saved. The seal is pressed from their voice, once they lend it. */
-function Sealed({ name, voiceConsent, onVoice, onDone }: { name: string; voiceConsent: boolean; onVoice: () => void; onDone: () => void }) {
+/** They made it: a character, in the room where every campaign starts. */
+function InTheTavern({
+  id,
+  name,
+  hue,
+  voiceConsent,
+  onVoice,
+  onRunGame,
+  onHome,
+}: {
+  id: string;
+  name: string;
+  hue: number;
+  voiceConsent: boolean;
+  onVoice: () => void;
+  onRunGame: () => void;
+  onHome: () => void;
+}) {
   return (
-    <article style={styles.card}>
-      <h2 style={styles.h2}>{name} is yours.</h2>
-      <p style={{ ...styles.muted, marginTop: 0 }}>
-        {voiceConsent
-          ? `You can bring ${name} to any campaign.`
-          : `Want ${name} to sound like you in the chapters? You can set up your voice now, or do it later.`}
+    <div style={{ ...styles.page, paddingTop: 0 }}>
+      <div style={{ margin: "0 -24px" }}>
+        <PlaceScene template="tavern" characters={[{ id, name, hue, isMe: true, look: lookOf(id) }]} markers={[]} onPick={() => undefined} />
+      </div>
+      <h1 style={styles.h1}>{name} is in.</h1>
+      <p style={{ ...styles.lede, marginBottom: 20 }}>
+        This is {placeTemplate("tavern").name}, where every campaign starts. When a DM sends you an invite, open it and bring {name}.
       </p>
-      <div style={{ ...styles.row, marginTop: 8 }}>
+      <div style={styles.row}>
         {voiceConsent ? (
-          <button style={styles.candle} onClick={onDone}>
-            Done
+          <button style={styles.candle} onClick={onRunGame}>
+            Run a game for your friends
           </button>
         ) : (
           <>
             <button style={styles.candle} onClick={onVoice}>
               Set up my voice
             </button>
-            <button style={styles.quiet} onClick={onDone}>
-              Not now
+            <button style={styles.secondary} onClick={onRunGame}>
+              Run a game for your friends
             </button>
           </>
         )}
+        <button style={styles.quiet} onClick={onHome}>
+          Not now
+        </button>
       </div>
-    </article>
+      {!voiceConsent && <p style={{ ...styles.muted, marginTop: 14 }}>With your voice set up, {name} sounds like you in the episodes.</p>}
+    </div>
   );
 }
 
-/** Made for a table: saved, and now they sit down at it. */
+/** Made for a table: the tavern they go into is their DM's. */
 function TakeSeat({
   did,
   name,
@@ -577,13 +645,13 @@ function TakeSeat({
     }
   }
   return (
-    <article style={styles.card}>
-      <h2 style={styles.h2}>{name} is yours.</h2>
-      <p style={{ ...styles.muted, marginTop: 0 }}>One step left: join your DM's campaign.</p>
-      <button style={{ ...styles.candle, marginTop: 8 }} disabled={busy} onClick={sit}>
-        {busy ? "Joining…" : `Join as ${name}`}
+    <Sheet>
+      <h2 style={{ ...styles.h2, margin: 0 }}>This is the place.</h2>
+      <p style={onVellum.muted}>{name} is yours to keep. Go in, and you've joined your DM's campaign.</p>
+      <button style={{ ...styles.candle, alignSelf: "flex-start" }} disabled={busy} onClick={sit}>
+        {busy ? "Going in…" : `Go in as ${name}`}
       </button>
-      {error && <p style={{ ...styles.meta, color: color.hearthSoft }}>{error}</p>}
-    </article>
+      {error && <p style={{ ...styles.meta, color: color.hearth, margin: 0 }}>{error}</p>}
+    </Sheet>
   );
 }

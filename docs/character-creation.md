@@ -423,6 +423,21 @@ what's left.
      starting kit on a new seat.
 6. **Projection.** Write profile, sheet and seat records once repo scopes land.
 
+## The walk
+
+Decided 2026-12-22. Session zero is drawn as a walk from the campfire to the tavern
+(`apps/web/src/screens/CreationWalk.tsx`), in the same woods as the home page.
+
+- Someone who signs in with no character and no campaign goes straight onto it (`arrival.ts`). They
+  can leave by any tab, and pick up where they'd got to.
+- They start as a blank figure. Their cloak takes their voice's colour with the first answer, their
+  clothes come with a class or background, and their face comes with the name.
+- Every answer is a few steps and everything it settles is a longer stretch (`creationWalk.ts`), so
+  the number of questions never shows as a count. The door is reached only when nothing's left to ask.
+- At the door they meet the character. Keeping them is going in: that's when they're done.
+- With an invite, going in is joining that campaign. Without one, they're in The Lantern, and can set
+  up their voice, run a game, or wait for an invite.
+
 ## Navigation
 
 The bottom nav keeps its three tabs. **Campaigns** (left) lists campaigns. **You** (right) lists

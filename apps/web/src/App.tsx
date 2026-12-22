@@ -156,7 +156,9 @@ export function App() {
 
 /**
  * After signing in, picks what the smoke clears onto (arrival.ts), then clears
- * it. Runs once per sign-in: an ordinary visit stays where its URL says.
+ * it. An ordinary visit stays where its URL says, except that someone with no
+ * character and no campaign has nothing at home yet: they join the walk too.
+ * Runs once per page load, so home is still there when they ask for it.
  */
 function useArrival({
   player,
@@ -175,7 +177,7 @@ function useArrival({
   tables: Table[];
   navigate: (to: string) => void;
 }) {
-  const [arriving, setArriving] = useState(cameThroughSmoke);
+  const [arriving, setArriving] = useState(cameThroughSmoke || here === path.home);
   const destination = useRef<Promise<string | null> | null>(null);
   // A link they followed has already brought them where they were going, and with no orchestrator there's nothing to ask.
   const settled = here !== path.home || simulated || failed;
@@ -191,7 +193,7 @@ function useArrival({
     if (loading && !settled) return;
     let cancelled = false;
     // Asked once, however often this effect runs: working it out can start a character.
-    destination.current ??= settled ? Promise.resolve(null) : whereTo(player.did, tables);
+    destination.current ??= settled || (!cameThroughSmoke && tables.length > 0) ? Promise.resolve(null) : whereTo(player.did, tables);
     void destination.current
       // Home is always a fine place to be.
       .catch(() => null)
@@ -208,8 +210,10 @@ function useArrival({
 
 /** The page to arrive on, or null for home. */
 async function whereTo(did: string, tables: Table[]): Promise<string | null> {
+  const [made, owned] = await Promise.all([creations.list(did), fetchMyCharacters(did)]);
   const arrival = arrivalFor({
-    creations: await creations.list(did),
+    creations: made,
+    hasCharacter: owned.length > 0 || made.some((c) => c.creation.status === "confirmed"),
     campaignIds: tables.map((t) => t.id),
     lastCampaign: lastCampaignOf(did),
     now: Date.now(),
@@ -397,7 +401,7 @@ function SignedIn({
   }, [routeCampaignId, known, player.did]);
 
   return (
-    <main style={styles.main}>
+    <main style={{ ...styles.main, isolation: "isolate" }}>
       <TopBar
         onHome={() => navigate(path.home)}
         actions={
@@ -420,6 +424,8 @@ function SignedIn({
           onBack={() => navigate(path.you)}
           onStartedOver={(id) => navigate(path.creation(id, query.get("invite") ?? undefined))}
           onVoice={() => navigate(path.voice)}
+          onRunGame={() => navigate(path.create)}
+          onHome={() => navigate(path.home)}
           onSeated={(campaignId) => {
             reloadTables();
             navigate(path.campaign(campaignId));
