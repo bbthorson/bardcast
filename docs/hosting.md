@@ -29,7 +29,8 @@ every PR and every push to `main`. `.github/workflows/deploy.yml` deploys the Wo
 `https://bardcast.app`. If it isn't, the version that was live before goes back and the run fails.
 Only the Worker goes back, not D1 or R2, so a change to the tables has to keep working with the
 version before it. A setting added to the Worker in Cloudflare's dashboard as plain text is lost at
-the next deploy: put it in `wrangler.jsonc` under `vars`, or add it as a secret. There is
+the next deploy: put it in `wrangler.jsonc` under `vars`, or add it as a secret. Dependabot
+(`.github/dependabot.yml`) opens weekly pull requests for npm packages and GitHub Actions. There is
 no Dockerfile and no non-Cloudflare deploy config.
 `npm run dev:orchestrator` still runs the orchestrator under Node for local development,
 with its in-memory store (or Postgres when `DATABASE_URL` is set).

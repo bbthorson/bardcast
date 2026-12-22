@@ -1,0 +1,39 @@
+# Weekly pull requests that keep dependencies current. Each goes through CI like
+# any other, and nothing merges by itself.
+#
+# A new release waits a week first, so a broken or hijacked one is usually caught
+# before it gets here. Security fixes don't wait, if they're turned on in the
+# repo's settings (Settings > Advanced Security > Dependabot security updates).
+version: 2
+updates:
+  # The actions are pinned to commits; this moves the commit and its version comment.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # One lockfile at the root covers every workspace.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+      # Ours: no need to wait.
+      exclude: ["@antiphony/*", "@bbthorson/*"]
+    groups:
+      ours:
+        patterns: ["@antiphony/*", "@bbthorson/*"]
+      # Everything small arrives together. A major version gets its own pull request.
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # Follows the Node version in .nvmrc, which is changed by hand.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
