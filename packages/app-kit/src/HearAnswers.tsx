@@ -1,8 +1,8 @@
-import { color } from "@bardcast/brand";
+import { on } from "@bardcast/brand";
 import type { PromptAnswer } from "@bardcast/domain";
 import { useState, type CSSProperties, type ReactNode } from "react";
 
-const quiet: CSSProperties = { color: color.chalkDim, fontSize: 14, lineHeight: 1.45, margin: 0 };
+const quiet: CSSProperties = { color: on.dim, fontSize: 14, lineHeight: 1.45, margin: 0 };
 
 /** Opens the recorded answers. Their links expire within the hour, so they're fetched on each opening. */
 export function HearAnswers({
@@ -37,7 +37,7 @@ export function HearAnswers({
         {open ? "Close" : state === "loading" ? "Loading…" : label}
       </button>
       {state === "failed" && (
-        <p role="alert" style={{ color: color.hearthSoft, fontSize: 14, margin: 0 }}>
+        <p role="alert" style={{ color: on.bad, fontSize: 14, margin: 0 }}>
           We couldn't load that. Try again.
         </p>
       )}

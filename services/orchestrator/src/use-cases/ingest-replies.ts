@@ -3,7 +3,7 @@ import type { AntiphonyReply } from "../ports/antiphony-gateway.js";
 import type { CoreServices } from "../ports/index.js";
 import { inferTraits, mergeTraits } from "./infer-traits.js";
 import { partyOf } from "./seats.js";
-import { resolveCharacterVoice, voiceKeyForCharacter } from "./voice.js";
+import { creationSamples, MAX_VOICE_SAMPLES, resolveCharacterVoice, voiceKeyForCharacter } from "./voice.js";
 import { reportFailure } from "./failures.js";
 
 export interface IngestRepliesInput {
@@ -95,9 +95,11 @@ export async function ingestReplies(svc: CoreServices, input: IngestRepliesInput
   if (input.intent === "voice" || input.intent === "story") {
     const existing = await resolveCharacterVoice(svc, input.characterId);
     if (existing?.consent && existing.status === "unlinked") {
-      const sampleAudioUrls = replies.map((r) => r.audioUrl).filter((u): u is string => Boolean(u));
-      if (sampleAudioUrls.length > 0) {
+      const spokenHere = replies.map((r) => r.audioUrl).filter((u): u is string => Boolean(u));
+      if (spokenHere.length > 0) {
         const voiceKey = await voiceKeyForCharacter(svc, input.characterId);
+        // What they said while making the character counts too: it may just not have been enough alone.
+        const sampleAudioUrls = [...spokenHere, ...(await creationSamples(svc, voiceKey))].slice(0, MAX_VOICE_SAMPLES);
         const voiceId = await svc.voice.createIvc({ characterId: voiceKey, sampleAudioUrls }).catch(async (err: unknown) => {
           await reportFailure(svc, "voice_clone", input.characterId, err);
           throw err;

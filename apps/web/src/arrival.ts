@@ -8,7 +8,7 @@ import type { CreationView } from "./creations.js";
 export type Arrival =
   | { to: "creation"; id: string }
   | { to: "campaign"; id: string }
-  /** Nobody we know: make a character. */
+  /** Nobody we know: they start the walk to the tavern, and are someone when they get there. */
   | { to: "new-character" }
   | { to: "home" };
 
@@ -17,11 +17,14 @@ const FRESH_MS = 14 * 24 * 60 * 60 * 1000;
 
 export function arrivalFor({
   creations,
+  hasCharacter,
   campaignIds,
   lastCampaign,
   now,
 }: {
   creations: CreationView[];
+  /** A finished character, made here or brought in. */
+  hasCharacter: boolean;
   campaignIds: string[];
   /** The last one opened on this device. */
   lastCampaign: string | null;
@@ -37,9 +40,9 @@ export function arrivalFor({
   const campaign = campaignIds.find((id) => id === lastCampaign) ?? campaignIds[0];
   if (campaign) return { to: "campaign", id: campaign };
 
-  if (unfinished[0]) return { to: "creation", id: unfinished[0].id };
   // Someone with a finished character and no campaign has a choice to make, and home lays it out.
-  return creations.length === 0 ? { to: "new-character" } : { to: "home" };
+  if (hasCharacter) return { to: "home" };
+  return unfinished[0] ? { to: "creation", id: unfinished[0].id } : { to: "new-character" };
 }
 
 const KEY = "bardcast.web.last-campaign";

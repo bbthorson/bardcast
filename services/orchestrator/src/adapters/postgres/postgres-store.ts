@@ -213,6 +213,10 @@ export class PostgresStore implements Store {
     );
   }
 
+  async deleteCreation(id: string): Promise<void> {
+    await this.sql.query("DELETE FROM creations WHERE id = $1", [id]);
+  }
+
   async listCreations(playerDid: string): Promise<StoredCreation[]> {
     const rows = await this.sql.query<{ id: string; data: Creation }>(
       "SELECT id, data FROM creations WHERE player_did = $1 ORDER BY created_at DESC, id DESC",

@@ -9,6 +9,7 @@ import {
   confirmName,
   CreationError,
   getCreation,
+  discardCreation,
   listCreations,
   pickAttribute,
   proposeCharacter,
@@ -66,6 +67,14 @@ export function creationsRoutes(app: Hono, svc: CoreServices): void {
   app.post("/api/creations", asPlayer(async (c, did) => c.json(await startCreation(svc, { did }), 201)));
 
   app.get("/api/creations/:id", asPlayer(async (c, did) => c.json(await getCreation(svc, { id: c.req.param("id")!, did }))));
+
+  app.delete(
+    "/api/creations/:id",
+    asPlayer(async (c, did) => {
+      await discardCreation(svc, { id: c.req.param("id")!, did });
+      return c.json({ ok: true });
+    }),
+  );
 
   // The answer to the current prompt: multipart `audio` (and optional `text`), or JSON { text } as the typed fallback.
   app.post(

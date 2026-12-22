@@ -1,5 +1,6 @@
 import type { VoiceProfile } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
+import { reportFailure } from "./failures.js";
 
 /**
  * Voice clone lifecycle (docs/character-creation.md, docs/hosting.md).
@@ -22,7 +23,23 @@ export class VoiceError extends Error {
 
 type PlayerDid = `did:${string}`;
 
-const MAX_IVC_SAMPLES = 5;
+/** Enough for a good clone; more only makes it slower to build. */
+export const MAX_VOICE_SAMPLES = 8;
+
+/**
+ * What the player said out loud while making characters, as links a voice
+ * can be built from: the longest answers first, since a few words tell a clone
+ * little.
+ */
+export async function creationSamples(svc: CoreServices, did: string): Promise<string[]> {
+  const spoken = (await svc.store.listCreations(did))
+    .flatMap(({ creation }) => creation.turns)
+    .flatMap((t) => (t.reply?.uri && !t.reply.unheard ? [{ uri: t.reply.uri, length: t.reply.transcript?.length ?? 0 }] : []))
+    .sort((a, b) => b.length - a.length);
+  const uris = [...new Set(spoken.map((s) => s.uri))].slice(0, MAX_VOICE_SAMPLES);
+  const urls = await Promise.all(uris.map((uri) => svc.antiphony.playbackUrl(uri).catch(() => undefined)));
+  return urls.filter((u): u is string => Boolean(u));
+}
 
 /**
  * Resolve the voice profile for a character. A character owned by a player uses
@@ -125,29 +142,15 @@ export async function trainVoiceIvc(
     return { profile: existing, trained: true, sampleCount: 0 };
   }
 
-  // Collect signed playback URLs from the player's spoken session-zero replies.
-  const creations = await svc.store.listCreations(input.did);
-  const replyUris: string[] = [];
-  for (const { creation } of creations) {
-    for (const turn of creation.turns) {
-      if (turn.reply?.uri) replyUris.push(turn.reply.uri);
-    }
-  }
-
-  const sampleAudioUrls: string[] = [];
-  for (const uri of [...new Set(replyUris)].slice(0, MAX_IVC_SAMPLES)) {
-    const url = await svc.antiphony.playbackUrl(uri).catch(() => undefined);
-    if (url) sampleAudioUrls.push(url);
-  }
-
+  const sampleAudioUrls = await creationSamples(svc, input.did);
   if (sampleAudioUrls.length === 0) {
     return { profile: existing, trained: false, sampleCount: 0 };
   }
 
   const previousRef = existing.status === "ivc" ? existing.modelRef : undefined;
-  const voiceId = await svc.voice.createIvc({
-    characterId: input.did,
-    sampleAudioUrls,
+  const voiceId = await svc.voice.createIvc({ characterId: input.did, sampleAudioUrls }).catch(async (err: unknown) => {
+    await reportFailure(svc, "voice_clone", input.did, err);
+    throw err;
   });
   if (previousRef && previousRef !== voiceId) {
     await svc.voice.revoke(previousRef);

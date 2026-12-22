@@ -48,6 +48,7 @@ export {
   confirmName,
   CreationError,
   getCreation,
+  discardCreation,
   listCreations,
   pickAttribute,
   proposeCharacter,

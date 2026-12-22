@@ -53,6 +53,8 @@ interface Looks {
   cloak?: string | undefined;
   /** The paper edge round them. */
   edge?: string;
+  /** Someone being made: which parts of them are there yet. The rest is ghost. */
+  made?: { cloak: boolean; clothes: boolean; face: boolean };
 }
 
 /** Drawn around its foot at (0, 0), like every other piece. Walks on the spot while `walking`. */
@@ -67,9 +69,9 @@ export function Figure({ walking = false, ...looks }: Looks & { walking?: boolea
 }
 
 /** A figure held in one step, for a scene that moves them itself. Any whole number is a step. */
-export function Pose({ look, cloak, edge = paint.cutout.stranger, edgeWidth = 1.8, step = 0, back = false }: Looks & { edgeWidth?: number; step?: number; back?: boolean }) {
+export function Pose({ look, cloak, made, edge = paint.cutout.stranger, edgeWidth = 1.8, step = 0, back = false }: Looks & { edgeWidth?: number; step?: number; back?: boolean }) {
   const frame = (back ? FRAMES_BACK : FRAMES)[step % FRAMES.length]!;
-  const fill = colorsOf(look, cloak);
+  const fill = colorsOf(look, cloak, made);
   return (
     <g transform={`translate(${-8 * SIZE} ${-17 * SIZE}) scale(${SIZE})`}>
       <ellipse cx={8} cy={17} rx={7.5} ry={2} fill={paint.soot} fillOpacity={0.4} />
@@ -81,12 +83,17 @@ export function Pose({ look, cloak, edge = paint.cutout.stranger, edgeWidth = 1.
   );
 }
 
-function colorsOf(look: Looks["look"], cloak: string | undefined): (letter: string) => string | undefined {
-  if (look === "ghost") return (letter) => (letter === "o" || letter === "e" ? paint.ghost.line : paint.ghost.body);
+function colorsOf(look: Looks["look"], cloak: string | undefined, made?: Looks["made"]): (letter: string) => string | undefined {
+  const ghost = (letter: string) => (letter === "o" || letter === "e" ? paint.ghost.line : paint.ghost.body);
+  if (look === "ghost") return ghost;
   const { hair, skin, shirt } = paint.looks[look % paint.looks.length]!;
   const fig = paint.figure;
   const fill: Record<string, string> = { o: fig.outline, e: fig.outline, h: hair, s: skin, c: shirt, a: cloak ?? shirt, t: fig.trim, k: fig.belt, l: fig.legs, f: fig.boots };
-  return (letter) => fill[letter];
+  if (!made) return (letter) => fill[letter];
+  const whole = made.cloak && made.clothes && made.face;
+  const there = (letter: string) =>
+    letter === "o" ? whole : letter === "a" ? made.cloak : "hse".includes(letter) ? made.face : made.clothes;
+  return (letter) => (there(letter) ? fill[letter] : ghost(letter));
 }
 
 const HEADLESS = pathsOf([

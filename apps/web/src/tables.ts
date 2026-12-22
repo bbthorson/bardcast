@@ -28,7 +28,7 @@ export interface Table extends CampaignSummary {
 
 /**
  * The signed-in player's tables with their prompts, loaded once for the shell
- * so all three tabs read the same list. `failed` means the list itself didn't
+ * so every page reads the same list. `failed` means the list itself didn't
  * load; a single table that didn't is marked `partial`. In a demo session there
  * is no orchestrator to ask, so nothing loading is expected.
  */

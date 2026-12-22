@@ -231,6 +231,9 @@ describe("D1Store (node:sqlite stand-in)", () => {
     expect((await store.getCreation("creation.a"))?.status).toBe("ready");
     expect(await store.getCreation("creation.missing")).toBeNull();
     expect((await store.listCreations("did:plc:wren")).map((c) => c.id)).toEqual(["creation.b", "creation.a"]);
+
+    await store.deleteCreation("creation.b");
+    expect((await store.listCreations("did:plc:wren")).map((c) => c.id)).toEqual(["creation.a"]);
   });
 
   it("keeps one seal per player: the last they pressed", async () => {

@@ -17,8 +17,8 @@ the player's own repo, and a campaign holds a **seat** that branches from it.
    drives them, and a line in their voice.
 4. **Players own every sheet.** A player keeps all their characters' sheets and brings one into a
    campaign. The campaign resets it to the level the campaign starts at.
-5. **A player can have several characters.** The You tab (far right) lists them, the way the
-   Campaigns tab (far left) lists campaigns.
+5. **A player can have several characters.** The You page (your seal, top right) lists them, the way the
+   menu on the left lists campaigns.
 6. **Progress comes home.** What a character earns at a table can be carried back to the player's
    own sheet once their seat closes (decision 9). The table's state is kept either way.
 7. **The Bardcast narrator asks the session-zero questions.** It's one stock narrator voice, not the
@@ -40,7 +40,7 @@ the player's own repo, and a campaign holds a **seat** that branches from it.
     Every follow-up is written and voiced for that player. There's no fixed script. See
     [Session zero](#session-zero-out-loud).
 14. **Creation takes as long as the player takes.** They can answer in one sitting or across days, and
-    a half-finished character waits on the You tab.
+    a half-finished character waits on the You page.
 
 ## The record model
 
@@ -176,7 +176,7 @@ The join flow asks for them, and the DM can suggest picks.
 
 ## The experience
 
-**Entry points.** The You tab lists the player's characters, with "Make a character" at the end.
+**Entry points.** The You page lists the player's characters, with "Make a character" at the end.
 And from an invite: "Bring a character" lists the player's characters and offers "Make a new one".
 If the campaign has guidance, it shows in the DM's hand (Kalam).
 
@@ -241,7 +241,7 @@ opener can change without changing the flow.
 
 **Pacing.** Creation takes as long as the player takes (decision 14). A reply might come a minute
 after the prompt or a week after, so a turn can wait on transcription, Clef, the writer and the
-voice render without anyone noticing. The conversation is saved after every turn, and the You tab
+voice render without anyone noticing. The conversation is saved after every turn, and the You page
 shows a half-made character with "Pick up where you left off."
 
 A spoken answer goes to Antiphony as a reply, and Antiphony transcribes it. If the transcript
@@ -266,16 +266,20 @@ is fine. Pinakes (which checks our campaign lore) has nothing that writes or voi
 most it could later give the writer a summary of a campaign's setting when a character is made
 from an invite.
 
-**The reveal.** A vellum card, front side: name, a one-line concept, three quirks, drives, and a
-quote pulled from their answers. Every line has "not quite", which re-asks for that line only.
-Turning the card over shows the 5e backbone: class, level 1, ability scores, proficiencies.
+**The reveal.** Two pages of vellum at the tavern door, because that's the last place anything can
+change (sheet versions are immutable). The first is who they are: a one-line concept, three quirks,
+drives, and a quote pulled from their answers. Every line has "not quite", which re-asks for that
+line only. The second is their character sheet: level 1, ability scores, and the hit points, armor
+class, attacks, gear and features that follow from them, which update as the player moves a score.
+Once they're inside, the same sheet (`components/SheetNumbers.tsx`) stays in the tavern to read, and
+the You page opens it.
 
 **Ability scores.** These come from the standard array. Clef *suggests* where each score goes, based
 on the answers, and the player confirms or swaps them. Nothing is set without the player
 (decision 8).
 
-**Pressing the seal.** The answers are the first voice samples. The consent card comes next (the one
-on `VoiceClone.tsx`). If the player says yes, the creation recordings train the clone, and their seal
+**Pressing the seal.** The answers are the first voice samples (see "Their voice, on the way"). If
+the player says yes to a clone, the creation recordings train it, and their seal
 is pressed from the loudness of those recordings. This is where the `TODO(bardcast)` in
 `packages/brand/src/marks.ts` gets real data. If they say no, the character is still saved, and the
 seal stays unpressed.
@@ -394,8 +398,6 @@ what's left.
      by `proposeCharacter`. Chapters stay on the stub until the story engine lands (ROADMAP M5).
    - **Starting equipment and the origin feat.** Class and background starting kits come from
      `@bardcast/srd` but aren't put on the first sheet yet.
-   - **The creation recordings as voice samples.** Once the player consents, they should train the
-     clone (see "Pressing the seal").
    - **Who a narrator prompt is attributed to.** It's posted with the player's DID as the acting
      actor, because it's the only DID the conversation has. Bardcast's DID is its author segment
      (`spaceAuthor: "authority"`), while the player's answers carry the player's DID
@@ -403,7 +405,7 @@ what's left.
      where the narrator is a second writer.
 5. **Screens.** *Session zero and the reveal built 2026-10-28* in `apps/web`
    (`screens/SessionZero.tsx`, `screens/RevealCard.tsx`, at `/characters/:id`):
-   - **Session zero.** The You tab has "Make a character", and lists characters made and half made
+   - **Session zero.** The You page has "Make a character", and lists characters made and half made
      ("pick up where you left off").
    - **Answering.** Each question has a play key that fetches a fresh link to the narrator's voice
      (`GET /api/creations/:id/turns/:n/audio`; never stored). The player answers out loud with the
@@ -423,11 +425,45 @@ what's left.
      starting kit on a new seat.
 6. **Projection.** Write profile, sheet and seat records once repo scopes land.
 
+## The walk
+
+Decided 2026-12-22. Session zero is drawn as a walk from the campfire to the tavern
+(`apps/web/src/screens/CreationWalk.tsx`), in the same woods as the home page.
+
+- Someone who signs in with no character and no campaign goes straight onto it (`arrival.ts`). They
+  can leave by the menu or their seal, and pick up where they'd got to.
+- They start as a blank figure. Their cloak takes their voice's colour with the first answer, their
+  clothes come with a class or background, and their face comes with the name.
+- Every answer is a few steps and everything it settles is a longer stretch (`walkProgress.ts`), so
+  the number of questions never shows as a count. The door is reached only when nothing's left to ask.
+- At the door they meet the character. Keeping them is going in: that's when they're done.
+- With an invite, going in is joining that campaign. Without one, they're in The Lantern, and can
+  read their sheet, run a game, or wait for an invite.
+
+### Their voice, on the way
+
+Decided 2026-12-22. The same spoken answers make the character sheet and the player's voice.
+
+- **Asked once, on the walk**, as soon as the character has a name: "Should Bramble sound like you?"
+  Asked then so everything after it is worth saying out loud. It takes the place of the question, so
+  it's never missed, and says what happens to a recording. Nothing is cloned without a yes, and
+  someone who said not now can say yes in the tavern. Someone who took their voice back isn't asked.
+- **They can see it grow.** Recordings carry no length, so it's worked out from the words
+  (`spokenSeconds`). A minute is the goal. Typed answers count for the character, not for the voice.
+- **Built at the door**, while they look over the character. It uses their longest answers, up to
+  eight (`creationSamples`). With under 20 seconds it waits: their first recorded answer in a
+  campaign finishes it, along with everything they said on the walk.
+
 ## Navigation
 
-The bottom nav keeps its three tabs. **Campaigns** (left) lists campaigns. **You** (right) lists
-characters, each a small vellum card with the character's seal, name, concept and the tables they sit
-at, with "Make a character" at the end. Voice and account settings stay on You, below the list.
+There are no tabs (decided 2026-12-22). A **menu** slides in from the left (`components/SideMenu.tsx`):
+Up next, then your campaigns, each marked if something's waiting in it, then starting or joining one.
+**Your seal**, top right, opens You: your characters, each with its name and concept, "Make a
+character", then voice and account settings.
+
+A character that isn't finished can be thrown away from its own page with "Start over", which asks
+first. The recordings already made stay in the player's space, unused. A saved character can't be
+thrown away this way.
 
 ## Still open
 

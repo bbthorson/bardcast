@@ -1,4 +1,4 @@
-import { color, font } from "@bardcast/brand";
+import { font, on } from "@bardcast/brand";
 import type { Campaign, Player } from "@bardcast/domain";
 import { useState } from "react";
 import { styles } from "../ui.js";
@@ -66,7 +66,7 @@ export function CreateCampaign({
         </p>
         <div style={{ ...styles.card, marginTop: "1rem" }}>
           <p style={styles.label}>Invite code</p>
-          <p style={{ fontFamily: font.mono, fontSize: "1.6rem", letterSpacing: "0.12em", color: color.chalk, margin: 0 }}>
+          <p style={{ fontFamily: font.mono, fontSize: "1.6rem", letterSpacing: "0.12em", margin: 0 }}>
             {created.inviteCode}
           </p>
           <p style={{ ...styles.muted, fontSize: "0.8rem", marginTop: "0.5rem", marginBottom: 0, overflowWrap: "anywhere" }}>
@@ -96,9 +96,9 @@ export function CreateCampaign({
       <h1 style={{ ...styles.h1, marginTop: "0.75rem" }}>Start a campaign</h1>
       <p style={styles.muted}>You'll be the DM. All you need is a title.</p>
 
-      {error && <p style={{ color: color.hearthSoft, fontSize: "0.9rem" }}>{error}</p>}
+      {error && <p style={{ ...styles.card, padding: "10px 14px", color: on.bad, fontSize: 15 }}>{error}</p>}
 
-      <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: "1rem", marginTop: "1.25rem" }}>
+      <form onSubmit={submit} style={{ ...styles.card, display: "flex", flexDirection: "column", gap: "1rem", marginTop: "1.25rem" }}>
         <div>
           <label htmlFor="title" style={styles.label}>Campaign title</label>
           <input
@@ -111,7 +111,7 @@ export function CreateCampaign({
           />
         </div>
         <div>
-          <label htmlFor="premise" style={styles.label}>Premise <span style={{ color: color.chalkDim }}>(optional)</span></label>
+          <label htmlFor="premise" style={styles.label}>Premise <span style={{ color: on.dim }}>(optional)</span></label>
           <textarea
             id="premise"
             style={{ ...styles.input, height: "auto", minHeight: 110, padding: "12px 16px", resize: "vertical", fontFamily: font.ui }}
@@ -122,7 +122,7 @@ export function CreateCampaign({
           />
         </div>
         <div>
-          <label htmlFor="calendar" style={styles.label}>Calendar name <span style={{ color: color.chalkDim }}>(optional)</span></label>
+          <label htmlFor="calendar" style={styles.label}>Calendar name <span style={{ color: on.dim }}>(optional)</span></label>
           <input
             id="calendar"
             style={styles.input}

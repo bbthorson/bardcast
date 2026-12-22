@@ -1,12 +1,14 @@
-import { font } from "@bardcast/brand";
 import type { Player, VoiceProfile } from "@bardcast/domain";
 import { answersOf, myQuestions, newEpisodes, waitingOn, type Table } from "../tables.js";
 import type { Alerts } from "../alerts.js";
 import { AlertsControl } from "../components/AlertsControl.js";
-import { LoadFailed, styles } from "../ui.js";
+import { CAMP_HEIGHT } from "../components/Backdrop.js";
+import { LoadFailed, Sheet, styles } from "../ui.js";
 
 export interface UpNextAction {
   key: string;
+  /** The campaign it's in, if it's in one. */
+  campaignId?: string;
   /** Small mono line above the title: where this comes from. */
   context: string;
   title: string;
@@ -39,6 +41,7 @@ export function upNextActions(
     if (!episode) continue;
     actions.push({
       key: `episode:${t.id}`,
+      campaignId: t.id,
       context: `${t.campaign.title} · new episode`,
       title: episode.title,
       ...(later.length > 0 ? { body: `Then ${later.length} more to catch up on.` } : {}),
@@ -54,6 +57,7 @@ export function upNextActions(
     if (prompt) {
       actions.push({
         key: `answer:${t.id}`,
+        campaignId: t.id,
         context: `${t.campaign.title} · your DM asks${ask.length > 1 ? ` · 1 of ${ask.length}` : ""}`,
         title: prompt.title,
         ...(prompt.scene ? { body: prompt.scene } : {}),
@@ -68,6 +72,7 @@ export function upNextActions(
     if (t.campaign.party.length === 0) {
       actions.push({
         key: `invite:${t.id}`,
+        campaignId: t.id,
         context: `${t.campaign.title} · you're the DM`,
         title: "Invite your players",
         body: "No one has joined yet. You can make an invite link in the DM console.",
@@ -77,6 +82,7 @@ export function upNextActions(
     } else if (t.prompts.length === 0) {
       actions.push({
         key: `first-prompt:${t.id}`,
+        campaignId: t.id,
         context: `${t.campaign.title} · you're the DM`,
         title: "Ask the party their first question",
         body: `${t.campaign.party.length} ${t.campaign.party.length === 1 ? "player is" : "players are"} ready when you are.`,
@@ -119,8 +125,9 @@ export interface AnsweredNote {
 }
 
 /**
- * Middle tab, and home: the things waiting on you. The first one carries the
- * candle (the single next action on the page); the rest are felt.
+ * Home: the things waiting on you. The first one carries the
+ * candle (the single next action on the page). Behind them, the party is at its
+ * fire (App.tsx draws it), and the page leaves room to see it.
  */
 export function UpNext({
   player,
@@ -149,7 +156,7 @@ export function UpNext({
   const name = player.handle ?? player.did;
 
   return (
-    <div style={styles.page}>
+    <div style={{ ...styles.page, paddingTop: 12, paddingBottom: CAMP_HEIGHT + 24 }}>
       <p style={styles.eyebrow}>Up next</p>
       <h1 style={{ ...styles.h1, overflowWrap: "anywhere" }}>
         {loading ? `Welcome back, ${name}` : actions[0]?.key.startsWith("episode:") ? "A new episode is out" : actions.length > 0 ? "Your turn" : failed ? "Something didn't load" : "You're all caught up"}
@@ -158,34 +165,38 @@ export function UpNext({
       {loading ? (
         <p style={styles.muted}>Checking for anything new…</p>
       ) : (
-        <section style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 16 }}>
+        <section style={{ display: "flex", flexDirection: "column", gap: 20, marginTop: 16 }}>
           {actions.map((a, i) => (
-            <article key={a.key} style={{ ...styles.card, display: "flex", flexDirection: "column", gap: 6 }}>
+            <Sheet key={a.key} style={{ gap: 6 }}>
               <span style={styles.meta}>{a.context}</span>
-              <h2 style={{ ...styles.h2, fontFamily: font.display, margin: "2px 0 0" }}>{a.title}</h2>
+              <h2 style={{ ...styles.h2, margin: "2px 0 0" }}>{a.title}</h2>
               {a.body && <p style={{ ...styles.muted, margin: 0 }}>{a.body}</p>}
               <div style={{ marginTop: 10 }}>
                 <button style={i === 0 ? styles.candle : styles.compact} onClick={a.go}>
                   {a.cta}
                 </button>
               </div>
-            </article>
+            </Sheet>
           ))}
 
-          {answered.map((a) => (
-            <div key={a.id} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <span style={styles.meta}>{a.title}</span>
-              <p style={{ ...styles.muted, margin: 0 }}>{a.note}</p>
+          {answered.length > 0 && (
+            <div style={{ ...styles.card, display: "flex", flexDirection: "column", gap: 14 }}>
+              {answered.map((a) => (
+                <div key={a.id} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  <span style={styles.meta}>{a.title}</span>
+                  <p style={{ ...styles.muted, margin: 0 }}>{a.note}</p>
+                </div>
+              ))}
+
+              {/* They've done their part and the episode is next: the moment an alert is worth offering. */}
+              {(alerts.state === "off" || alerts.state === "install") && <AlertsControl alerts={alerts} />}
             </div>
-          ))}
-
-          {/* They've done their part and the episode is next: the moment an alert is worth offering. */}
-          {answered.length > 0 && (alerts.state === "off" || alerts.state === "install") && <AlertsControl alerts={alerts} />}
+          )}
 
           {failed && <LoadFailed what="everything on this page" onRetry={onRetry} />}
 
           {!hasTables && !failed && (
-            <article style={{ ...styles.card, display: "flex", flexDirection: "column", gap: 6 }}>
+            <Sheet style={{ gap: 6 }}>
               <h2 style={styles.h2}>Join or start a campaign</h2>
               <p style={{ ...styles.muted, margin: 0 }}>
                 Got a code from your DM? Use it to join. Or start a campaign and run it yourself.
@@ -198,7 +209,7 @@ export function UpNext({
                   Join with a code
                 </button>
               </div>
-            </article>
+            </Sheet>
           )}
 
           {hasTables && !failed && actions.length === 0 && answered.length === 0 && (

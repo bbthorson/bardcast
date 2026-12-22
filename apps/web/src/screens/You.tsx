@@ -1,4 +1,4 @@
-import { color, font } from "@bardcast/brand";
+import { font, on } from "@bardcast/brand";
 import { SRD_CLASS_INDEXES, type Player, type SrdClass, type VoiceProfile } from "@bardcast/domain";
 import { useMemo, useState } from "react";
 import type { MyCharacter, RpgActorLookupResponse } from "../api.js";
@@ -19,7 +19,7 @@ const VOICE_LABEL: Record<VoiceProfile["status"], string> = {
 };
 
 /**
- * Right tab: your characters (made in session zero, and any still being made),
+ * Behind your seal: your characters (made in session zero, and any still being made),
  * who you are at each table, your voice seal, and account settings
  * (docs/character-creation.md, "Navigation").
  */
@@ -126,7 +126,7 @@ export function You({
         )}
       </div>
 
-      <p style={{ ...styles.label, marginTop: 28 }}>Your characters</p>
+      <p style={{ ...styles.eyebrow, margin: "28px 0 10px" }}>Your characters</p>
       <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {charactersFailed && <LoadFailed what="your characters" onRetry={onRetryCharacters} />}
         {(characters ?? []).map(({ id, creation }) => {
@@ -141,7 +141,7 @@ export function You({
                   background: "none",
                   border: "none",
                   padding: 0,
-                  color: color.chalk,
+                  color: on.text,
                   font: "inherit",
                   textAlign: "left",
                   cursor: "pointer",
@@ -157,7 +157,7 @@ export function You({
                     {kept ? creation.card?.concept ?? "yours" : creation.status === "ready" ? "ready to meet" : "pick up where you left off"}
                   </span>
                 </span>
-                <span style={{ color: color.chalkDim }}>›</span>
+                <span style={{ color: on.dim }}>›</span>
               </button>
               {kept && charId && onSyncRpgActor && (
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -173,7 +173,7 @@ export function You({
                         : "Sync to rpg.actor"}
                   </button>
                   {syncedCharacterId === charId && (
-                    <span style={{ ...styles.meta, color: color.moss }}>saved to your account</span>
+                    <span style={{ ...styles.meta, color: on.good }}>saved to your account</span>
                   )}
                 </div>
               )}
@@ -203,14 +203,14 @@ export function You({
                       : "Sync to rpg.actor"}
                 </button>
                 {syncedCharacterId === c.id && (
-                  <span style={{ ...styles.meta, color: color.moss }}>saved to your account</span>
+                  <span style={{ ...styles.meta, color: on.good }}>saved to your account</span>
                 )}
               </div>
             )}
           </div>
         ))}
         {syncRpgActorError && (
-          <p style={{ ...styles.meta, color: color.hearthSoft, margin: 0 }}>{syncRpgActorError}</p>
+          <p style={{ ...styles.meta, color: on.bad, margin: 0 }}>{syncRpgActorError}</p>
         )}
         <button
           style={characters !== null && totalCharacters === 0 ? styles.candle : styles.compact}
@@ -219,12 +219,12 @@ export function You({
         >
           {making ? "Getting started…" : "Make a character"}
         </button>
-        {makeError && <p style={{ ...styles.meta, color: color.hearthSoft, margin: 0 }}>{makeError}</p>}
+        {makeError && <p style={{ ...styles.meta, color: on.bad, margin: 0 }}>{makeError}</p>}
       </section>
 
       {actor && (
         <>
-          <p style={{ ...styles.label, marginTop: 28 }}>From rpg.actor</p>
+          <p style={{ ...styles.eyebrow, margin: "28px 0 10px" }}>From rpg.actor</p>
           <div style={{ ...styles.card, display: "flex", flexDirection: "column", gap: 12 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
               {actor.sprite && (
@@ -263,9 +263,9 @@ export function You({
                       value={fallbackClass}
                       onChange={(e) => setFallbackClass(e.target.value as SrdClass)}
                       style={{
-                        background: color.felt,
-                        color: color.chalk,
-                        border: `1px solid ${color.feltLine}`,
+                        background: on.well,
+                        color: on.text,
+                        border: `1px solid ${on.line}`,
                         borderRadius: 4,
                         padding: "4px 8px",
                         font: "inherit",
@@ -292,7 +292,7 @@ export function You({
                   {importingRpgActor ? "Importing…" : "Import from rpg.actor"}
                 </button>
                 {importRpgActorError && (
-                  <p style={{ ...styles.meta, color: color.hearthSoft, margin: 0 }}>{importRpgActorError}</p>
+                  <p style={{ ...styles.meta, color: on.bad, margin: 0 }}>{importRpgActorError}</p>
                 )}
               </>
             )}
@@ -300,7 +300,7 @@ export function You({
         </>
       )}
 
-      <p style={{ ...styles.label, marginTop: 28 }}>In your campaigns</p>
+      <p style={{ ...styles.eyebrow, margin: "28px 0 10px" }}>In your campaigns</p>
       {tablesFailed ? (
         <LoadFailed what="your campaigns" onRetry={onRetryTables} />
       ) : playing.length > 0 ? (
@@ -311,7 +311,7 @@ export function You({
                 <span style={{ display: "block", fontFamily: font.display, fontSize: 18 }}>{t.campaign.title}</span>
                 <span style={styles.meta}>your character sheet in this campaign</span>
               </span>
-              <span style={{ color: color.chalkDim }}>›</span>
+              <span style={{ color: on.dim }}>›</span>
             </button>
           ))}
         </section>
@@ -325,22 +325,22 @@ export function You({
         </p>
       )}
 
-      <p style={{ ...styles.label, marginTop: 28 }}>Voice</p>
+      <p style={{ ...styles.eyebrow, margin: "28px 0 10px" }}>Voice</p>
       <button onClick={onManageVoice} style={rowButton}>
         <span style={{ flex: 1 }}>
           <span style={{ display: "block", fontFamily: font.display, fontSize: 18 }}>Your voice</span>
           <span style={{ ...styles.meta, display: "flex", alignItems: "center", gap: 8, marginTop: 4 }}>
-            <Dot tone={status === "ivc" || status === "pvc" ? color.moss : color.chalkDim} />
+            <Dot tone={status === "ivc" || status === "pvc" ? on.good : on.dim} />
             {voiceFailed ? "couldn't load" : status ? VOICE_LABEL[status] : "not set up yet"}
           </span>
         </span>
-        <span style={{ color: color.chalkDim }}>Manage ›</span>
+        <span style={{ color: on.dim }}>Manage ›</span>
       </button>
 
       {/* Not until we know whether they have one: pressing would replace it. */}
       {mySeal.imprint !== undefined && (
         <>
-          <p style={{ ...styles.label, marginTop: 28 }}>Your seal</p>
+          <p style={{ ...styles.eyebrow, margin: "28px 0 10px" }}>Your seal</p>
           <div style={styles.card}>
             <PressSeal did={player.did} mine={mySeal} />
           </div>
@@ -349,7 +349,7 @@ export function You({
 
       {alerts.state !== "hidden" && (
         <>
-          <p style={{ ...styles.label, marginTop: 28 }}>Alerts</p>
+          <p style={{ ...styles.eyebrow, margin: "28px 0 10px" }}>Alerts</p>
           <div style={styles.card}>
             <AlertsControl alerts={alerts} />
           </div>
@@ -358,17 +358,17 @@ export function You({
 
       {alerts.operator && (
         <>
-          <p style={{ ...styles.label, marginTop: 28 }}>What went wrong</p>
+          <p style={{ ...styles.eyebrow, margin: "28px 0 10px" }}>What went wrong</p>
           <div style={styles.card}>
             <FailureList />
           </div>
         </>
       )}
 
-      <p style={{ ...styles.label, marginTop: 28 }}>Account</p>
+      <p style={{ ...styles.eyebrow, margin: "28px 0 10px" }}>Account</p>
       <div style={{ ...styles.card, display: "flex", flexDirection: "column", gap: 10 }}>
         <span style={styles.meta}>signed in with AT Protocol{simulated ? " · demo session" : ""}</span>
-        <span style={{ ...styles.meta, color: color.chalk, overflowWrap: "anywhere" }}>{player.did}</span>
+        <span style={{ ...styles.meta, color: on.text, overflowWrap: "anywhere" }}>{player.did}</span>
         <div style={styles.row}>
           <button style={styles.compact} onClick={onOpenData}>
             Your data
@@ -388,7 +388,6 @@ const rowButton = {
   textAlign: "left",
   cursor: "pointer",
   border: "none",
-  color: color.chalk,
   font: "inherit",
   display: "flex",
   alignItems: "center",

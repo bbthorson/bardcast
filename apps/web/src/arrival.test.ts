@@ -8,7 +8,7 @@ const daysAgo = (n: number) => new Date(NOW - n * 86_400_000).toISOString();
 function creation(id: string, { status = "talking", answered = true, days = 1 } = {}): CreationView {
   return { id, next: { kind: "wait" }, creation: { status, updatedAt: daysAgo(days), turns: answered ? [{ reply: {} }] : [] } } as unknown as CreationView;
 }
-const at = (over: Partial<Parameters<typeof arrivalFor>[0]>) => arrivalFor({ creations: [], campaignIds: [], lastCampaign: null, now: NOW, ...over });
+const at = (over: Partial<Parameters<typeof arrivalFor>[0]>) => arrivalFor({ creations: [], hasCharacter: false, campaignIds: [], lastCampaign: null, now: NOW, ...over });
 
 describe("where the smoke clears", () => {
   it("makes a character for someone new", () => {
@@ -37,7 +37,11 @@ describe("where the smoke clears", () => {
     expect(at({ creations: [creation("blank", { answered: false })] })).toEqual({ to: "creation", id: "blank" });
   });
 
+  it("doesn't send someone who brought a character in on the walk", () => {
+    expect(at({ hasCharacter: true })).toEqual({ to: "home" });
+  });
+
   it("leaves someone with a finished character and no campaign at home", () => {
-    expect(at({ creations: [creation("done", { status: "confirmed" })] })).toEqual({ to: "home" });
+    expect(at({ creations: [creation("done", { status: "confirmed" }), creation("blank", { answered: false })], hasCharacter: true })).toEqual({ to: "home" });
   });
 });

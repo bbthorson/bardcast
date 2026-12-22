@@ -11,6 +11,8 @@ export interface SceneCharacter {
   hue: number;
   isMe: boolean;
   sprite?: RpgActorSpriteView | undefined;
+  /** Which of `placeScene.looks` they wear, when it isn't their place in the party. */
+  look?: number;
 }
 
 /** Something to do at a spot. */
@@ -101,7 +103,7 @@ export function PlaceScene({
           </span>
         ) : (
           <Standing key={c.id} foot={foot} walker={c.isMe}>
-            <Figure look={i} cloak={voiceColor(c.hue)} edge={c.isMe ? paint.cutout.me : paint.cutout.party} walking={moving} />
+            <Figure look={c.look ?? i} cloak={voiceColor(c.hue)} edge={c.isMe ? paint.cutout.me : paint.cutout.party} walking={moving} />
           </Standing>
         );
       })}

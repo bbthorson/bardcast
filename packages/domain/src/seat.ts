@@ -120,6 +120,20 @@ export interface PlayedSeat extends PlayedSheet {
   items: Item[];
 }
 
+/** A character's own sheet as it plays away from any table: rested, with the gear they own. */
+export function playOwnSheet(sheet: Pick<CharacterSheet, "class" | "abilities" | "features" | "advancements" | "equipment">): PlayedSeat {
+  const played = playSheet(sheet);
+  return {
+    ...played,
+    pendingLevels: 0,
+    hitPoints: played.maxHitPoints,
+    armorClass: armorClassOf(played, sheet.equipment).value,
+    attacks: attacksOf(played, sheet.equipment),
+    conditions: [],
+    items: sheet.equipment,
+  };
+}
+
 export function playSeat(seat: CampaignSeat): PlayedSeat | null {
   const sheet = seatSheet(seat);
   if (!sheet) return null;

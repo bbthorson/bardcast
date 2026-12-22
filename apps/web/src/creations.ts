@@ -61,6 +61,8 @@ export const creations = {
       method: "POST",
       json: { abilities, backgroundIncreases },
     }),
+  /** Throw away one that isn't finished. */
+  discard: (did: string, id: string) => call<{ ok: true }>(did, at(id), { method: "DELETE" }),
   /** A fresh, short-lived link to hear the narrator ask question `turn`. Play it at once; don't keep it. */
   questionAudio: (did: string, id: string, turn: number) =>
     call<{ url: string }>(did, `${at(id)}/turns/${turn}/audio`).then((r) => r.url),

@@ -2,6 +2,8 @@ import {
   color,
   episodeWaveform,
   font,
+  ground,
+  on,
   ringStain,
   seal as pressSeal,
   SEAL_GLINT,
@@ -27,8 +29,8 @@ import { useMemo, type CSSProperties, type ReactNode } from "react";
  * If a screen shows two candle elements, one is wrong. Semantic states
  * (moss / hearth) are not accents and don't count against it.
  *
- * Loose, not tidy: seals, dice and the paper under a card sit a little off, but
- * text and buttons stay straight (see CrookedCard).
+ * Loose, not tidy: seals and dice sit a little off, but cards, text and
+ * buttons are always straight.
  */
 
 const button: CSSProperties = {
@@ -53,19 +55,23 @@ export const styles = {
     flexDirection: "column",
     // Stains and hero seals are positioned against the page column.
     position: "relative",
-    overflowX: "hidden",
+    // `clip`, not `hidden`: a phone still scrolls the page itself.
+    overflowX: "clip",
+    // Keeps the woods (components/Backdrop.tsx) behind the page and in front of the felt.
+    isolation: "isolate",
   } as CSSProperties,
   /** The mobile column: a 24px gutter, capped so it reads as a phone on desktop. */
-  page: { width: "100%", maxWidth: 520, margin: "0 auto", padding: "24px 24px 48px", boxSizing: "border-box", position: "relative" } as CSSProperties,
+  page: { width: "100%", maxWidth: 520, margin: "0 auto", padding: "24px 24px 48px", boxSizing: "border-box", position: "relative", textShadow: shadows.text } as CSSProperties,
 
-  eyebrow: { fontFamily: font.mono, fontSize: 12, letterSpacing: "0.1em", textTransform: "uppercase", color: color.chalkDim, margin: 0 } as CSSProperties,
+  eyebrow: { fontFamily: font.mono, fontSize: 12, letterSpacing: "0.1em", textTransform: "uppercase", color: on.dim, margin: 0 } as CSSProperties,
   h1: { fontFamily: font.display, fontWeight: 400, fontSize: 36, lineHeight: 1.08, margin: "8px 0", textWrap: "pretty" } as CSSProperties,
   h2: { fontFamily: font.display, fontWeight: 400, fontSize: 22, lineHeight: 1.2, margin: "0 0 8px" } as CSSProperties,
-  lede: { fontSize: 17, lineHeight: 1.5, color: color.chalkDim, margin: 0, textWrap: "pretty" } as CSSProperties,
-  muted: { fontSize: 15, lineHeight: 1.45, color: color.chalkDim } as CSSProperties,
-  meta: { fontFamily: font.mono, fontSize: 12, color: color.chalkDim } as CSSProperties,
+  lede: { fontSize: 17, lineHeight: 1.5, color: on.dim, margin: 0, textWrap: "pretty" } as CSSProperties,
+  muted: { fontSize: 15, lineHeight: 1.45, color: on.dim } as CSSProperties,
+  meta: { fontFamily: font.mono, fontSize: 12, color: on.dim } as CSSProperties,
 
-  card: { background: color.feltRaised, borderRadius: shape.radius.card, padding: 20 } as CSSProperties,
+  /** A sheet of vellum set down on the page. `Sheet` is the same, for a stack of things. */
+  card: { ...texture.vellum, ...ground.vellum, borderRadius: shape.radius.card, boxShadow: shadows.card, padding: 20 } as CSSProperties,
   row: { display: "flex", gap: 12, flexWrap: "wrap" } as CSSProperties,
 
   // Buttons are the side of a d6. `candle` is the one next action per screen;
@@ -73,11 +79,11 @@ export const styles = {
   candle: { ...big, background: color.candle, color: color.felt, fontWeight: 600 } as CSSProperties,
   secondary: { ...big, background: color.feltLine, color: color.chalk, fontWeight: 500 } as CSSProperties,
   compact: { ...small, background: color.feltLine, color: color.chalk, fontWeight: 500 } as CSSProperties,
-  quiet: { ...small, background: "transparent", color: color.chalkDim } as CSSProperties,
-  danger: { ...small, background: wash.hearth, color: color.hearthSoft } as CSSProperties,
+  quiet: { ...small, background: "transparent", color: on.dim, textShadow: "inherit" } as CSSProperties,
+  danger: { ...small, background: wash.hearth, color: on.bad } as CSSProperties,
   disabled: { background: color.feltLine, color: color.chalkDim, cursor: "not-allowed", fontWeight: 400 } as CSSProperties,
   /** A text-only back link in the header row. */
-  back: { height: 44, padding: "0 10px", background: "transparent", border: "none", color: color.chalkDim, fontFamily: font.ui, fontSize: 15, cursor: "pointer" } as CSSProperties,
+  back: { height: 44, padding: "0 10px", background: "transparent", border: "none", color: on.dim, textShadow: "inherit", fontFamily: font.ui, fontSize: 15, cursor: "pointer" } as CSSProperties,
 
   input: {
     width: "100%",
@@ -86,38 +92,28 @@ export const styles = {
     padding: "0 16px",
     fontSize: 17,
     fontFamily: font.ui,
-    background: color.felt,
-    color: color.chalk,
-    border: `1px solid ${color.feltLine}`,
+    background: on.well,
+    color: on.text,
+    border: `1px solid ${on.line}`,
     borderRadius: shape.radius.well,
   } as CSSProperties,
-  label: { display: "block", fontSize: 14, color: color.chalkDim, margin: "0 0 6px" } as CSSProperties,
-  chip: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, padding: "6px 12px", borderRadius: shape.radius.chip, background: color.feltRaised } as CSSProperties,
+  label: { display: "block", fontSize: 14, color: on.dim, margin: "0 0 6px" } as CSSProperties,
+  chip: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, padding: "6px 12px", borderRadius: shape.radius.chip, background: color.feltRaised, color: color.chalk, textShadow: "none" } as CSSProperties,
   /** A sheet of vellum laid on the felt. */
-  vellum: { ...texture.vellum, position: "relative", overflow: "hidden", borderRadius: shape.radius.card } as CSSProperties,
+  vellum: { ...texture.vellum, ...ground.vellum, position: "relative", overflow: "hidden", borderRadius: shape.radius.card } as CSSProperties,
   vellumEyebrow: { fontFamily: font.mono, fontSize: 12, letterSpacing: "0.1em", textTransform: "uppercase", color: color.inkDim } as CSSProperties,
 } as const;
 
-/**
- * A card set down a little crooked. Only the paper tilts: what's on it (text,
- * buttons) stays straight, so it's easy to read and press.
- */
-export function CrookedCard({ tilt, paper, stain, style, children }: { tilt: number; /** The tilted surface: background, border, shadow. */ paper: CSSProperties; /** A stain on the paper, cut off at its edge. */ stain?: ReactNode; style?: CSSProperties; children: ReactNode }) {
-  return (
-    <div style={{ position: "relative", isolation: "isolate", ...style }}>
-      <div aria-hidden style={{ position: "absolute", inset: 0, zIndex: -1, borderRadius: shape.radius.card, overflow: "hidden", ...paper, transform: `rotate(${tilt}deg)` }}>
-        {stain}
-      </div>
-      {children}
-    </div>
-  );
+/** Something handed to you to read or act on: a sheet of vellum, lying straight. */
+export function Sheet({ style, children }: { style?: CSSProperties; children: ReactNode }) {
+  return <article style={{ ...styles.card, boxShadow: shadows.sheet, position: "relative", display: "flex", flexDirection: "column", gap: 16, ...style }}>{children}</article>;
 }
 
 /** Something didn't load. Never shown as an empty state: say so, and offer another go. */
 export function LoadFailed({ what, onRetry }: { what: string; onRetry: () => void }) {
   return (
     <div role="alert" style={{ ...styles.card, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12, marginTop: 12 }}>
-      <p style={{ ...styles.muted, color: color.chalk, margin: 0 }}>We couldn't load {what}. Check your connection and try again.</p>
+      <p style={{ ...styles.muted, color: on.text, margin: 0 }}>We couldn't load {what}. Check your connection and try again.</p>
       <button style={styles.compact} onClick={onRetry}>
         Try again
       </button>
@@ -180,18 +176,11 @@ export function Logo() {
   );
 }
 
-/** Standard header: logo on the left, optional actions on the right. */
-export function TopBar({ actions, onHome }: { actions?: ReactNode; onHome?: () => void }) {
+/** Signed out, the header is just the logo. Signed in, it's components/TopBar.tsx. */
+export function LogoBar() {
   return (
-    <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 20px", width: "100%", maxWidth: 520, margin: "0 auto", boxSizing: "border-box" }}>
-      {onHome ? (
-        <button onClick={onHome} aria-label="Home" style={{ background: "transparent", border: "none", padding: 0, cursor: "pointer" }}>
-          <Logo />
-        </button>
-      ) : (
-        <Logo />
-      )}
-      {actions}
+    <header style={{ padding: "12px 20px", width: "100%", maxWidth: 520, margin: "0 auto", boxSizing: "border-box" }}>
+      <Logo />
     </header>
   );
 }
@@ -334,7 +323,7 @@ export function Die({
 }
 
 /** A chapter stop on the trail: a hexagon with a Roman numeral. */
-export function Stop({ numeral, state }: { numeral: string; state: "told" | "gathering" | "sealed" }) {
+export function Stop({ numeral, state, style }: { numeral: string; state: "told" | "gathering" | "sealed"; style?: CSSProperties }) {
   const tone =
     state === "told"
       ? { background: color.chalk, color: color.felt }
@@ -342,7 +331,7 @@ export function Stop({ numeral, state }: { numeral: string; state: "told" | "gat
         ? { background: color.feltWorn, color: color.chalk }
         : { background: color.feltRaised, color: color.chalkDim };
   return (
-    <div style={{ width: 40, height: 40, ...tone, clipPath: shape.hex, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: font.mono, fontSize: 13, fontWeight: 500 }}>
+    <div style={{ width: 44, height: 44, ...tone, ...style, clipPath: shape.hex, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: font.mono, fontSize: 13, fontWeight: 500 }}>
       {numeral}
     </div>
   );
@@ -386,124 +375,6 @@ export function SplatterStain({ seed, style }: { seed: string; style: CSSPropert
       {s.drops.map((d, i) => (
         <circle key={i} cx={d.cx} cy={d.cy} r={d.r} fill={color.blood} />
       ))}
-    </svg>
-  );
-}
-
-export type NavTab = "campaigns" | "next" | "you";
-
-/**
- * The signed-in bottom bar: campaigns on the left, what needs you now in the
- * middle (home), your characters and settings on the right. The active tab is
- * chalk on a raised felt pill; the candle stays reserved for the one next
- * action on the page above.
- */
-export function BottomNav({
-  active,
-  onSelect,
-  pending,
-  youSeal,
-}: {
-  active: NavTab;
-  onSelect: (tab: NavTab) => void;
-  /** Count of things waiting in Up next; shown as a badge when > 0. */
-  pending: number;
-  youSeal: Seal;
-}) {
-  const tabs: Array<{ id: NavTab; label: string; icon: ReactNode }> = [
-    { id: "campaigns", label: "Campaigns", icon: <CampaignsGlyph /> },
-    { id: "next", label: "Up next", icon: <FlameGlyph /> },
-    { id: "you", label: "You", icon: <SealMark seal={youSeal} size={24} rotate={-8} /> },
-  ];
-  return (
-    <nav
-      aria-label="Main"
-      style={{
-        position: "fixed",
-        left: 0,
-        right: 0,
-        bottom: 0,
-        zIndex: 30,
-        background: color.felt,
-        borderTop: `1px solid ${color.feltLine}`,
-        paddingBottom: "env(safe-area-inset-bottom)",
-      }}
-    >
-      <div style={{ display: "flex", maxWidth: 520, margin: "0 auto", padding: "6px 12px" }}>
-        {tabs.map((t) => {
-          const on = t.id === active;
-          return (
-            <button
-              key={t.id}
-              onClick={() => onSelect(t.id)}
-              aria-current={on ? "page" : undefined}
-              style={{
-                flex: 1,
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: 3,
-                height: 56,
-                justifyContent: "center",
-                position: "relative",
-                background: on ? color.feltRaised : "transparent",
-                border: "none",
-                borderRadius: shape.radius.card,
-                color: on ? color.chalk : color.chalkDim,
-                fontFamily: font.ui,
-                fontSize: 12,
-                cursor: "pointer",
-              }}
-            >
-              <span style={{ height: 24, display: "flex", alignItems: "center", opacity: on ? 1 : 0.75 }}>{t.icon}</span>
-              {t.label}
-              {t.id === "next" && pending > 0 && (
-                <span
-                  aria-label={`${pending} waiting`}
-                  style={{
-                    position: "absolute",
-                    top: 4,
-                    left: "calc(50% + 8px)",
-                    minWidth: 18,
-                    height: 18,
-                    padding: "0 5px",
-                    boxSizing: "border-box",
-                    borderRadius: 9,
-                    background: color.hearth,
-                    color: color.chalk,
-                    fontFamily: font.mono,
-                    fontSize: 11,
-                    lineHeight: "18px",
-                  }}
-                >
-                  {pending}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-    </nav>
-  );
-}
-
-/** Three stacked sheets: the tables you sit at. */
-function CampaignsGlyph() {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden>
-      <path d="M5 8.5 12 5l7 3.5-7 3.5-7-3.5Z" />
-      <path d="m5 12.5 7 3.5 7-3.5" />
-      <path d="m5 16.5 7 3.5 7-3.5" />
-    </svg>
-  );
-}
-
-/** A candle flame: what's lit for you now. */
-function FlameGlyph() {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden>
-      <path d="M12 3c2.5 3.2 5 5.6 5 9a5 5 0 0 1-10 0c0-2 1-3.4 2.2-4.6.2 1.6 1 2.6 2 3 0-2.6.2-5 .8-7.4Z" />
-      <path d="M9 21h6" />
     </svg>
   );
 }

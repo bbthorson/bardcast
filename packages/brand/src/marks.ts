@@ -1,5 +1,5 @@
 /**
- * Generative marks: wax seals, waveforms, stains, the hand-drawn trail and the
+ * Generative marks: wax seals, waveforms, stains and the
  * torn sheet edge. All are pure and deterministic from a string seed, so the
  * same player always presses the same seal and a page never reshuffles on
  * re-render. Output is SVG path data in a 100×100 box (seals, stains) or plain
@@ -229,23 +229,6 @@ export function splatter(seed: string): Splatter {
     return { cx: 50 + Math.cos(a) * dist, cy: 50 + Math.sin(a) * dist, r: Math.max(0.5, 3.2 - dist / 16) * (0.6 + r() * 0.7) };
   });
   return { main: smoothClosed(pts), drops };
-}
-
-/**
- * The campaign trail: a wobbly vertical line in a 20×1000 box. `walked` is the
- * part already travelled (0..1).
- */
-export function trail(seed: string, walked: number): { full: string; walked: string } {
-  const r = rng(seed);
-  let full = "";
-  let done = "";
-  for (let y = 0; y <= 1000; y += 25) {
-    const x = 10 + Math.sin(y / 70) * 3 + (r() - 0.5) * 2.2;
-    const seg = `${y ? "L" : "M"}${f2(x)} ${y}`;
-    full += seg;
-    if (y <= walked * 1000) done += seg;
-  }
-  return { full, walked: done };
 }
 
 /** A torn top edge as a CSS clip-path — for sheets torn off a pad. */

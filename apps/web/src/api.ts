@@ -159,6 +159,7 @@ export interface MyCharacter {
   id: string;
   profile: CharacterProfile;
   level: number;
+  sheet: CharacterSheet;
 }
 
 /** The signed-in player's characters that can take a seat. */

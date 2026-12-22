@@ -4,7 +4,8 @@ import { SRD_ATTRIBUTION } from "@bardcast/srd/source";
 import { useMemo, useState, useEffect, type CSSProperties, type ReactNode } from "react";
 import type { CharacterView } from "../fixtures/gawain.js";
 import { playerSeal } from "../seal.js";
-import { CrookedCard, Dot, HandNote, LoadFailed, RingStain, SealMark, styles, Waveform } from "../ui.js";
+import { Dot, HandNote, LoadFailed, RingStain, SealMark, styles, Waveform } from "../ui.js";
+import { AttacksAndGear } from "../components/AttacksAndGear.js";
 import { fetchCharacterDetail, type CharacterActionEntry, type CharacterDetailResponse } from "../api.js";
 
 const REGISTER: Record<Register, string> = {
@@ -154,10 +155,9 @@ export function CharacterSheet({
           : fallback?.traits ?? [],
       exemplars:
         liveData.behavior?.exemplars?.length
-          ? liveData.behavior.exemplars.map((quote, i) => ({
+          ? liveData.behavior.exemplars.map((quote) => ({
               quote,
               chapter: "Recent answer",
-              rotate: i % 2 === 0 ? 1 : -1,
             }))
           : fallback?.exemplars ?? [],
       arc: fallback?.arc ?? [],
@@ -274,47 +274,7 @@ export function CharacterSheet({
               );
             })}
           </div>
-          {played && (played.attacks.length > 0 || played.items.length > 0) && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 6, borderTop: `1px solid ${color.vellumLine}` }}>
-              {played.attacks.length > 0 && (
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <span style={{ fontFamily: font.mono, fontSize: 11, color: color.inkDim }}>attacks</span>
-                  {played.attacks.map((atk) => (
-                    <div key={atk.itemId} style={{ display: "flex", justifyContent: "space-between", fontSize: 14, gap: 8 }}>
-                      <span style={{ fontWeight: 500 }}>{atk.name}</span>
-                      <span style={{ fontFamily: font.mono, fontSize: 12, color: color.inkDim }}>
-                        {atk.attackBonus >= 0 ? `+${atk.attackBonus}` : atk.attackBonus} ·{" "}
-                        {atk.damageDice}
-                        {atk.damageBonus > 0 ? `+${atk.damageBonus}` : atk.damageBonus < 0 ? atk.damageBonus : ""} {atk.damageType}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {played.items.length > 0 && (
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <span style={{ fontFamily: font.mono, fontSize: 11, color: color.inkDim }}>gear</span>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                    {played.items.map((item) => (
-                      <span
-                        key={item.id}
-                        style={{
-                          fontSize: 12,
-                          padding: "2px 7px",
-                          borderRadius: shape.radius.chip,
-                          border: `1px solid ${color.vellumLine}`,
-                          color: item.equipped ? color.ink : color.inkDim,
-                        }}
-                      >
-                        {item.name}
-                        {item.bonus > 0 ? ` +${item.bonus}` : item.bonus < 0 ? ` ${item.bonus}` : ""}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+          {played && <AttacksAndGear played={played} />}
         </Section>
         )}
 
@@ -356,12 +316,7 @@ export function CharacterSheet({
         {c.exemplars.length > 0 && (
         <Section title={`In ${pronoun.poss.toLowerCase()} own words`}>
           {c.exemplars.map((e, i) => (
-            <CrookedCard
-              key={i}
-              tilt={e.rotate}
-              paper={{ border: `1px solid ${color.vellumLine}`, borderRadius: shape.radius.well, background: color.vellumRaised, boxShadow: shadow.scrap }}
-            >
-            <figure style={{ margin: 0, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+            <figure key={i} style={{ border: `1px solid ${color.vellumLine}`, borderRadius: shape.radius.well, background: color.vellumRaised, boxShadow: shadow.scrap, margin: 0, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
               <blockquote style={{ margin: 0, fontFamily: font.display, fontSize: 18, lineHeight: 1.35 }}>“{e.quote}”</blockquote>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 {/* TODO(bardcast): add a play button here once the reply this quote came from can be played. */}
@@ -369,7 +324,6 @@ export function CharacterSheet({
                 <span style={{ fontFamily: font.mono, fontSize: 12, color: color.inkDim, marginLeft: "auto" }}>{e.chapter}</span>
               </div>
             </figure>
-            </CrookedCard>
           ))}
         </Section>
         )}
