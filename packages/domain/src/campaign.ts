@@ -2,6 +2,7 @@ import { z } from "zod";
 import { CampaignAction } from "./action.js";
 import { AtUri, Did, IsoDateTime, StoryDate } from "./ids.js";
 import { GearPolicy } from "./items.js";
+import { ReadinessPreset } from "./readiness.js";
 import { Outcome, RollLogEntry } from "./resolution.js";
 
 /** Zod mirror of app.bardcast.campaign.campaign. */
@@ -17,6 +18,8 @@ export const Campaign = z.object({
   gearPolicy: GearPolicy.optional(),
   /** The DM's note to players building a character for this table. */
   characterGuidance: z.string().max(2000).optional(),
+  /** How well Bardcast must know the party before it writes a chapter. Absent means `DEFAULT_READINESS`. */
+  readiness: ReadinessPreset.optional(),
   /**
    * Optional Atmosphere Group DID (`org.atgrp.*`) for the table running this
    * campaign. When set, the campaign's modality space lives under this DID.
@@ -140,6 +143,14 @@ export const Chapter = z.object({
 });
 export type Chapter = z.infer<typeof Chapter>;
 
+/** What an answer is meant to develop: one of the readiness axes, or just the story. */
+export const PromptIntent = z.enum(["story", "sheet", "behavior", "voice"]);
+export type PromptIntent = z.infer<typeof PromptIntent>;
+
+/** Who may hear an answer: the whole party, as if said at the table, or only the DM. */
+export const HeardBy = z.enum(["party", "dm"]);
+export type HeardBy = z.infer<typeof HeardBy>;
+
 /**
  * A prompt the DM sends the party. Bridges to Antiphony: when published, this is
  * backed by a dev.antiphony.audio.post record whose AT-URI is `antiphonyPromptUri`
@@ -159,14 +170,14 @@ export const Prompt = z.object({
   /** Which characters this prompt is aimed at (AT-URIs of profiles). */
   audience: z.array(AtUri).max(32).default([]),
   /** What the answer is meant to develop — drives sheet/behavior/voice growth. */
-  intent: z.enum(["sheet", "behavior", "voice", "story"]).default("story"),
+  intent: PromptIntent.default("story"),
   /**
    * Who may hear the answers: the whole party, as if said at the table, or only
    * the DM. The DM decides when asking, players are told before they record, and
    * it never changes afterwards. Unset on questions asked before the choice
    * existed: nobody was told, so those stay with the DM.
    */
-  heardBy: z.enum(["party", "dm"]).optional(),
+  heardBy: HeardBy.optional(),
   /**
    * Set when the question and its answers live in this player's whisper space
    * (`whisperSpace`) instead of the campaign's: a question put to them alone.

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@antiphony/capture-kit": "^0.2.2",
+    "@bardcast/app-kit": "*",
     "@bardcast/brand": "*",
     "@bardcast/domain": "*",
     "react": "^19.3.1",

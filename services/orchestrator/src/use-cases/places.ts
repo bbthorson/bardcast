@@ -1,6 +1,7 @@
 import {
   campaignPath,
   MAX_MOMENTS,
+  pickMoment,
   placeIsOver,
   placeTemplate,
   withoutOwnMoment,
@@ -9,6 +10,8 @@ import {
   type Place,
   type PlaceForPlayer,
   type PlaceTemplateId,
+  type PromptIntent,
+  type ReadinessAxis,
 } from "@bardcast/domain";
 import type { CoreServices, StoryPromptIdea } from "../ports/index.js";
 import { checkReadiness } from "./check-readiness.js";
@@ -154,7 +157,14 @@ export async function draftMoments(svc: CoreServices, campaignId: string): Promi
 
   // Nobody is left out because the writer forgot them, or couldn't be reached.
   const covered = new Set(ideas.map((i) => i.characterId));
-  const stand = spotlight.filter((s) => !covered.has(s.characterId)).map((s, i): StoryPromptIdea => ({ ...STANDBY[i % STANDBY.length]!, characterId: s.characterId, scene: "", rationale: "" }));
+  const asked = new Set([...place.moments, ...(await svc.store.listPrompts(campaignId))].map((m) => m.title));
+  const stand = spotlight
+    .filter((s) => !covered.has(s.characterId))
+    .map(({ characterId, learn: draws = "story" }: { characterId: string; learn?: PromptIntent }): StoryPromptIdea => {
+      const { title, scene } = pickMoment({ draws, place: place.template, asked });
+      asked.add(title);
+      return { title, scene, intent: draws, characterId, rationale: "" };
+    });
   const all = [...stand, ...ideas].slice(0, MAX_MOMENTS - place.moments.length);
   if (all.length === 0) throw new PlaceError("unavailable", "We couldn't think of anything just now. Try again in a minute, or write one yourself.");
 
@@ -176,14 +186,6 @@ export async function draftMoments(svc: CoreServices, campaignId: string): Promi
     }
   });
 }
-
-/** Asked when the writer has nothing for someone. They work anywhere, for anyone. */
-const STANDBY: ReadonlyArray<Pick<StoryPromptIdea, "title" | "intent">> = [
-  { title: "Someone asks about the scar you never mention. What do you tell them, and what do you leave out?", intent: "story" },
-  { title: "You see a stranger pocket something that isn't theirs. They see you see it. What do you do?", intent: "story" },
-  { title: "Who did you leave behind to be here, and what was the last thing you said to them?", intent: "story" },
-  { title: "Someone here has heard a story about you, and it's wrong. What's the true one?", intent: "story" },
-];
 
 /**
  * Open the place: ask everything the DM kept, and tell players once. Opening it
@@ -227,10 +229,11 @@ export async function openPlace(svc: CoreServices, input: { campaignId: string; 
 
   // It's open whether or not anyone's phone rings.
   try {
-    await svc.engagement.announcePlace({
-      placeRef: `place.${campaignId}.${place.index}`,
+    await svc.engagement.notify({
+      about: "place",
+      ref: `place.${campaignId}.${place.index}`,
       campaignTitle: campaign?.title ?? "Your campaign",
-      name: place.name,
+      title: place.name,
       url: campaignPath(campaignId),
       audience: party.filter((m) => m.player !== dmDid && waiting.some((w) => isFor(w, m))).map((m) => m.player),
     });
@@ -245,7 +248,7 @@ async function ideasFor(
   svc: CoreServices,
   campaignId: string,
   place: Place,
-  input: { count: number; spots?: string[]; spotlight: Array<{ characterId: string; learn?: "sheet" | "behavior" | "voice" }> },
+  input: { count: number; spots?: string[]; spotlight: Array<{ characterId: string; learn?: ReadinessAxis }> },
 ): Promise<StoryPromptIdea[]> {
   const template = placeTemplate(place.template);
   const party = await partyOf(svc, campaignId);

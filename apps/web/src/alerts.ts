@@ -1,4 +1,4 @@
-import type { AlertKind } from "@bardcast/domain";
+import { alertKindsFor, type AlertKind } from "@bardcast/domain";
 import { useCallback, useEffect, useState } from "react";
 import { fetchAlertsKey, forgetDeviceApi, saveDeviceApi } from "./api.js";
 
@@ -95,7 +95,7 @@ export function useAlerts(did: string, simulated: boolean, runsCampaign: boolean
       }
       subscription ??= await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
       // Only what the offer named: nobody who doesn't run a campaign was told about secrets.
-      setKinds(await saveDeviceApi(subscription, runsCampaign ? ["episode", "question", "secret"] : ["episode", "question"]));
+      setKinds(await saveDeviceApi(subscription, alertKindsFor(runsCampaign)));
       setState("on");
     } catch {
       setError("We couldn't turn on alerts. Try again.");

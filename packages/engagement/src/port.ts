@@ -11,50 +11,24 @@ import type { AtUri, Did } from "@bardcast/domain";
  * in delivery + notification, and returns Antiphony reply AT-URIs.
  */
 
-export interface DeliverablePrompt {
-  /** Bardcast prompt AT-URI (or local id pre-publish). */
-  promptRef: string;
-  /** The Antiphony prompt the player will reply to. */
-  antiphonyPromptUri: AtUri;
-  campaignTitle: string;
-  title: string;
-  scene?: string;
-  /** Only the DM hears the answers, so the question itself is kept off lock screens too. */
-  isPrivate: boolean;
-  /** Where to answer it: a path on Bardcast's own origin. */
-  url: string;
-  /** DIDs of the players this prompt is aimed at. */
-  audience: Did[];
-}
+/** Something worth telling people about. */
+export type NoticeAbout = "question" | "place" | "episode" | "secret";
 
-export interface EpisodeNotice {
+export interface Notice {
+  about: NoticeAbout;
+  /** Identifies the thing itself: telling people about it again replaces the first notice. */
+  ref: string;
   campaignTitle: string;
-  title: string;
-  /** Where to listen: a path on Bardcast's own origin. */
+  /**
+   * The question, the place's name or the episode's title. Left out when it
+   * mustn't show on a lock screen: a question only the DM hears the answer to,
+   * or whose secret it is.
+   */
+  title?: string;
+  /** Where to go: a path on Bardcast's own origin. */
   url: string;
-  /** DIDs of the players in the campaign. */
+  /** DIDs of the people it's for. */
   audience: Did[];
-}
-
-export interface PlaceNotice {
-  /** Identifies the place, so opening it again replaces the alert rather than adding one. */
-  placeRef: string;
-  campaignTitle: string;
-  /** What the DM calls it: "The Lantern". */
-  name: string;
-  /** Where to go in: a path on Bardcast's own origin. */
-  url: string;
-  /** DIDs of the players with something to do there. */
-  audience: Did[];
-}
-
-export interface SecretNotice {
-  /** Identifies the secret, so each one rings. */
-  secretRef: string;
-  campaignTitle: string;
-  /** Where to hear it: a path on Bardcast's own origin. */
-  url: string;
-  dm: Did;
 }
 
 export interface ReplyNotice {
@@ -68,17 +42,8 @@ export interface EngagementChannel {
   /** Stable identifier for the adapter, e.g. "pwa" | "bluesky". */
   readonly kind: string;
 
-  /** Push a prompt to its audience. Resolves once accepted for delivery. */
-  deliverPrompt(prompt: DeliverablePrompt): Promise<void>;
-
-  /** Tell players a chapter is ready to hear. Best effort: a player who can't be reached is skipped. */
-  announceEpisode(episode: EpisodeNotice): Promise<void>;
-
-  /** Tell players a place is open: one alert, however many things there are to do in it. */
-  announcePlace(place: PlaceNotice): Promise<void>;
-
-  /** Tell a DM a player told them a secret, without saying who: someone may be looking over their shoulder. */
-  announceSecret(secret: SecretNotice): Promise<void>;
+  /** Tell people about something. Best effort: anyone who can't be reached is skipped. */
+  notify(notice: Notice): Promise<void>;
 
   /**
    * Subscribe to reply notices for this channel. Returns an unsubscribe fn.

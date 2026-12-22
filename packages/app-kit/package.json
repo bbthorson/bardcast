@@ -1,0 +1,25 @@
+{
+  "name": "@bardcast/app-kit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "What Bardcast's browser apps share: where the orchestrator is, and components that mean the same thing in each.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@bardcast/brand": "*",
+    "@bardcast/domain": "*",
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.2"
+  }
+}

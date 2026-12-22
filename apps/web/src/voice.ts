@@ -1,3 +1,4 @@
+import { ORCHESTRATOR } from "@bardcast/app-kit";
 import type { VoiceProfile } from "@bardcast/domain";
 import { useCallback, useEffect, useState } from "react";
 
@@ -10,10 +11,6 @@ import { useCallback, useEffect, useState } from "react";
  * reply), linking a PVC imports a private ElevenLabs share link, and revoking
  * deletes the model at ElevenLabs.
  */
-
-const ORCHESTRATOR =
-  (import.meta.env["VITE_ORCHESTRATOR_URL"] as string | undefined) ??
-  (import.meta.env.DEV ? "http://127.0.0.1:8787" : "");
 
 function headersFor(did: string, json = false): Record<string, string> {
   const headers: Record<string, string> = {};

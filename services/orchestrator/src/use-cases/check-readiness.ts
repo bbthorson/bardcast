@@ -1,5 +1,6 @@
 import {
   evaluateParty,
+  thresholdsOf,
   type CharacterSignal,
   type PartyReadiness,
   type ReadinessThresholds,
@@ -16,6 +17,7 @@ import { resolveCharacterVoice } from "./voice.js";
  */
 export async function checkReadiness(
   svc: CoreServices,
+  /** Without `thresholds`, the level the campaign's DM chose. */
   input: { campaignId: string; characterIds: string[]; thresholds?: ReadinessThresholds },
 ): Promise<PartyReadiness> {
   const allowed = await tableCharacterIds(svc, input.campaignId);
@@ -40,5 +42,5 @@ export async function checkReadiness(
     };
   }
 
-  return input.thresholds ? evaluateParty(party, input.thresholds) : evaluateParty(party);
+  return evaluateParty(party, input.thresholds ?? thresholdsOf(await svc.store.getCampaign(input.campaignId)));
 }

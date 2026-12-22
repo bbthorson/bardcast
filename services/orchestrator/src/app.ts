@@ -83,7 +83,10 @@ import {
   isAllowedAudioMimeType,
   managingAppRef,
   MAX_AUDIO_UPLOAD_BYTES,
+  HeardBy,
   Moment,
+  PromptIntent,
+  ReadinessPreset,
   openBehavior,
   Place,
   PushSubscription,
@@ -108,6 +111,8 @@ const CreateCampaignSchema = z.object({
   groupDid: Did.optional(),
 });
 
+const CampaignRulesSchema = z.object({ readiness: ReadinessPreset.optional() });
+
 const LinkCampaignGroupSchema = z.object({
   groupDid: Did.nullable(),
 });
@@ -116,8 +121,8 @@ const PublishPromptSchema = z.object({
   title: z.string().min(1).max(300),
   scene: z.string().max(3000).optional(),
   audience: z.array(z.string()).default([]),
-  heardBy: z.enum(["party", "dm"]).default("dm"),
-  intent: z.enum(["sheet", "behavior", "voice", "story"]).default("story"),
+  heardBy: HeardBy.default("dm"),
+  intent: PromptIntent.default("story"),
 });
 
 const DescribePlaceSchema = Place.pick({ name: true, aim: true }).partial();
@@ -131,7 +136,7 @@ const ChangeMomentSchema = z.object({
   title: Moment.shape.title.optional(),
   scene: Moment.shape.scene,
   audience: z.array(z.string().min(1).max(256)).max(32).optional(),
-  heardBy: z.enum(["party", "dm"]).optional(),
+  heardBy: HeardBy.optional(),
   spot: Moment.shape.spot.optional(),
   status: Moment.shape.status.optional(),
 });
@@ -140,7 +145,7 @@ const PLACE_ERROR_STATUS = { not_found: 404, conflict: 409, invalid: 400, unavai
 
 const ReplyFieldsSchema = z.object({
   promptUri: AtUri,
-  intent: z.enum(["sheet", "behavior", "voice", "story"]).default("story"),
+  intent: PromptIntent.default("story"),
   text: z.string().max(5000).optional(),
 });
 
@@ -151,7 +156,7 @@ const ReplyJsonSchema = ReplyFieldsSchema.extend({
 
 const IngestRepliesSchema = z.object({
   antiphonyPromptUri: AtUri,
-  intent: z.enum(["sheet", "behavior", "voice", "story"]).default("story"),
+  intent: PromptIntent.default("story"),
 });
 
 const GenerateChapterSchema = z.object({
@@ -511,6 +516,18 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
   });
 
   // Link or unlink an Atmosphere Group DID on a campaign (DM-only)
+  // The DM's choices about how the campaign runs. A field left out stays as it was.
+  app.put("/api/campaigns/:campaignId/rules", async (c) => {
+    const campaignId = c.req.param("campaignId");
+    const access = await requireCampaignMember(c, svc, campaignId, { dmOnly: true });
+    if (access instanceof Response) return access;
+    const parsed = CampaignRulesSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    const campaign: Campaign = { ...access.campaign, ...(parsed.data.readiness ? { readiness: parsed.data.readiness } : {}) };
+    await svc.store.putCampaign(campaignId, campaign);
+    return c.json({ campaign });
+  });
+
   app.put("/api/campaigns/:campaignId/group", async (c) => {
     const player = await resolvePlayer(c, svc);
     if (!player) {
@@ -1151,7 +1168,7 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     const contentType = c.req.header("content-type") || "";
     let audioBlob: Blob | null = null;
     let promptUri: string;
-    let intent: "sheet" | "behavior" | "voice" | "story";
+    let intent: PromptIntent;
     let text: string | undefined;
 
     if (contentType.includes("multipart/form-data")) {
@@ -1273,27 +1290,8 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     if (access instanceof Response) return access;
 
     const characterIds = c.req.queries("character") ?? [];
-    const minTraits = c.req.query("minTraits");
-    const minExemplars = c.req.query("minExemplars");
-    const requireVoice = c.req.query("requireVoice");
-    let thresholds: z.infer<typeof ReadinessThresholds> | undefined;
-    if (minTraits !== undefined || minExemplars !== undefined || requireVoice !== undefined) {
-      const parsed = ReadinessThresholds.safeParse({
-        ...(minTraits !== undefined ? { minConfidentTraits: Number(minTraits) } : {}),
-        ...(minExemplars !== undefined ? { minBehaviorExemplars: Number(minExemplars) } : {}),
-        ...(requireVoice !== undefined ? { requireVoice: requireVoice !== "false" } : {}),
-      });
-      if (!parsed.success) {
-        return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
-      }
-      thresholds = parsed.data;
-    }
     try {
-      const readiness = await checkReadiness(svc, {
-        campaignId,
-        characterIds,
-        ...(thresholds ? { thresholds } : {}),
-      });
+      const readiness = await checkReadiness(svc, { campaignId, characterIds });
       return c.json(readiness);
     } catch (err) {
       if (err instanceof SeatError) return c.json({ error: err.code, message: err.message }, SEAT_ERROR_STATUS[err.code]);

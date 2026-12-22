@@ -22,7 +22,7 @@ export interface D1Database {
 }
 
 /**
- * SQLite schema for D1: the Postgres `schema.sql` with JSONB stored as TEXT and
+ * SQLite schema for D1: the Postgres schema (`../postgres/migrate.ts`) with JSONB stored as TEXT and
  * timestamps as ISO strings (they sort correctly as text).
  *
  * Every statement is idempotent, so `migrateD1` runs on the first request each

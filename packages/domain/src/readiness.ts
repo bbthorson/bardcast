@@ -12,7 +12,7 @@ import type { VoiceProfile } from "./voice.js";
  *
  * This is a PURE function over the current state — no I/O — so it can run in the
  * orchestrator, in either client for live progress UI, and in tests. Thresholds
- * live in one place (`DEFAULT_THRESHOLDS`) and are overridable per campaign.
+ * live in one place (`DEFAULT_THRESHOLDS`) and a campaign picks a named preset.
  */
 
 export const ReadinessThresholds = z.object({
@@ -28,6 +28,32 @@ export type ReadinessThresholds = z.infer<typeof ReadinessThresholds>;
 
 export const DEFAULT_THRESHOLDS: ReadinessThresholds = ReadinessThresholds.parse({});
 
+/** Named levels a DM picks between. The campaign keeps the name; what it means lives only here. */
+export const READINESS_PRESETS = {
+  playtest: {
+    label: "Quick start",
+    about: "One answer and a voice each is enough.",
+    thresholds: ReadinessThresholds.parse({ minConfidentTraits: 0, minBehaviorExemplars: 1 }),
+  },
+  standard: {
+    label: "Full",
+    about: `${DEFAULT_THRESHOLDS.minConfidentTraits} traits, ${DEFAULT_THRESHOLDS.minBehaviorExemplars} answers and a voice each, so characters sound more like themselves.`,
+    thresholds: DEFAULT_THRESHOLDS,
+  },
+} as const satisfies Record<string, { label: string; about: string; thresholds: ReadinessThresholds }>;
+
+export type ReadinessPreset = keyof typeof READINESS_PRESETS;
+export const ReadinessPreset = z.enum(Object.keys(READINESS_PRESETS) as [ReadinessPreset, ...ReadinessPreset[]]);
+
+/** What a campaign uses until its DM chooses: what the DM console always started with. */
+export const DEFAULT_READINESS: ReadinessPreset = "playtest";
+
+export const thresholdsOf = (campaign: { readiness?: ReadinessPreset | undefined } | null): ReadinessThresholds =>
+  READINESS_PRESETS[campaign?.readiness ?? DEFAULT_READINESS].thresholds;
+
+/** What Bardcast learns about a character. Also what a prompt can be meant to draw out. */
+export type ReadinessAxis = "sheet" | "behavior" | "voice";
+
 /** Per-axis result, so a UI can show exactly what's still missing. */
 export interface AxisStatus {
   ready: boolean;
@@ -42,7 +68,7 @@ export interface CharacterReadiness {
   behavior: AxisStatus;
   voice: AxisStatus;
   /** What to prompt for next to close the biggest gap. */
-  nextFocus: "sheet" | "behavior" | "voice" | null;
+  nextFocus: ReadinessAxis | null;
 }
 
 export interface CharacterSignal {
