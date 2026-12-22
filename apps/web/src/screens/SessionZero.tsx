@@ -1,13 +1,14 @@
 import { useReportMicrophone } from "@bardcast/app-kit";
 import { useAudioRecorder } from "@antiphony/capture-kit";
-import { color, font, shadow, texture, voiceColor } from "@bardcast/brand";
+import { color, font, on, shadow, voiceColor } from "@bardcast/brand";
 import { isPersonality, MAX_AUDIO_DURATION_MS, optionLabel, placeTemplate, playOwnSheet, type CharacterSheet, type Creation, type CreationAttribute, type CreationTurn } from "@bardcast/domain";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { fetchMyCharacters, joinCampaignApi } from "../api.js";
+import { Backdrop } from "../components/Backdrop.js";
 import { SheetNumbers } from "../components/SheetNumbers.js";
 import { PlaceScene } from "../components/place/PlaceScene.js";
 import { creations, type CreationView } from "../creations.js";
-import { CrookedCard, Dot, HexKey, LoadFailed, PlayGlyph, styles } from "../ui.js";
+import { Dot, HexKey, LoadFailed, PlayGlyph, Sheet, styles } from "../ui.js";
 import type { useVoiceClone } from "../voice.js";
 import { CreationWalk, lookOf } from "./CreationWalk.js";
 import { CONSENT_TERMS } from "./VoiceClone.js";
@@ -199,7 +200,7 @@ export function SessionZero({
             {done.map((t, i) => (
               <li key={i} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 <span style={{ ...styles.muted, fontSize: 14 }}>{t.question}</span>
-                {t.reply?.transcript && <span style={{ fontSize: 15, color: voiceColor(hue) }}>“{t.reply.transcript}”</span>}
+                {t.reply?.transcript && <span style={{ fontSize: 15, color: ink }}>“{t.reply.transcript}”</span>}
               </li>
             ))}
           </ol>
@@ -226,7 +227,7 @@ export function SessionZero({
           ) : name ? (
             <Sheet>
               <h2 style={{ ...styles.h2, margin: 0 }}>So that's who you are.</h2>
-              <p style={onVellum.muted}>Have a look at {name} before you go in, and change anything that's off.</p>
+              <p style={plain}>Have a look at {name} before you go in, and change anything that's off.</p>
               <button style={{ ...styles.candle, alignSelf: "flex-start" }} disabled={busy === "propose"} onClick={() => run("propose", () => creations.propose(did, id))}>
                 {busy === "propose" ? "Writing their card…" : `Meet ${name}`}
               </button>
@@ -246,7 +247,7 @@ export function SessionZero({
           />
         ) : listening && replacing !== answeredAt ? (
           <Sheet>
-            <p style={{ ...onVellum.muted, display: "flex", alignItems: "center", gap: 10 }}>
+            <p style={{ ...plain, display: "flex", alignItems: "center", gap: 10 }}>
               <Dot tone={color.inkDim} />
               {troubled === answeredAt
                 ? "Your answer is saved, but we're having trouble reading it. We'll keep trying."
@@ -277,14 +278,14 @@ export function SessionZero({
           />
         ) : (
           <Sheet>
-            <p style={{ ...onVellum.muted }}>We couldn't get the next question.</p>
+            <p style={plain}>We couldn't get the next question.</p>
             <button style={{ ...styles.compact, alignSelf: "flex-start" }} onClick={() => run("advance", () => creations.advance(did, id))}>
               Try again
             </button>
           </Sheet>
         )}
 
-        {error && <p role="alert" style={{ ...styles.card, ...styles.muted, color: color.hearthSoft, margin: 0 }}>{error}</p>}
+        {error && <p role="alert" style={{ ...styles.card, color: on.bad, margin: 0 }}>{error}</p>}
       </div>
 
       {creation.status !== "confirmed" && creation.turns.some((t) => t.reply) && (
@@ -294,22 +295,7 @@ export function SessionZero({
   );
 }
 
-const onVellum = {
-  muted: { ...styles.muted, color: color.inkDim, margin: 0 },
-  quiet: { ...styles.quiet, color: color.inkDim },
-  input: { ...styles.input, background: color.vellumRaised, color: color.ink, border: `1px solid ${color.vellumLine}` },
-} satisfies Record<string, CSSProperties>;
-
-/** What the narrator hands them along the way. */
-function Sheet({ children }: { children: ReactNode }) {
-  return (
-    <article>
-      <CrookedCard tilt={-0.8} paper={{ ...texture.vellum, boxShadow: shadow.sheet }} style={{ color: color.ink, padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
-        {children}
-      </CrookedCard>
-    </article>
-  );
-}
+const plain: CSSProperties = { ...styles.muted, margin: 0 };
 
 /** A way out of a character that isn't working, asked twice because it can't be undone. */
 function StartOver({
@@ -375,7 +361,7 @@ function StartOver({
           Keep going
         </button>
       </div>
-      {error && <p style={{ ...styles.meta, color: color.hearthSoft, margin: 0 }}>{error}</p>}
+      {error && <p style={{ ...styles.meta, color: on.bad, margin: 0 }}>{error}</p>}
     </section>
   );
 }
@@ -461,8 +447,8 @@ function Question({
         </HexKey>
         <p style={{ fontFamily: font.display, fontSize: 22, lineHeight: 1.3, margin: 0 }}>{turn.question}</p>
       </div>
-      {note && <p style={{ ...onVellum.muted, color: color.hearth }}>{note}</p>}
-      {hearing === "none" && <p style={{ ...styles.meta, color: color.inkDim, margin: 0 }}>There's no audio for this question yet.</p>}
+      {note && <p style={{ ...plain, color: on.bad }}>{note}</p>}
+      {hearing === "none" && <p style={{ ...styles.meta, margin: 0 }}>There's no audio for this question yet.</p>}
 
       {choose && (
         <div style={{ ...styles.row }}>
@@ -481,14 +467,14 @@ function Question({
             onChange={(e) => setText(e.target.value)}
             rows={4}
             placeholder="Say it how they'd say it."
-            style={{ ...onVellum.input, height: "auto", padding: 12, resize: "vertical", color: ink }}
+            style={{ ...styles.input, height: "auto", padding: 12, resize: "vertical", color: ink }}
           />
-          {forVoice && <p style={{ ...onVellum.muted, fontSize: 14 }}>Typed answers count for who they are, but not for your voice.</p>}
+          {forVoice && <p style={{ ...plain, fontSize: 14 }}>Typed answers count for who they are, but not for your voice.</p>}
           <div style={styles.row}>
             <button style={styles.candle} disabled={busy || !text.trim()} onClick={() => onAnswer({ text })}>
               {busy ? "Sending…" : "Answer"}
             </button>
-            <button style={onVellum.quiet} onClick={() => setTyping(false)}>
+            <button style={styles.quiet} onClick={() => setTyping(false)}>
               Speak instead
             </button>
           </div>
@@ -506,7 +492,7 @@ function Question({
             <button style={styles.candle} disabled={busy} onClick={() => onAnswer({ audio: recorder.recording!.blob })}>
               {busy ? "Sending…" : "Send answer"}
             </button>
-            <button style={onVellum.quiet} disabled={busy} onClick={recorder.reset}>
+            <button style={styles.quiet} disabled={busy} onClick={recorder.reset}>
               Record again
             </button>
           </div>
@@ -517,12 +503,12 @@ function Question({
             <button style={styles.candle} onClick={() => void recorder.start()}>
               ● Answer out loud
             </button>
-            <button style={onVellum.quiet} onClick={() => setTyping(true)}>
+            <button style={styles.quiet} onClick={() => setTyping(true)}>
               Type instead
             </button>
           </div>
           {recorder.status === "error" && (
-            <p style={{ ...styles.meta, color: color.hearth, margin: 0 }}>
+            <p style={{ ...styles.meta, color: on.bad, margin: 0 }}>
               {recorder.errorKind === "permission-denied"
                 ? "Your browser said no to the microphone. Allow it in your settings, or type instead."
                 : recorder.errorKind === "no-device"
@@ -569,10 +555,10 @@ function NameCheck({ heard, busy, onConfirm }: { heard: string; busy: boolean; o
   const [name, setName] = useState(heard.replace(/[.!?]+$/, ""));
   return (
     <Sheet>
-      <label style={{ ...styles.label, color: color.inkDim }} htmlFor="character-name">
+      <label style={styles.label} htmlFor="character-name">
         Did we hear that right?
       </label>
-      <input id="character-name" value={name} onChange={(e) => setName(e.target.value)} style={onVellum.input} />
+      <input id="character-name" value={name} onChange={(e) => setName(e.target.value)} style={styles.input} />
       <div style={styles.row}>
         <button style={styles.compact} disabled={busy || !name.trim()} onClick={() => onConfirm(name.trim())}>
           {busy ? "Saving…" : "That's their name"}
@@ -591,17 +577,17 @@ function AskForVoice({ name, voice, onNotNow }: { name: string; voice: Voice; on
   return (
     <Sheet>
       <h2 style={{ ...styles.h2, margin: 0 }}>Should {name} sound like you?</h2>
-      <p style={onVellum.muted}>
+      <p style={plain}>
         Your answers can do two jobs: they tell us who {name} is, and they can teach {name} your voice for the episodes. If you say yes, we send the answers
         you record to ElevenLabs, which builds a voice clone from them. You can delete it whenever you like.
       </p>
       <details>
-        <summary style={{ ...onVellum.muted, cursor: "pointer" }}>Exactly what it takes</summary>
+        <summary style={{ ...plain, cursor: "pointer" }}>Exactly what it takes</summary>
         <dl style={{ margin: "12px 0 0", display: "flex", flexDirection: "column", gap: 12 }}>
           {CONSENT_TERMS.map((t) => (
             <div key={t.title}>
               <dt style={{ fontWeight: 600, fontSize: 15 }}>{t.title}</dt>
-              <dd style={{ ...onVellum.muted, margin: "2px 0 0" }}>{t.body}</dd>
+              <dd style={{ ...plain, margin: "2px 0 0" }}>{t.body}</dd>
             </div>
           ))}
         </dl>
@@ -610,11 +596,11 @@ function AskForVoice({ name, voice, onNotNow }: { name: string; voice: Voice; on
         <button style={styles.candle} disabled={voice.busy} onClick={() => void voice.startClone()}>
           {voice.busy ? "Saving…" : "Yes, clone my voice"}
         </button>
-        <button style={onVellum.quiet} disabled={voice.busy} onClick={onNotNow}>
+        <button style={styles.quiet} disabled={voice.busy} onClick={onNotNow}>
           Not now
         </button>
       </div>
-      {voice.error && <p role="alert" style={{ ...styles.meta, color: color.hearth, margin: 0 }}>{voice.error}</p>}
+      {voice.error && <p role="alert" style={{ ...styles.meta, color: on.bad, margin: 0 }}>{voice.error}</p>}
     </Sheet>
   );
 }
@@ -645,6 +631,7 @@ function InTheTavern({
   const voiceUnknown = voice.loading || voice.loadFailed;
   return (
     <div style={{ ...styles.page, paddingTop: 0 }}>
+      <Backdrop />
       <div style={{ margin: "0 -24px" }}>
         <PlaceScene template="tavern" characters={[{ id, name, hue, isMe: true, look: lookOf(id) }]} markers={[]} onPick={() => undefined} />
       </div>
@@ -790,11 +777,11 @@ function TakeSeat({
   return (
     <Sheet>
       <h2 style={{ ...styles.h2, margin: 0 }}>This is the place.</h2>
-      <p style={onVellum.muted}>{name} is yours to keep. Go in, and you've joined your DM's campaign.</p>
+      <p style={plain}>{name} is yours to keep. Go in, and you've joined your DM's campaign.</p>
       <button style={{ ...styles.candle, alignSelf: "flex-start" }} disabled={busy} onClick={sit}>
         {busy ? "Going in…" : `Go in as ${name}`}
       </button>
-      {error && <p style={{ ...styles.meta, color: color.hearth, margin: 0 }}>{error}</p>}
+      {error && <p style={{ ...styles.meta, color: on.bad, margin: 0 }}>{error}</p>}
     </Sheet>
   );
 }

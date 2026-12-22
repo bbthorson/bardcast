@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { color, font } from "@bardcast/brand";
+import { color, font, on } from "@bardcast/brand";
 import type { VoiceProfile } from "@bardcast/domain";
 import { LoadFailed, styles } from "../ui.js";
 
@@ -60,10 +60,10 @@ export function VoiceClone({
       </p>
 
       {error && (
-        <p style={{ color: color.hearthSoft, fontSize: "0.9rem", margin: "0.75rem 0 0" }}>{error}</p>
+        <p style={{ ...styles.card, padding: "10px 14px", color: on.bad, fontSize: 15, margin: "12px 0 0" }}>{error}</p>
       )}
       {notice && (
-        <p style={{ color: color.moss, fontSize: "0.9rem", margin: "0.75rem 0 0" }}>{notice}</p>
+        <p style={{ ...styles.card, padding: "10px 14px", color: on.good, fontSize: 15, margin: "12px 0 0" }}>{notice}</p>
       )}
 
       <div style={{ marginTop: "1.5rem" }}>
@@ -218,7 +218,7 @@ function PlayerOrientation({
       </div>
 
       {showOverride && (
-        <div style={{ marginTop: "1.25rem", borderTop: `1px solid ${color.feltLine}`, paddingTop: "1rem" }}>
+        <div style={{ marginTop: "1.25rem", borderTop: `1px solid ${on.line}`, paddingTop: "1rem" }}>
           <label style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.35rem" }}>ElevenLabs sharing link</label>
           <input
             type="text"
@@ -252,9 +252,9 @@ function Ready({
 }) {
   const [confirming, setConfirming] = useState(false);
   return (
-    <article style={{ ...styles.card, borderColor: color.moss, borderWidth: 1, borderStyle: "solid" }}>
+    <article style={styles.card}>
       <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-        <span style={{ width: 10, height: 10, borderRadius: 999, background: color.moss }} />
+        <span style={{ width: 10, height: 10, borderRadius: 999, background: on.good }} />
         <h2 style={{ ...styles.h2, margin: 0 }}>
           Your voice is ready
         </h2>
@@ -265,10 +265,10 @@ function Ready({
           : "Your ElevenLabs professional voice is linked. New chapters can use it."}
       </p>
       <p style={{ ...styles.muted, fontSize: "0.78rem" }}>
-        Reference: <span style={{ fontFamily: font.mono, color: color.chalk }}>{modelRef}</span>
+        Reference: <span style={{ fontFamily: font.mono, color: on.text, overflowWrap: "anywhere" }}>{modelRef}</span>
       </p>
       {confirming ? (
-        <div role="group" aria-labelledby="revoke-question" style={{ borderTop: `1px solid ${color.feltLine}`, marginTop: 16, paddingTop: 16 }}>
+        <div role="group" aria-labelledby="revoke-question" style={{ borderTop: `1px solid ${on.line}`, marginTop: 16, paddingTop: 16 }}>
           <h3 id="revoke-question" style={{ ...styles.h2, fontSize: 18 }}>Delete your voice clone?</h3>
           <p style={{ ...styles.muted, marginTop: 0 }}>
             We'll delete the clone at ElevenLabs and stop using your voice in new chapters. Chapters already told keep it, and your recordings stay where

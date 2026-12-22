@@ -1,9 +1,9 @@
-import { color, font, placeScene, scene, shadow, shape, texture, voice, voiceColor, walkScene } from "@bardcast/brand";
+import { color, font, placeScene, scene, shadow, shape, voice, voiceColor, walkScene } from "@bardcast/brand";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Pose } from "../components/place/Figure.js";
 import { campaign, party, speakerColor } from "../fixtures/gawain.js";
 import { useReducedMotion, useViewport } from "../motion.js";
-import { CrookedCard, Die, EpisodeWave, HexKey, Logo, PlayGlyph, styles, Waveform } from "../ui.js";
+import { Die, EpisodeWave, HexKey, Logo, PlayGlyph, Sheet, styles, Waveform } from "../ui.js";
 import { Fire } from "./landing/Fire.js";
 import { beatAt, between, cardShown, clamp, clockOf, ease, planWalk, trailX, travelled, type Beat } from "./landing/path.js";
 import { CHOICES, EPISODE, lineAt, type Choice } from "./landing/story.js";
@@ -220,7 +220,7 @@ export function Landing({ onOpenLogin, onRunGame, onOpenData }: { onOpenLogin: (
             const shown = cardShown(stop, scroll);
             const choice = CHOICES[i];
             return (
-              <StopCard key={stop.up} shown={shown} leaving={scroll > stop.to} tilt={i % 2 ? 1.1 : -1.2} wide={wide} vh={vh} onFocus={goTo((stop.from + stop.to) / 2, shown)}>
+              <StopCard key={stop.up} shown={shown} leaving={scroll > stop.to} wide={wide} vh={vh} onFocus={goTo((stop.from + stop.to) / 2, shown)}>
                 {choice ? <ChoiceStory choice={choice} beat={told[i]!} playing={clip.playing === choice.audio && !!choice.audio} onAnswer={() => answer(i)} /> : <EpisodeStory clip={clip} />}
               </StopCard>
             );
@@ -374,7 +374,7 @@ function Party({
 }
 
 /** A sheet of vellum that comes up while the party stands at its stop. Always in the page, so it can be read without scrolling. */
-function StopCard({ shown, leaving, tilt, wide, vh, onFocus, children }: { shown: number; leaving: boolean; tilt: number; wide: boolean; vh: number; onFocus: () => void; children: ReactNode }) {
+function StopCard({ shown, leaving, wide, vh, onFocus, children }: { shown: number; leaving: boolean; wide: boolean; vh: number; onFocus: () => void; children: ReactNode }) {
   return (
     <li
       onFocus={onFocus}
@@ -387,13 +387,11 @@ function StopCard({ shown, leaving, tilt, wide, vh, onFocus, children }: { shown
         pointerEvents: shown > 0.5 ? "auto" : "none",
       }}
     >
-      <CrookedCard
-        tilt={tilt}
-        paper={{ ...texture.vellum, boxShadow: shadow.sheet }}
-        style={{ color: color.ink, boxSizing: "border-box", padding: "18px 20px 20px", maxHeight: vh - 54 - BAR - 12, overflowY: vh < 560 ? "auto" : undefined, display: "flex", flexDirection: "column", gap: 10 }}
+      <Sheet
+        style={{ boxSizing: "border-box", padding: "18px 20px 20px", maxHeight: vh - 54 - BAR - 12, overflowY: vh < 560 ? "auto" : undefined, display: "flex", flexDirection: "column", gap: 10 }}
       >
         {children}
-      </CrookedCard>
+      </Sheet>
     </li>
   );
 }

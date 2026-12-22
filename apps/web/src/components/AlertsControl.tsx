@@ -1,4 +1,4 @@
-import { color } from "@bardcast/brand";
+import { on } from "@bardcast/brand";
 import { ALERT_KINDS, alertKindsFor } from "@bardcast/domain";
 import type { Alerts } from "../alerts.js";
 import { styles } from "../ui.js";
@@ -24,7 +24,7 @@ export function AlertsControl({ alerts }: { alerts: Alerts }) {
       {state === "on" &&
         alertKindsFor({ dm: runsCampaign, operator }).map((kind) => (
           <label key={kind} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 32, fontSize: 15 }}>
-            <input type="checkbox" checked={kinds.includes(kind)} disabled={busy} onChange={(e) => void setKind(kind, e.target.checked)} style={{ width: 18, height: 18, accentColor: color.moss }} />
+            <input type="checkbox" checked={kinds.includes(kind)} disabled={busy} onChange={(e) => void setKind(kind, e.target.checked)} style={{ width: 18, height: 18, accentColor: on.good }} />
             {ALERT_KINDS[kind].label}
           </label>
         ))}
@@ -34,7 +34,7 @@ export function AlertsControl({ alerts }: { alerts: Alerts }) {
         </button>
       )}
       {error && (
-        <p role="alert" style={{ color: color.hearthSoft, fontSize: 14, margin: 0 }}>
+        <p role="alert" style={{ color: on.bad, fontSize: 14, margin: 0 }}>
           {error}
         </p>
       )}

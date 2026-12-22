@@ -1,4 +1,4 @@
-import { color } from "@bardcast/brand";
+import { on } from "@bardcast/brand";
 import { FAILURE_KINDS, type Failure, type FailureKind } from "@bardcast/domain";
 import { useEffect, useState } from "react";
 import { clearFailureApi, fetchFailures } from "../api.js";
@@ -35,7 +35,7 @@ export function FailureList() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       {error ? (
-        <p role="alert" style={{ color: color.hearthSoft, fontSize: 14, margin: 0 }}>
+        <p role="alert" style={{ color: on.bad, fontSize: 14, margin: 0 }}>
           {error}
         </p>
       ) : (
@@ -49,7 +49,7 @@ export function FailureList() {
           </p>
           <p style={{ ...styles.muted, margin: 0, fontSize: 14 }}>Last on {when(f.lastAt)}</p>
           <p style={{ ...styles.muted, margin: 0, fontSize: 14, overflowWrap: "anywhere" }}>{f.detail}</p>
-          <details style={{ fontSize: 13, color: color.chalkDim, maxWidth: "100%" }}>
+          <details style={{ fontSize: 13, color: on.dim, maxWidth: "100%" }}>
             <summary style={{ cursor: "pointer" }}>What it happened to</summary>
             <ul style={{ margin: "6px 0 0", paddingLeft: 18, overflowWrap: "anywhere" }}>
               {f.refs.map((ref) => (

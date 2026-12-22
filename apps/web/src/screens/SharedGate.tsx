@@ -1,4 +1,8 @@
+import { Backdrop } from "../components/Backdrop.js";
 import { styles, LogoBar } from "../ui.js";
+
+/** The fire is lit, and nobody is there yet. */
+const NOBODY: [] = [];
 
 /**
  * A question, episode or campaign link opened signed out, usually from the
@@ -13,6 +17,7 @@ export function SharedGate({ kind, onOpenLogin }: { kind: "question" | "episode"
   }[kind];
   return (
     <>
+      <Backdrop camp={NOBODY} />
       <LogoBar />
       <div style={styles.page}>
         <h1 style={styles.h1}>{title}</h1>

@@ -179,7 +179,7 @@ export interface CharacterView {
   dmNote: string;
   /** Trait name → confidence (0..100). */
   traits: Array<[string, number]>;
-  exemplars: Array<{ quote: string; chapter: string; rotate: number }>;
+  exemplars: Array<{ quote: string; chapter: string }>;
   arc: ArcEvent[];
 }
 
@@ -196,8 +196,8 @@ export const characters: Record<string, CharacterView> = {
     dmNote: "he'll break this one first. — DM",
     traits: [["Courteous to a fault", 92], ["Afraid, and hides it", 78], ["Proud of his name", 71], ["Quick to confess", 64], ["Tempted by comfort", 48]],
     exemplars: [
-      { quote: "If a man asks for a blow and names his price, you pay it. That is the whole of it.", chapter: "ch. I", rotate: -1.2 },
-      { quote: "I'd rather freeze on the road than arrive late to my own death.", chapter: "ch. II", rotate: 1 },
+      { quote: "If a man asks for a blow and names his price, you pay it. That is the whole of it.", chapter: "ch. I" },
+      { quote: "I'd rather freeze on the road than arrive late to my own death.", chapter: "ch. II" },
     ],
     arc: [
       { date: "New Year's", state: "Takes the Green Knight’s bargain in front of the whole court.", register: "public" },

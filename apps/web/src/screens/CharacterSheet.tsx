@@ -4,7 +4,7 @@ import { SRD_ATTRIBUTION } from "@bardcast/srd/source";
 import { useMemo, useState, useEffect, type CSSProperties, type ReactNode } from "react";
 import type { CharacterView } from "../fixtures/gawain.js";
 import { playerSeal } from "../seal.js";
-import { CrookedCard, Dot, HandNote, LoadFailed, RingStain, SealMark, styles, Waveform } from "../ui.js";
+import { Dot, HandNote, LoadFailed, RingStain, SealMark, styles, Waveform } from "../ui.js";
 import { AttacksAndGear } from "../components/AttacksAndGear.js";
 import { fetchCharacterDetail, type CharacterActionEntry, type CharacterDetailResponse } from "../api.js";
 
@@ -155,10 +155,9 @@ export function CharacterSheet({
           : fallback?.traits ?? [],
       exemplars:
         liveData.behavior?.exemplars?.length
-          ? liveData.behavior.exemplars.map((quote, i) => ({
+          ? liveData.behavior.exemplars.map((quote) => ({
               quote,
               chapter: "Recent answer",
-              rotate: i % 2 === 0 ? 1 : -1,
             }))
           : fallback?.exemplars ?? [],
       arc: fallback?.arc ?? [],
@@ -317,12 +316,7 @@ export function CharacterSheet({
         {c.exemplars.length > 0 && (
         <Section title={`In ${pronoun.poss.toLowerCase()} own words`}>
           {c.exemplars.map((e, i) => (
-            <CrookedCard
-              key={i}
-              tilt={e.rotate}
-              paper={{ border: `1px solid ${color.vellumLine}`, borderRadius: shape.radius.well, background: color.vellumRaised, boxShadow: shadow.scrap }}
-            >
-            <figure style={{ margin: 0, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+            <figure key={i} style={{ border: `1px solid ${color.vellumLine}`, borderRadius: shape.radius.well, background: color.vellumRaised, boxShadow: shadow.scrap, margin: 0, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
               <blockquote style={{ margin: 0, fontFamily: font.display, fontSize: 18, lineHeight: 1.35 }}>“{e.quote}”</blockquote>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 {/* TODO(bardcast): add a play button here once the reply this quote came from can be played. */}
@@ -330,7 +324,6 @@ export function CharacterSheet({
                 <span style={{ fontFamily: font.mono, fontSize: 12, color: color.inkDim, marginLeft: "auto" }}>{e.chapter}</span>
               </div>
             </figure>
-            </CrookedCard>
           ))}
         </Section>
         )}

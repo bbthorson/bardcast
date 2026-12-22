@@ -1,4 +1,4 @@
-import { color, font, shape, voice } from "@bardcast/brand";
+import { font, on, voice } from "@bardcast/brand";
 import { useEffect, type ReactNode } from "react";
 import { SRD_ATTRIBUTION } from "@bardcast/srd/source";
 import { styles } from "../ui.js";
@@ -134,8 +134,8 @@ const para = { ...styles.muted, fontSize: 16, margin: 0 } as const;
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section style={{ marginTop: 40, display: "flex", flexDirection: "column", gap: 14 }}>
-      <h2 style={{ fontFamily: font.display, fontWeight: 400, fontSize: 24, margin: 0, paddingBottom: 10, borderBottom: `1px solid ${color.feltLine}` }}>{title}</h2>
+    <section style={{ ...styles.card, marginTop: 24, display: "flex", flexDirection: "column", gap: 16 }}>
+      <h2 style={{ ...styles.h2, fontSize: 24, margin: 0, paddingBottom: 10, borderBottom: `1px solid ${on.line}` }}>{title}</h2>
       {children}
     </section>
   );
@@ -143,8 +143,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Item({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <div style={{ background: color.feltRaised, borderRadius: shape.radius.card, padding: "14px 16px" }}>
-      <p style={{ fontWeight: 600, fontSize: 16, margin: 0, color: color.chalk }}>{name}</p>
+    <div>
+      <p style={{ fontWeight: 600, fontSize: 16, margin: 0 }}>{name}</p>
       <p style={{ ...para, marginTop: 4 }}>{children}</p>
     </div>
   );

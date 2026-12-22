@@ -1,4 +1,4 @@
-import { color } from "@bardcast/brand";
+import { on } from "@bardcast/brand";
 import type { GroupMessage } from "@bardcast/domain";
 import { useState, type CSSProperties } from "react";
 
@@ -35,7 +35,7 @@ export function ShareButton({ message, buttonStyle, style }: { message: GroupMes
         {canShare ? "Share to your group" : "Copy for your group chat"}
       </button>
       {state !== "idle" && (
-        <p role="status" style={{ color: color.chalkDim, fontSize: 14, lineHeight: 1.45, margin: 0, overflowWrap: "anywhere" }}>
+        <p role="status" style={{ color: on.dim, fontSize: 14, lineHeight: 1.45, margin: 0, overflowWrap: "anywhere" }}>
           {state === "copied" ? "Copied. Paste it in your chat." : `Copy this link into your chat: ${url}`}
         </p>
       )}

@@ -1,4 +1,4 @@
-import { color, font } from "@bardcast/brand";
+import { color, font, on } from "@bardcast/brand";
 import type { Player } from "@bardcast/domain";
 import { useEffect, useState } from "react";
 import { fetchInvite, fetchMyCharacters, joinCampaignApi, type InvitePreview, type MyCharacter } from "../api.js";
@@ -128,14 +128,14 @@ export function JoinInvite({
         <p style={{ ...styles.label, marginTop: 24 }}>Who are you bringing?</p>
         <div role="radiogroup" aria-label="Who are you bringing?" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {mine.map((c) => {
-            const on = c.id === chosen;
+            const picked = c.id === chosen;
             return (
               <button
                 key={c.id}
                 role="radio"
-                aria-checked={on}
+                aria-checked={picked}
                 onClick={() => setChosen(c.id)}
-                style={{ ...styles.card, textAlign: "left", cursor: "pointer", border: `1px solid ${on ? color.chalk : "transparent"}`, color: color.chalk, font: "inherit" }}
+                style={{ ...styles.card, textAlign: "left", cursor: "pointer", border: `2px solid ${picked ? color.ink : "transparent"}`, font: "inherit" }}
               >
                 <span style={{ display: "block", fontFamily: font.display, fontSize: 18 }}>{c.profile.displayName}</span>
                 <span style={styles.meta}>
@@ -163,7 +163,7 @@ export function JoinInvite({
             </button>
           )}
         </div>
-        {error && <p style={{ ...styles.muted, color: color.hearthSoft }}>{error}</p>}
+        {error && <p style={{ ...styles.card, padding: "10px 14px", color: on.bad }}>{error}</p>}
       </div>
     );
   }
@@ -176,14 +176,14 @@ export function JoinInvite({
       <h1 style={{ ...styles.h1, marginTop: "0.75rem" }}>Join a campaign</h1>
       <p style={styles.muted}>Enter the code your DM sent you.</p>
 
-      {error && <p style={{ color: color.hearthSoft, fontSize: "0.9rem" }}>{error}</p>}
+      {error && <p style={{ ...styles.card, padding: "10px 14px", color: on.bad, fontSize: 15 }}>{error}</p>}
 
       <form
         onSubmit={(e) => {
           e.preventDefault();
           void look(code);
         }}
-        style={{ display: "flex", flexDirection: "column", gap: "1rem", marginTop: "1.25rem", maxWidth: 360 }}
+        style={{ ...styles.card, display: "flex", flexDirection: "column", gap: "1rem", marginTop: "1.25rem" }}
       >
         <div>
           <label htmlFor="code" style={styles.label}>

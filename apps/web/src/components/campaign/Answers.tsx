@@ -1,5 +1,5 @@
 import { HearAnswers } from "@bardcast/app-kit";
-import { color, type Seal } from "@bardcast/brand";
+import { on, type Seal } from "@bardcast/brand";
 import type { PromptAnswer, PromptAnswers } from "@bardcast/domain";
 import { useEffect, useState } from "react";
 import { fetchSecrets, tellSecretApi } from "../../api.js";
@@ -23,7 +23,7 @@ export function AnswerStatus({ answers, mine, seals, partyList }: { answers: Pro
             <SealMark key={p.id} seal={seals[p.id]!} size={30} style={{ opacity: answers!.answered.includes(p.id) ? 1 : 0.3 }} />
           ))}
       </div>
-      <p style={{ fontSize: 14, lineHeight: 1.45, margin: 0, color: everyone ? color.moss : color.chalkDim }}>
+      <p style={{ fontSize: 14, lineHeight: 1.45, margin: 0, color: everyone ? on.good : on.dim }}>
         {mine && ids.length === 1 ? "Your DM takes it from here." : `${answerCount(answers!, nameOf)}${mine && everyone ? " Your DM takes it from here." : ""}`}
       </p>
     </div>
@@ -58,10 +58,10 @@ export function Secrets({ campaignId, isDm, partyList, telling, onTelling }: { c
   }, [campaignId, sentCount]);
 
   const load = () => fetchSecrets(campaignId);
-  const shell = { margin: "26px 24px 0", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12 } as const;
+  const shell = { ...styles.card, margin: "26px 16px 0", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12 } as const;
 
   if (isDm) {
-    if (failed) return <p style={{ ...styles.muted, margin: "26px 24px 0" }}>We couldn't check whether anyone has told you a secret. Reload to try again.</p>;
+    if (failed) return <p style={{ ...styles.card, ...styles.muted, margin: "26px 16px 0" }}>We couldn't check whether anyone has told you a secret. Reload to try again.</p>;
     if (told.length === 0) return null;
     const names = [...new Set(told.map((t) => partyList.find((p) => p.id === t.characterId)?.shortName ?? "A new player"))];
     return (
@@ -82,7 +82,7 @@ export function Secrets({ campaignId, isDm, partyList, telling, onTelling }: { c
         Something your character knows, wants or did. Only your DM will hear this recording. They may work it into the story, where everyone will hear it, or leave it.
       </p>
       {sentCount > 0 && !telling && (
-        <p role="status" style={{ fontSize: 14, margin: 0, color: color.moss }}>
+        <p role="status" style={{ fontSize: 14, margin: 0, color: on.good }}>
           Your DM has your secret.
         </p>
       )}

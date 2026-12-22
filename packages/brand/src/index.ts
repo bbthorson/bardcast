@@ -51,8 +51,12 @@ export const color = {
   hearth: "#C4543F",
   /** Hearth as text on felt (warnings, "needs voice", revoke). */
   hearthSoft: "#E4826E",
+  /** Hearth as text on vellum. */
+  hearthInk: "#A8432F",
   /** Ready, a natural 20. */
   moss: "#8DBE7A",
+  /** Moss as text on vellum. */
+  mossInk: "#46683A",
 
   /** Stains — one per screen at most, never under text. */
   ale: "#C9A56A",
@@ -69,6 +73,38 @@ export const font = {
   mono: '"DM Mono", "SF Mono", Menlo, Consolas, monospace',
   /** The DM's hand. Only the DM writes by hand, never more than a line. */
   hand: 'Kalam, "Bradley Hand", cursive',
+} as const;
+
+/**
+ * What's drawn on a surface, in whatever reads on it. A surface sets these (see
+ * `ground`), so the same words and fields work on felt and on vellum without
+ * being told which they're on. Felt is what you get if nothing has set them.
+ */
+export const on = {
+  text: `var(--bc-on-text, ${color.chalk})`,
+  dim: `var(--bc-on-dim, ${color.chalkDim})`,
+  /** Dividers, tracks and the edge of a field. */
+  line: `var(--bc-on-line, ${color.feltLine})`,
+  /** Something set into the surface: a field, a quote. */
+  well: `var(--bc-on-well, ${color.felt})`,
+  good: `var(--bc-on-good, ${color.moss})`,
+  bad: `var(--bc-on-bad, ${color.hearthSoft})`,
+} as const;
+
+/** Spread into a surface's style, so everything inside it is drawn for that surface. */
+export const ground = {
+  vellum: {
+    "--bc-on-text": color.ink,
+    "--bc-on-dim": color.inkDim,
+    "--bc-on-line": color.vellumLine,
+    "--bc-on-well": color.vellumRaised,
+    "--bc-on-good": color.mossInk,
+    "--bc-on-bad": color.hearthInk,
+    color: color.ink,
+    colorScheme: "light",
+    // Words over the woods have one, and it's inherited.
+    textShadow: "none",
+  },
 } as const;
 
 /** Pure-CSS surface textures. Spread into an inline style. */

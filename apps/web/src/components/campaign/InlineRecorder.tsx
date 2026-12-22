@@ -1,6 +1,6 @@
 import { useAudioRecorder } from "@antiphony/capture-kit";
 import { useReportMicrophone } from "@bardcast/app-kit";
-import { color } from "@bardcast/brand";
+import { color, on } from "@bardcast/brand";
 import { MAX_AUDIO_DURATION_MS } from "@bardcast/domain";
 import { useEffect, useMemo, useState } from "react";
 import { styles } from "../../ui.js";
@@ -68,15 +68,15 @@ export function InlineRecorder({
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10, borderTop: `1px solid ${color.feltLine}`, paddingTop: 12 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, borderTop: `1px solid ${on.line}`, paddingTop: 12 }}>
       {error && status === "error" && (
-        <p style={{ color: color.hearthSoft, fontSize: 13, margin: 0 }}>
+        <p style={{ color: on.bad, fontSize: 13, margin: 0 }}>
           {errorKind === "permission-denied"
             ? "Microphone access was denied. Allow microphone permissions in your browser to answer out loud."
             : error}
         </p>
       )}
-      {sendError && <p style={{ color: color.hearthSoft, fontSize: 13, margin: 0 }}>{sendError}</p>}
+      {sendError && <p style={{ color: on.bad, fontSize: 13, margin: 0 }}>{sendError}</p>}
 
       {status === "recording" ? (
         <button

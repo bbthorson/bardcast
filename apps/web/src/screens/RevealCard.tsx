@@ -1,4 +1,4 @@
-import { color, font, shadow, shape, texture } from "@bardcast/brand";
+import { color, font, shadow, shape } from "@bardcast/brand";
 import {
   ABILITY_SCORES,
   playOwnSheet,
@@ -14,7 +14,7 @@ import { getBackground } from "@bardcast/srd";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { SheetNumbers } from "../components/SheetNumbers.js";
 import type { CardLine, CreationView } from "../creations.js";
-import { CrookedCard, styles } from "../ui.js";
+import { Sheet, styles } from "../ui.js";
 
 /**
  * The review at the tavern door (docs/character-creation.md, "The reveal"):
@@ -61,7 +61,7 @@ export function RevealCard({
   return (
     <div ref={top} style={{ display: "flex", flexDirection: "column", gap: 16, scrollMarginTop: 12 }}>
       <p style={{ ...styles.meta, color: color.chalk, textShadow: shadow.text, margin: 0 }}>{side === "front" ? "1 of 2 · Who they are" : "2 of 2 · Their character sheet"}</p>
-      <CrookedCard tilt={-0.8} paper={texture.vellum} style={{ color: color.ink, padding: "28px 22px", display: "flex", flexDirection: "column", gap: 18 }}>
+      <Sheet style={{ padding: "28px 22px", gap: 18 }}>
         {side === "front" ? (
           <>
             <div>
@@ -94,7 +94,7 @@ export function RevealCard({
         ) : (
           <Back view={view} busy={busy === "confirm"} keep={keep} onConfirm={onConfirm} />
         )}
-      </CrookedCard>
+      </Sheet>
       <div style={styles.row}>
         {side === "front" ? (
           <button style={styles.candle} onClick={() => turnTo("back")}>
@@ -170,7 +170,7 @@ function Back({
   }, [bg, mode, plusTwo, plusOne]);
   const ready = Object.keys(increases).length > 0;
 
-  const select = { ...styles.input, height: 36, padding: "0 3px", background: color.vellumRaised, color: color.ink, border: `1px solid ${color.vellumLine}` };
+  const select = { ...styles.input, height: 36, padding: "0 3px" };
 
   const played = useMemo(
     () =>

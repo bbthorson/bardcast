@@ -24,6 +24,7 @@ import { VoiceClone } from "./screens/VoiceClone.js";
 import { YourData } from "./screens/YourData.js";
 import { CampaignProgress } from "./screens/CampaignProgress.js";
 import { CharacterSheet } from "./screens/CharacterSheet.js";
+import { Backdrop, type Camper } from "./components/Backdrop.js";
 import { SessionZero } from "./screens/SessionZero.js";
 import { creations, type CreationView } from "./creations.js";
 import {
@@ -401,8 +402,18 @@ function SignedIn({
     if (routeCampaignId && known) rememberCampaign(player.did, routeCampaignId);
   }, [routeCampaignId, known, player.did]);
 
+  // Whoever is in the campaign that needs you, or else the last one you joined, looking as they do on its page.
+  const atHome = router.path === path.home || router.path === path.campaigns;
+  const campOf = tables.find((t) => t.id === actions.find((a) => a.campaignId)?.campaignId) ?? tables[0];
+  const camp = useMemo(
+    (): Camper[] => Object.keys(campOf?.names ?? {}).map((id, i) => ({ id, look: i, hue: voiceHues[i % voiceHues.length]!, isMe: id === campOf?.myCharacterId })),
+    [campOf],
+  );
+
   return (
-    <main style={{ ...styles.main, isolation: "isolate" }}>
+    <main style={styles.main}>
+      {/* The walk to the tavern brings its own woods. */}
+      {!routeCreationId && <Backdrop camp={atHome ? camp : undefined} />}
       <TopBar
         // Someone on the walk to the tavern has one thing to do, and they're doing it.
         pending={routeCreationId ? 0 : pending}

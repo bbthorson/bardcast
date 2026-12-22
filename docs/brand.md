@@ -10,14 +10,15 @@ and the assets are in [`packages/brand`](../packages/brand).
 The app is the game table. It combines three things: a tavern, a tabletop RPG, and the players' own
 voices.
 
-- **Felt is the table.** Navigation, the party, and ambient state sit on a dark felt ground.
+- **Felt is the table.** Menus and the DM console sit on a dark felt ground. In the front door
+  (`apps/web`), the ground is the woods at night (see "Every page is in the woods").
 - **Vellum is what you hold.** Anything you'd pick up at the table (a character sheet, an episode, a
   prompt card) is paper laid on the felt, with ink-coloured text.
 - **One candle per screen.** Candle amber marks the single next action. Nothing else uses it.
 - **Voices carry colour.** Colour on a screen means a person is speaking or is being described.
-- **Loose, not tidy.** Things on a table get set down, not lined up. The paper under a card sits 1–2°
-  off, seals overlap, dice land crooked, and the trail is drawn by hand. Text and buttons
-  always stay straight: only the paper behind them tilts (`CrookedCard` in `apps/web/src/ui.tsx`).
+- **Loose, not tidy.** Small things get set down, not lined up: seals overlap, dice land crooked, and the
+  DM's handwriting slopes. Cards never tilt. They lie straight, with everything on them (`Sheet` in
+  `apps/web/src/ui.tsx`), because a slanted card distracts from what it says.
 
 ## Palette
 
@@ -33,13 +34,18 @@ voices.
 | `ink` / `inkDim` | `#1E1A15` / `#605849` | Text on vellum. |
 | `pencil` | `#5A554C` | The DM's handwriting on vellum. |
 | `candle` | `#EBAA4C` | **The one next action. Nothing else.** |
-| `hearth` | `#C4543F` | Recording, danger, a failed roll (`hearthSoft` `#E4826E` as text on felt). |
-| `moss` | `#8DBE7A` | Ready; a natural 20. |
+| `hearth` | `#C4543F` | Recording, danger, a failed roll (as text: `hearthSoft` `#E4826E` on felt, `hearthInk` `#A8432F` on vellum). |
+| `moss` | `#8DBE7A` | Ready; a natural 20 (as text on vellum: `mossInk` `#46683A`). |
 
 **Voice colours** all use oklch lightness 0.76 and chroma 0.11, so no voice looks louder than another.
 Only the hue changes. On vellum they drop to 0.52 / 0.12 (`voiceColor(hue, "vellum")`). There are
 eight hues, one per player, so a party can have up to eight players: 35, 80, 130, 180, 220, 250, 290,
 320.
+
+**Things are drawn for what they're on.** Words, lines and fields use `on.text`, `on.dim`, `on.line`,
+`on.well`, `on.good` and `on.bad`. A surface sets them by spreading `ground.vellum`, and felt is what
+you get otherwise. So a component is written once and reads on either; don't pass it a colour to suit
+where it's going. `styles.card` and `Sheet` (`apps/web/src/ui.tsx`) already do this.
 
 **No raw colours in an app.** The linter rejects any hex, `rgb()`, `hsl()` or `oklch()` under
 `apps/*/src`. Shadows come from `shadow`, see-through washes from `wash`, and pictures from the paint
@@ -118,6 +124,18 @@ walks into it. They come back to a page already full of smoke, and it clears on 
 It takes about a second each way, never waits more than four for a slow page, and is a plain fade with
 reduced motion. A mistyped handle stays in the dialog and never sees it.
 
+## Every page is in the woods
+
+Once you're signed in, every page is set in the same woods as the walk to the tavern
+(`components/Backdrop.tsx`), so nothing after it feels like a different app.
+
+- The woods stay put and the page moves over them. Headings are chalk, straight on the trees; anything
+  to read or act on is vellum. Never set more than a few lines of text on the trees.
+- **Up next is the camp.** The fire is lit at the foot of the page, with the party of the campaign that
+  needs you round it, looking as they do on that campaign's page.
+- **A campaign's chapters are stops on the trail.** Up is forward, as on the home page: what's next is
+  at the top, and the first chapter is at the bottom.
+
 ## Places: the tavern and the camp
 
 - Drawn from templates (`docs/places.md`) in the colours of `placeScene` (`packages/brand/src/scene.ts`).
@@ -135,9 +153,9 @@ reduced motion. A mistyped handle stays in the dialog and never sees it.
 - **Episode player.** Each bar of the waveform is tinted by whoever is speaking at that moment, so you
   can scrub to your own lines (`episodeWaveform`). The part already played is full ink; the part
   ahead is at 35%.
-- **Journey.** Chapters are Roman numerals on one vertical, hand-drawn trail. Stops are chalk when a
-  chapter is told, worn felt while it is gathering, and dark once sealed. Story beats hang off each
-  stop as dots in the colour of the character they happened to. The roll that decided a beat sits
+- **Journey.** Chapters are Roman numerals on the trail, each with its sheet, newest at the top. Stops are chalk when a
+  chapter is told, worn felt while it is gathering, and dark once sealed. Story beats are
+  listed on the sheet as dots in the colour of the character they happened to. The roll that decided a beat sits
   beside it as a thrown die: hearth for a failure, chalk for a success, moss for a natural 20.
 
 ## Voice and copy

@@ -1,4 +1,8 @@
+import { Backdrop } from "../components/Backdrop.js";
 import { styles, LogoBar } from "../ui.js";
+
+/** The fire is lit, and nobody is there yet. */
+const NOBODY: [] = [];
 
 /**
  * An invite link opened signed out. The invite itself is only readable once
@@ -8,6 +12,7 @@ import { styles, LogoBar } from "../ui.js";
 export function InvitedGate({ onOpenLogin }: { onOpenLogin: () => void }) {
   return (
     <>
+      <Backdrop camp={NOBODY} />
       <LogoBar />
       <div style={styles.page}>
         <h1 style={styles.h1}>You're invited to a campaign</h1>

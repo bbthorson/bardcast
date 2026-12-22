@@ -1,5 +1,5 @@
 import { HearAnswers, ShareButton } from "@bardcast/app-kit";
-import { color, font, trail, voice, voiceHues, type SpeakerSegment, shadow } from "@bardcast/brand";
+import { color, font, on, shadow, voice, voiceHues, type SpeakerSegment } from "@bardcast/brand";
 import {
   PROCESSING_STATUSES,
   episodeMessage,
@@ -32,7 +32,7 @@ import { PlaceScene, type SceneCharacter } from "../components/place/PlaceScene.
 import { campaign, dm, party, type Beat, type ChapterView, type PartyMember, type Roll } from "../fixtures/gawain.js";
 import { imprintFrom, playerSeal, type MySeal } from "../seal.js";
 import { answersOf, isAnswered, myQuestions, promptIsFor, toldSince } from "../tables.js";
-import { CrookedCard, LoadFailed, SealMark, Stop, styles } from "../ui.js";
+import { LoadFailed, SealMark, Sheet, Stop, styles } from "../ui.js";
 
 const ABILITY_SHORT: Record<string, string> = {
   strength: "str",
@@ -396,11 +396,6 @@ export function CampaignProgress({
     return chapters;
   }, [campaignData, isSample, partyList]);
 
-  const walkedRatio = useMemo(() => {
-    const told = chapterList.filter((c) => c.state === "told").length;
-    return chapterList.length > 0 ? told / chapterList.length : 0;
-  }, [chapterList]);
-
   const title = campaignData?.campaign.title || (isSample ? campaign.title : "");
   const eyebrow = campaignData?.campaign.premise || (isSample ? campaign.eyebrow : "");
   const dmHandle = campaignData?.campaign.dm
@@ -414,7 +409,6 @@ export function CampaignProgress({
   const dmDid = campaignData?.campaign.dm;
   const dmImprint = (dmDid === player.did ? mySeal.imprint : null) ?? campaignData?.dmImprint;
   const dmSeal = useMemo(() => playerSeal(dmDid ?? dm.seed, dmImprint, { bone: true, bars: 29 }), [dmDid, dmImprint]);
-  const path = useMemo(() => trail("trail", walkedRatio), [walkedRatio]);
   const answerAs = activePrompt?.answerAs ?? null;
 
   /** The place the party is in: who's there, and a marker for each spot with something for this player. */
@@ -480,8 +474,8 @@ export function CampaignProgress({
   }
 
   return (
-    <div style={{ width: "100%", maxWidth: 480, margin: "0 auto" }}>
-      <div style={{ padding: "8px 24px 0", display: "flex", flexDirection: "column", gap: 10 }}>
+    <div style={{ width: "100%", maxWidth: 520, margin: "0 auto" }}>
+      <div style={{ textShadow: shadow.text, padding: "8px 24px 0", display: "flex", flexDirection: "column", gap: 10 }}>
         <span style={styles.eyebrow}>{eyebrow}</span>
         <h1 style={{ ...styles.h1, fontSize: 32, margin: 0 }}>{title}</h1>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 4, flexWrap: "wrap" }}>
@@ -491,7 +485,7 @@ export function CampaignProgress({
                 <SealMark key={p.id} seal={seals[p.id]!} size={34} label={p.name} style={{ marginRight: -4 }} />
               ))}
             </div>
-            <span style={{ fontSize: 14, color: color.chalkDim, marginLeft: 8 }}>
+            <span style={{ fontSize: 14, color: on.dim, marginLeft: 8 }}>
               {partyList.length} {partyList.length === 1 ? "player" : "players"} · DM <span style={{ fontFamily: font.mono }}>{dmHandle}</span>
             </span>
           </div>
@@ -507,7 +501,7 @@ export function CampaignProgress({
       </div>
 
       {partyList.length === 0 && (
-        <p style={{ ...styles.muted, margin: "22px 24px 0" }}>
+        <p style={{ ...styles.card, ...styles.muted, margin: "22px 16px 0" }}>
           No one has joined yet. Your players will show up here once they do.
         </p>
       )}
@@ -515,26 +509,17 @@ export function CampaignProgress({
       {room && (
         <section aria-label={room.name} style={{ marginTop: 18 }}>
           <PlaceScene template={room.template} characters={room.characters} markers={room.markers} onPick={goTo} disabled={answering || telling} />
-          <div style={{ padding: "12px 24px 0", display: "flex", flexDirection: "column", gap: 2 }}>
+          <div style={{ textShadow: shadow.text, padding: "12px 24px 0", display: "flex", flexDirection: "column", gap: 2 }}>
             <h2 style={{ ...styles.h2, margin: 0 }}>{room.name}</h2>
             <p style={{ ...styles.muted, margin: 0 }}>{room.line}</p>
           </div>
         </section>
       )}
 
-      {/* The DM's question, on paper set down a little crooked. */}
+      {/* The DM's question, on paper. */}
       {activePrompt && (
-        <CrookedCard
-          tilt={1.2}
-          paper={{ background: color.feltRaised, boxShadow: shadow.card }}
-          style={{
-            margin: "22px 16px 0",
-            padding: 20,
-            display: "flex",
-            flexDirection: "column",
-            gap: 14,
-          }}
-        >
+        <div style={{ margin: "22px 16px 0" }}>
+        <Sheet style={{ gap: 14 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <SealMark seal={dmSeal} size={36} />
             <div style={{ display: "flex", flexDirection: "column" }}>
@@ -629,11 +614,12 @@ export function CampaignProgress({
               {voice.answerAs(answerAs.name)}
             </button>
           )}
-        </CrookedCard>
+        </Sheet>
+        </div>
       )}
 
       {overheard.length > 0 && (
-        <section style={{ margin: "26px 24px 0", display: "flex", flexDirection: "column", gap: 16 }}>
+        <section style={{ ...styles.card, margin: "26px 16px 0", display: "flex", flexDirection: "column", gap: 16 }}>
           <h2 style={{ ...styles.h2, margin: 0 }}>Said in front of everyone</h2>
           {overheard.map((p) => (
             <div key={p.antiphonyPromptUri} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
@@ -661,21 +647,12 @@ export function CampaignProgress({
         />
       )}
 
-      <div style={{ padding: "34px 24px 44px", position: "relative" }}>
-        <svg
-          viewBox="0 0 20 1000"
-          preserveAspectRatio="none"
-          aria-hidden
-          style={{ position: "absolute", left: 34, top: 44, width: 20, height: "calc(100% - 154px)", overflow: "visible" }}
-        >
-          <path d={path.full} stroke={color.feltWorn} strokeWidth={2} strokeDasharray="1 7" strokeLinecap="round" fill="none" vectorEffect="non-scaling-stroke" />
-          <path d={path.walked} stroke={color.chalk} strokeWidth={2.2} strokeLinecap="round" fill="none" vectorEffect="non-scaling-stroke" />
-        </svg>
-
-        <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
-          {chapterList.map((ch, i) => (
-            <li key={ch.numeral} id={ch.index ? `chapter-${ch.index}` : undefined} style={{ scrollMarginTop: 24, display: "grid", gridTemplateColumns: "40px 1fr", gap: 14, position: "relative", marginTop: i === 0 ? 0 : i === 1 ? 26 : 30 }}>
-              <Stop numeral={ch.numeral} state={ch.state} />
+      {/* Up is forward: what's next is at the top, and the start of the story at the foot of the trail. */}
+      <ol style={{ listStyle: "none", margin: 0, padding: "40px 16px 64px", display: "flex", flexDirection: "column", gap: 44 }}>
+        {[...chapterList].reverse().map((ch) => (
+          <li key={ch.numeral} id={ch.index ? `chapter-${ch.index}` : undefined} style={{ scrollMarginTop: 24, position: "relative" }}>
+            <Stop numeral={ch.numeral} state={ch.state} style={{ position: "absolute", left: "50%", top: -22, marginLeft: -22, zIndex: 1 }} />
+            <Sheet style={{ paddingTop: 32 }}>
               {ch.state === "told" ? (
                 <ToldChapter
                   ch={ch}
@@ -691,10 +668,10 @@ export function CampaignProgress({
               ) : (
                 <SealedChapter ch={ch} />
               )}
-            </li>
-          ))}
-        </ol>
-      </div>
+            </Sheet>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

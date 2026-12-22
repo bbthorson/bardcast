@@ -1,6 +1,6 @@
 import { useReportMicrophone } from "@bardcast/app-kit";
 import { useAudioRecorder } from "@antiphony/capture-kit";
-import { color } from "@bardcast/brand";
+import { on } from "@bardcast/brand";
 import type { SealImprint } from "@bardcast/domain";
 import { useEffect, useMemo, useState } from "react";
 import { imprintFrom, playerSeal, PRESS_MS, type MySeal } from "../seal.js";
@@ -107,7 +107,7 @@ export function PressSeal({ did, mine }: { did: string; mine: MySeal }) {
           )}
         </div>
         {problem && (
-          <p role="alert" style={{ color: color.hearthSoft, fontSize: 14, margin: 0 }}>
+          <p role="alert" style={{ color: on.bad, fontSize: 14, margin: 0 }}>
             {problem}
           </p>
         )}
