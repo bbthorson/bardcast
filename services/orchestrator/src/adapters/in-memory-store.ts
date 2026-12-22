@@ -9,12 +9,15 @@ import type {
   Creation,
   Place,
   Prompt,
+  Failure,
+  FailureKind,
   PushSubscription,
   SealImprint,
   StrongRef,
   VoiceProfile,
   Whisper,
 } from "@bardcast/domain";
+import { PROCESSING_STATUSES } from "@bardcast/domain";
 import type { CampaignInvite, SheetVersion, Store, StoredCreation } from "../ports/store.js";
 
 /**
@@ -36,6 +39,7 @@ export class InMemoryStore implements Store {
   private whispers = new Map<string, Whisper>();
   private imprints = new Map<string, SealImprint>();
   private heard = new Map<string, number>();
+  private failures = new Map<FailureKind, Failure>();
   private devices = new Map<string, { playerDid: string; subscription: PushSubscription }>();
   private invites = new Map<string, CampaignInvite>();
   private creations = new Map<string, Creation>();
@@ -180,6 +184,18 @@ export class InMemoryStore implements Store {
   }
   async putSealImprint(playerDid: string, imprint: SealImprint) {
     this.imprints.set(playerDid, imprint);
+  }
+  async listWorkingChapters() {
+    return [...this.chapters].filter(([, c]) => PROCESSING_STATUSES.has(c.status)).map(([id, chapter]) => ({ id, chapter }));
+  }
+  async listFailures() {
+    return [...this.failures.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+  }
+  async putFailure(failure: Failure) {
+    this.failures.set(failure.kind, failure);
+  }
+  async deleteFailure(kind: FailureKind) {
+    this.failures.delete(kind);
   }
   async putPushSubscription(playerDid: string, subscription: PushSubscription) {
     this.devices.set(subscription.endpoint, { playerDid, subscription });

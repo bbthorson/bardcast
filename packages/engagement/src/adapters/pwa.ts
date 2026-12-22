@@ -20,6 +20,8 @@ const WORDING: Record<NoticeAbout, { kind: AlertKind; heading: (n: Notice) => st
   episode: { kind: "episode", heading: () => "A new episode is out", body: inCampaign },
   // Never who told it: someone may be looking over the DM's shoulder.
   secret: { kind: "secret", heading: () => "A player told you a secret", body: (n) => n.campaignTitle },
+  // For whoever runs Bardcast.
+  failure: { kind: "failure", heading: () => "Something broke in Bardcast", body: (n) => n.title ?? n.campaignTitle },
 };
 
 /**

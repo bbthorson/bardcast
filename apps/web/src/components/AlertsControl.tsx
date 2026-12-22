@@ -5,7 +5,7 @@ import { styles } from "../ui.js";
 
 /** The alert switch, in words that say what this device can do. */
 export function AlertsControl({ alerts }: { alerts: Alerts }) {
-  const { state, busy, error, kinds, runsCampaign, turnOn, setKind, turnOff } = alerts;
+  const { state, busy, error, kinds, runsCampaign, operator, turnOn, setKind, turnOff } = alerts;
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 10 }}>
       <p style={{ ...styles.muted, margin: 0 }}>
@@ -22,7 +22,7 @@ export function AlertsControl({ alerts }: { alerts: Alerts }) {
                   : "Get an alert on this device for new episodes and questions from your DM."}
       </p>
       {state === "on" &&
-        alertKindsFor(runsCampaign).map((kind) => (
+        alertKindsFor({ dm: runsCampaign, operator }).map((kind) => (
           <label key={kind} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 32, fontSize: 15 }}>
             <input type="checkbox" checked={kinds.includes(kind)} disabled={busy} onChange={(e) => void setKind(kind, e.target.checked)} style={{ width: 18, height: 18, accentColor: color.moss }} />
             {ALERT_KINDS[kind].label}

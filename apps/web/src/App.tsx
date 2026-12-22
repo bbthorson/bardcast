@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { voiceHues } from "@bardcast/brand";
 import { useSession } from "./session.js";
 import { useRouter } from "./router.js";
@@ -7,7 +7,9 @@ import { BottomNav, styles, TopBar, type NavTab } from "./ui.js";
 import { stopAlertsForSignOut, useAlerts } from "./alerts.js";
 import { markHeardApi } from "./api.js";
 import { playerSeal, useMySeal } from "./seal.js";
-import { useTables } from "./tables.js";
+import { useTables, type Table } from "./tables.js";
+import { arrivalFor, lastCampaignOf, rememberCampaign } from "./arrival.js";
+import { cameThroughSmoke, clearSmoke, LONGEST_WAIT_MS } from "./smoke.js";
 import { Landing } from "./screens/Landing.js";
 import { InvitedGate } from "./screens/InvitedGate.js";
 import { SharedGate } from "./screens/SharedGate.js";
@@ -31,7 +33,7 @@ import {
   type MyCharacter,
   type RpgActorLookupResponse,
 } from "./api.js";
-import { campaignPath, type SrdClass } from "@bardcast/domain";
+import { campaignPath, type Player, type SrdClass } from "@bardcast/domain";
 import { campaign, characters, party } from "./fixtures/gawain.js";
 
 /** Routes for the signed-in views. Home ("/") is Up next, the middle tab. */
@@ -89,10 +91,23 @@ export function App() {
   const session = useSession();
   const router = useRouter();
   const [showLogin, setShowLogin] = useState(false);
+  // Someone who came to run a game goes straight to making one.
+  const [running, setRunning] = useState(false);
+  const goal = running ? path.create : undefined;
+  const openLogin = (toRun = false) => {
+    setRunning(toRun);
+    setShowLogin(true);
+  };
   // A sign-in that failed at the PDS comes back as ?auth_error=: the dialog
   // opens by itself so the player sees why, until they close it.
   const [errorSeen, setErrorSeen] = useState(false);
   const loginOpen = showLogin || (session.error !== null && !errorSeen);
+
+  // Signed out, there's nothing more to wait for. Signed in, `useArrival` says when.
+  const signedOut = !session.initializing && !session.player;
+  useEffect(() => {
+    if (signedOut) clearSmoke();
+  }, [signedOut]);
 
   // Only the one-time session resolution shows the full-page splash. A sign-in
   // in flight is reflected in the dialog's button instead.
@@ -109,19 +124,22 @@ export function App() {
     return (
       <main style={styles.main}>
         {router.path === path.data ? (
-          <YourData signedIn={false} onBack={router.back} onOpenLogin={() => setShowLogin(true)} />
+          <YourData signedIn={false} onBack={router.back} onOpenLogin={() => openLogin()} />
         ) : router.path === path.join ? (
-          <InvitedGate onOpenLogin={() => setShowLogin(true)} />
+          <InvitedGate onOpenLogin={() => openLogin()} />
         ) : CAMPAIGN_ROUTE.test(router.path) && router.path !== path.create ? (
-          <SharedGate kind={shared.has("question") ? "question" : shared.has("episode") ? "episode" : "campaign"} onOpenLogin={() => setShowLogin(true)} />
+          <SharedGate kind={shared.has("question") ? "question" : shared.has("episode") ? "episode" : "campaign"} onOpenLogin={() => openLogin()} />
         ) : (
           // The landing page brings its own bar: logo, the travelling candle, and Sign in.
-          <Landing onOpenLogin={() => setShowLogin(true)} onOpenData={() => router.navigate(path.data)} />
+          <Landing onOpenLogin={() => openLogin()} onRunGame={() => openLogin(true)} onOpenData={() => router.navigate(path.data)} />
         )}
         {loginOpen && (
           <LoginDialog
-            onSignIn={session.signIn}
-            onSignUp={session.signUp}
+            title={running ? "Sign in to start a campaign" : undefined}
+            onSignIn={async (handle) => {
+              if ((await session.signIn(handle, goal)) === "simulated" && goal) router.navigate(goal);
+            }}
+            onSignUp={() => session.signUp(goal)}
             error={errorSeen ? null : session.error}
             onClose={() => {
               setShowLogin(false);
@@ -134,6 +152,78 @@ export function App() {
   }
 
   return <SignedIn session={session} router={router} />;
+}
+
+/**
+ * After signing in, picks what the smoke clears onto (arrival.ts), then clears
+ * it. Runs once per sign-in: an ordinary visit stays where its URL says.
+ */
+function useArrival({
+  player,
+  simulated,
+  here,
+  loading,
+  failed,
+  tables,
+  navigate,
+}: {
+  player: Player;
+  simulated: boolean;
+  here: string;
+  loading: boolean;
+  failed: boolean;
+  tables: Table[];
+  navigate: (to: string) => void;
+}) {
+  const [arriving, setArriving] = useState(cameThroughSmoke);
+  const destination = useRef<Promise<string | null> | null>(null);
+  // A link they followed has already brought them where they were going, and with no orchestrator there's nothing to ask.
+  const settled = here !== path.home || simulated || failed;
+
+  useEffect(() => {
+    if (!arriving) return;
+    const timer = window.setTimeout(() => setArriving(false), LONGEST_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [arriving]);
+
+  useEffect(() => {
+    if (!arriving) return clearSmoke();
+    if (loading && !settled) return;
+    let cancelled = false;
+    // Asked once, however often this effect runs: working it out can start a character.
+    destination.current ??= settled ? Promise.resolve(null) : whereTo(player.did, tables);
+    void destination.current
+      // Home is always a fine place to be.
+      .catch(() => null)
+      .then((to) => {
+        if (cancelled) return;
+        if (to) navigate(to);
+        setArriving(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [arriving, loading, settled, player.did, tables, navigate]);
+}
+
+/** The page to arrive on, or null for home. */
+async function whereTo(did: string, tables: Table[]): Promise<string | null> {
+  const arrival = arrivalFor({
+    creations: await creations.list(did),
+    campaignIds: tables.map((t) => t.id),
+    lastCampaign: lastCampaignOf(did),
+    now: Date.now(),
+  });
+  switch (arrival.to) {
+    case "campaign":
+      return path.campaign(arrival.id);
+    case "creation":
+      return path.creation(arrival.id);
+    case "new-character":
+      return path.creation((await creations.start(did)).id);
+    case "home":
+      return null;
+  }
 }
 
 /**
@@ -181,6 +271,7 @@ function SignedIn({
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [reloadTables]);
+  useArrival({ player, simulated: session.simulated, here: router.path, loading, failed: tablesFailed, tables, navigate });
   const actions = upNextActions(player, tables, sent, heard, voice.loading || voice.loadFailed ? "unknown" : voice.profile, {
     openCampaign: (id, episode) => navigate(path.campaign(id, episode)),
     voice: () => navigate(path.voice),
@@ -300,6 +391,10 @@ function SignedIn({
   const campMatch = CAMPAIGN_ROUTE.exec(router.path);
   const routeCampaignId = segment(campMatch?.[1]);
   const isCampaignView = routeCampaignId && routeCampaignId !== "new";
+  const known = tables.some((t) => t.id === routeCampaignId);
+  useEffect(() => {
+    if (routeCampaignId && known) rememberCampaign(player.did, routeCampaignId);
+  }, [routeCampaignId, known, player.did]);
 
   return (
     <main style={styles.main}>

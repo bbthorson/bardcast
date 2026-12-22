@@ -1,0 +1,238 @@
+import { campaignSpace, Did, ReadinessPreset, type Campaign } from "@bardcast/domain";
+import type { Hono } from "hono";
+import { z } from "zod";
+import type { CoreServices } from "../ports/index.js";
+import { partyOf, SeatError, takeSeat } from "../use-cases/index.js";
+import { requireCampaignMember, SEAT_ERROR_STATUS, resolvePlayer } from "./shared.js";
+
+const CreateCampaignSchema = z.object({
+  title: z.string().min(1).max(200),
+  premise: z.string().max(5000).optional(),
+  calendar: z.string().max(80).optional(),
+  groupDid: Did.optional(),
+});
+
+const CampaignRulesSchema = z.object({ readiness: ReadinessPreset.optional() });
+
+const JoinCampaignSchema = z.object({
+  code: z.string().min(1).max(64),
+  /** The character to bring. Without it the player joins the party and picks one later. */
+  characterId: z.string().min(1).max(128).optional(),
+});
+
+const TakeSeatSchema = z.object({ characterId: z.string().min(1).max(128) });
+
+/** Invite codes expire after 14 days. */
+const INVITE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+
+/** 64-bit random uppercase hex invite code (16 chars). */
+function mintInviteCode(): string {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase();
+}
+
+function isInviteExpired(invite: { createdAt?: string }, nowMs: number): boolean {
+  if (!invite.createdAt) return false;
+  const created = Date.parse(invite.createdAt);
+  return Number.isFinite(created) && nowMs - created > INVITE_TTL_MS;
+}
+
+/** Campaigns: making and running one, invites, joining, and taking a seat. */
+export function campaignsRoutes(app: Hono, svc: CoreServices): void {
+  // List campaigns the signed-in player is a space member of (DM or party).
+  app.get("/api/campaigns", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) {
+      return c.json({ error: "unauthorized", message: "Sign-in required to list campaigns." }, 401);
+    }
+    const campaigns = await svc.store.listCampaigns({ did: player.did });
+    return c.json({ campaigns });
+  });
+
+  // Create a new campaign (creator becomes DM) and provision its AT-Protocol space.
+  app.post("/api/campaigns", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) {
+      return c.json({ error: "unauthorized", message: "Sign-in required to create a campaign." }, 401);
+    }
+
+    const raw = await c.req.json().catch(() => null);
+    const parsed = CreateCampaignSchema.safeParse(raw);
+    if (!parsed.success) {
+      return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    }
+
+    const id = `campaign.${crypto.randomUUID().slice(0, 8)}`;
+    const now = svc.clock().toISOString();
+
+    const campaign: Campaign = {
+      title: parsed.data.title,
+      dm: player.did,
+      ...(parsed.data.premise ? { premise: parsed.data.premise } : {}),
+      ...(parsed.data.calendar ? { calendar: parsed.data.calendar } : {}),
+      ...(parsed.data.groupDid ? { groupDid: parsed.data.groupDid } : {}),
+      party: [],
+      createdAt: now,
+    };
+
+    await svc.antiphony.ensureSpace(campaignSpace(id));
+    await svc.store.putCampaign(id, campaign);
+    return c.json({ id, campaign }, 201);
+  });
+
+  // The DM's choices about how the campaign runs. A field left out stays as it was.
+  app.put("/api/campaigns/:campaignId/rules", async (c) => {
+    const campaignId = c.req.param("campaignId");
+    const access = await requireCampaignMember(c, svc, campaignId, { dmOnly: true });
+    if (access instanceof Response) return access;
+    const parsed = CampaignRulesSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    const campaign: Campaign = { ...access.campaign, ...(parsed.data.readiness ? { readiness: parsed.data.readiness } : {}) };
+    await svc.store.putCampaign(campaignId, campaign);
+    return c.json({ campaign });
+  });
+
+  // Get campaign details, party, and chapters (space members only)
+  app.get("/api/campaigns/:campaignId", async (c) => {
+    const campaignId = c.req.param("campaignId");
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
+
+    const [allChapters, heardThrough, dmImprint] = await Promise.all([
+      svc.store.listChapters(campaignId),
+      svc.store.getHeard(campaignId, access.player.did),
+      svc.store.getSealImprint(access.campaign.dm),
+    ]);
+    const chapters =
+      access.role === "dm"
+        ? allChapters
+        : allChapters.filter((ch) => ch.visibility !== "dm_draft" && ch.status !== "script_ready");
+    // Each player and the character they brought (found through their seat).
+    const party = await Promise.all(
+      (await partyOf(svc, campaignId)).map(async ({ player, id, profile }) => ({
+        player,
+        id,
+        profile,
+        imprint: await svc.store.getSealImprint(player),
+      })),
+    );
+
+    return c.json({ id: campaignId, campaign: access.campaign, chapters, party, dmImprint, heardThrough });
+  });
+
+  // This player has started a chapter: it isn't a new episode to them any more.
+  app.post("/api/campaigns/:campaignId/heard", async (c) => {
+    const campaignId = c.req.param("campaignId");
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
+
+    const parsed = z.object({ chapter: z.number().int().positive() }).safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    const { chapter } = parsed.data;
+    const exists = (await svc.store.listChapters(campaignId)).some(
+      (ch) =>
+        ch.index === chapter &&
+        ch.status === "ready" &&
+        (access.role === "dm" || ch.visibility !== "dm_draft"),
+    );
+    if (!exists) {
+      return c.json({ error: "not_found", message: "That chapter hasn't been told." }, 404);
+    }
+    await svc.store.putHeard(campaignId, access.player.did, chapter);
+    return c.body(null, 204);
+  });
+
+  // Generate an invite code for a campaign
+  app.post("/api/campaigns/:campaignId/invites", async (c) => {
+    const campaignId = c.req.param("campaignId");
+    const access = await requireCampaignMember(c, svc, campaignId, { dmOnly: true });
+    if (access instanceof Response) return access;
+
+    const code = mintInviteCode();
+    await svc.store.createInvite(code, campaignId, access.player.did, svc.clock().toISOString());
+    return c.json({ code, campaignId }, 201);
+  });
+
+  // Join a campaign via invite code
+  app.post("/api/campaigns/join", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) {
+      return c.json({ error: "unauthorized", message: "Sign-in required to join a campaign." }, 401);
+    }
+
+    const raw = await c.req.json().catch(() => null);
+    const parsed = JoinCampaignSchema.safeParse(raw);
+    if (!parsed.success) {
+      return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    }
+
+    const invite = await svc.store.getInvite(parsed.data.code.trim().toUpperCase());
+    if (!invite || isInviteExpired(invite, svc.clock().getTime())) {
+      return c.json({ error: "invalid_invite", message: "Invite code not found or expired." }, 404);
+    }
+
+    const campaign = await svc.store.getCampaign(invite.campaignId);
+    if (!campaign) {
+      return c.json({ error: "not_found", message: "Campaign associated with invite no longer exists." }, 404);
+    }
+
+    if (parsed.data.characterId) {
+      try {
+        const seated = await takeSeat(svc, {
+          campaignId: invite.campaignId,
+          did: player.did as `did:${string}`,
+          characterId: parsed.data.characterId,
+        });
+        return c.json({ campaignId: invite.campaignId, campaign: await svc.store.getCampaign(invite.campaignId), ...seated });
+      } catch (err) {
+        if (err instanceof SeatError) return c.json({ error: err.code, message: err.message }, SEAT_ERROR_STATUS[err.code]);
+        throw err;
+      }
+    }
+
+    const playerUri = `at://${player.did}` as const;
+    if (!campaign.party.includes(playerUri)) {
+      campaign.party.push(playerUri);
+      await svc.store.putCampaign(invite.campaignId, campaign);
+    }
+
+    return c.json({ campaignId: invite.campaignId, campaign });
+  });
+
+  // What an invite leads to, so a player can choose who to bring before joining.
+  app.get("/api/invites/:code", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    const invite = await svc.store.getInvite(c.req.param("code").trim().toUpperCase());
+    const campaign = invite && !isInviteExpired(invite, svc.clock().getTime()) ? await svc.store.getCampaign(invite.campaignId) : null;
+    if (!invite || !campaign) return c.json({ error: "invalid_invite", message: "Invite code not found or expired." }, 404);
+    return c.json({
+      campaignId: invite.campaignId,
+      title: campaign.title,
+      startingLevel: campaign.startingLevel ?? 1,
+      ...(campaign.characterGuidance ? { characterGuidance: campaign.characterGuidance } : {}),
+    });
+  });
+
+  // Bring a character to a table you're already at (joined before choosing one).
+  app.post("/api/campaigns/:campaignId/seat", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    const parsed = TakeSeatSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    const campaignId = c.req.param("campaignId");
+    const campaign = await svc.store.getCampaign(campaignId);
+    if (!campaign?.party.includes(`at://${player.did}` as never)) {
+      return c.json({ error: "forbidden", message: "Join this table with an invite first." }, 403);
+    }
+    try {
+      return c.json(await takeSeat(svc, { campaignId, did: player.did as `did:${string}`, characterId: parsed.data.characterId }), 201);
+    } catch (err) {
+      if (err instanceof SeatError) return c.json({ error: err.code, message: err.message }, SEAT_ERROR_STATUS[err.code]);
+      throw err;
+    }
+  });
+}

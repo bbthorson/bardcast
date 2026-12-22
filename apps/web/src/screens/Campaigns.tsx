@@ -1,4 +1,4 @@
-import { color, font, seal } from "@bardcast/brand";
+import { color, font, seal, shadow } from "@bardcast/brand";
 import { useMemo } from "react";
 import { campaign, party } from "../fixtures/gawain.js";
 import { whereYouAre, type Table } from "../tables.js";
@@ -57,7 +57,7 @@ export function Campaigns({
           })}
         </section>
       ) : (
-        <CrookedCard tilt={-1.2} paper={{ background: color.feltRaised, boxShadow: "0 10px 24px rgba(0,0,0,0.35)" }} style={{ marginTop: 12 }}>
+        <CrookedCard tilt={-1.2} paper={{ background: color.feltRaised, boxShadow: shadow.card }} style={{ marginTop: 12 }}>
         <button onClick={() => onOpenCampaign()} style={{ ...cardButton, background: "transparent", boxShadow: "none", gap: 10 }}>
           <span style={styles.meta}>sample campaign · on chapter {campaign.currentChapter}</span>
           <span style={{ fontFamily: font.display, fontSize: 22, lineHeight: 1.15 }}>{campaign.title}</span>
@@ -94,5 +94,5 @@ const cardButton = {
   display: "flex",
   flexDirection: "column",
   gap: 8,
-  boxShadow: "0 4px 16px rgba(0,0,0,0.25)",
+  boxShadow: shadow.tile,
 } as const;

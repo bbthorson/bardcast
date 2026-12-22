@@ -2,6 +2,7 @@ import { MAX_MOMENTS, type Prompt, type PromptAnswer, type PromptAnswers, type P
 import type { AntiphonyReply } from "../ports/antiphony-gateway.js";
 import type { CoreServices } from "../ports/index.js";
 import { partyOf, type PartyMember } from "./seats.js";
+import { reportFailure } from "./failures.js";
 
 /** At most this many questions are looked up per read, newest first: a full place, and a few asked outside it. */
 const MAX_LOOKUPS = MAX_MOMENTS + 4;
@@ -97,7 +98,7 @@ export async function listPromptsWithAnswers(svc: CoreServices, campaignId: stri
           waiting: asked.filter((m) => !authors.has(m.player)).map((m) => m.id),
         });
       } catch (err) {
-        console.warn(`couldn't read who answered ${prompt.antiphonyPromptUri}:`, err);
+        await reportFailure(svc, "recording", String(prompt.antiphonyPromptUri), err);
       }
     }),
   );

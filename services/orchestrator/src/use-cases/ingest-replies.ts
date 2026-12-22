@@ -4,6 +4,7 @@ import type { CoreServices } from "../ports/index.js";
 import { inferTraits, mergeTraits } from "./infer-traits.js";
 import { partyOf } from "./seats.js";
 import { resolveCharacterVoice, voiceKeyForCharacter } from "./voice.js";
+import { reportFailure } from "./failures.js";
 
 export interface IngestRepliesInput {
   /** The campaign the prompt belongs to. The sheet these replies build is scoped to it. */
@@ -61,7 +62,7 @@ export async function ingestReplies(svc: CoreServices, input: IngestRepliesInput
       // Inference is best effort: a decision-model outage must not stop the
       // replies from feeding provenance, behavior, and voice. The next ingest
       // of this prompt re-reads the same replies and tries again.
-      console.warn(`trait inference failed for ${input.characterId}:`, err);
+      await reportFailure(svc, "reading", input.characterId, err);
     }
     // TODO(bardcast): infer drives too. They belong on the durable
     // CharacterProfile, not the seat.
@@ -97,9 +98,9 @@ export async function ingestReplies(svc: CoreServices, input: IngestRepliesInput
       const sampleAudioUrls = replies.map((r) => r.audioUrl).filter((u): u is string => Boolean(u));
       if (sampleAudioUrls.length > 0) {
         const voiceKey = await voiceKeyForCharacter(svc, input.characterId);
-        const voiceId = await svc.voice.createIvc({
-          characterId: voiceKey,
-          sampleAudioUrls,
+        const voiceId = await svc.voice.createIvc({ characterId: voiceKey, sampleAudioUrls }).catch(async (err: unknown) => {
+          await reportFailure(svc, "voice_clone", input.characterId, err);
+          throw err;
         });
         await svc.store.putVoice(voiceKey, {
           consent: true,
@@ -112,6 +113,9 @@ export async function ingestReplies(svc: CoreServices, input: IngestRepliesInput
   }
 }
 
+/** A transcript normally takes seconds. */
+const TRANSCRIPT_LATE_MS = 15 * 60 * 1000;
+
 /**
  * Replies recorded before Bardcast asked for transcripts have none, and a
  * chapter skips a reply it can't read. Ask for them now; a later sync picks
@@ -120,11 +124,15 @@ export async function ingestReplies(svc: CoreServices, input: IngestRepliesInput
 async function requestMissingTranscripts(svc: CoreServices, replies: AntiphonyReply[]): Promise<void> {
   await Promise.all(
     replies.map(async (r) => {
+      const late = r.transcription === "pending" && svc.clock().getTime() - Date.parse(r.createdAt) > TRANSCRIPT_LATE_MS;
+      if (!r.transcript && (r.transcription === "failed" || late)) {
+        await reportFailure(svc, "transcript", r.uri, new Error(late ? "Still no transcript." : "Antiphony couldn't transcribe it."));
+      }
       if (r.transcript || r.transcription || !r.authorDid) return;
       try {
         await svc.antiphony.requestTranscript({ replyUri: r.uri, actingDid: r.authorDid as `did:${string}` });
       } catch (err) {
-        console.warn(`couldn't ask for a transcript of ${r.uri}:`, err);
+        await reportFailure(svc, "transcript", r.uri, err);
       }
     }),
   );

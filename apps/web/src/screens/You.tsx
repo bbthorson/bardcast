@@ -6,6 +6,7 @@ import type { Alerts } from "../alerts.js";
 import { PressSeal } from "../components/PressSeal.js";
 import { playerSeal, type MySeal } from "../seal.js";
 import { AlertsControl } from "../components/AlertsControl.js";
+import { FailureList } from "../components/FailureList.js";
 import { RpgActorSprite } from "../components/RpgActorSprite.js";
 import type { CreationView } from "../creations.js";
 import type { Table } from "../tables.js";
@@ -351,6 +352,15 @@ export function You({
           <p style={{ ...styles.label, marginTop: 28 }}>Alerts</p>
           <div style={styles.card}>
             <AlertsControl alerts={alerts} />
+          </div>
+        </>
+      )}
+
+      {alerts.operator && (
+        <>
+          <p style={{ ...styles.label, marginTop: 28 }}>What went wrong</p>
+          <div style={styles.card}>
+            <FailureList />
           </div>
         </>
       )}

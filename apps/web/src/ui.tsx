@@ -6,9 +6,11 @@ import {
   seal as pressSeal,
   SEAL_GLINT,
   SEAL_PRESS_R,
+  shadow as shadows,
   shape,
   splatter,
   texture,
+  wash,
   waveform,
   type Seal,
   type SpeakerSegment,
@@ -72,7 +74,7 @@ export const styles = {
   secondary: { ...big, background: color.feltLine, color: color.chalk, fontWeight: 500 } as CSSProperties,
   compact: { ...small, background: color.feltLine, color: color.chalk, fontWeight: 500 } as CSSProperties,
   quiet: { ...small, background: "transparent", color: color.chalkDim } as CSSProperties,
-  danger: { ...small, background: "rgba(196,84,63,0.2)", color: color.hearthSoft } as CSSProperties,
+  danger: { ...small, background: wash.hearth, color: color.hearthSoft } as CSSProperties,
   disabled: { background: color.feltLine, color: color.chalkDim, cursor: "not-allowed", fontWeight: 400 } as CSSProperties,
   /** A text-only back link in the header row. */
   back: { height: 44, padding: "0 10px", background: "transparent", border: "none", color: color.chalkDim, fontFamily: font.ui, fontSize: 15, cursor: "pointer" } as CSSProperties,
@@ -136,7 +138,7 @@ export function SealMark({
   seal,
   size,
   rotate = 0,
-  shadow = "0 2px 2px rgba(0,0,0,0.45)",
+  shadow = shadows.mark,
   style,
   label,
 }: {
@@ -162,7 +164,7 @@ export function SealMark({
       <circle cx="50" cy="50" r={SEAL_PRESS_R} fill={seal.press} />
       <circle cx="50" cy="50" r={SEAL_PRESS_R} fill="none" stroke={seal.deep} strokeWidth={sw} />
       <path d={seal.spokes} stroke={seal.deep} strokeWidth={sw * 1.15} strokeLinecap="round" fill="none" />
-      <path d={SEAL_GLINT} stroke="rgba(255,255,255,0.3)" strokeWidth={sw} strokeLinecap="round" fill="none" />
+      <path d={SEAL_GLINT} stroke={wash.glint} strokeWidth={sw} strokeLinecap="round" fill="none" />
     </svg>
   );
 }
@@ -308,21 +310,25 @@ export function Die({
   label,
   rotate,
   detail,
+  ground = "felt",
 }: {
   value: number;
   tone: "fail" | "success" | "crit";
   label: string;
   rotate: number;
   detail?: string;
+  /** What it was thrown on. */
+  ground?: "felt" | "vellum";
 }) {
-  const bg = tone === "fail" ? color.hearth : tone === "crit" ? color.moss : color.chalk;
-  const fg = tone === "fail" ? color.chalk : color.felt;
+  const onVellum = ground === "vellum";
+  const bg = tone === "fail" ? color.hearth : tone === "crit" ? color.moss : onVellum ? color.feltLine : color.chalk;
+  const fg = tone === "fail" || (onVellum && tone === "success") ? color.chalk : color.felt;
   return (
-    <span style={{ flex: "none", marginLeft: "auto", display: "flex", alignItems: "center", gap: 6, transform: `rotate(${rotate}deg)` }} title={detail ?? `${label} ${value}`}>
+    <span style={{ flex: "none", marginLeft: onVellum ? 0 : "auto", display: "flex", alignItems: "center", gap: 6, transform: `rotate(${rotate}deg)` }} title={detail ?? `${label} ${value}`}>
       <span style={{ width: 30, height: 30, background: bg, color: fg, clipPath: shape.hex, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: font.mono, fontSize: 13, fontWeight: 500 }}>
         {value}
       </span>
-      <span style={{ fontFamily: font.mono, fontSize: 11, color: color.chalkDim }}>{label}</span>
+      <span style={{ fontFamily: font.mono, fontSize: 11, color: onVellum ? color.inkDim : color.chalkDim }}>{label}</span>
     </span>
   );
 }

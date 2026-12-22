@@ -82,6 +82,13 @@ ability-score traits are reserved and never set without the player: reply infere
 writes them, and during character creation Clef may only *suggest* a placement the player confirms
 (`docs/character-creation.md`).
 
+HTTP routes live in `src/routes/*`, one file per area, each a function `createApp` (`src/app.ts`)
+calls; what several share is in `routes/shared.ts`.
+
+When something a person would notice fails, call `reportFailure` (`use-cases/failures.ts`) instead of
+only logging: whoever runs Bardcast sees it and can be alerted. Never put a player's words in it. See
+"When something breaks" in `docs/hosting.md`.
+
 ## The engagement seam (why it's a port)
 
 The player surface is decided as **PWA-first** with a **Bluesky-communities** option held open
@@ -115,7 +122,8 @@ into the loop. `apps/player` is the live PWA; `packages/engagement/src/adapters/
 - Mark every unimplemented seam with `TODO(bardcast): ...` so they're greppable.
 - The visual identity is "Felt & Vellum", `docs/brand.md` (it replaced the placeholder "Tavern
   Table" in September 2026). Colors, fonts, and voice lines come from `@bardcast/brand` (tokens +
-  assets); never hard-code a hex in an app. The candle accent marks the single next action on a
+  assets); never write a raw colour in an app (the linter rejects them; add a named one to the brand
+  package). The candle accent marks the single next action on a
   screen — one per screen, always.
 - This is a sibling of `../antiphony` (the engine) and `../universe-starter-kit` (the
   canonical home of the canon/records conventions this repo follows — extracted from

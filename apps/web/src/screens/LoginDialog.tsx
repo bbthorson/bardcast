@@ -1,4 +1,4 @@
-import { color, shape } from "@bardcast/brand";
+import { color, shape, wash } from "@bardcast/brand";
 import {
   createSignInController,
   type AuthError,
@@ -23,6 +23,8 @@ import { styles } from "../ui.js";
  * newest one's card is the single lit action; without, the submit is.
  */
 interface LoginDialogProps {
+  /** What signing in is for, when it's for something in particular. */
+  title?: string | undefined;
   /** Navigate to the player's PDS, or throw an `AuthError`. */
   onSignIn: (handle: string) => Promise<void>;
   /** Navigate to the sign-up host, or throw an `AuthError`. */
@@ -55,7 +57,7 @@ export function LoginDialog(props: LoginDialogProps) {
   return controller ? <Dialog {...props} controller={controller} /> : null;
 }
 
-function Dialog({ controller, error, onClose }: LoginDialogProps & { controller: SignInController }) {
+function Dialog({ controller, title = "Sign in", error, onClose }: LoginDialogProps & { controller: SignInController }) {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -90,7 +92,7 @@ function Dialog({ controller, error, onClose }: LoginDialogProps & { controller:
         <button aria-label="Close" onClick={onClose} style={closeBtn}>
           ×
         </button>
-        <h2 style={{ ...styles.h2, marginBottom: "0.25rem" }}>Sign in</h2>
+        <h2 style={{ ...styles.h2, marginBottom: "0.25rem" }}>{title}</h2>
         <p style={{ ...styles.muted, marginTop: 0 }}>Use your Bluesky handle, or any AT Protocol handle.</p>
 
         {hasAccounts && (
@@ -224,7 +226,7 @@ function AccountCard({
 const overlay: React.CSSProperties = {
   position: "fixed",
   inset: 0,
-  background: "rgba(11, 17, 14, 0.8)",
+  background: wash.room,
   display: "flex",
   alignItems: "center",
   justifyContent: "center",

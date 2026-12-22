@@ -93,3 +93,4 @@ export {
   lookupGroup,
   type GroupUseCaseErrorCode,
 } from "./groups.js";
+export { freeStuckChapters, reportFailure } from "./failures.js";

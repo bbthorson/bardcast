@@ -2,6 +2,7 @@ import { campaignPath, campaignSpace, questionKey, whisperSpace, type Prompt } f
 import type { CoreServices } from "../ports/index.js";
 import { asks } from "./prompt-answers.js";
 import { partyOf } from "./seats.js";
+import { reportFailure } from "./failures.js";
 
 export interface PublishPromptInput {
   promptId: string;
@@ -74,7 +75,7 @@ export async function publishPrompt(svc: CoreServices, input: PublishPromptInput
       audience: asked.map((m) => m.player).filter((did) => did !== input.dmDid),
     });
   } catch (err) {
-    console.warn(`[publish-prompt] couldn't deliver ${input.promptId}:`, err);
+    await reportFailure(svc, "alerts", input.promptId, err);
   }
 
   return prompt;

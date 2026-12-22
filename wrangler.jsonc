@@ -33,6 +33,11 @@
     // everything else is served straight from assets without invoking the Worker.
     "run_worker_first": ["/api/*", "/atproto/*", "/xrpc/*", "/healthz", "/.well-known/did.json", "/dm", "/dm/*"]
   },
+  // Every 15 minutes: free chapters whose server stopped halfway (worker.ts `scheduled`).
+  "triggers": { "crons": ["*/15 * * * *"] },
+  // Keep what the Worker logs, so a failure can be looked up afterwards. Not the
+  // requests themselves: their URLs can hold invite and sign-in codes.
+  "observability": { "logs": { "enabled": true, "invocation_logs": false } },
   // Campaigns, characters and sign-in sessions. Tables are created on first
   // request (services/orchestrator/src/adapters/d1/d1.ts).
   "d1_databases": [
@@ -71,6 +76,7 @@
   //   SESSION_SECRET               required for sign-in; any random string of 32+ chars
   //   OAUTH_PRIVATE_KEY            optional; ES256 private JWK for confidential AT-Proto OAuth client
   //   VAPID_PRIVATE_KEY            optional; ES256 private JWK that signs alerts (not offered without it)
+  //   BARDCAST_OPERATORS           optional; your DID (comma-separated for more): sees what failed, and can be alerted
   //   BARDCAST_DID                 Bardcast's app DID (iss for Antiphony service-auth & checkAccess; not a secret, can go in "vars")
   //   ANTIPHONY_BASE_URL           optional; Antiphony API base URL (defaults to https://api.antiphony.dev)
   //   ANTIPHONY_SERVICE_AUTH_KEY   ES256 P-256 private key (PKCS#8 PEM or JWK) matching #atproto in BARDCAST_DID's DID doc

@@ -42,6 +42,7 @@ import type { CoreServices } from "../ports/index.js";
 import type { ChoiceQuestion, ScoreQuestion } from "../ports/decision-model.js";
 import type { CardLine, CreationConversation } from "../ports/narrative-writer.js";
 import { writeSheetVersion } from "./sheets.js";
+import { reportFailure } from "./failures.js";
 
 /**
  * Session zero (docs/character-creation.md, "Session zero, out loud"). The
@@ -182,6 +183,9 @@ export async function answerCreation(svc: CoreServices, input: AnswerCreationInp
   return advanceCreation(svc, input);
 }
 
+/** The player is sitting there waiting for it. */
+const TRANSCRIPT_LATE_MS = 60 * 1000;
+
 /**
  * Move the conversation on as far as it can go without the player: fetch a
  * pending transcript, have Clef read the latest answer, and ask the next
@@ -195,7 +199,12 @@ export async function advanceCreation(svc: CoreServices, input: { id: string; di
   if (last?.reply && !last.reply.transcript && last.reply.uri) {
     if (last.reply.unheard) return view(input.id, creation); // Theirs to answer again.
     const heard = await hearReply(svc, last.prompt.uri, last.reply.uri, creation.player as PlayerDid);
-    if (heard === "pending") return view(input.id, creation);
+    if (heard === "pending") {
+      if (svc.clock().getTime() - Date.parse(last.reply.at) > TRANSCRIPT_LATE_MS) {
+        await reportFailure(svc, "transcript", last.reply.uri, new Error("Still no transcript."));
+      }
+      return view(input.id, creation);
+    }
     const reply = { ...last.reply, ...(heard === "unheard" ? { unheard: true } : { transcript: heard.transcript }) };
     creation = await save(svc, input.id, replaceLast(creation, { ...last, reply }));
     if (heard === "unheard") return view(input.id, creation);
@@ -408,6 +417,7 @@ async function hearReply(
     await svc.antiphony.requestTranscript({ replyUri, actingDid: player });
     return "pending";
   }
+  if (reply.transcription === "failed") await reportFailure(svc, "transcript", replyUri, new Error("Antiphony couldn't transcribe it."));
   // Failed, skipped, or transcribed to nothing (silence).
   return "unheard";
 }
@@ -452,7 +462,7 @@ async function speak(
   } catch (err) {
     // The UI already handles an unvoiced question ("Read it out to yourself");
     // don't block session zero if TTS fails.
-    console.warn("[creation] narrator audio render failed; posting unvoiced prompt:", err);
+    await reportFailure(svc, "voicing", `question for ${creation.player}`, err);
   }
 
   const basePrompt = {

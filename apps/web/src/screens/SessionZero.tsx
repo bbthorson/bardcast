@@ -1,3 +1,4 @@
+import { useReportMicrophone } from "@bardcast/app-kit";
 import { useAudioRecorder } from "@antiphony/capture-kit";
 import { color, font, voiceColor } from "@bardcast/brand";
 import { isPersonality, MAX_AUDIO_DURATION_MS, optionLabel, type CreationAttribute, type CreationTurn } from "@bardcast/domain";
@@ -287,6 +288,7 @@ function Question({
   onPick: (attribute: string, value: string) => void;
 }) {
   const recorder = useAudioRecorder({ maxDurationMs: MAX_ANSWER_MS });
+  useReportMicrophone(recorder);
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
   const [hearing, setHearing] = useState<"idle" | "loading" | "playing" | "none">("idle");

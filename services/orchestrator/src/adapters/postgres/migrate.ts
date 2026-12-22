@@ -122,6 +122,11 @@ CREATE TABLE IF NOT EXISTS seal_imprints (
 );
 
 -- Devices players turned alerts on for.
+CREATE TABLE IF NOT EXISTS failures (
+  kind TEXT PRIMARY KEY,
+  data JSONB NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS push_subscriptions (
     endpoint VARCHAR(2000) PRIMARY KEY,
     player_did VARCHAR(256) NOT NULL,

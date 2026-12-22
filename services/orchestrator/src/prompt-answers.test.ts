@@ -114,7 +114,7 @@ describe("who has answered", () => {
   });
 
   it("reports a saved answer as sent even when ingesting it fails", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const t = await table({});
     await t.ask("all", 2);
     t.svc.antiphony.listReplies = async () => {
@@ -126,8 +126,8 @@ describe("who has answered", () => {
       body: JSON.stringify({ promptUri: uri("all"), audioBase64: Buffer.from("audio").toString("base64") }),
     });
     expect(res.status).toBe(201);
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
+    expect(await t.store.listFailures()).toMatchObject([{ kind: "reading" }]);
+    logged.mockRestore();
   });
 });
 

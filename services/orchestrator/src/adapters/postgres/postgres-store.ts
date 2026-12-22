@@ -9,6 +9,8 @@ import type {
   Creation,
   Place,
   Prompt,
+  Failure,
+  FailureKind,
   PushSubscription,
   SealImprint,
   StrongRef,
@@ -313,6 +315,26 @@ export class PostgresStore implements Store {
        ON CONFLICT (player_did) DO UPDATE SET data = $2::jsonb`,
       [playerDid, JSON.stringify(imprint)],
     );
+  }
+
+  async listWorkingChapters(): Promise<Array<{ id: string; chapter: Chapter }>> {
+    const rows = await this.sql.query<{ id: string; data: Chapter }>("SELECT id, data FROM chapters WHERE data->>'status' IN ('writing', 'rendering')");
+    return rows.map(({ id, data }) => ({ id, chapter: data }));
+  }
+
+  async listFailures(): Promise<Failure[]> {
+    return (await this.sql.query<{ data: Failure }>("SELECT data FROM failures ORDER BY data->>'lastAt' DESC")).map((r) => r.data);
+  }
+
+  async putFailure(failure: Failure): Promise<void> {
+    await this.sql.query("INSERT INTO failures (kind, data) VALUES ($1, $2) ON CONFLICT (kind) DO UPDATE SET data = EXCLUDED.data", [
+      failure.kind,
+      JSON.stringify(failure),
+    ]);
+  }
+
+  async deleteFailure(kind: FailureKind): Promise<void> {
+    await this.sql.query("DELETE FROM failures WHERE kind = $1", [kind]);
   }
 
   async putPushSubscription(playerDid: string, subscription: PushSubscription): Promise<void> {

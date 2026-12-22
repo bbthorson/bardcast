@@ -35,6 +35,17 @@ describe("D1Store (node:sqlite stand-in)", () => {
     expect(sheet?.traits.length).toBeGreaterThan(0);
   });
 
+  it("keeps one row per kind of failure, latest first", async () => {
+    const failure = { kind: "chapter" as const, count: 1, refs: ["ch.1"], detail: "down", firstAt: "2026-12-22T10:00:00Z", lastAt: "2026-12-22T10:00:00Z" };
+    await store.putFailure(failure);
+    await store.putFailure({ ...failure, kind: "server", lastAt: "2026-12-22T11:00:00Z" });
+    await store.putFailure({ ...failure, count: 2 });
+    expect((await store.listFailures()).map((f) => [f.kind, f.count])).toEqual([["server", 1], ["chapter", 2]]);
+    await store.deleteFailure("server");
+    await store.deleteFailure("chapter");
+    expect(await store.listFailures()).toEqual([]);
+  });
+
   it("handles campaigns, filtering by DID, and invites", async () => {
     const campaignId = "campaign.test-1";
     const now = new Date().toISOString();
@@ -288,6 +299,7 @@ describe("D1Store (node:sqlite stand-in)", () => {
 
     const chapters = await store.listChapters(campaignId);
     expect(chapters).toHaveLength(2);
+    expect((await store.listWorkingChapters()).map((c) => c.id)).toEqual(["ch.2"]);
     expect(chapters[0]?.title).toBe("First Steps");
     expect(chapters[1]?.title).toBe("Into the Mire");
 

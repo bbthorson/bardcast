@@ -16,8 +16,21 @@ import globals from "globals";
  *  - Use-cases reach the outside world only through ports: no vendor SDK,
  *    framework or adapter imports in `services/orchestrator/src/use-cases`.
  *    Pure atproto libraries (`TID`, `cidForLex`) are fine there.
- *  - The apps follow the rules of hooks.
+ *  - The apps follow the rules of hooks, and take every colour from
+ *    `@bardcast/brand` (docs/brand.md).
  */
+const uriRule = {
+  selector: "CallExpression[callee.property.name='startsWith'][arguments.0.value=/^at:/]",
+  message:
+    "Check record URIs with isRecordUri / parseSpaceRecordUri from @bardcast/domain (space-uri.ts): the space URI format may change.",
+};
+const RAW_COLOR = "/#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\\b|\\b(rgba?|hsla?|oklch|oklab)\\(/";
+const colorMessage = "Colours come from @bardcast/brand (color, shadow, wash, scene). Add one there if nothing fits.";
+const colorRules = [
+  { selector: `Literal[value=${RAW_COLOR}]`, message: colorMessage },
+  { selector: `TemplateElement[value.raw=${RAW_COLOR}]`, message: colorMessage },
+];
+
 export default tseslint.config(
   {
     ignores: ["**/node_modules/", "**/dist/", "**/dev-dist/", "**/.wrangler/", "packages/srd/src/generated/"],
@@ -33,14 +46,7 @@ export default tseslint.config(
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
       ],
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector: "CallExpression[callee.property.name='startsWith'][arguments.0.value=/^at:/]",
-          message:
-            "Check record URIs with isRecordUri / parseSpaceRecordUri from @bardcast/domain (space-uri.ts): the space URI format may change.",
-        },
-      ],
+      "no-restricted-syntax": ["error", uriRule],
     },
   },
   {
@@ -60,6 +66,10 @@ export default tseslint.config(
       "react-hooks/set-state-in-effect": "error",
       "react-hooks/refs": "error",
     },
+  },
+  {
+    files: ["apps/*/src/**/*.{ts,tsx}", "packages/app-kit/src/**/*.{ts,tsx}"],
+    rules: { "no-restricted-syntax": ["error", uriRule, ...colorRules] },
   },
   {
     files: ["services/orchestrator/src/use-cases/**/*.ts"],

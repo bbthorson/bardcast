@@ -19,6 +19,7 @@ import { asks } from "./prompt-answers.js";
 import { publishPrompt } from "./publish-prompt.js";
 import { partyOf, type PartyMember } from "./seats.js";
 import { storyIdeas } from "./suggest-prompts.js";
+import { reportFailure } from "./failures.js";
 
 /**
  * Places (docs/places.md): Bardcast drafts things to do in the tavern or at
@@ -238,7 +239,7 @@ export async function openPlace(svc: CoreServices, input: { campaignId: string; 
       audience: party.filter((m) => m.player !== dmDid && waiting.some((w) => isFor(w, m))).map((m) => m.player),
     });
   } catch (err) {
-    console.warn(`[places] couldn't announce place ${place.index} of ${campaignId}:`, err);
+    await reportFailure(svc, "alerts", `place.${campaignId}.${place.index}`, err);
   }
   return place;
 }

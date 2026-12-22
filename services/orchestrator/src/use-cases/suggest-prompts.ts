@@ -1,6 +1,7 @@
 import { openBehavior, pickMoment, type PromptIntent, type ReadinessAxis } from "@bardcast/domain";
 import type { CoreServices, NarrativeCharacter, StoryPromptIdea, SuggestPromptsWriterInput } from "../ports/index.js";
 import { checkReadiness } from "./check-readiness.js";
+import { reportFailure } from "./failures.js";
 
 export interface PromptSuggestion {
   title: string;
@@ -120,7 +121,7 @@ export async function storyIdeas(
     });
     return ideas.map((idea) => ({ ...idea, characterId: allowedIds.has(idea.characterId) ? idea.characterId : "" }));
   } catch (err) {
-    console.warn(`[suggest-prompts] story suggestions failed for ${input.campaignId}:`, err);
+    await reportFailure(svc, "ideas", input.campaignId, err);
     return [];
   }
 }

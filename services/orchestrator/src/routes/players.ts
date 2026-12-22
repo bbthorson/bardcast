@@ -1,0 +1,191 @@
+import { armorClassOf, attacksOf, openBehavior, playSeat, playSheet, SealImprint, type PlayedSeat } from "@bardcast/domain";
+import type { Hono } from "hono";
+import { z } from "zod";
+import type { CoreServices } from "../ports/index.js";
+import {
+  charactersOf,
+  currentSheet,
+  getVoiceProfile,
+  grantVoiceConsent,
+  linkVoicePvc,
+  resolveCharacterVoice,
+  revokeVoice,
+  trainVoiceIvc,
+  VoiceError,
+  tableCharacterIds,
+} from "../use-cases/index.js";
+import { requireCampaignMember, resolvePlayer } from "./shared.js";
+
+const LinkPvcSchema = z.object({
+  sharingLink: z.string().min(1).max(500),
+});
+
+const TrainIvcSchema = z.object({
+  force: z.boolean().optional(),
+});
+
+const VOICE_ERROR_STATUS = { conflict: 409, invalid: 400 } as const;
+
+/** What belongs to a player: their characters, seal and voice. */
+export function playersRoutes(app: Hono, svc: CoreServices): void {
+  // The signed-in player's characters that can take a seat.
+  app.get("/api/characters", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    return c.json({ characters: await charactersOf(svc, player.did) });
+  });
+
+  // Character detail within a campaign (profile + owned sheet + this campaign's seat + behavior + voice)
+  app.get("/api/campaigns/:campaignId/characters/:characterId", async (c) => {
+    const campaignId = c.req.param("campaignId");
+    const characterId = c.req.param("characterId");
+
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
+
+    const seated = await tableCharacterIds(svc, campaignId);
+    if (!seated.has(characterId)) {
+      return c.json({ error: "not_found", message: `Character ${characterId} is not in this campaign.` }, 404);
+    }
+
+    const [profile, sheet, seat, storedBehavior, voice, allActions, chapters] = await Promise.all([
+      svc.store.getCharacter(characterId),
+      currentSheet(svc, characterId).then((v) => v?.sheet ?? null),
+      svc.store.getSeat(campaignId, characterId),
+      svc.store.getBehavior(characterId),
+      resolveCharacterVoice(svc, characterId),
+      svc.store.listActions(campaignId),
+      svc.store.listChapters(campaignId),
+    ]);
+
+    if (!profile) {
+      return c.json({ error: "not_found", message: `Character ${characterId} not found` }, 404);
+    }
+
+    // Quotes come from what a player said, some of it only to a DM. Everyone but
+    // the player sees the rest: behavior follows the character between campaigns,
+    // so even this DM may not be the one it was said to.
+    const owner = profile.player ?? characterId;
+    const mine = owner === access.player.did;
+    const behavior = storedBehavior && { ...(mine ? storedBehavior : openBehavior(storedBehavior)) };
+    delete behavior?.privateExemplars;
+
+    let played: PlayedSeat | null = seat ? playSeat(seat) : null;
+    if (!played && sheet) {
+      const ps = playSheet(sheet);
+      played = {
+        ...ps,
+        pendingLevels: 0,
+        hitPoints: ps.maxHitPoints,
+        armorClass: armorClassOf(ps, sheet.equipment).value,
+        attacks: attacksOf(ps, sheet.equipment),
+        conditions: [],
+        items: sheet.equipment,
+      };
+    }
+
+    const chapterByUri = new Map(
+      chapters.map((ch) => [
+        `at://chapter.${campaignId}.${ch.index}`,
+        { title: ch.title, storyDate: ch.storyDate },
+      ]),
+    );
+    const charUris = new Set([`at://${characterId}`, ...(seat ? [seat.character] : [])]);
+    const actions = allActions
+      .filter(
+        ({ action }) =>
+          charUris.has(action.actor) || action.effects.some((effect) => charUris.has(effect.target)),
+      )
+      .map(({ uri, action }) => {
+        const ch = chapterByUri.get(action.chapter);
+        return {
+          uri,
+          action,
+          ...(ch?.title ? { chapterTitle: ch.title } : {}),
+          ...(ch?.storyDate ? { storyDate: ch.storyDate } : {}),
+        };
+      });
+
+    return c.json({ characterId, profile, sheet, seat, played, behavior, voice, actions, imprint: await svc.store.getSealImprint(owner) });
+  });
+
+  app.get("/api/seal", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    return c.json({ imprint: await svc.store.getSealImprint(player.did) });
+  });
+
+  app.post("/api/seal", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    const parsed = z.object({ imprint: SealImprint }).safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    await svc.store.putSealImprint(player.did, parsed.data.imprint);
+    return c.body(null, 204);
+  });
+
+  app.get("/api/voice", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    const profile = await getVoiceProfile(svc, { did: player.did as `did:${string}` });
+    return c.json({ profile });
+  });
+
+  app.post("/api/voice/consent", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    const profile = await grantVoiceConsent(svc, { did: player.did as `did:${string}` });
+    return c.json({ profile });
+  });
+
+  app.post("/api/voice/pvc", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    const raw = await c.req.json().catch(() => null);
+    const parsed = LinkPvcSchema.safeParse(raw);
+    if (!parsed.success) {
+      return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    }
+    try {
+      const profile = await linkVoicePvc(svc, {
+        did: player.did as `did:${string}`,
+        sharingLink: parsed.data.sharingLink,
+      });
+      return c.json({ profile });
+    } catch (err) {
+      if (err instanceof VoiceError) {
+        return c.json({ error: err.code, message: err.message }, VOICE_ERROR_STATUS[err.code]);
+      }
+      throw err;
+    }
+  });
+
+  app.post("/api/voice/ivc", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    const raw = await c.req.json().catch(() => ({}));
+    const parsed = TrainIvcSchema.safeParse(raw ?? {});
+    if (!parsed.success) {
+      return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    }
+    try {
+      const result = await trainVoiceIvc(svc, {
+        did: player.did as `did:${string}`,
+        ...(parsed.data.force !== undefined ? { force: parsed.data.force } : {}),
+      });
+      return c.json(result);
+    } catch (err) {
+      if (err instanceof VoiceError) {
+        return c.json({ error: err.code, message: err.message }, VOICE_ERROR_STATUS[err.code]);
+      }
+      throw err;
+    }
+  });
+
+  app.delete("/api/voice", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    const profile = await revokeVoice(svc, { did: player.did as `did:${string}` });
+    return c.json({ profile });
+  });
+}

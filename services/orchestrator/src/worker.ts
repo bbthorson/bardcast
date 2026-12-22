@@ -2,6 +2,8 @@ import type { DurableObjectNamespaceLike } from "@bbthorson/atproto-cf-auth/serv
 import type { Hono } from "hono";
 import { buildServices, migrateD1, type D1Database, type R2Bucket, type WorkersAiBinding } from "./adapters/index.js";
 import { createApp } from "./app.js";
+import type { CoreServices } from "./ports/index.js";
+import { freeStuckChapters } from "./use-cases/index.js";
 
 // The Durable Object behind sign-in's refresh lock (`AUTH_LOCK` in wrangler.jsonc).
 export { AuthLock } from "@bbthorson/atproto-cf-auth/server";
@@ -35,6 +37,11 @@ export interface Env {
    * offered alerts. Changing it turns off every alert already on. See docs/hosting.md.
    */
   VAPID_PRIVATE_KEY?: string;
+  /**
+   * DIDs of whoever runs Bardcast, separated by commas: they see what has failed
+   * and can be alerted. Set with `wrangler secret put BARDCAST_OPERATORS`.
+   */
+  BARDCAST_OPERATORS?: string;
   /**
    * Durable Object namespace for class `AuthLock`: one lock per player DID, so
    * isolates in any location never refresh the same session at once (a
@@ -76,11 +83,11 @@ let migrated: Promise<void> | undefined;
  * point at the origin the request came in on. Sign-in handles origins itself.
  * All state is in D1.
  */
-const apps = new Map<string, Hono>();
+const apps = new Map<string, { svc: CoreServices; app: Hono }>();
 
-function appFor(origin: string, env: Env): Hono {
-  let app = apps.get(origin);
-  if (!app) {
+function appFor(origin: string, env: Env): { svc: CoreServices; app: Hono } {
+  let built = apps.get(origin);
+  if (!built) {
     const svc = buildServices({
       d1: env.DB,
       ...(env.AUDIO_BUCKET !== undefined ? { r2AudioBucket: env.AUDIO_BUCKET } : {}),
@@ -93,6 +100,7 @@ function appFor(origin: string, env: Env): Hono {
       ...(env.APP_NAME !== undefined ? { appName: env.APP_NAME } : {}),
       ...(env.OAUTH_PRIVATE_KEY !== undefined ? { oauthPrivateKey: env.OAUTH_PRIVATE_KEY } : {}),
       ...(env.VAPID_PRIVATE_KEY !== undefined ? { vapidPrivateKey: env.VAPID_PRIVATE_KEY } : {}),
+      ...(env.BARDCAST_OPERATORS !== undefined ? { operators: env.BARDCAST_OPERATORS } : {}),
       ...(env.AUTH_LOCK !== undefined ? { authLock: env.AUTH_LOCK } : {}),
       ...(env.ANTIPHONY_SERVICE_AUTH_KEY !== undefined
         ? { antiphonyServiceAuthKey: env.ANTIPHONY_SERVICE_AUTH_KEY }
@@ -114,10 +122,18 @@ function appFor(origin: string, env: Env): Hono {
       ...(env.AI_GATEWAY_TOKEN !== undefined ? { aiGatewayToken: env.AI_GATEWAY_TOKEN } : {}),
       ...(env.BARDCAST_DID?.startsWith("did:") ? { appDid: env.BARDCAST_DID as `did:${string}` } : {}),
     });
-    app = createApp(svc, { allowedOrigins: [origin] });
-    apps.set(origin, app);
+    built = { svc, app: createApp(svc, { allowedOrigins: [origin] }) };
+    apps.set(origin, built);
   }
-  return app;
+  return built;
+}
+
+async function ready(env: Env): Promise<void> {
+  migrated ??= migrateD1(env.DB).catch((err: unknown) => {
+    migrated = undefined; // retry on the next request rather than wedge the isolate
+    throw err;
+  });
+  await migrated;
 }
 
 export function isApiPath(pathname: string): boolean {
@@ -157,17 +173,20 @@ export default {
 
     let app: Hono;
     try {
-      app = appFor(url.origin, env);
-      migrated ??= migrateD1(env.DB).catch((err: unknown) => {
-        migrated = undefined; // retry on the next request rather than wedge the isolate
-        throw err;
-      });
-      await migrated;
+      ({ app } = appFor(url.origin, env));
+      await ready(env);
     } catch (err) {
       console.error("[worker] failed to initialize orchestrator:", err);
       return Response.json({ error: "server_not_configured", message: "Service temporarily unavailable." }, { status: 503 });
     }
     // Hono's fetch takes (request, env, executionCtx).
     return app.fetch(request, env, ctx as never);
+  },
+
+  /** The schedule in wrangler.jsonc (`triggers.crons`). */
+  async scheduled(_event: unknown, env: Env): Promise<void> {
+    await ready(env);
+    const origin = env.BARDCAST_DID?.startsWith("did:web:") ? `https://${env.BARDCAST_DID.slice("did:web:".length)}` : "https://bardcast.app";
+    await freeStuckChapters(appFor(origin, env).svc);
   },
 };

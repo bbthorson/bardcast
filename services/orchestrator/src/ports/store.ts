@@ -9,6 +9,8 @@ import type {
   Creation,
   Place,
   Prompt,
+  Failure,
+  FailureKind,
   PushSubscription,
   SealImprint,
   StrongRef,
@@ -91,6 +93,8 @@ export interface Store {
   // chapters and prompts
   listChapters(campaignId: string): Promise<Chapter[]>;
   putChapter(id: string, chapter: Chapter): Promise<void>;
+  /** Chapters in any campaign that say they're being written or voiced now. */
+  listWorkingChapters(): Promise<Array<{ id: string; chapter: Chapter }>>;
   listPrompts(campaignId: string): Promise<Prompt[]>;
   putPrompt(id: string, prompt: Prompt): Promise<void>;
   getPrompt(id: string): Promise<Prompt | null>;
@@ -109,6 +113,10 @@ export interface Store {
   listPushSubscriptions(playerDid: string): Promise<PushSubscription[]>;
   /** Only the player's own device: someone else's endpoint is left alone. */
   deletePushSubscription(playerDid: string, endpoint: string): Promise<void>;
+  /** What has gone wrong since it was last cleared, latest first: one row per kind. */
+  listFailures(): Promise<Failure[]>;
+  putFailure(failure: Failure): Promise<void>;
+  deleteFailure(kind: FailureKind): Promise<void>;
   /** A player's open line to a campaign's DM, once they've used it. Never among `listPrompts`. */
   getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null>;
   /** Keep this line unless the player already has one. Returns the one that's kept. */

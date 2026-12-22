@@ -107,6 +107,9 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
         <Item name="Antiphony">Stores the DM's questions and your recorded answers.</Item>
         <Item name="ElevenLabs">Builds your voice clone, with your consent, and speaks your lines in it.</Item>
         <Item name="Cloudflare">Hosts Bardcast, and reads the transcripts of your answers to work out your character's traits.</Item>
+        <Item name="Whoever runs Bardcast">
+          When something breaks, we note what failed, when, and whose recording, chapter or page it was, so we can fix it. Never what you said.
+        </Item>
         <Item name="Your browser's alert service">
           If you turn on alerts, Apple, Google, Microsoft or Mozilla delivers them, depending on your browser. We encrypt them, so only your device can
           read what they say. Turning alerts off or signing out stops them.
