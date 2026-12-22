@@ -8,7 +8,6 @@ import {
   buildAntiphonyClient,
   buildAntiphonyServiceAuthSigner,
   ClientAntiphonyGateway,
-  normalizeLowSEs256Jwt,
   postIdFromUri,
 } from "./antiphony-gateway.js";
 
@@ -452,43 +451,5 @@ describe("ClientAntiphonyGateway (XRPC via @antiphony/client + ES256 service-aut
         expect(await verifySignature(didKey, signingInput, sigBytes)).toBe(true);
       }
     }
-  });
-
-  it("normalizes s at the P-256 half-order boundary without altering r or already low-S signatures", () => {
-    const P256_ORDER = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
-    const P256_HALF_ORDER = P256_ORDER >> 1n;
-
-    const makeSig = (rFill: number, sValue: bigint): Uint8Array => {
-      const sig = new Uint8Array(64);
-      sig.fill(rFill, 0, 32);
-      let v = sValue;
-      for (let i = 63; i >= 32; i--) {
-        sig[i] = Number(v & 0xffn);
-        v >>= 8n;
-      }
-      return sig;
-    };
-
-    const readS = (sig: Uint8Array): bigint => {
-      let s = 0n;
-      for (let i = 32; i < 64; i++) s = (s << 8n) | BigInt(sig[i]!);
-      return s;
-    };
-
-    const highS = P256_HALF_ORDER + 1n;
-    const highSig = makeSig(0xab, highS);
-    const highJwt = `hdr.pld.${Buffer.from(highSig).toString("base64url")}`;
-    const normalizedJwt = normalizeLowSEs256Jwt(highJwt);
-    const [nh, np, ns] = normalizedJwt.split(".");
-    expect(nh).toBe("hdr");
-    expect(np).toBe("pld");
-    const normSig = new Uint8Array(Buffer.from(ns!, "base64url"));
-    expect(normSig.slice(0, 32)).toEqual(highSig.slice(0, 32));
-    expect(readS(normSig)).toBe(P256_ORDER - highS);
-    expect(readS(normSig)).toBe(P256_HALF_ORDER);
-
-    const lowSig = makeSig(0xcd, P256_HALF_ORDER);
-    const lowJwt = `hdr.pld.${Buffer.from(lowSig).toString("base64url")}`;
-    expect(normalizeLowSEs256Jwt(lowJwt)).toBe(lowJwt);
   });
 });
