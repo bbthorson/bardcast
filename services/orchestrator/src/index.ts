@@ -4,10 +4,7 @@ import { createApp } from "./app.js";
 
 const port = Number(process.env["PORT"] ?? 8787);
 
-const antiphonyBaseUrl =
-  process.env["ANTIPHONY_BASE_URL"] ??
-  process.env["VOXPOP_BASE_URL"] ??
-  "http://localhost:8080";
+const antiphonyBaseUrl = process.env["ANTIPHONY_BASE_URL"] ?? "http://localhost:8080";
 
 const antiphonyServiceAuthKey = process.env["ANTIPHONY_SERVICE_AUTH_KEY"];
 const antiphonyServiceDid = process.env["ANTIPHONY_SERVICE_DID"];
