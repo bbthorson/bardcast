@@ -25,9 +25,11 @@ Audited against the repo and the Cloudflare account on 2026-10-03.
 
 **CI and deploy (2026-10-11).** `.github/workflows/ci.yml` runs typecheck, tests and the build on
 every PR and every push to `main`. `.github/workflows/deploy.yml` deploys the Worker with
-`wrangler deploy` only after CI is green on `main`, then smoke-checks `/healthz`. Its header lists
-the one-time steps: turn off the Workers Builds Git trigger (until then `main` deploys twice, once
-untested), and add the `CLOUDFLARE_API_TOKEN` secret and `CLOUDFLARE_ACCOUNT_ID` variable. There is
+`wrangler deploy` only after CI is green on `main`, then checks that the new version is up at
+`https://bardcast.app`. If it isn't, the version that was live before goes back and the run fails.
+Only the Worker goes back, not D1 or R2, so a change to the tables has to keep working with the
+version before it. A setting added to the Worker in Cloudflare's dashboard as plain text is lost at
+the next deploy: put it in `wrangler.jsonc` under `vars`, or add it as a secret. There is
 no Dockerfile and no non-Cloudflare deploy config.
 `npm run dev:orchestrator` still runs the orchestrator under Node for local development,
 with its in-memory store (or Postgres when `DATABASE_URL` is set).

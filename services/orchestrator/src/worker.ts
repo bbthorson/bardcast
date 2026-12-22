@@ -48,6 +48,8 @@ export interface Env {
    * refresh token is single-use; the loser would be signed out).
    */
   AUTH_LOCK?: DurableObjectNamespaceLike;
+  /** The version answering (`version_metadata` in wrangler.jsonc). */
+  VERSION?: { id: string };
   APP_NAME?: string;
   ANTIPHONY_BASE_URL?: string;
   /** ES256 P-256 private key (PEM or JWK) for AT Protocol signed service-auth JWTs to Antiphony. */
@@ -162,7 +164,12 @@ export default {
       return Response.json({ error: "server_not_configured", message: "Service temporarily unavailable." }, { status: 503 });
     }
     // Hono's fetch takes (request, env, executionCtx).
-    return app.fetch(request, env, ctx as never);
+    const res = await app.fetch(request, env, ctx as never);
+    if (url.pathname !== "/healthz" || !env.VERSION) return res;
+    // The check after a deploy (.github/scripts/check-live.sh) waits for the new version to answer.
+    const headers = new Headers(res.headers);
+    headers.set("x-bardcast-version", env.VERSION.id);
+    return new Response(res.body, { status: res.status, headers });
   },
 
   /** The schedule in wrangler.jsonc (`triggers.crons`). */

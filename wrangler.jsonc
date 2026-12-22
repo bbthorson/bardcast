@@ -57,6 +57,8 @@
   "ai": {
     "binding": "AI"
   },
+  // Which version of the Worker is answering, for the check after a deploy.
+  "version_metadata": { "binding": "VERSION" },
   // Sign-in's refresh lock: one AuthLock instance per player DID, so two
   // isolates never spend the same single-use refresh token (the loser would be
   // signed out). Exported from services/orchestrator/src/worker.ts. It keeps
