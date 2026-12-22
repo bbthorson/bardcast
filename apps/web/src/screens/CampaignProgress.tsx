@@ -658,24 +658,23 @@ function ToldChapter({ ch, partyList }: { ch: ChapterView; partyList: PartyMembe
       </span>
       <h2 style={{ ...styles.h2, margin: 0 }}>{ch.title}</h2>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <HexKey
-          size={44}
-          background={playing ? color.candle : color.feltLine}
-          label={ch.audioRef ? (playing ? `Pause ${ch.title}` : `Play ${ch.title}`) : `${ch.title} (sample audio unavailable)`}
-          {...(ch.audioRef ? { onClick: togglePlay } : {})}
-        >
-          {playing ? (
-            <span style={{ fontFamily: font.mono, fontSize: 13, fontWeight: 700, color: color.felt }}>||</span>
-          ) : (
-            <PlayGlyph size={40} fill={ch.audioRef ? color.chalk : color.chalkDim} />
-          )}
-        </HexKey>
+        {/* No audio, no button: the waveform still shows who speaks when. */}
+        {ch.audioRef && (
+          <HexKey size={44} background={playing ? color.candle : color.feltLine} label={playing ? `Pause ${ch.title}` : `Play ${ch.title}`} onClick={togglePlay}>
+            {playing ? (
+              <span style={{ fontFamily: font.mono, fontSize: 13, fontWeight: 700, color: color.felt }}>||</span>
+            ) : (
+              <PlayGlyph size={40} fill={color.chalk} />
+            )}
+          </HexKey>
+        )}
         <EpisodeWave
           seed={`ch${ch.numeral}`}
           bars={46}
           height={30}
           segments={ch.segments ?? []}
-          played={progress}
+          // Nothing to play means nothing left to hear, so it isn't dimmed.
+          played={ch.audioRef ? progress : 1}
           colorOf={colorOfSpeaker}
           {...(ch.audioRef ? { onSeek: handleSeek } : {})}
         />
