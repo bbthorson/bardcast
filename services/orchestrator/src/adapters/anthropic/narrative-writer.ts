@@ -154,6 +154,13 @@ const ChapterPlanOutput = z.object({
   ),
 });
 
+/** What a prompt can draw out of someone we don't know well yet. */
+const LEARN = {
+  sheet: "we'd like to learn what they're like",
+  behavior: "we'd like to see them make a hard choice",
+  voice: "we'd like to hear more of their voice, loud and soft",
+} as const;
+
 const SuggestedPromptsOutput = z.object({
   suggestions: z.array(
     z.object({
@@ -162,6 +169,7 @@ const SuggestedPromptsOutput = z.object({
       characterId: z.string(),
       intent: z.enum(["story", "behavior", "sheet", "voice"]),
       rationale: z.string(),
+      spot: z.string(),
     }),
   ),
 });
@@ -349,7 +357,7 @@ Return valid JSON matching the schema.`,
   }
 
   async suggestPrompts(input: SuggestPromptsWriterInput): Promise<StoryPromptIdea[]> {
-    const count = Math.max(1, Math.min(5, input.count ?? 3));
+    const count = Math.max(1, Math.min(8, input.count ?? 3));
     const allowedIds = new Set(input.characters.map((c) => c.id));
     const partySummary = input.characters
       .map((c) => `- ${c.id} (${c.profile.displayName}): ${c.profile.concept ?? "adventurer"}${c.profile.drives?.length ? ` | drives: ${c.profile.drives.join(", ")}` : ""}`)
@@ -363,17 +371,31 @@ Return valid JSON matching the schema.`,
         ? `Recent questions already asked (do not repeat these):\n${input.recentPrompts.map((p) => `- [${p.intent}] ${p.title}`).join("\n")}`
         : "No prompts have been sent yet.";
 
+    const { place } = input;
+    const spots = new Set(place?.spots.map((s) => s.id));
+    const placeBlock = place
+      ? `The party is at ${place.name}. ${place.about}\n${place.aim ? `What the DM wants from it: ${place.aim}\n` : ""}Spots, as id: what's there\n${place.spots.map((s) => `- ${s.id}: ${s.about}`).join("\n")}`
+      : null;
+    const spotlight = (input.spotlight ?? []).filter((s) => allowedIds.has(s.characterId));
+
     const { suggestions } = await this.ask(SuggestedPromptsOutput, "low", [
       `Campaign: ${input.campaign.title}\nPremise: ${input.campaign.premise ?? "An unfolding tabletop adventure."}`,
       `Party:\n${partySummary || "- (no seated characters)"}`,
       priorBlock,
       recentBlock,
+      ...(placeBlock ? [placeBlock] : []),
       `Suggest ${count} short, concrete voice prompts the DM can send the players right now to move the story forward.
 - Mix whole-party prompts (characterId: "") and spotlight prompts aimed at a specific character id from the party list.
 - Each title is one spoken question under 25 words.
 - Each scene sets one vivid moment in 1–2 short sentences.
 - Each rationale briefly explains why this question pulls the arc forward now.
-- Stay in the fiction. Never mention mechanics, dice, or AI.`,
+- Stay in the fiction. Never mention mechanics, dice, or AI.
+${
+  place
+    ? `- Every prompt happens at one of the spots above: put its id in "spot", and use a different spot each time while you can. The scene is what the player finds there; the title is what they're asked.
+- Players do these in any order, on their own time. None may depend on another having happened.`
+    : `- Leave "spot" empty.`
+}${spotlight.length > 0 ? `\n- Aim at least one prompt at each of: ${spotlight.map((s) => `${s.characterId}${s.learn ? ` (${LEARN[s.learn]})` : ""}`).join("; ")}.` : ""}`,
     ]);
 
     return suggestions
@@ -383,6 +405,7 @@ Return valid JSON matching the schema.`,
         characterId: allowedIds.has(s.characterId.trim()) ? s.characterId.trim() : "",
         intent: s.intent,
         rationale: s.rationale.trim().slice(0, 400),
+        ...(spots.has(s.spot.trim()) ? { spot: s.spot.trim() } : {}),
       }))
       .filter((s) => s.title.length > 0)
       .slice(0, count);

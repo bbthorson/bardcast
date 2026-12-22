@@ -7,6 +7,7 @@ import type {
   CampaignSeat,
   CharacterSheet,
   Creation,
+  Place,
   Prompt,
   PushSubscription,
   SealImprint,
@@ -267,6 +268,20 @@ export class PostgresStore implements Store {
       [id],
     );
     return rows[0]?.data ?? null;
+  }
+
+  async listPlaces(campaignId: string): Promise<Place[]> {
+    const rows = await this.sql.query<{ data: Place }>("SELECT data FROM places WHERE campaign_id = $1 ORDER BY place_index ASC", [campaignId]);
+    return rows.map((r) => r.data);
+  }
+
+  async putPlace(campaignId: string, place: Place): Promise<void> {
+    await this.sql.query(
+      `INSERT INTO places (campaign_id, place_index, data, created_at)
+       VALUES ($1, $2, $3::jsonb, $4)
+       ON CONFLICT (campaign_id, place_index) DO UPDATE SET data = $3::jsonb`,
+      [campaignId, place.index, JSON.stringify(place), place.createdAt],
+    );
   }
 
   async getHeard(campaignId: string, playerDid: string): Promise<number> {

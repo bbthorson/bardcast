@@ -238,6 +238,16 @@ The player makes and owns their characters; a campaign seats them. Design and de
       wait on M5.
 - [ ] **MVP exit**: run one full episode loop end-to-end on the deployed stack with real players.
 
+## After MVP — Places: the tavern, the road and the camp
+
+Play between chapters. Decisions, data and build order in [`docs/places.md`](docs/places.md).
+
+- [x] The tavern: every campaign starts in one, with things to do that Bardcast drafts and the DM approves. Places are drawn from templates.
+- [ ] Setting out together: "I'm ready", the nudge, whole-party checks on the server, leaving a table.
+- [ ] Camp: between chapters the party stays where the last one ended.
+- [ ] The map: stops and forks, from the DM's notes.
+- [ ] More to do: choices and rolls, questions between players, creation as the path.
+
 ## Explicitly out of MVP
 
 - Bluesky-communities engagement adapter (held open behind the port; API unreleased).

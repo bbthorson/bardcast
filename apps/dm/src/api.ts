@@ -2,6 +2,8 @@ import type {
   Campaign,
   CharacterProfile,
   Chapter,
+  Moment,
+  Place,
   Prompt,
   PromptAnswer,
   PromptWithAnswers,
@@ -390,3 +392,31 @@ export async function generateChapterApi(
   }
   return (await res.json()) as { chapter: Chapter };
 }
+
+// --- Places: the tavern and the camp -----------------------------------------
+
+/** What the DM can write or change about a moment. */
+export type MomentDraft = Pick<Moment, "title" | "scene" | "audience" | "heardBy" | "spot">;
+
+/** Every change answers with the place as it now stands. The error message is written for people. */
+async function placeRequest(campaignId: string, method: "GET" | "POST" | "PUT" | "DELETE", path = "", body?: unknown): Promise<Place> {
+  const res = await fetch(`${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/place${path}`, {
+    method,
+    credentials: "include",
+    ...(body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}),
+  });
+  const data = (await res.json().catch(() => ({}))) as { place?: Place; message?: string };
+  if (!res.ok || !data.place) throw new Error(data.message ?? "That didn't go through. Try again.");
+  return data.place;
+}
+
+export const placeApi = {
+  load: (campaignId: string) => placeRequest(campaignId, "GET"),
+  describe: (campaignId: string, change: { name?: string; aim?: string }) => placeRequest(campaignId, "PUT", "", change),
+  draft: (campaignId: string) => placeRequest(campaignId, "POST", "/draft"),
+  open: (campaignId: string) => placeRequest(campaignId, "POST", "/open"),
+  add: (campaignId: string, moment: MomentDraft) => placeRequest(campaignId, "POST", "/moments", moment),
+  change: (campaignId: string, id: string, change: Partial<MomentDraft> & { status?: Moment["status"] }) => placeRequest(campaignId, "PUT", `/moments/${encodeURIComponent(id)}`, change),
+  remove: (campaignId: string, id: string) => placeRequest(campaignId, "DELETE", `/moments/${encodeURIComponent(id)}`),
+  swap: (campaignId: string, id: string) => placeRequest(campaignId, "POST", `/moments/${encodeURIComponent(id)}/swap`),
+};

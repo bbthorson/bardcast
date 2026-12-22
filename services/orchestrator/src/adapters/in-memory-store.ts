@@ -7,6 +7,7 @@ import type {
   CampaignSeat,
   CharacterSheet,
   Creation,
+  Place,
   Prompt,
   PushSubscription,
   SealImprint,
@@ -31,6 +32,7 @@ export class InMemoryStore implements Store {
   private voices = new Map<string, VoiceProfile>();
   private chapters = new Map<string, Chapter>();
   private prompts = new Map<string, Prompt>();
+  private places = new Map<string, Place>();
   private whispers = new Map<string, Whisper>();
   private imprints = new Map<string, SealImprint>();
   private heard = new Map<string, number>();
@@ -160,6 +162,12 @@ export class InMemoryStore implements Store {
   }
   async getPrompt(id: string) {
     return this.prompts.get(id) ?? null;
+  }
+  async listPlaces(campaignId: string) {
+    return [...this.places.values()].filter((p) => p.campaign === `at://${campaignId}`).sort((a, b) => a.index - b.index);
+  }
+  async putPlace(campaignId: string, place: Place) {
+    this.places.set(`${campaignId}/${place.index}`, structuredClone(place));
   }
   async getHeard(campaignId: string, playerDid: string) {
     return this.heard.get(`${campaignId}/${playerDid}`) ?? 0;

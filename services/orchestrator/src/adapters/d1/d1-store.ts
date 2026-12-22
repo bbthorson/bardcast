@@ -7,6 +7,7 @@ import type {
   CampaignSeat,
   CharacterSheet,
   Creation,
+  Place,
   Prompt,
   PushSubscription,
   SealImprint,
@@ -286,6 +287,21 @@ export class D1Store implements Store {
 
   async getPrompt(id: string): Promise<Prompt | null> {
     return this.one<Prompt>("SELECT data FROM prompts WHERE id = ?1", id);
+  }
+
+  async listPlaces(campaignId: string): Promise<Place[]> {
+    return this.many<Place>("SELECT data FROM places WHERE campaign_id = ?1 ORDER BY place_index ASC", campaignId);
+  }
+
+  async putPlace(campaignId: string, place: Place): Promise<void> {
+    await this.exec(
+      `INSERT INTO places (campaign_id, place_index, data, created_at) VALUES (?1, ?2, ?3, ?4)
+       ON CONFLICT (campaign_id, place_index) DO UPDATE SET data = ?3`,
+      campaignId,
+      place.index,
+      JSON.stringify(place),
+      place.createdAt,
+    );
   }
 
   async getHeard(campaignId: string, playerDid: string): Promise<number> {

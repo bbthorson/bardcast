@@ -90,10 +90,20 @@ vellum-pale day and back. The party's voices rise from the fire as strands (the 
 player in their voice hue) and gather into an empty seal at the top: "Who will you play?"
 
 - The sky, sun, moon, fire and strand colours are illustration colours in `scene` (`packages/brand/src/scene.ts`),
-  not UI tokens. Nothing outside the home page uses them.
+  not UI tokens. Only the flame is used anywhere else (the fire in places, below).
 - The candle still lights once: "Start playing" sits in the hero and at the open seat, and rides in
   the bottom bar only while neither is on screen.
 - Motion (flicker, smoke, embers, cards easing in) switches off under `prefers-reduced-motion`.
+
+## Places: the tavern and the camp
+
+- Drawn from templates (`docs/places.md`) in the colours of `placeScene` (`packages/brand/src/scene.ts`).
+  Like the home page's, these are illustration colours: no interface element uses them.
+- People are pixel figures with a cut-paper edge: palest round you, dimmer round your party, darkest
+  round strangers.
+- Markers are vellum hexagons. The one you're at is ink, and an answered one is felt with a moss tick.
+  None is a candle: that stays on the answer button.
+- With reduced motion, your character arrives without walking and the fire holds still.
 
 ## Components
 

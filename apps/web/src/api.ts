@@ -11,6 +11,7 @@ import type {
   PromptAnswer,
   PromptWithAnswers,
   PartyReadiness,
+  PlaceForPlayer,
   Chapter,
   RpgActorProfile,
   RpgActorImportDraft,
@@ -204,6 +205,11 @@ export async function fetchCharacterDetail(
 
 export async function fetchCampaignPrompts(campaignId: string): Promise<PromptWithAnswers[]> {
   return (await read<{ prompts: PromptWithAnswers[] }>(`/api/campaigns/${encodeURIComponent(campaignId)}/prompts`))?.prompts ?? [];
+}
+
+/** Where the party is, if the DM has opened it to them. */
+export async function fetchPlace(campaignId: string): Promise<PlaceForPlayer | null> {
+  return (await read<{ place: PlaceForPlayer | null }>(`/api/campaigns/${encodeURIComponent(campaignId)}/place`))?.place ?? null;
 }
 
 /** The recorded answers to a question, as far as this player may hear them. The links expire: fetch when someone listens. */

@@ -1,5 +1,5 @@
 import type { AlertKind } from "@bardcast/domain";
-import type { DeliverablePrompt, EngagementChannel, EpisodeNotice, ReplyNotice, SecretNotice } from "../port.js";
+import type { DeliverablePrompt, EngagementChannel, EpisodeNotice, PlaceNotice, ReplyNotice, SecretNotice } from "../port.js";
 
 export interface PwaChannelOptions {
   /** Where the orchestrator exposes its engagement webhooks/endpoints. */
@@ -32,6 +32,10 @@ export class PwaEngagementChannel implements EngagementChannel {
 
   async announceEpisode({ campaignTitle, title, url, audience }: EpisodeNotice): Promise<void> {
     await Promise.all(audience.map((to) => this.opts.sendPush({ kind: "episode", to, title: "A new episode is out", body: `${campaignTitle}: ${title}`, url, tag: url })));
+  }
+
+  async announcePlace({ placeRef, campaignTitle, name, url, audience }: PlaceNotice): Promise<void> {
+    await Promise.all(audience.map((to) => this.opts.sendPush({ kind: "question", to, title: `${name} is open`, body: campaignTitle, url, tag: placeRef })));
   }
 
   async announceSecret({ secretRef, campaignTitle, url, dm }: SecretNotice): Promise<void> {

@@ -63,3 +63,13 @@ button:disabled {
   18% { opacity: 0.5; }
   100% { transform: translate(var(--dx), -190px) scale(2.6); opacity: 0; }
 }
+
+/* Places (components/place): your character crossing the room, and the fire. */
+@media (prefers-reduced-motion: no-preference) {
+  .bc-walker {
+    transition: left 700ms linear, top 700ms linear;
+  }
+  .bc-flame {
+    animation: bcFlick 700ms ease-in-out infinite alternate;
+  }
+}

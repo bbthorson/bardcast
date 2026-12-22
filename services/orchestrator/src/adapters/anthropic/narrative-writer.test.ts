@@ -337,7 +337,7 @@ describe("ClaudeNarrativeWriter", () => {
   });
 
   it("suggests story-momentum prompts and normalizes unknown characterIds", async () => {
-    const { fetchImpl } = fakeApi(() =>
+    const { fetchImpl, calls } = fakeApi(() =>
       message(
         JSON.stringify({
           suggestions: [
@@ -347,6 +347,7 @@ describe("ClaudeNarrativeWriter", () => {
               characterId: "char.wren",
               intent: "story",
               rationale: "Pulls Wren's hesitation from Chapter 1 forward.",
+              spot: "bar",
             },
             {
               title: "What will you promise the village tonight?",
@@ -354,6 +355,7 @@ describe("ClaudeNarrativeWriter", () => {
               characterId: "char.unknown",
               intent: "behavior",
               rationale: "Tests group resolve.",
+              spot: "the moon",
             },
           ],
         }),
@@ -377,5 +379,21 @@ describe("ClaudeNarrativeWriter", () => {
     expect(ideas).toHaveLength(2);
     expect(ideas[0]?.characterId).toBe("char.wren");
     expect(ideas[1]?.characterId).toBe("");
+    // No place was given, so a spot means nothing.
+    expect(ideas.some((i) => i.spot)).toBe(false);
+
+    const placed = await writer.suggestPrompts({
+      campaign: { title: "Greybridge", dm: "did:plc:dm", party: [], createdAt: "2026-01-01T00:00:00Z" },
+      characters: [{ id: "char.wren", profile: { displayName: "Wren", drives: [], createdAt: "2026-01-01T00:00:00Z" }, seat: null, behavior: null }],
+      priorChapters: [],
+      recentPrompts: [],
+      place: { name: "The Lantern", about: "A tavern.", aim: "Make them nervous.", spots: [{ id: "bar", about: "the innkeeper" }] },
+      spotlight: [{ characterId: "char.wren", learn: "behavior" }],
+    });
+    expect(placed.map((i) => i.spot)).toEqual(["bar", undefined]);
+    const asked = JSON.stringify(calls.at(-1));
+    expect(asked).toContain("Make them nervous.");
+    expect(asked).toContain("- bar: the innkeeper");
+    expect(asked).toContain("char.wren (we'd like to see them make a hard choice)");
   });
 });

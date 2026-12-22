@@ -36,6 +36,18 @@ export interface EpisodeNotice {
   audience: Did[];
 }
 
+export interface PlaceNotice {
+  /** Identifies the place, so opening it again replaces the alert rather than adding one. */
+  placeRef: string;
+  campaignTitle: string;
+  /** What the DM calls it: "The Lantern". */
+  name: string;
+  /** Where to go in: a path on Bardcast's own origin. */
+  url: string;
+  /** DIDs of the players with something to do there. */
+  audience: Did[];
+}
+
 export interface SecretNotice {
   /** Identifies the secret, so each one rings. */
   secretRef: string;
@@ -61,6 +73,9 @@ export interface EngagementChannel {
 
   /** Tell players a chapter is ready to hear. Best effort: a player who can't be reached is skipped. */
   announceEpisode(episode: EpisodeNotice): Promise<void>;
+
+  /** Tell players a place is open: one alert, however many things there are to do in it. */
+  announcePlace(place: PlaceNotice): Promise<void>;
 
   /** Tell a DM a player told them a secret, without saying who: someone may be looking over their shoulder. */
   announceSecret(secret: SecretNotice): Promise<void>;

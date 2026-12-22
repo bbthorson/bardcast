@@ -27,6 +27,19 @@ export {
   writeSheetVersion,
   type BringProgressHomeInput,
 } from "./sheets.js";
+export {
+  addMoment,
+  changeMoment,
+  currentPlace,
+  describePlace,
+  draftMoments,
+  openPlace,
+  PlaceError,
+  placeForPlayer,
+  removeMoment,
+  swapMoment,
+  type MomentFields,
+} from "./places.js";
 export { suggestPrompts, type PromptSuggestion } from "./suggest-prompts.js";
 export {
   advanceCreation,

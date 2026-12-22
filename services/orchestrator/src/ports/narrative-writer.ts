@@ -88,6 +88,16 @@ export interface SuggestPromptsWriterInput {
   priorChapters: Array<{ index: number; title: string; transcript?: string; storyDate?: string }>;
   recentPrompts: Array<{ title: string; scene?: string; intent: string }>;
   count?: number;
+  /** Where the party is. When set, every idea happens at one of its spots. */
+  place?: {
+    name: string;
+    about: string;
+    /** What the DM wants from it. */
+    aim?: string;
+    spots: Array<{ id: string; about: string }>;
+  };
+  /** Characters who must each get an idea of their own, and what we'd still like to learn about them. */
+  spotlight?: Array<{ characterId: string; learn?: "sheet" | "behavior" | "voice" }>;
 }
 
 export interface StoryPromptIdea {
@@ -96,6 +106,8 @@ export interface StoryPromptIdea {
   characterId: string;
   intent: "story" | "behavior" | "sheet" | "voice";
   rationale: string;
+  /** The spot it happens at, when a place was given. */
+  spot?: string;
 }
 
 export interface WriteChapterInput {

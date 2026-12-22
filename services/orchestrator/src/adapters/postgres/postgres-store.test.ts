@@ -188,6 +188,23 @@ describe("PostgresStore & AT-Proto Stores (PGlite in-process)", () => {
     expect(voice?.modelRef).toBe("elevenlabs-voice-id-456");
   });
 
+  it("keeps a campaign's places in order, and updates them in place", async () => {
+    const place = (index: number, name: string) => ({
+      campaign: "at://campaign.places" as const,
+      index,
+      template: "tavern" as const,
+      name,
+      moments: [],
+      createdAt: "2026-12-22T00:00:00.000Z",
+    });
+    await store.putPlace("campaign.places", place(1, "Camp"));
+    await store.putPlace("campaign.places", place(0, "The Lantern"));
+    await store.putPlace("campaign.places", place(0, "The Salty Goat"));
+
+    expect((await store.listPlaces("campaign.places")).map((p) => p.name)).toEqual(["The Salty Goat", "Camp"]);
+    expect(await store.listPlaces("campaign.elsewhere")).toEqual([]);
+  });
+
   it("keeps a player's creations, newest first, and updates them in place", async () => {
     const creation = (createdAt: string, player = "did:plc:wren") => ({
       player,

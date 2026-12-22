@@ -1,5 +1,5 @@
 import { openBehavior } from "@bardcast/domain";
-import type { CoreServices, NarrativeCharacter } from "../ports/index.js";
+import type { CoreServices, NarrativeCharacter, StoryPromptIdea, SuggestPromptsWriterInput } from "../ports/index.js";
 import { checkReadiness } from "./check-readiness.js";
 
 export interface PromptSuggestion {
@@ -35,68 +35,91 @@ export async function suggestPrompts(
     suggestions.push(gapPrompt(characterId, nextFocus));
   }
 
-  if (input.includeStory !== false && svc.narrative.suggestPrompts) {
-    try {
-      const campaign = await svc.store.getCampaign(input.campaignId);
-      if (campaign) {
-        const [chapters, prompts] = await Promise.all([
-          svc.store.listChapters(input.campaignId),
-          svc.store.listPrompts(input.campaignId),
-        ]);
-        const characters: NarrativeCharacter[] = [];
-        for (const id of input.characterIds) {
-          const profile = await svc.store.getCharacter(id);
-          if (!profile) continue;
-          const [seat, behavior] = await Promise.all([
-            svc.store.getSeat(input.campaignId, id),
-            svc.store.getBehavior(id),
-          ]);
-          characters.push({
-            id,
-            profile,
-            seat,
-            behavior: behavior && openBehavior(behavior),
-          });
-        }
-        const allowedIds = new Set(characters.map((c) => c.id));
-        const ideas = await svc.narrative.suggestPrompts({
-          campaign,
-          characters,
-          priorChapters: chapters
-            .filter((ch) => ch.status === "ready" || ch.status === "script_ready")
-            .slice(-3)
-            .map((ch) => ({
-              index: ch.index,
-              title: ch.title,
-              ...(ch.transcript !== undefined ? { transcript: ch.transcript } : {}),
-              ...(ch.storyDate !== undefined ? { storyDate: ch.storyDate } : {}),
-            })),
-          recentPrompts: prompts
-            .filter((p) => !p.whisperTo && p.heardBy === "party")
-            .slice(-8)
-            .map((p) => ({
-              title: p.title,
-              ...(p.scene ? { scene: p.scene } : {}),
-              intent: p.intent ?? "story",
-            })),
-          count: 3,
-        });
-        for (const idea of ideas) {
-          suggestions.push({
-            title: idea.title,
-            scene: idea.scene,
-            characterId: allowedIds.has(idea.characterId) ? idea.characterId : "",
-            intent: idea.intent,
-            rationale: idea.rationale,
-          });
-        }
-      }
-    } catch (err) {
-      console.warn(`[suggest-prompts] story suggestions failed for ${input.campaignId}:`, err);
+  if (input.includeStory !== false) {
+    for (const idea of await storyIdeas(svc, { ...input, count: 3 })) {
+      suggestions.push({
+        title: idea.title,
+        scene: idea.scene,
+        characterId: idea.characterId,
+        intent: idea.intent,
+        rationale: idea.rationale,
+      });
     }
   }
 
   return suggestions;
+}
+
+/**
+ * Ideas from the writer, grounded in the party, the last few chapters and what's
+ * been asked lately. Best effort: none if it can't be reached.
+ */
+export async function storyIdeas(
+  svc: CoreServices,
+  input: {
+    campaignId: string;
+    characterIds: string[];
+    count: number;
+    /** Questions already on the table, asked or not, so they aren't suggested again. */
+    avoid?: SuggestPromptsWriterInput["recentPrompts"];
+  } & Pick<SuggestPromptsWriterInput, "place" | "spotlight">,
+): Promise<StoryPromptIdea[]> {
+  if (!svc.narrative.suggestPrompts) return [];
+  try {
+    const campaign = await svc.store.getCampaign(input.campaignId);
+    if (!campaign) return [];
+    const [chapters, prompts] = await Promise.all([
+      svc.store.listChapters(input.campaignId),
+      svc.store.listPrompts(input.campaignId),
+    ]);
+    const characters: NarrativeCharacter[] = [];
+    for (const id of input.characterIds) {
+      const profile = await svc.store.getCharacter(id);
+      if (!profile) continue;
+      const [seat, behavior] = await Promise.all([
+        svc.store.getSeat(input.campaignId, id),
+        svc.store.getBehavior(id),
+      ]);
+      characters.push({
+        id,
+        profile,
+        seat,
+        behavior: behavior && openBehavior(behavior),
+      });
+    }
+    const allowedIds = new Set(characters.map((c) => c.id));
+    const ideas = await svc.narrative.suggestPrompts({
+      campaign,
+      characters,
+      priorChapters: chapters
+        .filter((ch) => ch.status === "ready" || ch.status === "script_ready")
+        .slice(-3)
+        .map((ch) => ({
+          index: ch.index,
+          title: ch.title,
+          ...(ch.transcript !== undefined ? { transcript: ch.transcript } : {}),
+          ...(ch.storyDate !== undefined ? { storyDate: ch.storyDate } : {}),
+        })),
+      recentPrompts: [
+        ...prompts
+          .filter((p) => !p.whisperTo && p.heardBy === "party")
+          .slice(-8)
+          .map((p) => ({
+            title: p.title,
+            ...(p.scene ? { scene: p.scene } : {}),
+            intent: p.intent ?? "story",
+          })),
+        ...(input.avoid ?? []),
+      ],
+      count: input.count,
+      ...(input.place ? { place: input.place } : {}),
+      ...(input.spotlight?.length ? { spotlight: input.spotlight } : {}),
+    });
+    return ideas.map((idea) => ({ ...idea, characterId: allowedIds.has(idea.characterId) ? idea.characterId : "" }));
+  } catch (err) {
+    console.warn(`[suggest-prompts] story suggestions failed for ${input.campaignId}:`, err);
+    return [];
+  }
 }
 
 function gapPrompt(

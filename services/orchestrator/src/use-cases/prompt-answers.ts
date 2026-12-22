@@ -1,14 +1,14 @@
-import type { Prompt, PromptAnswer, PromptAnswers, PromptWithAnswers } from "@bardcast/domain";
+import { MAX_MOMENTS, type Prompt, type PromptAnswer, type PromptAnswers, type PromptWithAnswers } from "@bardcast/domain";
 import type { AntiphonyReply } from "../ports/antiphony-gateway.js";
 import type { CoreServices } from "../ports/index.js";
 import { partyOf, type PartyMember } from "./seats.js";
 
-/** At most this many questions are looked up per read, newest first. */
-const MAX_LOOKUPS = 10;
+/** At most this many questions are looked up per read, newest first: a full place, and a few asked outside it. */
+const MAX_LOOKUPS = MAX_MOMENTS + 4;
 /** Who answered is a nicety: never hold up the questions themselves for longer than this. */
 const LOOKUP_TIMEOUT_MS = 3_000;
 
-export const asks = (prompt: Pick<Prompt, "audience">, member: PartyMember) =>
+export const asks = (prompt: Pick<Prompt, "audience">, member: Pick<PartyMember, "id" | "player">) =>
   prompt.audience.length === 0 || prompt.audience.some((uri) => uri === `at://${member.id}` || uri === `at://${member.player}`);
 
 /** A recording as clients read it. Its link is signed and expires: hand it on, never store it. */
