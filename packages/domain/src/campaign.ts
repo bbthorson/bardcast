@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CampaignAction } from "./action.js";
 import { AtUri, Did, IsoDateTime, StoryDate } from "./ids.js";
 import { GearPolicy } from "./items.js";
 import { Outcome, RollLogEntry } from "./resolution.js";
@@ -27,12 +28,14 @@ export type Campaign = z.infer<typeof Campaign>;
 
 /**
  * Chapter pipeline state. The DM is shown "processing" while a chapter is in
- * `writing` or `rendering`; `awaiting_input` means generation paused to request a
- * DM decision or more player audio (docs/story-engine.md §2).
+ * `writing` or `rendering`; `script_ready` means the speaker-tagged script is
+ * written and waiting for DM review/render; `awaiting_input` means generation
+ * paused to request a DM decision or more player audio (docs/story-engine.md §2).
  */
 export const ChapterStatus = z.enum([
   "drafting",
   "writing",
+  "script_ready",
   "rendering",
   "awaiting_input",
   "ready",
@@ -42,6 +45,10 @@ export type ChapterStatus = z.infer<typeof ChapterStatus>;
 
 /** Statuses the DM should see surfaced as "audio is processing". */
 export const PROCESSING_STATUSES: ReadonlySet<ChapterStatus> = new Set(["writing", "rendering"]);
+
+/** Who may see a chapter: DM-only draft while held/reviewed, or released to the party. */
+export const ChapterVisibility = z.enum(["dm_draft", "party"]);
+export type ChapterVisibility = z.infer<typeof ChapterVisibility>;
 
 /**
  * One line of a chapter's speaker-tagged script. `speaker` is a character id, or
@@ -59,8 +66,30 @@ export const ScriptLine = z.object({
   pauseAfterMs: z.number().int().min(0).max(30_000).optional(),
   /** Optional source paragraph index so timing manifests map back to prose. */
   paragraph: z.number().int().min(0).optional(),
+  /** Optional travel/transition music cue (e.g. "travel") for Phase 3 audio splicing. */
+  musicCue: z.string().max(80).optional(),
 });
 export type ScriptLine = z.infer<typeof ScriptLine>;
+
+/** Millisecond-accurate per-segment timing persisted after audio rendering. */
+export const ChapterTiming = z.object({
+  index: z.number().int().min(0),
+  speaker: z.string().max(120),
+  paragraph: z.number().int().min(0).optional(),
+  spoken: z.boolean(),
+  startMs: z.number().int().min(0),
+  endMs: z.number().int().min(0),
+  characterCount: z.number().int().min(0).optional(),
+});
+export type ChapterTiming = z.infer<typeof ChapterTiming>;
+
+/** An action staged during chapter scripting and committed once audio rendering reaches `ready`. */
+export const StagedChapterAction = CampaignAction.omit({
+  campaign: true,
+  chapter: true,
+  createdAt: true,
+});
+export type StagedChapterAction = z.infer<typeof StagedChapterAction>;
 
 /**
  * A beat / checkpoint in chapter generation. A `decisionNode` is a point where a
@@ -89,6 +118,16 @@ export const Chapter = z.object({
   audioRef: z.string().max(2000).optional(),
   /** Set when the rendered episode audio is published into the campaign's Antiphony space. */
   antiphonyPostUri: AtUri.optional(),
+  /** Exact rendered duration in milliseconds (from MP3 frame headers + silence frames). */
+  durationMs: z.number().int().min(0).optional(),
+  /** Per-segment timing manifest persisted after rendering (powers synced playback & trail animation). */
+  timings: z.array(ChapterTiming).optional(),
+  /** Antiphony prompt URIs whose party replies were consumed to script this chapter. */
+  sourcePrompts: z.array(AtUri).optional(),
+  /** Whether players can see this chapter yet. Absent on legacy chapters means `"party"`. */
+  visibility: ChapterVisibility.optional(),
+  /** Actions resolved during scripting, committed to the append-only log once rendering finishes. */
+  pendingActions: z.array(StagedChapterAction).optional(),
   storyDate: StoryDate.optional(),
   status: ChapterStatus,
   /** Master seed for this run — reproducibility + branch replay. */

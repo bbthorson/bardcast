@@ -272,6 +272,7 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
           apiKey: config.anthropicApiKey,
           ...(config.narrativeModel ? { model: config.narrativeModel } : {}),
           ...(gateway ? { gateway } : {}),
+          decisions,
         })
       : new StubNarrativeWriter(),
     voice,

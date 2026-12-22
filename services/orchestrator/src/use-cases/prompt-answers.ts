@@ -70,7 +70,13 @@ export async function listPromptsWithAnswers(svc: CoreServices, campaignId: stri
   ]);
   const prompts = all.filter((p) => maySee(p, reader, party));
   const newestFirst = [...prompts].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const lastTold = chapters.reduce((latest, ch) => (ch.status === "ready" && ch.createdAt > latest ? ch.createdAt : latest), "");
+  const lastTold = chapters.reduce(
+    (latest, ch) =>
+      ch.status === "ready" && (reader.isDm || ch.visibility !== "dm_draft") && ch.createdAt > latest
+        ? ch.createdAt
+        : latest,
+    "",
+  );
 
   const inPlay = new Set<Prompt>(newestFirst.filter((p) => p.createdAt > lastTold));
   for (const member of party) {

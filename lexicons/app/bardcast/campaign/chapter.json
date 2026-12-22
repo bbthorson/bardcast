@@ -27,12 +27,24 @@
                         "description": "Rendered chapter audio in the players' cloned voices. Up to 500 MB."
                     },
                     "antiphonyPostUri": { "type": "string", "format": "at-uri", "description": "AT-URI of the rendered episode audio post in the campaign's Antiphony space." },
+                    "durationMs": { "type": "integer", "minimum": 0, "description": "Exact rendered duration in milliseconds." },
+                    "visibility": {
+                        "type": "string",
+                        "knownValues": ["dm_draft", "party"],
+                        "description": "Whether players can see this chapter yet. Absent on legacy chapters means 'party'."
+                    },
+                    "sourcePrompts": {
+                        "type": "array",
+                        "maxLength": 64,
+                        "items": { "type": "string", "format": "at-uri" },
+                        "description": "Antiphony prompt URIs whose party replies anchored this chapter."
+                    },
                     "storyDate": { "type": "string", "maxLength": 80, "description": "In-world date the chapter takes place on (plain string)." },
                     "seed": { "type": "integer", "description": "Master seed for the generation run — reproducibility + branch replay." },
                     "status": {
                         "type": "string",
-                        "knownValues": ["drafting", "writing", "rendering", "awaiting_input", "ready", "failed"],
-                        "description": "Pipeline state. The DM sees 'processing' while writing|rendering; 'awaiting_input' = paused for a DM decision or more player audio."
+                        "knownValues": ["drafting", "writing", "script_ready", "rendering", "awaiting_input", "ready", "failed"],
+                        "description": "Pipeline state. The DM sees 'processing' while writing|rendering; 'script_ready' = waiting for DM review/render; 'awaiting_input' = paused for a DM decision or more player audio."
                     },
                     "createdAt": { "type": "string", "format": "datetime" }
                 }
@@ -47,7 +59,8 @@
                 "direction": { "type": "string", "maxLength": 500, "description": "Optional delivery note rendered as a bracket tag on Eleven v4/v3." },
                 "spoken": { "type": "boolean", "description": "False for headings or scene breaks: covered by the script, emitted as silence rather than TTS." },
                 "pauseAfterMs": { "type": "integer", "minimum": 0, "maximum": 30000, "description": "Optional explicit silence after this line in milliseconds." },
-                "paragraph": { "type": "integer", "minimum": 0, "description": "Optional source paragraph index for timing alignment." }
+                "paragraph": { "type": "integer", "minimum": 0, "description": "Optional source paragraph index for timing alignment." },
+                "musicCue": { "type": "string", "maxLength": 80, "description": "Optional travel/transition music cue for episode stitching." }
             }
         }
     }

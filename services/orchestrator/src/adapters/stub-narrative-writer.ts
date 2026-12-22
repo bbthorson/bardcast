@@ -2,6 +2,8 @@ import { DC, playerQuoteFrom, type CharacterCard } from "@bardcast/domain";
 import type {
   NarrativeWriter,
   ReviseCardLineInput,
+  StoryPromptIdea,
+  SuggestPromptsWriterInput,
   WriteCardInput,
   WriteChapterInput,
   WriteQuestionInput,
@@ -10,30 +12,42 @@ import type {
 
 /**
  * Stub NarrativeWriter — returns a deterministic placeholder chapter so the loop
- * runs end to end without an LLM. TODO(bardcast): replace with a real adapter
- * that prompts an LLM using campaign.premise + each character's sheet/behavior,
- * and asks for per-character beats to project into stateEvents.
+ * runs end to end without an LLM. Real generation runs through
+ * `ClaudeNarrativeWriter` + Pinakes 2.6.0 Scene Mode when `ANTHROPIC_API_KEY` is set.
  */
 export class StubNarrativeWriter implements NarrativeWriter {
   async writeChapter(input: WriteChapterInput): Promise<WrittenChapter> {
     const names = input.characters.map((c) => c.profile.displayName);
     const index = input.priorChapters.length + 1;
+    const replyLines = (input.roundPrompts ?? []).flatMap((p) =>
+      p.replies.map((r) => ({
+        speaker: r.characterId,
+        text: r.transcript,
+      })),
+    );
+    const replySummary =
+      replyLines.length > 0
+        ? `Round replies:\n${replyLines.map((l) => `- ${l.speaker}: ${l.text}`).join("\n")}\n`
+        : "";
     return {
       title: `Chapter ${index}: The Road Goes On`,
       transcript:
         `[STUB NARRATIVE]\nCampaign: ${input.campaign.title}\n` +
         `Party: ${names.join(", ")}\n` +
         (input.directorNote ? `DM note: ${input.directorNote}\n` : "") +
+        replySummary +
         `\nTODO(bardcast): real narrative generation from lore + character state.`,
       script: [
         {
           speaker: "narrator",
           text: `The road stretches out under a pale sky. ${input.campaign.title} begins its next telling.`,
         },
-        ...input.characters.map((c) => ({
-          speaker: c.id,
-          text: `“I am ready,” ${c.profile.displayName} murmurs, checking their gear.`,
-        })),
+        ...(replyLines.length > 0
+          ? replyLines
+          : input.characters.map((c) => ({
+              speaker: c.id,
+              text: `“I am ready,” ${c.profile.displayName} murmurs, checking their gear.`,
+            }))),
         { speaker: "narrator", text: "And so the company journeys forth into the unknown." },
       ],
       storyDate: "the 1st of Firstmoon",
@@ -49,6 +63,25 @@ export class StubNarrativeWriter implements NarrativeWriter {
         dc: DC.easy,
       })),
     };
+  }
+
+  async suggestPrompts(input: SuggestPromptsWriterInput): Promise<StoryPromptIdea[]> {
+    const latest = input.priorChapters.at(-1);
+    return [
+      {
+        characterId: "",
+        intent: "story",
+        title: latest
+          ? `After "${latest.title}", what do you carry forward — and what do you leave behind?`
+          : `As ${input.campaign.title} begins, what pulls your character out onto the road today?`,
+        scene: latest
+          ? `The dust from ${latest.title} has barely settled.`
+          : `Morning breaks across the edge of ${input.campaign.title}.`,
+        rationale: latest
+          ? `Continues story momentum from Chapter ${latest.index}.`
+          : "Opens the campaign with a clear shared anchor.",
+      },
+    ];
   }
 
   /**

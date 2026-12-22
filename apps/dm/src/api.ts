@@ -7,6 +7,8 @@ import type {
   PromptWithAnswers,
   PartyReadiness,
   ReadinessThresholds,
+  ScriptLine,
+  ChapterVisibility,
 } from "@bardcast/domain";
 
 export interface PromptSuggestion {
@@ -15,6 +17,12 @@ export interface PromptSuggestion {
   characterId: string;
   intent: "sheet" | "behavior" | "voice" | "story";
   rationale: string;
+}
+
+export interface RenderPlanSummary {
+  spokenCount: number;
+  totalCharacters: number;
+  bySpeaker: Record<string, { segments: number; characters: number; voiceId?: string | undefined; modelId?: string | undefined }>;
 }
 
 // Same-origin in production (served under `/dm/` on the `bardcast` Worker so
@@ -155,11 +163,14 @@ export async function fetchSecrets(campaignId: string): Promise<PromptAnswer[]> 
 export async function fetchSuggestedPrompts(
   campaignId: string,
   characterIds: string[],
+  options?: { story?: boolean },
 ): Promise<PromptSuggestion[]> {
-  const query = characterIds.map((c) => `character=${encodeURIComponent(c)}`).join("&");
+  const params = new URLSearchParams();
+  for (const c of characterIds) params.append("character", c);
+  if (options?.story) params.set("story", "true");
   try {
     const res = await fetch(
-      `${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/suggested-prompts?${query}`,
+      `${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/suggested-prompts?${params.toString()}`,
       { credentials: "include" },
     );
     if (!res.ok) return [];
@@ -233,6 +244,116 @@ export async function publishPromptApi(
     throw new Error(err.message || "Failed to publish prompt");
   }
   return (await res.json()) as Prompt;
+}
+
+export async function draftChapterScriptApi(
+  campaignId: string,
+  characterIds: string[],
+  options?: {
+    directorNote?: string;
+    thresholds?: ReadinessThresholds;
+    visibility?: ChapterVisibility;
+    actingDid?: string;
+  },
+): Promise<{ chapter: Chapter; chapterId: string; renderPlan: RenderPlanSummary }> {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (options?.actingDid) headers["X-Acting-Did"] = options.actingDid;
+  const res = await fetch(
+    `${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/chapters`,
+    {
+      method: "POST",
+      headers,
+      credentials: "include",
+      body: JSON.stringify({
+        characterIds,
+        mode: "script_only",
+        visibility: options?.visibility ?? "dm_draft",
+        ...(options?.directorNote ? { directorNote: options.directorNote } : {}),
+        ...(options?.thresholds ? { thresholds: options.thresholds } : {}),
+      }),
+    },
+  );
+  if (res.status === 409) {
+    const err = ((await res.json().catch(() => ({}))) as { error?: string }) || {};
+    throw new Error(err.error === "not_ready" ? "The party is not ready yet" : "Readiness conflict");
+  }
+  if (!res.ok) {
+    const err = ((await res.json().catch(() => ({}))) as { message?: string }) || {};
+    throw new Error(err.message || "Failed to write chapter script");
+  }
+  return (await res.json()) as { chapter: Chapter; chapterId: string; renderPlan: RenderPlanSummary };
+}
+
+export async function updateChapterScriptApi(
+  campaignId: string,
+  chapterId: string,
+  payload: { title?: string; script?: ScriptLine[]; visibility?: ChapterVisibility },
+  actingDid?: string,
+): Promise<{ chapter: Chapter; chapterId: string; renderPlan: RenderPlanSummary }> {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (actingDid) headers["X-Acting-Did"] = actingDid;
+  const res = await fetch(
+    `${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/chapters/${encodeURIComponent(chapterId)}/script`,
+    {
+      method: "PUT",
+      headers,
+      credentials: "include",
+      body: JSON.stringify(payload),
+    },
+  );
+  if (!res.ok) {
+    const err = ((await res.json().catch(() => ({}))) as { message?: string }) || {};
+    throw new Error(err.message || "Failed to save chapter script");
+  }
+  return (await res.json()) as { chapter: Chapter; chapterId: string; renderPlan: RenderPlanSummary };
+}
+
+export async function renderChapterAudioApi(
+  campaignId: string,
+  chapterId: string,
+  options?: {
+    characterIds?: string[];
+    visibility?: ChapterVisibility;
+    publishToAntiphony?: boolean;
+    actingDid?: string;
+  },
+): Promise<{ chapter: Chapter; chapterId: string }> {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (options?.actingDid) headers["X-Acting-Did"] = options.actingDid;
+  const res = await fetch(
+    `${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/chapters/${encodeURIComponent(chapterId)}/render`,
+    {
+      method: "POST",
+      headers,
+      credentials: "include",
+      body: JSON.stringify({
+        ...(options?.characterIds ? { characterIds: options.characterIds } : {}),
+        ...(options?.visibility ? { visibility: options.visibility } : {}),
+        ...(options?.publishToAntiphony !== undefined ? { publishToAntiphony: options.publishToAntiphony } : {}),
+      }),
+    },
+  );
+  if (!res.ok) {
+    const err = ((await res.json().catch(() => ({}))) as { message?: string }) || {};
+    throw new Error(err.message || "Failed to render chapter audio");
+  }
+  return (await res.json()) as { chapter: Chapter; chapterId: string };
+}
+
+export async function fetchChapterRenderPlan(
+  campaignId: string,
+  chapterId: string,
+): Promise<{ chapterId: string; renderPlan: RenderPlanSummary; estimatedSeconds: number } | null> {
+  try {
+    const res = await fetch(
+      `${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/chapters/${encodeURIComponent(chapterId)}/plan`,
+      { credentials: "include" },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as { chapterId: string; renderPlan: RenderPlanSummary; estimatedSeconds: number };
+  } catch {
+    return null;
+  }
 }
 
 export async function generateChapterApi(

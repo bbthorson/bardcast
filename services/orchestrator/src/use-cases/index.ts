@@ -3,7 +3,21 @@ export { listSecrets, tellSecret } from "./secrets.js";
 export { publishPrompt, type PublishPromptInput } from "./publish-prompt.js";
 export { ingestReplies, syncCampaignReplies, type IngestRepliesInput, type SyncCampaignResult } from "./ingest-replies.js";
 export { checkReadiness } from "./check-readiness.js";
-export { generateChapter, NotReadyError, type GenerateChapterInput } from "./generate-chapter.js";
+export {
+  ChapterError,
+  DEFAULT_CHAPTER_PAUSES,
+  draftChapterScript,
+  generateChapter,
+  NotReadyError,
+  planChapterRender,
+  renderChapterAudio,
+  renderTranscriptFromScript,
+  updateChapterScript,
+  type DraftChapterScriptInput,
+  type GenerateChapterInput,
+  type RenderChapterAudioInput,
+  type UpdateChapterScriptInput,
+} from "./generate-chapter.js";
 export { closeSeat, commitChapterActions, refreshSeatStates, type CommitChapterActionsInput } from "./actions.js";
 export {
   bringProgressHome,

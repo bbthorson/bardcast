@@ -9,6 +9,7 @@ import type {
   CharacterCard,
   CharacterProfile,
   CreationAttribute,
+  RollLogEntry,
   RollMode,
   RpgActorEquipmentItem,
   ScriptLine,
@@ -24,21 +25,102 @@ export interface NarrativeCharacter {
   keepsakes?: RpgActorEquipmentItem[];
 }
 
+export interface PromptReplyInput {
+  characterId: string;
+  characterName: string;
+  transcript: string;
+  replyUri?: string;
+  createdAt?: string;
+}
+
+export interface RoundPromptInput {
+  title: string;
+  scene?: string;
+  intent: "sheet" | "behavior" | "voice" | "story";
+  antiphonyPromptUri?: string;
+  replies: PromptReplyInput[];
+}
+
+export interface PlannedNpc {
+  name: string;
+  role: string;
+  knows?: string;
+}
+
+export interface PlannedCharacterMove {
+  characterId: string;
+  tactic: string;
+  notice: string;
+  say: string;
+  holdBack: string;
+  physicalTell: string;
+}
+
+export interface ChapterPlan {
+  title: string;
+  storyDate?: string;
+  povCharacterId: string;
+  sceneSetup: string;
+  directorIntent: string;
+  lockedMoves: PlannedCharacterMove[];
+  npcs?: PlannedNpc[];
+  checks?: ProposedCheck[];
+  actions?: Array<Omit<CampaignAction, "campaign" | "chapter" | "createdAt">>;
+  beats: Array<{ characterId: string; state: string; storyDate: string }>;
+}
+
+export interface ResolvedChapterCheck {
+  check: ProposedCheck;
+  roll: RollLogEntry;
+}
+
+export interface PlanChapterInput {
+  campaign: Campaign;
+  characters: NarrativeCharacter[];
+  priorChapters: string[];
+  roundPrompts?: RoundPromptInput[];
+  directorNote?: string;
+}
+
+export interface SuggestPromptsWriterInput {
+  campaign: Campaign;
+  characters: NarrativeCharacter[];
+  priorChapters: Array<{ index: number; title: string; transcript?: string; storyDate?: string }>;
+  recentPrompts: Array<{ title: string; scene?: string; intent: string }>;
+  count?: number;
+}
+
+export interface StoryPromptIdea {
+  title: string;
+  scene: string;
+  characterId: string;
+  intent: "story" | "behavior" | "sheet" | "voice";
+  rationale: string;
+}
+
 export interface WriteChapterInput {
   campaign: Campaign;
   /** The ready party to feature. */
   characters: NarrativeCharacter[];
   /** Prior chapter transcripts for continuity (most recent last). */
   priorChapters: string[];
+  /** Optional party-open DM prompts and replies anchoring this round. */
+  roundPrompts?: RoundPromptInput[];
   /** Optional DM steer for this chapter. */
   directorNote?: string;
+  /** Optional master seed used when resolving mechanical checks. */
+  seed?: number;
+  /** Optional pre-computed chapter plan (from `planChapter`). */
+  plan?: ChapterPlan;
+  /** Optional deterministically resolved SRD checks so the script matches the dice. */
+  resolvedChecks?: ResolvedChapterCheck[];
 }
 
 /**
  * A mechanical check proposed by the narrative writer for the Resolve stage
- * (docs/story-engine.md §2–3). `generateChapter` resolves each check
- * deterministically with `abilityCheck` against the chapter's master seed and
- * commits the resulting action once the chapter is ready.
+ * (docs/story-engine.md §2–3). `draftChapterScript` / `generateChapter`
+ * resolves each check deterministically with `abilityCheck` against the
+ * chapter's master seed and commits the resulting action once the chapter is ready.
  */
 export interface ProposedCheck {
   /** Character id attempting the check (used to read their sheet modifier). */
@@ -107,15 +189,20 @@ export interface ReviseCardLineInput extends WriteCardInput {
 }
 
 /**
- * Writes chapter prose from campaign lore + character state. The new creative
- * core. First adapter is an LLM call; the port keeps the loop provider-agnostic.
+ * Writes chapter prose/scripts from campaign lore + character state. The new creative
+ * core. First adapter is an LLM call (backed by Pinakes 2.6 Scene Mode); the port keeps
+ * the loop provider-agnostic.
  *
  * It also speaks for the narrator in session zero
  * (docs/character-creation.md): it phrases follow-up questions and writes the
  * reveal card. It never decides what to ask about or settles an attribute.
  */
 export interface NarrativeWriter {
+  /** Optional Plan stage: outline scene setup, locked player moves, NPCs, beats, and SRD checks before dice resolve. */
+  planChapter?(input: PlanChapterInput): Promise<ChapterPlan>;
   writeChapter(input: WriteChapterInput): Promise<WrittenChapter>;
+  /** Optional story-momentum prompt suggestions grounded in recent chapters and campaign premise. */
+  suggestPrompts?(input: SuggestPromptsWriterInput): Promise<StoryPromptIdea[]>;
   /** One narrator question that would tell the two candidates apart, in terms of what the player said. */
   writeQuestion(input: WriteQuestionInput): Promise<string>;
   /** The front of the reveal card. The quote must be the player's own words. */

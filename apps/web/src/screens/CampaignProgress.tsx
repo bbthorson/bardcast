@@ -328,11 +328,13 @@ export function CampaignProgress({
             ? ch.status === "writing"
               ? "writing chapter…"
               : "recording the voices…"
-            : ch.status === "awaiting_input"
-              ? "waiting on the party"
-              : ch.status === "failed"
-                ? "didn't finish"
-                : (ch.storyDate ?? "drafting");
+            : ch.status === "script_ready"
+              ? "script ready"
+              : ch.status === "awaiting_input"
+                ? "waiting on the party"
+                : ch.status === "failed"
+                  ? "didn't finish"
+                  : (ch.storyDate ?? "drafting");
       const spokenWords = ch.script
         .filter((line) => line.spoken !== false)
         .reduce((sum, line) => sum + line.text.trim().split(/\s+/).filter(Boolean).length, 0);
