@@ -82,6 +82,13 @@ ability-score traits are reserved and never set without the player: reply infere
 writes them, and during character creation Clef may only *suggest* a placement the player confirms
 (`docs/character-creation.md`).
 
+HTTP routes live in `src/routes/*`, one file per area, each a function `createApp` (`src/app.ts`)
+calls; what several share is in `routes/shared.ts`.
+
+When something a person would notice fails, call `reportFailure` (`use-cases/failures.ts`) instead of
+only logging: whoever runs Bardcast sees it and can be alerted. Never put a player's words in it. See
+"When something breaks" in `docs/hosting.md`.
+
 ## The engagement seam (why it's a port)
 
 The player surface is decided as **PWA-first** with a **Bluesky-communities** option held open

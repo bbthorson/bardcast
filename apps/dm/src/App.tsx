@@ -1,56 +1,36 @@
+import { HearAnswers } from "@bardcast/app-kit";
 import { color, font, shape } from "@bardcast/brand";
-import { HearAnswers, ShareButton } from "@bardcast/app-kit";
-import { DEFAULT_READINESS, episodeMessage, PromptIntent, questionMessage, READINESS_PRESETS, ReadinessPreset } from "@bardcast/domain";
-import type {
-  CharacterReadiness,
-  HeardBy,
-  PartyReadiness,
-  PromptAnswer,
-  PromptWithAnswers,
-  Chapter,
-  ScriptLine,
+import {
+  DEFAULT_READINESS,
+  READINESS_PRESETS,
+  ReadinessPreset,
+  type PartyReadiness,
+  type PromptAnswer,
+  type PromptWithAnswers,
 } from "@bardcast/domain";
 import { useEffect, useState, useCallback, useMemo } from "react";
+import { ChapterList } from "./ChapterList.js";
+import { CharacterCard } from "./CharacterCard.js";
+import { PlaceSection } from "./PlaceSection.js";
+import { Questions } from "./Questions.js";
 import {
   fetchSession,
   fetchCampaigns,
   fetchCampaignDetail,
   fetchReadiness,
-  fetchAnswers,
   fetchPrompts,
   fetchSecrets,
   fetchSuggestedPrompts,
   createInviteApi,
   syncCampaignApi,
-  publishPromptApi,
   draftChapterScriptApi,
   setReadinessApi,
-  updateChapterScriptApi,
-  renderChapterAudioApi,
   type DmSession,
   type CampaignSummary,
   type CampaignDetail,
   type PromptSuggestion,
 } from "./api.js";
-import { PlaceSection } from "./PlaceSection.js";
 import { styles } from "./styles.js";
-
-const CHAPTER_STATUS: Record<Chapter["status"], string> = {
-  drafting: "draft",
-  writing: "being written",
-  script_ready: "script ready",
-  rendering: "recording voices",
-  awaiting_input: "waiting on the party",
-  ready: "ready",
-  failed: "didn't finish",
-};
-
-const INTENT: Record<PromptIntent, string> = {
-  story: "story",
-  sheet: "character traits",
-  behavior: "how they act",
-  voice: "voice sample",
-};
 
 /** The longest chapter note the server takes. */
 const MAX_NOTE = 2000;
@@ -84,28 +64,12 @@ export function App() {
   const [status, setStatus] = useState<string>("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [isLoadingStoryPrompts, setIsLoadingStoryPrompts] = useState(false);
-  const [renderingChapterIndex, setRenderingChapterIndex] = useState<number | null>(null);
-  const [editingChapterIndex, setEditingChapterIndex] = useState<number | null>(null);
-  const [editTitle, setEditTitle] = useState("");
-  const [editLines, setEditLines] = useState<ScriptLine[]>([]);
-  const [isSavingScript, setIsSavingScript] = useState(false);
   const [directorNote, setDirectorNote] = useState("");
 
   // Invite panel state
   const [inviteCode, setInviteCode] = useState<string | null>(null);
   const [isMintingInvite, setIsMintingInvite] = useState(false);
   const [copiedInvite, setCopiedInvite] = useState(false);
-
-  // Prompt composer state
-  const [promptTitle, setPromptTitle] = useState("");
-  const [promptScene, setPromptScene] = useState("");
-  const [promptIntent, setPromptIntent] = useState<PromptIntent>("story");
-  const [promptAudience, setPromptAudience] = useState<string>("all");
-  // Until the DM picks: a question to the table is answered at the table, one to a single player stays between them.
-  const [heardByChoice, setHeardByChoice] = useState<HeardBy | null>(null);
-  const heardBy = heardByChoice ?? (promptAudience === "all" ? "party" : "dm");
-  const [isPublishing, setIsPublishing] = useState(false);
 
   // Resolve AT-Proto session (same-origin cookie from apps/web)
   useEffect(() => {
@@ -282,130 +246,6 @@ export function App() {
     }
   }
 
-  async function handleSuggestStoryPrompts() {
-    if (!selectedCampaignId || characterIds.length === 0) return;
-    setIsLoadingStoryPrompts(true);
-    setStatus("Asking the narrator for story prompts…");
-    try {
-      const next = await fetchSuggestedPrompts(selectedCampaignId, characterIds, { story: true });
-      setSuggestions(next);
-      setStatus(next.length > 0 ? `Loaded ${next.length} prompt suggestions.` : "No new prompt suggestions yet.");
-    } catch (err) {
-      setStatus(`Couldn't suggest prompts: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setIsLoadingStoryPrompts(false);
-    }
-  }
-
-  function openScriptEditor(ch: Chapter) {
-    setEditingChapterIndex(ch.index);
-    setEditTitle(ch.title);
-    setEditLines(ch.script.map((line) => ({ ...line })));
-  }
-
-  async function handleSaveScript(ch: Chapter) {
-    if (!selectedCampaignId) return;
-    const chapterId = `chapter.${selectedCampaignId}.${ch.index}`;
-    setIsSavingScript(true);
-    setStatus(`Saving script for Chapter ${ch.index}…`);
-    try {
-      const cleaned = editLines
-        .map((line): ScriptLine => {
-          const base: ScriptLine = {
-            speaker: line.speaker.trim() || "narrator",
-            text: line.text.trim(),
-            ...(line.direction?.trim() ? { direction: line.direction.trim() } : {}),
-            ...(line.spoken === false ? { spoken: false } : {}),
-            ...(line.pauseAfterMs !== undefined ? { pauseAfterMs: line.pauseAfterMs } : {}),
-            ...(line.paragraph !== undefined ? { paragraph: line.paragraph } : {}),
-            ...(line.musicCue ? { musicCue: line.musicCue } : {}),
-          };
-          return base;
-        })
-        .filter((line) => line.text.length > 0);
-      const { renderPlan } = await updateChapterScriptApi(
-        selectedCampaignId,
-        chapterId,
-        { title: editTitle.trim() || ch.title, script: cleaned },
-        session?.did,
-      );
-      setEditingChapterIndex(null);
-      setStatus(
-        `Saved Chapter ${ch.index} (${renderPlan.spokenCount} spoken lines, ${renderPlan.totalCharacters.toLocaleString()} chars).`,
-      );
-      await refreshCampaign(selectedCampaignId);
-    } catch (err) {
-      setStatus(`Couldn't save script: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setIsSavingScript(false);
-    }
-  }
-
-  async function handleRenderAudio(ch: Chapter) {
-    if (!selectedCampaignId) return;
-    const chapterId = `chapter.${selectedCampaignId}.${ch.index}`;
-    setRenderingChapterIndex(ch.index);
-    setStatus(`Rendering voices for “${ch.title}”…`);
-    try {
-      const { chapter } = await renderChapterAudioApi(selectedCampaignId, chapterId, {
-        characterIds,
-        visibility: ch.visibility ?? "dm_draft",
-        ...(session?.did ? { actingDid: session.did } : {}),
-      });
-      const dur = chapter.durationMs ? ` (${formatDurationMs(chapter.durationMs)})` : "";
-      setStatus(`Audio ready for “${chapter.title}”${dur}.`);
-      await refreshCampaign(selectedCampaignId);
-    } catch (err) {
-      setStatus(`Couldn't render audio: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setRenderingChapterIndex(null);
-    }
-  }
-
-  async function handleToggleVisibility(ch: Chapter) {
-    if (!selectedCampaignId) return;
-    const chapterId = `chapter.${selectedCampaignId}.${ch.index}`;
-    const nextVis = ch.visibility === "dm_draft" ? "party" : "dm_draft";
-    setStatus(nextVis === "party" ? `Releasing “${ch.title}” to the party…` : `Holding “${ch.title}” as DM draft…`);
-    try {
-      await updateChapterScriptApi(selectedCampaignId, chapterId, { visibility: nextVis }, session?.did);
-      setStatus(nextVis === "party" ? `“${ch.title}” is now live for the party.` : `“${ch.title}” is held as a DM draft.`);
-      await refreshCampaign(selectedCampaignId);
-    } catch (err) {
-      setStatus(`Couldn't update visibility: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
-
-  async function handlePublishPrompt(e: React.FormEvent) {
-    e.preventDefault();
-    if (!promptTitle.trim() || !selectedCampaignId) return;
-    setIsPublishing(true);
-    setStatus("Sending your question…");
-    try {
-      const audience = promptAudience === "all" ? [] : [promptAudience];
-      await publishPromptApi(
-        {
-          campaignId: selectedCampaignId,
-          title: promptTitle.trim(),
-          scene: promptScene.trim() || undefined,
-          intent: promptIntent,
-          audience,
-          heardBy,
-        },
-        session?.did,
-      );
-      setPromptTitle("");
-      setPromptScene("");
-      setHeardByChoice(null);
-      setStatus("Sent. Your players can answer now. You can share it to your group from the list below.");
-      await refreshCampaign(selectedCampaignId);
-    } catch (err) {
-      setStatus(`Couldn't send your question: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setIsPublishing(false);
-    }
-  }
-
   /** The DM's choice to use a secret: its words go in the note, which they can edit before making the chapter. */
   function addSecretToNote(name: string, words: string) {
     const line = `${name}'s secret: ${words}`;
@@ -417,17 +257,6 @@ export function App() {
     setDirectorNote(note);
     setStatus("Added to the chapter note. Edit it however you like before you make the chapter.");
     document.getElementById("director-note")?.focus();
-  }
-
-  function applySuggestion(s: PromptSuggestion) {
-    setPromptTitle(s.title);
-    setPromptScene(s.scene);
-    setPromptIntent(s.intent);
-    if (s.characterId) {
-      setPromptAudience(s.characterId);
-    } else {
-      setPromptAudience("all");
-    }
   }
 
   if (!authChecked) {
@@ -656,182 +485,20 @@ export function App() {
         )}
 
         {/* Ask the party: Compose & Suggestions */}
-        <section style={styles.section}>
-          <div style={styles.sectionHeader}>
-            <div>
-              <h2 style={styles.h2}>Ask the party</h2>
-              <p style={{ ...styles.muted, margin: 0 }}>
-                Players answer out loud. What they say shapes their characters and the next chapter.
-              </p>
-            </div>
-            {isOwner && selectedCampaignId && (
-              <button
-                type="button"
-                style={styles.btnSecondary}
-                disabled={isLoadingStoryPrompts || characterIds.length === 0}
-                onClick={() => void handleSuggestStoryPrompts()}
-              >
-                {isLoadingStoryPrompts ? "Thinking…" : "Suggest story prompts"}
-              </button>
-            )}
-          </div>
-
-          {/* Suggestions from the loop */}
-          {suggestions.length > 0 && (
-            <div style={styles.suggestionsContainer}>
-              <span style={styles.label}>Suggested questions</span>
-              <div style={styles.suggestionList}>
-                {suggestions.map((s, idx) => (
-                  <div key={idx} style={styles.suggestionCard}>
-                    <div style={{ flex: 1 }}>
-                      <span style={styles.tag}>{INTENT[s.intent]}</span>
-                      {s.characterId && (
-                        <span style={{ ...styles.tag, marginLeft: 6 }}>for {nameById[s.characterId] ?? s.characterId}</span>
-                      )}
-                      <p style={{ margin: "6px 0 2px", fontWeight: 500 }}>{s.title}</p>
-                      <p style={{ ...styles.muted, margin: 0, fontSize: "0.8rem" }}>{s.rationale}</p>
-                    </div>
-                    <button style={styles.btnSmall} onClick={() => applySuggestion(s)}>
-                      Use this
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Prompt composer form */}
-          <form onSubmit={(e) => void handlePublishPrompt(e)} style={styles.composerForm}>
-            <div style={styles.formRow}>
-              <div style={{ flex: 2, display: "flex", flexDirection: "column", gap: 6 }}>
-                <label style={styles.label}>Question</label>
-                <input
-                  type="text"
-                  placeholder="What memory made you swear never to back down?"
-                  value={promptTitle}
-                  onChange={(e) => setPromptTitle(e.target.value)}
-                  required
-                  style={styles.input}
-                />
-              </div>
-
-              <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
-                <label style={styles.label}>Who it's for</label>
-                <select
-                  value={promptAudience}
-                  onChange={(e) => setPromptAudience(e.target.value)}
-                  style={styles.select}
-                >
-                  <option value="all">Whole party</option>
-                  {characterIds.map((cId) => (
-                    <option key={cId} value={cId}>
-                      {nameById[cId] ?? cId}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
-                <label style={styles.label}>What it's for</label>
-                <select
-                  value={promptIntent}
-                  onChange={(e) => setPromptIntent(e.target.value as PromptIntent)}
-                  style={styles.select}
-                >
-                  {PromptIntent.options.map((intent) => (
-                    <option key={intent} value={intent}>
-                      {INTENT[intent][0]!.toUpperCase() + INTENT[intent].slice(1)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <label style={styles.label}>Set the scene (optional)</label>
-              <textarea
-                placeholder="It's past midnight, and the lantern is still warm."
-                value={promptScene}
-                onChange={(e) => setPromptScene(e.target.value)}
-                rows={2}
-                style={styles.textarea}
-              />
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "1rem", flexWrap: "wrap" }}>
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6, flex: "1 1 260px" }}>
-                <label htmlFor="heard-by" style={styles.label}>Who can hear the answers</label>
-                <select
-                  id="heard-by"
-                  aria-describedby="heard-by-note"
-                  value={heardBy}
-                  onChange={(e) => setHeardByChoice(e.target.value as HeardBy)}
-                  style={styles.select}
-                >
-                  <option value="party">The whole party</option>
-                  <option value="dm">Only me</option>
-                </select>
-                <span id="heard-by-note" style={{ ...styles.muted, fontSize: "0.8rem" }}>
-                  {heardBy === "dm" ? "What they say stays out of the episode, unless you put it in the chapter note. " : ""}
-                  Players see this choice before they record, and it can't be changed later.
-                </span>
-              </div>
-              <button
-                type="submit"
-                disabled={isPublishing || !promptTitle.trim() || !selectedCampaignId || !isOwner}
-                style={{
-                  ...styles.btnSecondary,
-                  fontWeight: 600,
-                  opacity: isPublishing || !promptTitle.trim() || !selectedCampaignId || !isOwner ? 0.5 : 1,
-                }}
-              >
-                {isPublishing ? "Sending…" : "Send question"}
-              </button>
-            </div>
-          </form>
-
-          {/* Published Prompts Log */}
-          {prompts.length > 0 && (
-            <div style={{ marginTop: 20 }}>
-              <span style={styles.label}>Questions sent ({prompts.length})</span>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
-                {prompts.map((p, i) => {
-                  const share = isOwner && campaignDetail && p.answers?.waiting.length ? questionMessage(selectedCampaignId, campaignDetail.campaign.title, p) : null;
-                  return (
-                  <div key={i} style={styles.promptItem}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-                      <span style={{ fontWeight: 500, fontSize: "0.95rem" }}>{p.title}</span>
-                      <span style={styles.tag}>{INTENT[p.intent]}</span>
-                    </div>
-                    {p.scene && <p style={{ ...styles.muted, margin: "4px 0 0", fontSize: "0.85rem" }}>{p.scene}</p>}
-                    <span style={{ ...styles.muted, fontSize: "0.75rem", marginTop: 4, display: "block" }}>
-                      {new Date(p.createdAt).toLocaleString()} · for{" "}
-                      {p.audience && p.audience.length > 0
-                        ? p.audience.map((u) => nameById[u.replace(/^at:\/\//, "")] ?? u).join(", ")
-                        : "the whole party"}
-                      {p.answers && p.answers.answered.length + p.answers.waiting.length > 0 && (
-                        <>
-                          {" · "}
-                          <span style={{ color: p.answers.waiting.length === 0 ? color.moss : color.chalk }}>
-                            {p.answers.waiting.length === 0
-                              ? "everyone's answered"
-                              : `${p.answers.answered.length} of ${p.answers.answered.length + p.answers.waiting.length} answered, waiting on ${p.answers.waiting.map((id) => nameById[id] ?? "a new player").join(", ")}`}
-                          </span>
-                        </>
-                      )}
-                      {p.heardBy === "party" ? " · the party can hear" : " · only you can hear"}
-                    </span>
-                    {p.antiphonyPromptUri && (!p.answers || p.answers.answered.length > 0) && (
-                      <HearAnswers label="Hear the answers" load={() => fetchAnswers(selectedCampaignId, p.antiphonyPromptUri!)} nameOf={(id) => nameById[id]} buttonStyle={styles.btnSecondary} style={{ marginTop: 10 }} />
-                    )}
-                    {share && <ShareButton message={share} buttonStyle={styles.btnSmall} style={{ marginTop: 8 }} />}
-                  </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </section>
+        <Questions
+          key={`questions/${selectedCampaignId}`}
+          campaignId={selectedCampaignId}
+          campaignTitle={campaignDetail?.campaign.title ?? ""}
+          prompts={prompts}
+          suggestions={suggestions}
+          onSuggestions={setSuggestions}
+          characterIds={characterIds}
+          nameById={nameById}
+          isOwner={isOwner}
+          actingDid={session?.did}
+          onStatus={setStatus}
+          onChanged={() => refreshCampaign(selectedCampaignId)}
+        />
 
         {/* What players told the DM unasked. Nothing here is waiting on the DM. */}
         {isOwner && (secrets === null || secrets.length > 0) && (
@@ -865,427 +532,19 @@ export function App() {
         )}
 
         {/* Chronicle / Chapters Section */}
-        <section style={styles.section}>
-          <h2 style={styles.h2}>Chapters</h2>
-
-          {campaignDetail?.chapters && campaignDetail.chapters.length > 0 ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              {campaignDetail.chapters.map((ch: Chapter) => {
-                const badgeTone =
-                  ch.status === "ready"
-                    ? { background: color.moss, color: color.felt }
-                    : ch.status === "script_ready"
-                      ? { background: color.feltWorn, color: color.candle }
-                      : ch.status === "writing" || ch.status === "rendering"
-                        ? { background: color.feltWorn, color: color.chalk }
-                        : ch.status === "awaiting_input"
-                          ? { background: color.hearthSoft, color: color.felt }
-                          : ch.status === "failed"
-                            ? { background: color.hearth, color: color.chalk }
-                            : { background: color.feltLine, color: color.chalkDim };
-                const unpairedRolls = (ch.rollLog ?? []).slice(ch.beats?.length ?? 0);
-                const spokenLines = (ch.script ?? []).filter((l) => l.spoken !== false && l.text.trim());
-                const totalChars = spokenLines.reduce((sum, l) => sum + l.text.trim().length, 0);
-                const estMinutes = totalChars > 0 ? Math.max(1, Math.round(totalChars / 15 / 60)) : 0;
-                const isEditing = editingChapterIndex === ch.index;
-                const isBusy =
-                  renderingChapterIndex === ch.index || ch.status === "writing" || ch.status === "rendering";
-                const canRender =
-                  isOwner &&
-                  !isBusy &&
-                  ((ch.script?.length ?? 0) > 0 || Boolean(ch.transcript?.trim()));
-                return (
-                <article key={ch.index} style={styles.chapterCard}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-                    <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                        <span style={styles.eyebrow}>
-                          Chapter {ch.index}
-                          {ch.storyDate ? ` · ${ch.storyDate}` : ""}
-                        </span>
-                        {ch.seed !== undefined && (
-                          <span style={{ ...styles.muted, fontFamily: font.mono, fontSize: "0.7rem" }}>
-                            seed {ch.seed}
-                          </span>
-                        )}
-                        {spokenLines.length > 0 && (
-                          <span style={{ ...styles.muted, fontFamily: font.mono, fontSize: "0.7rem" }}>
-                            {spokenLines.length} lines · {totalChars.toLocaleString()} chars ·{" "}
-                            {ch.durationMs ? formatDurationMs(ch.durationMs) : `~${estMinutes} min`}
-                          </span>
-                        )}
-                      </div>
-                      <h3 style={{ margin: "2px 0 6px", fontFamily: font.display, fontSize: "1.3rem" }}>
-                        {ch.title}
-                      </h3>
-                    </div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                      {ch.visibility && (
-                        <span style={styles.tag}>
-                          {ch.visibility === "dm_draft" ? "DM draft" : "Party"}
-                        </span>
-                      )}
-                      <span
-                        style={{
-                          ...styles.tag,
-                          ...badgeTone,
-                        }}
-                      >
-                        {CHAPTER_STATUS[ch.status]}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Audio player if audio is rendered */}
-                  {ch.audioRef ? (
-                    <div style={{ margin: "10px 0" }}>
-                      <audio controls src={ch.audioRef} style={{ width: "100%" }} />
-                    </div>
-                  ) : (
-                    <p style={{ ...styles.muted, fontSize: "0.85rem", margin: "6px 0" }}>
-                      {ch.status === "script_ready"
-                        ? "Script ready for review. Edit below if needed, then render audio."
-                        : "No audio yet."}
-                    </p>
-                  )}
-
-                  {/* DM controls: edit script, render/re-render audio, release/hold */}
-                  {isOwner && (
-                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-                      {!isEditing && ch.status !== "writing" && ch.status !== "rendering" && (
-                        <button
-                          type="button"
-                          style={styles.btnSecondary}
-                          onClick={() => openScriptEditor(ch)}
-                        >
-                          Edit script
-                        </button>
-                      )}
-                      {canRender && (
-                        <button
-                          type="button"
-                          style={styles.btnSecondary}
-                          disabled={isBusy}
-                          onClick={() => void handleRenderAudio(ch)}
-                        >
-                          {renderingChapterIndex === ch.index
-                            ? "Rendering…"
-                            : ch.audioRef
-                              ? "Re-render audio"
-                              : "Render audio"}
-                        </button>
-                      )}
-                      {ch.status === "ready" && (
-                        <button
-                          type="button"
-                          style={styles.btnSecondary}
-                          onClick={() => void handleToggleVisibility(ch)}
-                        >
-                          {ch.visibility === "dm_draft" ? "Release to party" : "Hold as draft"}
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {ch.status === "ready" && ch.visibility !== "dm_draft" && campaignDetail && (
-                    <ShareButton message={episodeMessage(selectedCampaignId, campaignDetail.campaign.title, ch)} buttonStyle={styles.btnSmall} style={{ marginTop: 8 }} />
-                  )}
-
-                  {/* Inline script editor */}
-                  {isEditing && (
-                    <div style={{ marginTop: 12, padding: "1rem", background: color.feltRaised, borderRadius: shape.radius.card, border: `1px solid ${color.feltLine}`, display: "flex", flexDirection: "column", gap: 10 }}>
-                      <label style={styles.label}>
-                        Chapter title
-                        <input
-                          type="text"
-                          value={editTitle}
-                          onChange={(e) => setEditTitle(e.target.value)}
-                          style={{ ...styles.input, width: "100%", marginTop: 4, boxSizing: "border-box" }}
-                        />
-                      </label>
-                      <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 360, overflowY: "auto", paddingRight: 4 }}>
-                        {editLines.map((line, li) => (
-                          <div key={li} style={{ padding: 8, background: color.felt, borderRadius: shape.radius.well, border: `1px solid ${color.feltLine}`, display: "flex", flexDirection: "column", gap: 6 }}>
-                            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                              <select
-                                value={line.speaker}
-                                onChange={(e) => {
-                                  const next = [...editLines];
-                                  next[li] = { ...line, speaker: e.target.value };
-                                  setEditLines(next);
-                                }}
-                                style={styles.select}
-                              >
-                                <option value="narrator">Narrator</option>
-                                {characterIds.map((cid) => (
-                                  <option key={cid} value={cid}>
-                                    {nameById[cid] ?? cid}
-                                  </option>
-                                ))}
-                                {line.speaker !== "narrator" && !characterIds.includes(line.speaker) && (
-                                  <option value={line.speaker}>{line.speaker}</option>
-                                )}
-                              </select>
-                              <input
-                                type="text"
-                                placeholder="direction (optional)"
-                                value={line.direction ?? ""}
-                                onChange={(e) => {
-                                  const next = [...editLines];
-                                  next[li] = { ...line, direction: e.target.value };
-                                  setEditLines(next);
-                                }}
-                                style={{ ...styles.input, flex: "1 1 140px", padding: "0.4rem 0.6rem", fontSize: "0.8rem" }}
-                              />
-                              <label style={{ ...styles.muted, fontSize: "0.75rem", display: "inline-flex", alignItems: "center", gap: 4 }}>
-                                <input
-                                  type="checkbox"
-                                  checked={line.spoken !== false}
-                                  onChange={(e) => {
-                                    const next = [...editLines];
-                                    next[li] = { ...line, spoken: e.target.checked };
-                                    setEditLines(next);
-                                  }}
-                                />
-                                spoken
-                              </label>
-                              <button
-                                type="button"
-                                style={styles.btnSmall}
-                                onClick={() => setEditLines(editLines.filter((_, idx) => idx !== li))}
-                              >
-                                Remove
-                              </button>
-                            </div>
-                            <textarea
-                              rows={2}
-                              value={line.text}
-                              onChange={(e) => {
-                                const next = [...editLines];
-                                next[li] = { ...line, text: e.target.value };
-                                setEditLines(next);
-                              }}
-                              style={{ ...styles.textarea, width: "100%", boxSizing: "border-box", fontSize: "0.85rem" }}
-                            />
-                          </div>
-                        ))}
-                      </div>
-                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "space-between" }}>
-                        <button
-                          type="button"
-                          style={styles.btnSmall}
-                          onClick={() => setEditLines([...editLines, { speaker: "narrator", text: "" }])}
-                        >
-                          Add line
-                        </button>
-                        <div style={{ display: "flex", gap: 8 }}>
-                          <button
-                            type="button"
-                            style={styles.btnSecondary}
-                            disabled={isSavingScript}
-                            onClick={() => setEditingChapterIndex(null)}
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            style={styles.btnSecondary}
-                            disabled={isSavingScript}
-                            onClick={() => void handleSaveScript(ch)}
-                          >
-                            {isSavingScript ? "Saving…" : "Save script"}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Beats & dice rolls */}
-                  {((ch.beats && ch.beats.length > 0) || unpairedRolls.length > 0) && (
-                    <div style={{ marginTop: 8 }}>
-                      <span style={{ ...styles.muted, fontSize: "0.8rem" }}>What happened</span>
-                      <ul style={{ margin: "6px 0 0", paddingLeft: 18, color: color.chalkDim, fontSize: "0.85rem", display: "flex", flexDirection: "column", gap: 6 }}>
-                        {(ch.beats ?? []).map((b, bi) => {
-                          const roll = ch.rollLog?.[bi];
-                          const formatted = formatBeatLabel(b.summary, nameById);
-                          return (
-                            <li key={bi}>
-                              <span>{formatted}</span>
-                              {b.decisionNode && (
-                                <span style={{ ...styles.tag, marginLeft: 6, borderColor: color.feltWorn, color: color.chalkDim }}>
-                                  decision
-                                </span>
-                              )}
-                              {roll && <RollBadge roll={roll} />}
-                            </li>
-                          );
-                        })}
-                        {unpairedRolls.map((roll, ri) => (
-                          <li key={`roll-${ri}`}>
-                            <span>{formatBeatLabel(roll.label, nameById)}</span>
-                            <RollBadge roll={roll} />
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {/* Script dialogue excerpts */}
-                  {!isEditing && ch.script && ch.script.length > 0 && (
-                    <details style={{ marginTop: 10, cursor: "pointer" }} open={ch.status === "script_ready"}>
-                      <summary style={{ ...styles.muted, fontSize: "0.85rem" }}>
-                        Read script ({ch.script.length} lines)
-                      </summary>
-                      <div style={styles.scriptBox}>
-                        {ch.script.map((line, li) =>
-                          line.spoken === false ? (
-                            <div
-                              key={li}
-                              style={{
-                                marginBottom: 6,
-                                paddingTop: li > 0 ? 6 : 0,
-                                borderTop: li > 0 ? `1px solid ${color.feltLine}` : undefined,
-                                fontStyle: "italic",
-                                fontFamily: font.mono,
-                                fontSize: "0.75rem",
-                                color: color.chalkDim,
-                              }}
-                            >
-                              {line.musicCue ? `[music: ${line.musicCue}]` : line.text}
-                            </div>
-                          ) : (
-                            <div key={li} style={{ marginBottom: 6 }}>
-                              <span style={{ fontWeight: 600, color: color.chalk }}>
-                                {line.speaker === "narrator" ? "Narrator" : (nameById[line.speaker] ?? line.speaker)}:{" "}
-                              </span>
-                              {line.direction && (
-                                <span style={{ color: color.chalkDim, fontStyle: "italic", marginRight: 4 }}>
-                                  [{line.direction}]
-                                </span>
-                              )}
-                              <span style={{ color: color.chalkDim }}>{line.text}</span>
-                            </div>
-                          ),
-                        )}
-                      </div>
-                    </details>
-                  )}
-                </article>
-                );
-              })}
-            </div>
-          ) : (
-            <p style={styles.muted}>No chapters yet.</p>
-          )}
-        </section>
+        <ChapterList
+          key={`chapters/${selectedCampaignId}`}
+          campaignId={selectedCampaignId}
+          campaignTitle={campaignDetail?.campaign.title ?? ""}
+          chapters={campaignDetail?.chapters ?? []}
+          characterIds={characterIds}
+          nameById={nameById}
+          isOwner={isOwner}
+          actingDid={session?.did}
+          onStatus={setStatus}
+          onChanged={() => refreshCampaign(selectedCampaignId)}
+        />
       </div>
     </main>
-  );
-}
-
-function formatDurationMs(ms: number): string {
-  const totalSec = Math.max(0, Math.round(ms / 1000));
-  const min = Math.floor(totalSec / 60);
-  const sec = totalSec % 60;
-  return `${min}:${String(sec).padStart(2, "0")}`;
-}
-
-function formatBeatLabel(label: string, nameById: Record<string, string>): string {
-  for (const [id, name] of Object.entries(nameById)) {
-    const prefix = `${id}: `;
-    if (label.startsWith(prefix)) {
-      return `${name}: ${label.slice(prefix.length)}`;
-    }
-  }
-  return label;
-}
-
-function RollBadge({ roll }: { roll: NonNullable<Chapter["rollLog"]>[number] }) {
-  const mod = roll.modifier >= 0 ? `+${roll.modifier}` : String(roll.modifier);
-  const toneColor =
-    roll.outcome === "critical-success"
-      ? color.moss
-      : roll.outcome === "failure" || roll.outcome === "critical-failure"
-        ? color.hearthSoft
-        : color.chalk;
-  return (
-    <span
-      style={{
-        display: "inline-block",
-        marginLeft: 8,
-        fontFamily: font.mono,
-        fontSize: "0.72rem",
-        padding: "1px 6px",
-        borderRadius: shape.radius.chip,
-        border: `1px solid ${color.feltLine}`,
-        color: toneColor,
-      }}
-    >
-      {roll.ability ? `${roll.ability} ` : ""}d20:{roll.d20} ({mod}) = {roll.total} vs DC {roll.dc} · {roll.outcome}
-    </span>
-  );
-}
-
-function CharacterCard({
-  id,
-  campaignId,
-  displayName,
-  r,
-}: {
-  id: string;
-  campaignId: string;
-  displayName: string;
-  r: CharacterReadiness;
-}) {
-  return (
-    <article style={{ ...styles.card, borderColor: r.ready ? color.moss : color.feltLine }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "0.6rem", gap: 8 }}>
-        <div>
-          <h3 style={{ margin: 0, fontFamily: font.display, fontSize: "1.1rem" }}>{displayName}</h3>
-          {displayName !== id && (
-            <span style={{ fontFamily: font.mono, fontSize: "0.7rem", color: color.chalkDim }}>{id}</span>
-          )}
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <a
-            href={`/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(id)}`}
-            style={{ fontFamily: font.mono, fontSize: "0.72rem", color: color.chalkDim, textDecoration: "none" }}
-          >
-            Sheet ›
-          </a>
-          <span
-            style={{
-              fontFamily: font.mono,
-              fontSize: "0.75rem",
-              color: r.ready ? color.moss : color.chalkDim,
-            }}
-          >
-            {r.ready ? "ready" : "gathering"}
-          </span>
-        </div>
-      </div>
-      <Axis label="Sheet" pct={r.sheet.progress} detail={r.sheet.detail} />
-      <Axis label="Behavior" pct={r.behavior.progress} detail={r.behavior.detail} />
-      <Axis label="Voice" pct={r.voice.progress} detail={r.voice.detail} />
-      {!r.ready && r.nextFocus && (
-        <p style={{ ...styles.muted, margin: "8px 0 0", fontSize: "0.8rem" }}>
-          Ask about: <strong style={{ color: color.chalk }}>{INTENT[r.nextFocus]}</strong>
-        </p>
-      )}
-    </article>
-  );
-}
-
-function Axis({ label, pct, detail }: { label: string; pct: number; detail: string }) {
-  return (
-    <div style={{ marginBottom: "0.4rem" }}>
-      <div style={styles.axisHead}>
-        <span>{label}</span>
-        <span style={styles.muted}>{detail}</span>
-      </div>
-      <div style={styles.track}>
-        <div style={{ ...styles.fill, width: `${Math.round(pct * 100)}%` }} />
-      </div>
-    </div>
   );
 }

@@ -218,7 +218,7 @@ The player makes and owns their characters; a campaign seats them. Design and de
 
 - [x] `apps/player`: upload audio replies directly to the orchestrator BFF (`POST /api/campaigns/:id/characters/:charId/reply`)
       which proxies to Antiphony and triggers character signal ingestion. Inline prompt answering and chapter
-      playback are also wired directly in `apps/web` (`CampaignProgress.tsx`).
+      playback are also wired directly in `apps/web` (`components/campaign/`).
 - [x] Web Push (VAPID) so players hear about new chapters (`adapters/web-push.ts`, `apps/web/public/sw.js`). Needs the
       `VAPID_PRIVATE_KEY` secret (`docs/hosting.md`).
 - [x] Alerts for new questions to players, and new secrets to the DM, each its own choice per device.

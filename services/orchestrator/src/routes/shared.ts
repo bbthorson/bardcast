@@ -1,0 +1,75 @@
+import { isAllowedAudioMimeType, MAX_AUDIO_UPLOAD_BYTES, type Campaign, type Player } from "@bardcast/domain";
+import type { Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { AtprotoIdentityProvider } from "../adapters/atproto/identity-provider.js";
+import type { CoreServices } from "../ports/index.js";
+import { campaignRole, type CampaignRole } from "../use-cases/index.js";
+
+export const SEAT_ERROR_STATUS = { not_found: 404, forbidden: 403, conflict: 409 } as const;
+
+export async function resolvePlayer(c: Context, svc: CoreServices): Promise<Player | null> {
+  const session = await svc.identity.resolveSession(c.req.raw.headers);
+  if (session) return session;
+
+  // Dev and test only: with real sign-in on, a header anyone can send must not
+  // name the caller.
+  if (svc.identity instanceof AtprotoIdentityProvider) return null;
+
+  const actingDid = c.req.header("X-Acting-Did") || c.req.header("x-acting-did");
+  if (actingDid && actingDid.startsWith("did:")) {
+    return { did: actingDid, createdAt: new Date().toISOString() };
+  }
+
+  return null;
+}
+
+/** Validate an uploaded audio blob against the 90-second / 5 MiB bound and MIME allowlist. */
+export function validateAudioBlob(blob: Blob): string | null {
+  if (blob.size <= 0) return "audio file must not be empty";
+  if (blob.size > MAX_AUDIO_UPLOAD_BYTES) {
+    return `audio file exceeds maximum size of ${MAX_AUDIO_UPLOAD_BYTES} bytes (90-second cap)`;
+  }
+  if (!isAllowedAudioMimeType(blob.type)) {
+    return `unsupported audio content-type: ${blob.type}`;
+  }
+  return null;
+}
+
+/**
+ * Gate a campaign route on membership in the campaign's AT-Protocol space.
+ * Uses the exact same `campaignRole` rule that `com.atproto.managedspace.checkAccess`
+ * answers to space hosts.
+ */
+export async function requireCampaignMember(
+  c: Context,
+  svc: CoreServices,
+  campaignId: string,
+  opts: { dmOnly?: boolean } = {},
+): Promise<{ player: Player; campaign: Campaign; role: CampaignRole } | Response> {
+  const player = await resolvePlayer(c, svc);
+  if (!player) {
+    return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+  }
+  const campaign = await svc.store.getCampaign(campaignId);
+  if (!campaign) {
+    return c.json({ error: "not_found", message: `Campaign ${campaignId} not found` }, 404);
+  }
+  const role = campaignRole(campaign, player.did);
+  if (!role) {
+    return c.json({ error: "forbidden", message: "Only members of this campaign space can access it." }, 403);
+  }
+  if (opts.dmOnly && role !== "dm") {
+    return c.json({ error: "forbidden", message: "Only the campaign DM can perform this action." }, 403);
+  }
+  return { player, campaign, role };
+}
+
+/** Uploads are capped before they're read. */
+export const audioBodyLimit = bodyLimit({
+  maxSize: Math.ceil(MAX_AUDIO_UPLOAD_BYTES * 1.4),
+  onError: (c) =>
+    c.json(
+      { error: "payload_too_large", message: "Audio upload exceeds the 90-second / 5 MB limit." },
+      413,
+    ),
+});
