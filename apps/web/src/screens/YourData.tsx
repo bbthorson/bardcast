@@ -27,7 +27,7 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
 
       <header style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 16 }}>
         <p style={styles.eyebrow}>your data</p>
-        <h1 style={{ ...styles.h1, fontSize: "clamp(32px,6vw,44px)", lineHeight: 1.1, margin: 0 }}>What's yours, and what belongs to the table.</h1>
+        <h1 style={{ ...styles.h1, fontSize: "clamp(32px,6vw,44px)", lineHeight: 1.1, margin: 0 }}>What's yours, and what's shared.</h1>
         <p style={styles.lede}>
           Bardcast is built on the AT Protocol, the open network behind Bluesky. Some of what you make here lives in your own account and goes wherever you
           go. Some of it belongs to the campaign you made it in. Here's the whole map.
@@ -55,22 +55,22 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
         </Item>
         <Item name="How your character behaves">
           What Bardcast learns from your answers about how your character talks and acts. We keep it with your character rather than with any one campaign,
-          so it follows you to every table.
+          so it follows you to every campaign.
         </Item>
         <p style={para}>
           One thing to know: what's in your AT Protocol account is public, like a Bluesky post. Anyone can look up your characters and their sheets. What
-          happens at the table stays private.
+          happens in a campaign stays private.
         </p>
       </Section>
 
-      <Section title="The table's">
+      <Section title="Shared with your campaign">
         <p style={para}>Each campaign has its own private space on the AT Protocol. Your DM and your party can see what's in it. Nobody else can.</p>
         <Item name="Your recordings">
           Every answer you record is stored by Antiphony, the audio service Bardcast is built on, in the campaign's space. They stay with the campaign.
         </Item>
         <Item name="Your seat">
-          When you join, your sheet sits down at the table's starting level, so a veteran can join a table of beginners. Hit points rise and fall here and
-          never touch your own sheet. Levels and gear earned here stay with the campaign until it ends, then you can bring them home.
+          When you join, the campaign plays from its own copy of your sheet, set to its starting level, so a veteran can join a party of beginners. Hit
+          points rise and fall here and never touch your own sheet. Levels and gear earned here stay with the campaign until it ends, then you can bring them home.
         </Item>
         <Item name="The episodes">Every chapter is published to the campaign's space, for the party only.</Item>
       </Section>
@@ -90,7 +90,7 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
         </p>
       </Section>
 
-      <Section title="Who else is at the table">
+      <Section title="Who else handles your data">
         {/* TODO(bardcast): add the story writer once NarrativeWriter has a real adapter. */}
         <Item name="Antiphony">Stores the DM's questions and your recorded answers.</Item>
         <Item name="ElevenLabs">Builds your voice clone, with your consent, and speaks your lines in it.</Item>
@@ -101,7 +101,7 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
 
       {!signedIn && (
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12, marginTop: 48 }}>
-          <p style={{ fontFamily: font.display, fontSize: 24, margin: 0 }}>There's an open seat at the table.</p>
+          <p style={{ fontFamily: font.display, fontSize: 24, margin: 0 }}>Who will you play?</p>
           <button style={{ ...styles.candle, padding: "0 40px" }} onClick={onOpenLogin}>
             {voice.cta}
           </button>

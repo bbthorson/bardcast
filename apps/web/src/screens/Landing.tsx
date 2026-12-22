@@ -1,7 +1,7 @@
 import { color, font, luminance, scene, seal, shape, skyAt, texture, voice, voiceColor, type Seal } from "@bardcast/brand";
 import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { campaign, characters, dm, party, speakerColor } from "../fixtures/gawain.js";
-import { EpisodeWave, HandNote, HexKey, PlayGlyph, RingStain, SealMark, styles, Waveform } from "../ui.js";
+import { CrookedCard, EpisodeWave, HandNote, HexKey, PlayGlyph, RingStain, SealMark, styles, Waveform } from "../ui.js";
 
 /**
  * The public home page: one night and day at the table, Thursday 8pm to Friday 8pm.
@@ -15,14 +15,14 @@ import { EpisodeWave, HandNote, HexKey, PlayGlyph, RingStain, SealMark, styles, 
  * The page is a fixed column translated by the scroll position, over a spacer
  * that gives the document its height. Scrolling down moves the view up.
  *
- * The candle rule: "Pull up a chair" is the one lit action. It lives in the hero
+ * The candle rule: the call to action (`voice.cta`) is the one lit action. It lives in the hero
  * and in the open seat; when neither is on screen, it rides in the bottom bar,
  * so exactly one is ever visible. "Sign in" in the bar is its quiet twin.
  */
 
 /** The hour each anchor (hero, six cards, open seat) sits at. 24+ is Friday. */
 const HOURS = [20, 22, 24.5, 27, 30.5, 37, 42.5, 44];
-/** How far off-axis each card is set down. */
+/** How far off-axis the paper under each card is set down. What's written on it stays straight. */
 const TILT = [-1.6, 1.2, -1.1, 1.8, -1.3, 1.5];
 /** How wide the strands fan out as they pass each card, as a share of the column. */
 const SPREAD = [0.22, 0.4, 0.3, 0.05, 0.26, 0.18];
@@ -58,7 +58,7 @@ interface Frame {
   T: number;
   scrollY: number;
   hour: number;
-  cards: Array<{ transform: string; opacity: number }>;
+  cards: Array<{ lift: number; tilt: number; opacity: number }>;
   /** Both in-page candles are off screen, so the bar carries it. */
   barCandle: boolean;
   vw: number;
@@ -293,7 +293,7 @@ function useNight(reduce: boolean) {
       const e = reduce ? 1 : clamp((r.bottom - vh * 0.02) / (vh * 0.42));
       const k = 1 - Math.pow(1 - e, 3);
       const b = TILT[i]!;
-      return { transform: `translateY(${(-(1 - k) * 80).toFixed(1)}px) rotate(${(b + (1 - k) * (b > 0 ? 5 : -5)).toFixed(2)}deg)`, opacity: 0.15 + 0.85 * k };
+      return { lift: -(1 - k) * 80, tilt: b + (1 - k) * (b > 0 ? 5 : -5), opacity: 0.15 + 0.85 * k };
     });
 
     const hb = heroBtn.current.getBoundingClientRect();
@@ -404,7 +404,7 @@ export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; 
     { seal: seals.party.gawain!, size: 88, left: "50%", top: "96%", rotate: -4 },
   ];
 
-  const card = (i: number) => frame?.cards[i] ?? { transform: `rotate(${TILT[i]}deg)`, opacity: 1 };
+  const card = (i: number) => frame?.cards[i] ?? { lift: 0, tilt: TILT[i]!, opacity: 1 };
   const cardRef = (i: number) => (el: HTMLLIElement | null) => {
     cardRefs.current[i] = el;
   };
@@ -511,7 +511,7 @@ export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; 
           <div ref={heroTextRef} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16, maxWidth: 560, position: "relative", zIndex: 2 }}>
             <h1 style={{ ...styles.h1, fontSize: "clamp(36px,6vw,60px)", lineHeight: 1.06, margin: 0 }}>{voice.tagline}</h1>
             <p style={styles.lede}>
-              Your character, in your words, told back as a podcast for the whole party. Answer out loud whenever you have thirty seconds. Nobody has to find a free Saturday.
+              An actual-play podcast starring you and your friends. Your DM asks a question, you answer out loud as your character, and the party's answers become the next episode. No need to find a free Saturday.
             </p>
             <button ref={heroBtnRef} style={{ ...styles.candle, marginTop: 6, padding: "0 40px" }} onClick={onOpenLogin}>
               {voice.cta}
@@ -550,10 +550,10 @@ export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; 
 
         {/* The week, Thursday night to Friday evening. Listed in reading order; shown bottom-up. */}
         <ol
-          aria-label="How a week at the table works"
+          aria-label="How a week of Bardcast works"
           style={{ position: "relative", zIndex: 2, maxWidth: 860, margin: "0 auto", padding: "0 20px 22vh", width: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column-reverse", gap: "34vh", listStyle: "none" }}
         >
-          <Step i={0} n="01" when="Thu · 10:00 pm" title="The DM sets the scene" body="Some questions go to the whole party. Some are just for you. Either way, your answers become the spine of the story." motion={card(0)} liRef={cardRef(0)}>
+          <Step i={0} n="01" when="Thu · 10:00 pm" title="Your DM asks a question" body="It might be for the whole party. It might be just for you." motion={card(0)} liRef={cardRef(0)}>
             <div style={{ border: `1px solid ${color.vellumLine}`, borderRadius: shape.radius.well, padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <SealMark seal={seals.dmSmall} size={30} shadow="0 2px 2px rgba(0,0,0,0.3)" />
@@ -565,7 +565,7 @@ export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; 
             </div>
           </Step>
 
-          <Step i={1} n="02" when="Fri · 12:30 am" title="You answer, in character" body="Thirty seconds, from bed, at half past midnight. What you say becomes who they are. How you say it becomes how they sound." motion={card(1)} liRef={cardRef(1)}>
+          <Step i={1} n="02" when="Fri · 12:30 am" title="You answer out loud" body="Thirty seconds, in character, whenever you get to it. From bed at half past midnight is fine." motion={card(1)} liRef={cardRef(1)}>
             <div aria-hidden style={{ display: "flex", alignItems: "center", gap: 12, background: color.vellumLine, borderRadius: shape.radius.well, padding: "8px 14px 8px 8px", alignSelf: "flex-start" }}>
               <span style={{ width: 32, height: 32, background: color.hearth, clipPath: shape.hex, display: "flex", alignItems: "center", justifyContent: "center" }}>
                 <span style={{ width: 10, height: 10, borderRadius: 999, background: color.vellum }} />
@@ -575,7 +575,7 @@ export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; 
             </div>
           </Step>
 
-          <Step i={2} n="03" when="Fri · 3:00 am" title="The dice fall where they fall" body="Bold choices get rolled. The story keeps every result, even the ones you'd rather it forgot." motion={card(2)} liRef={cardRef(2)}>
+          <Step i={2} n="03" when="Fri · 3:00 am" title="The dice get a say" body="Risky choices get a roll, and the story sticks with the result." motion={card(2)} liRef={cardRef(2)}>
             <div style={{ display: "flex", gap: 18, padding: "6px 0 2px" }}>
               <ThrownDie value={3} tone="fail" label="Cadoc · sneak" rotate={-6} />
               <ThrownDie value={14} tone="success" label="Ysolde · charm" rotate={4} />
@@ -586,7 +586,7 @@ export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; 
             </HandNote>
           </Step>
 
-          <Step i={3} n="04" when="Fri · 6:30 am" title="The chapter is told" body="Bardcast builds the session around your answers: the road between, the stranger's reply, the roll that went wrong. It's waiting with your coffee, voiced by the people who lived it." motion={card(3)} liRef={cardRef(3)} stain>
+          <Step i={3} n="04" when="Fri · 6:30 am" title="The episode is ready" body="Everyone's answers and rolls, told as one story. If you've said yes to it, your character speaks in your voice." motion={card(3)} liRef={cardRef(3)} stain>
             <EpisodeSample />
           </Step>
 
@@ -594,8 +594,8 @@ export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; 
             i={4}
             n="05"
             when="Fri · 1:00 pm"
-            title="Your character keeps the scars"
-            body="Every answer leaves a mark on who they are, and who they are is yours. When this campaign ends, they follow you to the next table."
+            title="Your character grows"
+            body="The more you answer, the better we know them. They're yours to keep, and to bring to your next campaign."
             motion={card(4)}
             liRef={cardRef(4)}
             mark={<SealMark seal={seals.gawainSmall} size={56} shadow="0 2px 3px rgba(0,0,0,0.3)" />}
@@ -603,7 +603,7 @@ export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; 
             <TraitBars />
           </Step>
 
-          <Step i={5} n="06" when="Fri · 6:30 pm" title="The DM starts plotting" body="Your answers and rolls decide the next scene. The DM decides how much you'll regret them." motion={card(5)} liRef={cardRef(5)}>
+          <Step i={5} n="06" when="Fri · 6:30 pm" title="Your DM plots the next one" body="They heard everything you said. It will come up." motion={card(5)} liRef={cardRef(5)}>
             <div style={{ display: "grid", gridTemplateColumns: "14px 1fr", columnGap: 12, rowGap: 14, alignItems: "center" }}>
               {campaign.chapters.slice(0, 2).map((ch, i) => (
                 <ChapterRow key={ch.numeral} n={i + 1} title={ch.title} state={i === 0 ? "told" : "next Thu"} told={i === 0} />
@@ -617,10 +617,10 @@ export function Landing({ onOpenLogin, onOpenData }: { onOpenLogin: () => void; 
           style={{ position: "relative", zIndex: 2, minHeight: "100svh", boxSizing: "border-box", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 20, padding: "120px 24px 26vh", textAlign: "center" }}
         >
           <div ref={ctaSeatRef} aria-hidden style={{ width: 128, height: 128, borderRadius: 999, border: `2px dashed ${scene.seat}`, display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box" }}>
-            <span style={{ fontFamily: font.mono, fontSize: 11, color: color.chalkDim, background: scene.seatLabel, padding: "3px 6px", borderRadius: shape.radius.chip }}>your seal</span>
+            <span style={{ fontFamily: font.mono, fontSize: 11, color: color.chalkDim, background: scene.seatLabel, padding: "3px 6px", borderRadius: shape.radius.chip }}>you</span>
           </div>
-          <h2 style={{ fontFamily: font.display, fontWeight: 400, fontSize: "clamp(32px,5vw,48px)", lineHeight: 1.08, margin: "8px 0 0", maxWidth: 520, textWrap: "pretty" }}>There's an open seat at the table.</h2>
-          <p style={{ ...styles.lede, maxWidth: 440 }}>Bring a character, or just a name and a bad idea. The party gathers again Thursday night.</p>
+          <h2 style={{ fontFamily: font.display, fontWeight: 400, fontSize: "clamp(32px,5vw,48px)", lineHeight: 1.08, margin: "8px 0 0", maxWidth: 520, textWrap: "pretty" }}>Who will you play?</h2>
+          <p style={{ ...styles.lede, maxWidth: 440 }}>Bring a character you love, or just a name and a bad idea.</p>
           <button ref={ctaBtnRef} style={{ ...styles.candle, marginTop: 6, padding: "0 40px" }} onClick={onOpenLogin}>
             {voice.cta}
           </button>
@@ -689,10 +689,10 @@ function OwnershipNote({ onOpen }: { onOpen: () => void }) {
   return (
     <div style={{ marginTop: 36, maxWidth: 420, display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
       <p style={{ fontSize: 14, lineHeight: 1.5, color: color.chalkDim, margin: 0, textWrap: "pretty" }}>
-        Your character lives in your own AT Protocol account, not ours. Your voice is only cloned if you say yes. The episodes stay with your party.
+        Your character lives in your own AT Protocol account, not ours. We only clone your voice if you say yes. Episodes stay with your party.
       </p>
       <button style={{ ...styles.quiet, color: color.chalk, textDecoration: "underline", textUnderlineOffset: 3 }} onClick={onOpen}>
-        What's yours, and what belongs to the table
+        See what's yours and what's shared
       </button>
     </div>
   );
@@ -701,7 +701,7 @@ function OwnershipNote({ onOpen }: { onOpen: () => void }) {
 function SignInHint() {
   return (
     <span style={{ fontSize: 13, color: color.chalkDim }}>
-      Sign in with your <span style={{ fontFamily: font.mono, color: color.chalk }}>AT Protocol</span> handle
+      Sign in with Bluesky, or any AT Protocol account
     </span>
   );
 }
@@ -726,29 +726,30 @@ function Step({
   body: string;
   mark?: ReactNode;
   stain?: boolean;
-  motion: { transform: string; opacity: number };
+  motion: { lift: number; tilt: number; opacity: number };
   liRef: (el: HTMLLIElement | null) => void;
   children: ReactNode;
 }) {
   const heading = <h2 style={{ fontFamily: font.display, fontWeight: 400, fontSize: 26, lineHeight: 1.15, margin: 0 }}>{title}</h2>;
   return (
     <li ref={liRef} style={{ display: "flex", justifyContent: i % 2 ? "flex-end" : "flex-start" }}>
-      <div
+      <CrookedCard
+        tilt={motion.tilt}
+        // The one stain on this screen: a cup ring on the morning's episode, clear of the text.
+        stain={stain && <RingStain seed="cup-3" tone="tea" style={{ right: -50, bottom: -56, width: 170, height: 170 }} />}
+        paper={{ ...texture.vellum, boxShadow: "0 16px 36px rgba(0,0,0,0.36)" }}
         style={{
-          ...styles.vellum,
+          color: color.ink,
           width: "min(100%,440px)",
           boxSizing: "border-box",
           padding: 22,
-          boxShadow: "0 16px 36px rgba(0,0,0,0.36)",
           display: "flex",
           flexDirection: "column",
           gap: 14,
-          transform: motion.transform,
+          transform: `translateY(${motion.lift.toFixed(1)}px)`,
           opacity: motion.opacity,
         }}
       >
-        {/* The one stain on this screen: a cup ring on the morning's episode, clear of the text. */}
-        {stain && <RingStain seed="cup-3" tone="tea" style={{ right: -50, bottom: -56, width: 170, height: 170 }} />}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", fontFamily: font.mono, fontSize: 12, color: color.inkDim }}>
           <span>{n}</span>
           <span>{when}</span>
@@ -763,7 +764,7 @@ function Step({
         )}
         <p style={{ fontSize: 16, lineHeight: 1.5, color: color.inkDim, margin: 0, textWrap: "pretty" }}>{body}</p>
         {children}
-      </div>
+      </CrookedCard>
     </li>
   );
 }

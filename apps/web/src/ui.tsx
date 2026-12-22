@@ -100,10 +100,12 @@ export const styles = {
  * A card set down a little crooked. Only the paper tilts: what's on it (text,
  * buttons) stays straight, so it's easy to read and press.
  */
-export function CrookedCard({ tilt, paper, style, children }: { tilt: number; /** The tilted surface: background, border, shadow. */ paper: CSSProperties; style?: CSSProperties; children: ReactNode }) {
+export function CrookedCard({ tilt, paper, stain, style, children }: { tilt: number; /** The tilted surface: background, border, shadow. */ paper: CSSProperties; /** A stain on the paper, cut off at its edge. */ stain?: ReactNode; style?: CSSProperties; children: ReactNode }) {
   return (
     <div style={{ position: "relative", isolation: "isolate", ...style }}>
-      <div aria-hidden style={{ position: "absolute", inset: 0, zIndex: -1, borderRadius: shape.radius.card, ...paper, transform: `rotate(${tilt}deg)` }} />
+      <div aria-hidden style={{ position: "absolute", inset: 0, zIndex: -1, borderRadius: shape.radius.card, overflow: "hidden", ...paper, transform: `rotate(${tilt}deg)` }}>
+        {stain}
+      </div>
       {children}
     </div>
   );
