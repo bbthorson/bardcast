@@ -117,7 +117,7 @@ describe("playtest loop: voice lifecycle, multi-player sync, R2 audio, and worke
     expect(isApiPath("/xrpc/com.atproto.managedspace.checkAccess")).toBe(true);
     expect(isApiPath("/campaigns")).toBe(false);
     // The DM console is a page of the app, not the API.
-    expect(isApiPath("/dm/")).toBe(false);
+    expect(isApiPath("/dm")).toBe(false);
   });
 
   it("manages DID-keyed voice consent, session-zero IVC training, PVC linking, and revocation", async () => {

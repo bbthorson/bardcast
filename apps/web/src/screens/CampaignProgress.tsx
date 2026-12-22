@@ -477,7 +477,7 @@ export function CampaignProgress({
           </div>
           {isDm && (
             <a
-              href={`/dm/?campaign=${encodeURIComponent(liveCampaignId)}`}
+              href={`/dm?campaign=${encodeURIComponent(liveCampaignId)}`}
               style={{ ...styles.compact, textDecoration: "none", display: "inline-flex", alignItems: "center" }}
             >
               DM console ›

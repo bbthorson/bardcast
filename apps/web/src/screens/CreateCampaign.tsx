@@ -75,7 +75,7 @@ export function CreateCampaign({
         </div>
         <div style={{ ...styles.row, marginTop: "1rem", flexWrap: "wrap" }}>
           <a
-            href={`/dm/?campaign=${encodeURIComponent(created.id)}`}
+            href={`/dm?campaign=${encodeURIComponent(created.id)}`}
             style={{ ...styles.candle, textDecoration: "none", display: "inline-flex", alignItems: "center" }}
           >
             Open the DM console
