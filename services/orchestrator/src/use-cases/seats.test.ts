@@ -20,6 +20,7 @@ function services(): CoreServices {
   return {
     store: new InMemoryStore(),
     antiphony: {
+      requestTranscript: async () => {},
       ensureSpace: async () => {},
       createPrompt: async () => {
         throw new Error("unused");

@@ -39,6 +39,11 @@ export interface AntiphonyReply {
   authorDid?: string;
   audioUrl?: string;
   transcript?: string;
+  /**
+   * Where Antiphony is with the transcript. Absent means nobody has asked for
+   * one: Antiphony transcribes only the posts it's asked to.
+   */
+  transcription?: "pending" | "ready" | "failed" | "skipped";
   createdAt: string;
 }
 
@@ -83,6 +88,12 @@ export interface AntiphonyGateway {
   }): Promise<AntiphonyPrompt>;
   listReplies(promptUri: AtUri): Promise<AntiphonyReply[]>;
   /**
+   * Ask Antiphony to transcribe a reply that was posted without asking.
+   * `createReply` always asks, so this is for recordings made before it did.
+   * Only the reply's author may ask, so `actingDid` is theirs.
+   */
+  requestTranscript(input: { replyUri: AtUri; actingDid: `did:${string}` }): Promise<void>;
+  /**
    * A fresh playback link for a post's audio, or undefined if it has none. In
    * a space the link is signed and expires within the hour: hand it straight
    * to whoever plays it, never store it.
@@ -94,8 +105,8 @@ export interface AntiphonyGateway {
    * it off the prompt's URI: the URI format may change at the Spaces beta.
    * `promptCid` is the prompt's real CID (`AntiphonyPrompt.cid`, stored on the
    * Prompt as `antiphonyPromptCid`): it is sealed into the reply, and Antiphony
-   * refuses one that doesn't match (`REPLY_CID_MISMATCH`). Returns the reply's
-   * uri.
+   * refuses one that doesn't match (`REPLY_CID_MISMATCH`). Asks for the reply to
+   * be transcribed, which happens later. Returns the reply's uri.
    */
   createReply(input: {
     promptUri: AtUri;

@@ -9,6 +9,8 @@ import { RevealCard } from "./RevealCard.js";
 
 /** How often to check back while the narrator listens to an answer. */
 const POLL_MS = 4000;
+/** After this long, stop asking the player to just wait. */
+const SLOW_MS = 25_000;
 /** Matches Antiphony's 90-second audio post cap. */
 const MAX_ANSWER_MS = MAX_AUDIO_DURATION_MS;
 
@@ -51,11 +53,13 @@ export function SessionZero({
         setView(await step());
       } catch (err) {
         setError((err as Error).message);
+        // The answer may be saved even though a later step failed: show where things really stand.
+        await creations.get(did, id).then(setView, () => undefined);
       } finally {
         setBusy(null);
       }
     },
-    [],
+    [did, id],
   );
 
   useEffect(() => {
@@ -78,15 +82,41 @@ export function SessionZero({
 
   const creation = view?.creation;
   const last = creation?.turns.at(-1);
+  const unheard = Boolean(last?.reply?.unheard);
   // An answer is in but not read yet (transcribing, or the narrator thinking): check back.
-  const listening = creation?.status === "talking" && Boolean(last?.reply) && !last?.reading;
+  const listening = creation?.status === "talking" && Boolean(last?.reply) && !last?.reading && !unheard;
+  const answeredAt = last?.reply?.at;
+  // Which answer the checks are failing for, or have been slow for, or the player is replacing.
+  const [troubled, setTroubled] = useState<string | null>(null);
+  const [slow, setSlow] = useState<string | null>(null);
+  const [replacing, setReplacing] = useState<string | null>(null);
+  const waiting = listening && busy === null;
   useEffect(() => {
-    if (!listening) return;
-    const t = setInterval(() => {
-      creations.advance(did, id).then(setView, () => undefined);
-    }, POLL_MS);
-    return () => clearInterval(t);
-  }, [listening, did, id]);
+    if (!waiting || !answeredAt) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    // One check at a time: moving on can take longer than POLL_MS, and two at
+    // once would ask the next question twice.
+    const check = async () => {
+      try {
+        const next = await creations.advance(did, id);
+        if (stopped) return;
+        setTroubled(null);
+        setView(next);
+      } catch {
+        if (stopped) return;
+        setTroubled(answeredAt);
+      }
+      timer = setTimeout(() => void check(), POLL_MS);
+    };
+    timer = setTimeout(() => void check(), POLL_MS);
+    const slowTimer = setTimeout(() => setSlow(answeredAt), SLOW_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      clearTimeout(slowTimer);
+    };
+  }, [waiting, answeredAt, did, id]);
 
   if (!view || !creation) {
     return (
@@ -160,16 +190,27 @@ export function SessionZero({
             busy={busy === "pick"}
             onPick={(value) => run("pick", () => creations.pick(did, id, view.next.kind === "pick" ? view.next.attribute : "", value))}
           />
-        ) : listening ? (
+        ) : listening && replacing !== answeredAt ? (
           <article style={styles.card}>
             <p style={{ ...styles.muted, margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-              <Dot tone={color.chalkDim} /> Listening to your answer. This can take a moment.
+              <Dot tone={color.chalkDim} />
+              {troubled === answeredAt
+                ? "Your answer is saved, but we're having trouble reading it. We'll keep trying."
+                : slow === answeredAt
+                  ? "This is taking longer than usual. Your answer is saved, so you can leave and come back."
+                  : "Listening to your answer. This can take a moment."}
             </p>
+            {!last?.reply?.transcript && (slow === answeredAt || troubled === answeredAt) && (
+              <button style={{ ...styles.compact, marginTop: 12 }} onClick={() => setReplacing(answeredAt ?? null)}>
+                Answer again instead
+              </button>
+            )}
           </article>
-        ) : last && !last.reply ? (
+        ) : last && (!last.reply || unheard || (listening && !last.reply.transcript)) ? (
           <Question
-            // A fresh recorder and text box for every question.
-            key={creation.turns.length}
+            // A fresh recorder and text box for every question, and for every try at one.
+            key={`${creation.turns.length}-${answeredAt ?? ""}`}
+            {...(unheard ? { note: "We couldn't make out that recording. Try again, or type it." } : {})}
             did={did}
             id={id}
             index={creation.turns.length - 1}
@@ -230,11 +271,14 @@ function Question({
   turn,
   ink,
   busy,
+  note,
   onAnswer,
   onPick,
 }: {
   did: string;
   id: string;
+  /** Why they're being asked again. */
+  note?: string;
   index: number;
   turn: CreationTurn;
   ink: string;
@@ -276,6 +320,7 @@ function Question({
         </HexKey>
         <p style={{ fontFamily: font.display, fontSize: 22, lineHeight: 1.3, margin: 0 }}>{turn.question}</p>
       </div>
+      {note && <p style={{ ...styles.muted, color: color.hearthSoft, margin: 0 }}>{note}</p>}
       {hearing === "none" && <p style={{ ...styles.meta, margin: 0 }}>There's no audio for this question yet.</p>}
 
       {choose && (

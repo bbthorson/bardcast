@@ -39,6 +39,9 @@ class FakeAntiphony implements AntiphonyGateway {
   replies: AntiphonyReply[] = [];
   replySpaces: SpaceKey[] = [];
   transcripts = new Map<string, string>();
+  /** Where each reply's transcription stands. `createReply` asks, so it starts pending. */
+  transcription = new Map<string, NonNullable<AntiphonyReply["transcription"]>>();
+  requested: Array<{ replyUri: string; actingDid: string }> = [];
 
   async ensureSpace(space: SpaceKey) {
     this.spaces.push(space);
@@ -52,13 +55,19 @@ class FakeAntiphony implements AntiphonyGateway {
   async listReplies(promptUri: string) {
     return this.replies
       .filter((r) => r.promptUri === promptUri)
-      .map((r) => ({ ...r, ...(this.transcripts.has(r.uri) ? { transcript: this.transcripts.get(r.uri)! } : {}) }));
+      .map((r) => ({ ...r, ...(this.transcripts.has(r.uri) ? { transcript: this.transcripts.get(r.uri)! } : {}) }))
+      .map((r) => ({ ...r, ...(this.transcription.has(r.uri) ? { transcription: this.transcription.get(r.uri)! } : {}) }));
+  }
+  async requestTranscript(input: Parameters<AntiphonyGateway["requestTranscript"]>[0]) {
+    this.requested.push(input);
+    this.transcription.set(input.replyUri, "pending");
   }
   async playbackUrl(uri: string) {
     return this.prompts.some((p) => p.uri === uri) ? `https://antiphony.test/signed/${encodeURIComponent(uri)}` : undefined;
   }
   async createReply(input: Parameters<AntiphonyGateway["createReply"]>[0]) {
-    const uri = `${input.promptUri}-reply`;
+    const uri = `${input.promptUri}-reply${this.replies.length || ""}`;
+    this.transcription.set(uri, "pending");
     this.replySpaces.push(input.space);
     this.replies.push({ uri, cid: "bafyr", promptUri: input.promptUri, author: input.actingDid, createdAt: "2026-10-28T00:00:00Z" });
     return uri;
@@ -243,6 +252,54 @@ describe("session zero", () => {
     v = await advanceCreation(svc, { id, did: ALICE });
     expect(v.creation.turns[0]!.reply!.transcript).toBe("Nobody you'd notice.");
     expect(lastPrompt(svc).title).toBe("And what do people call you?");
+  });
+
+  it("asks for the transcript of an answer recorded before Bardcast asked for them", async () => {
+    const svc = services();
+    const { id } = await startCreation(svc, { did: ALICE });
+    await answerCreation(svc, { id, did: ALICE, audio: new Blob(["..."], { type: "audio/webm" }) });
+    const replyUri = svc.antiphony.replies[0]!.uri;
+    svc.antiphony.transcription.delete(replyUri);
+
+    await advanceCreation(svc, { id, did: ALICE });
+    // Once, not on every check.
+    await advanceCreation(svc, { id, did: ALICE });
+    expect(svc.antiphony.requested).toEqual([{ replyUri, actingDid: ALICE }]);
+
+    svc.antiphony.transcripts.set(replyUri, "Nobody you'd notice.");
+    await advanceCreation(svc, { id, did: ALICE });
+    expect(lastPrompt(svc).title).toBe("And what do people call you?");
+  });
+
+  it.each(["failed", "skipped", "ready"] as const)("lets the player answer again when transcription is %s with no words", async (status) => {
+    const svc = services();
+    const { id } = await startCreation(svc, { did: ALICE });
+    await answerCreation(svc, { id, did: ALICE, audio: new Blob(["..."], { type: "audio/webm" }) });
+    svc.antiphony.transcription.set(svc.antiphony.replies[0]!.uri, status);
+
+    let v = await advanceCreation(svc, { id, did: ALICE });
+    expect(v.creation.turns[0]!.reply).toMatchObject({ unheard: true });
+    expect(svc.antiphony.prompts).toHaveLength(1);
+
+    v = await answerCreation(svc, { id, did: ALICE, text: "Nobody you'd notice." });
+    expect(v.creation.turns[0]!.reply).toEqual({ transcript: "Nobody you'd notice.", at: expect.any(String) });
+    expect(lastPrompt(svc).title).toBe("And what do people call you?");
+  });
+
+  it("lets the player type over a slow recording, but not over an answer that's been heard", async () => {
+    const svc = services();
+    const { id } = await startCreation(svc, { did: ALICE });
+    await answerCreation(svc, { id, did: ALICE, audio: new Blob(["..."], { type: "audio/webm" }) });
+    const v = await answerCreation(svc, { id, did: ALICE, text: "Nobody you'd notice." });
+    expect(v.creation.turns).toHaveLength(2);
+
+    const decide = svc.decisions.decide.bind(svc.decisions);
+    svc.decisions.decide = async () => {
+      throw new Error("Clef is down");
+    };
+    await expect(answerCreation(svc, { id, did: ALICE, text: "Wren." })).rejects.toThrow("Clef is down");
+    svc.decisions.decide = decide;
+    await expect(answerCreation(svc, { id, did: ALICE, text: "No, Robin." })).rejects.toMatchObject({ code: "conflict" });
   });
 
   it("hands the player a fresh link to hear a question, never storing it", async () => {

@@ -19,6 +19,7 @@ function servicesWithRealSignIn(): CoreServices {
   return {
     store: new InMemoryStore(),
     antiphony: {
+      requestTranscript: async () => {},
       ensureSpace: async () => {},
       playbackUrl: async () => undefined,
       createPrompt: async () => {
