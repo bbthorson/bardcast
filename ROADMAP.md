@@ -222,6 +222,9 @@ The player makes and owns their characters; a campaign seats them. Design and de
 - [x] Web Push (VAPID) so players hear about new chapters (`adapters/web-push.ts`, `apps/web/public/sw.js`). Needs the
       `VAPID_PRIVATE_KEY` secret (`docs/hosting.md`).
 - [x] Alerts for new questions to players, and new secrets to the DM, each its own choice per device.
+- [x] "Share to your group" on questions and told chapters: a link for whatever chat the party already uses
+      (`packages/domain/src/links.ts`), opening at that question or chapter. A Bardcast number that posts in a text
+      thread itself waits on whether what players type there should count as story.
 - [x] Share one recorder hook between `apps/web` and `apps/player`: both now use `useAudioRecorder`
       from `@antiphony/capture-kit`.
 

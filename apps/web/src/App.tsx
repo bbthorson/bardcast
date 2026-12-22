@@ -9,6 +9,7 @@ import { markHeardApi } from "./api.js";
 import { useTables } from "./tables.js";
 import { Landing } from "./screens/Landing.js";
 import { InvitedGate } from "./screens/InvitedGate.js";
+import { SharedGate } from "./screens/SharedGate.js";
 import { LoginDialog } from "./screens/LoginDialog.js";
 import { Campaigns } from "./screens/Campaigns.js";
 import { UpNext, answeredNotes, upNextActions } from "./screens/UpNext.js";
@@ -29,7 +30,7 @@ import {
   type MyCharacter,
   type RpgActorLookupResponse,
 } from "./api.js";
-import type { SrdClass } from "@bardcast/domain";
+import { campaignPath, type SrdClass } from "@bardcast/domain";
 import { campaign, characters, party } from "./fixtures/gawain.js";
 
 /** Routes for the signed-in views. Home ("/") is Up next, the middle tab. */
@@ -43,7 +44,7 @@ const path = {
   voice: "/voice",
   /** Public: what lives in your account vs the campaign's space. Reachable signed in or out. */
   data: "/your-data",
-  campaign: (id: string = campaign.id, episode?: number) => `/campaigns/${encodeURIComponent(id)}${episode ? `?episode=${episode}` : ""}`,
+  campaign: (id: string = campaign.id, episode?: number) => campaignPath(id, episode ? { episode } : {}),
   character: (campaignId: string, id: string) =>
     `/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(id)}`,
   /** Session zero for one character, made or being made. */
@@ -103,12 +104,15 @@ export function App() {
   }
 
   if (!session.player) {
+    const shared = new URLSearchParams(window.location.search);
     return (
       <main style={styles.main}>
         {router.path === path.data ? (
           <YourData signedIn={false} onBack={router.back} onOpenLogin={() => setShowLogin(true)} />
         ) : router.path === path.join ? (
           <InvitedGate onOpenLogin={() => setShowLogin(true)} />
+        ) : CAMPAIGN_ROUTE.test(router.path) && router.path !== path.create ? (
+          <SharedGate kind={shared.has("question") ? "question" : shared.has("episode") ? "episode" : "campaign"} onOpenLogin={() => setShowLogin(true)} />
         ) : (
           // The landing page brings its own bar: logo, the travelling candle, and Sign in.
           <Landing onOpenLogin={() => setShowLogin(true)} onOpenData={() => router.navigate(path.data)} />
@@ -339,6 +343,7 @@ function SignedIn({
           heard={heard.get(routeCampaignId) ?? 0}
           onHeard={onHeard}
           episode={Number(query.get("episode")) || undefined}
+          question={query.get("question") ?? undefined}
           onOpenCharacter={(id) => navigate(path.character(routeCampaignId, id))}
         />
       ) : router.path === path.create ? (

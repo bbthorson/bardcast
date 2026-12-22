@@ -1,4 +1,4 @@
-import { campaignSpace, whisperSpace, type Prompt } from "@bardcast/domain";
+import { campaignPath, campaignSpace, questionKey, whisperSpace, type Prompt } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
 import { asks } from "./prompt-answers.js";
 import { partyOf } from "./seats.js";
@@ -67,7 +67,7 @@ export async function publishPrompt(svc: CoreServices, input: PublishPromptInput
       title: input.title,
       ...(input.scene !== undefined ? { scene: input.scene } : {}),
       isPrivate: heardBy === "dm",
-      url: `/campaigns/${encodeURIComponent(input.campaignId)}`,
+      url: campaignPath(input.campaignId, { question: questionKey(prompt) }),
       audience: asked.map((m) => m.player).filter((did) => did !== input.dmDid),
     });
   } catch (err) {

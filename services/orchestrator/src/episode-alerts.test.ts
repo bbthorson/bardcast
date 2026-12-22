@@ -118,7 +118,7 @@ describe("alerts: a new episode", () => {
     sendPush = async () => {};
     svc = {
       store,
-      antiphony: { ensureSpace: async () => {}, createPrompt: async () => ({ uri: "at://p", cid: "c", postId: "p", createdAt: "" }) } as unknown as AntiphonyGateway,
+      antiphony: { ensureSpace: async () => {}, createPrompt: async () => ({ uri: `at://${DM}/dev.antiphony.audio.post/3kabc`, cid: "c", postId: "p", createdAt: "" }) } as unknown as AntiphonyGateway,
       narrative: new StubNarrativeWriter(),
       voice: new StubVoiceCloner(),
       audio: new StubAudioRenderer(),
@@ -155,7 +155,7 @@ describe("alerts: a new episode", () => {
       // A private question isn't spelled out on a lock screen.
       [WREN, "Vigil"],
     ]);
-    expect(pushes.every((p) => p.kind === "question" && p.url === `/campaigns/${CAMPAIGN}`)).toBe(true);
+    expect(pushes.every((p) => p.kind === "question" && p.url === `/campaigns/${CAMPAIGN}?question=3kabc`)).toBe(true);
     expect(pushes[0]!.tag).not.toBe(pushes[2]!.tag);
   });
 

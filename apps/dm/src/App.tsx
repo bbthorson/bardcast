@@ -1,4 +1,5 @@
 import { color, font, shape } from "@bardcast/brand";
+import { episodeMessage, questionMessage, type GroupMessage } from "@bardcast/domain";
 import type { CharacterReadiness, PartyReadiness, Prompt, PromptAnswer, PromptWithAnswers, Chapter, ReadinessThresholds } from "@bardcast/domain";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import {
@@ -45,6 +46,44 @@ const PLAYTEST_THRESHOLDS: ReadinessThresholds = {
   minBehaviorExemplars: 1,
   requireVoice: true,
 };
+
+/** Sends a link to wherever the party already talks: the device's own share sheet, or the clipboard without one. */
+function ShareButton({ message }: { message: GroupMessage }) {
+  const [state, setState] = useState<"idle" | "copied" | "manual">("idle");
+  const url = window.location.origin + message.path;
+  const canShare = typeof navigator.share === "function";
+
+  async function share() {
+    if (canShare) {
+      try {
+        await navigator.share({ text: message.text, url });
+        return;
+      } catch (err) {
+        // They closed the share sheet.
+        if ((err as Error).name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(`${message.text}\n${url}`);
+      setState("copied");
+    } catch {
+      setState("manual");
+    }
+  }
+
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 8 }}>
+      <button style={styles.btnSmall} onClick={() => void share()}>
+        {canShare ? "Share to your group" : "Copy for your group chat"}
+      </button>
+      {state !== "idle" && (
+        <span role="status" style={{ ...styles.muted, fontSize: "0.8rem", overflowWrap: "anywhere" }}>
+          {state === "copied" ? "Copied. Paste it in your chat." : `Copy this link into your chat: ${url}`}
+        </span>
+      )}
+    </div>
+  );
+}
 
 /** Opens the recorded answers to a question. Their links expire within the hour, so they're fetched on each opening. */
 function HearAnswers({ label, load, nameById, onUse }: {
@@ -322,7 +361,7 @@ export function App() {
       setPromptTitle("");
       setPromptScene("");
       setHeardByChoice(null);
-      setStatus("Sent. Your players can answer now.");
+      setStatus("Sent. Your players can answer now. You can share it to your group from the list below.");
       await refreshCampaign(selectedCampaignId);
     } catch (err) {
       setStatus(`Couldn't send your question: ${err instanceof Error ? err.message : String(err)}`);
@@ -685,7 +724,9 @@ export function App() {
             <div style={{ marginTop: 20 }}>
               <span style={styles.label}>Questions sent ({prompts.length})</span>
               <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
-                {prompts.map((p, i) => (
+                {prompts.map((p, i) => {
+                  const share = isOwner && campaignDetail && p.answers?.waiting.length ? questionMessage(selectedCampaignId, campaignDetail.campaign.title, p) : null;
+                  return (
                   <div key={i} style={styles.promptItem}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
                       <span style={{ fontWeight: 500, fontSize: "0.95rem" }}>{p.title}</span>
@@ -712,8 +753,10 @@ export function App() {
                     {p.antiphonyPromptUri && (!p.answers || p.answers.answered.length > 0) && (
                       <HearAnswers label="Hear the answers" load={() => fetchAnswers(selectedCampaignId, p.antiphonyPromptUri!)} nameById={nameById} />
                     )}
+                    {share && <ShareButton message={share} />}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -798,6 +841,10 @@ export function App() {
                     <p style={{ ...styles.muted, fontSize: "0.85rem", margin: "6px 0" }}>
                       No audio yet.
                     </p>
+                  )}
+
+                  {ch.status === "ready" && campaignDetail && (
+                    <ShareButton message={episodeMessage(selectedCampaignId, campaignDetail.campaign.title, ch)} />
                   )}
 
                   {/* Beats & dice rolls */}

@@ -3,6 +3,10 @@ import { color, font, seal, shape, trail, voice, voiceColor, voiceHues, type Sea
 import {
   MAX_AUDIO_DURATION_MS,
   PROCESSING_STATUSES,
+  episodeMessage,
+  questionKey,
+  questionMessage,
+  type GroupMessage,
   type PartyReadiness,
   type PromptAnswer,
   type PromptAnswers,
@@ -23,6 +27,7 @@ import {
   type Roll,
 } from "../fixtures/gawain.js";
 import { answerCount, answersOf, myQuestions, promptIsFor, toldSince } from "../tables.js";
+import { ShareButton } from "../components/ShareButton.js";
 import { CrookedCard, Die, EpisodeWave, HandNote, HexKey, LoadFailed, PlayGlyph, SealMark, SplatterStain, Stop, styles } from "../ui.js";
 import {
   fetchAnswers,
@@ -118,6 +123,7 @@ export function CampaignProgress({
   heard,
   onHeard,
   episode,
+  question,
   onOpenCharacter,
 }: {
   campaignId?: string;
@@ -130,6 +136,8 @@ export function CampaignProgress({
   onHeard: (campaignId: string, chapter: number) => void;
   /** Came for this chapter (from an alert, or Up next): go straight to it. */
   episode: number | undefined;
+  /** Came for this question (`questionKey`): ask it before any newer one. */
+  question: string | undefined;
   onOpenCharacter: (id: string) => void;
 }) {
   const cId = campaignId || campaign.id;
@@ -227,7 +235,9 @@ export function CampaignProgress({
       ? myQuestions({ prompts, chapters: campaignData?.chapters ?? [] }, player.did, mySeat.id, sent)
       : { ask: [], answered: null };
     const finished = sorted.find((p) => justSent !== null && p.antiphonyPromptUri === justSent);
-    const forMe = finished ?? ask[0] ?? (isDm ? undefined : answered) ?? undefined;
+    // Once it's answered, or if it was never theirs, the link has done its job.
+    const cameFor = question ? ask.find((p) => questionKey(p) === question) : undefined;
+    const forMe = finished ?? cameFor ?? ask[0] ?? (isDm ? undefined : answered) ?? undefined;
     const p = forMe ?? (isDm ? sorted[0] : undefined);
     if (p) {
       const nameOf = (id: string) => partyList.find((m) => m.id === id)?.shortName;
@@ -249,6 +259,8 @@ export function CampaignProgress({
         // What there is to listen to: everyone's if it was asked in the open (or you're the DM), otherwise your own.
         hear: !answers || answers.answered.length === 0 ? null : isDm || p.heardBy === "party" ? "Hear the answers" : done ? "Hear your answer" : null,
         answerAs: me,
+        // While someone still has to answer, the DM can nudge them where they already talk.
+        share: isDm && campaignData && answers?.waiting.length ? questionMessage(campaignData.id, campaignData.campaign.title, p) : null,
       };
     }
     // The sample table's own question, only when there's no real one.
@@ -266,9 +278,10 @@ export function CampaignProgress({
       antiphonyPromptUri: undefined,
       heardBy: undefined,
       hear: null,
+      share: null,
       answerAs: { id: campaign.prompt.to, name: sampleName },
     };
-  }, [prompts, partyList, isSample, isDm, player.did, mySeat, campaignData, sent, justSent]);
+  }, [prompts, partyList, isSample, isDm, player.did, mySeat, campaignData, sent, justSent, question]);
 
   /** Questions put to someone else in the open, once there's something to hear. The DM has these in the console. */
   const overheard = useMemo(
@@ -379,7 +392,7 @@ export function CampaignProgress({
             }}
           />
         ) : (
-          <p style={styles.muted}>{load === "loading" ? "Loading campaign…" : "We couldn't find that campaign, or you're not in it."}</p>
+          <p style={styles.muted}>{load === "loading" ? "Loading campaign…" : "We couldn't find that campaign, or you're not in it. If you should be, ask your DM for an invite link."}</p>
         )}
       </div>
     );
@@ -450,6 +463,8 @@ export function CampaignProgress({
           {!answering && activePrompt.hear && activePrompt.antiphonyPromptUri && (
             <HearAnswers key={activePrompt.antiphonyPromptUri} label={activePrompt.hear} load={() => fetchAnswers(liveCampaignId, activePrompt.antiphonyPromptUri!)} partyList={partyList} />
           )}
+
+          {activePrompt.share && !answering && <ShareButton key={activePrompt.share.path} message={activePrompt.share} />}
 
           {/* Said before recording, not after: who will hear this. */}
           {answerAs && activePrompt.heardBy && (answering || !activePrompt.done) && (
@@ -562,6 +577,7 @@ export function CampaignProgress({
                 <ToldChapter
                   ch={ch}
                   partyList={partyList}
+                  share={campaignData && ch.index !== undefined ? episodeMessage(campaignData.id, campaignData.campaign.title, { index: ch.index, title: ch.title }) : null}
                   isNew={!isDm && ch.index !== undefined && campaignData !== null && ch.index > Math.max(heard, campaignData.heardThrough ?? 0)}
                   onStart={() => {
                     if (ch.index !== undefined && campaignData) onHeard(campaignData.id, ch.index);
@@ -832,7 +848,7 @@ function InlineRecorder({
   );
 }
 
-function ToldChapter({ ch, partyList, isNew, onStart }: { ch: ChapterView; partyList: PartyMember[]; isNew: boolean; onStart: () => void }) {
+function ToldChapter({ ch, partyList, share, isNew, onStart }: { ch: ChapterView; partyList: PartyMember[]; share: GroupMessage | null; isNew: boolean; onStart: () => void }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(ch.played ?? 0);
@@ -987,6 +1003,7 @@ function ToldChapter({ ch, partyList, isNew, onStart }: { ch: ChapterView; party
           </div>
         </details>
       )}
+      {share && <ShareButton message={share} />}
     </div>
   );
 }
