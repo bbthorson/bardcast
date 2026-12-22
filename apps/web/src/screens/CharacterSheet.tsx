@@ -3,7 +3,7 @@ import { DEFAULT_THRESHOLDS, type CampaignAction, type PlayedSeat, type Register
 import { SRD_ATTRIBUTION } from "@bardcast/srd/source";
 import { useMemo, useState, useEffect, type CSSProperties, type ReactNode } from "react";
 import type { CharacterView } from "../fixtures/gawain.js";
-import { CrookedCard, Dot, HandNote, HexKey, LoadFailed, PlayGlyph, RingStain, SealMark, styles, Waveform } from "../ui.js";
+import { CrookedCard, Dot, HandNote, LoadFailed, RingStain, SealMark, styles, Waveform } from "../ui.js";
 import { fetchCharacterDetail, type CharacterActionEntry, type CharacterDetailResponse } from "../api.js";
 
 const REGISTER: Record<Register, string> = {
@@ -209,13 +209,8 @@ export function CharacterSheet({
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: "12px 24px 28px", textAlign: "center" }}>
-        <div style={{ position: "relative", width: 210, height: 210 }}>
-          <SealMark seal={heroSeal} size={210} label={`${c.name}'s voice seal`} />
-          {/* TODO(bardcast): play a short sample of the character's cloned voice. */}
-          <HexKey size={64} background={color.feltLine} label={`Hear ${c.name.split(" ").pop()}'s voice`} style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)" }}>
-            <PlayGlyph size={56} fill={color.chalk} />
-          </HexKey>
-        </div>
+        {/* TODO(bardcast): add a play button here once a sample of the character's cloned voice exists. */}
+        <SealMark seal={heroSeal} size={210} label={`${c.name}'s voice seal`} />
         <h1 style={{ fontFamily: font.display, fontWeight: 400, fontSize: 38, margin: "4px 0 0", lineHeight: 1 }}>{c.name}</h1>
         <p style={{ fontSize: 16, lineHeight: 1.45, color: color.chalkDim, margin: 0, maxWidth: 300, textWrap: "pretty" }}>{c.concept}</p>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
@@ -368,10 +363,7 @@ export function CharacterSheet({
             <figure style={{ margin: 0, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
               <blockquote style={{ margin: 0, fontFamily: font.display, fontSize: 18, lineHeight: 1.35 }}>“{e.quote}”</blockquote>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                {/* TODO(bardcast): play the source reply this exemplar was mined from. */}
-                <HexKey size={44} background={color.ink} label={`Play “${e.quote}”`}>
-                  <PlayGlyph size={40} fill={color.vellum} />
-                </HexKey>
+                {/* TODO(bardcast): add a play button here once the reply this quote came from can be played. */}
                 <Waveform seed={`ex${i + 1}`} bars={30} height={24} fill={inkVoice} />
                 <span style={{ fontFamily: font.mono, fontSize: 12, color: color.inkDim, marginLeft: "auto" }}>{e.chapter}</span>
               </div>
