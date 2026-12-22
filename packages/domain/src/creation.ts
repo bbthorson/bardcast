@@ -1,6 +1,7 @@
 import { backgrounds, getBackground, species } from "@bardcast/srd";
 import { z } from "zod";
 import { AtUri, Did, IsoDateTime } from "./ids.js";
+import type { Asked } from "./questions.js";
 import { AbilityScores, SRD_CLASS_INDEXES, STANDARD_ARRAY } from "./sheet.js";
 import { ABILITY_SCORES, PERSONALITY_TRAITS, UNCLEAR_TRAIT_VALUE, type AbilityScore, type PersonalityTrait } from "./traits.js";
 
@@ -338,6 +339,13 @@ export function chooseQuestion(attribute: CreationAttribute, [a, b]: [string, st
 
 function article(label: string): string {
   return `${/^[aeiou]/i.test(label) ? "an" : "a"} ${label.toLowerCase()}`;
+}
+
+/** A turn as a screen shows it. */
+export function askedByNarrator(turn: Pick<CreationTurn, "question" | "kind" | "attribute" | "candidates">): Asked {
+  const { attribute, candidates } = turn;
+  const options = turn.kind === "choose" && attribute && candidates?.length === 2 ? candidates.map((value) => ({ value, label: optionLabel(attribute, value) })) : undefined;
+  return { text: turn.question, options };
 }
 
 /** The player's answers, in order: the only place a card's quote can come from. */

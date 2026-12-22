@@ -1,186 +1,162 @@
-import { ORCHESTRATOR, useReportMicrophone } from "@bardcast/app-kit";
-import { color, font } from "@bardcast/brand";
-import { MAX_AUDIO_DURATION_MS, PromptIntent, type Prompt } from "@bardcast/domain";
-import { useAudioRecorder } from "@antiphony/capture-kit";
-import { useEffect, useMemo, useState } from "react";
+import { buttons, Logo, QuestionSheet, Sheet, shell, WoodsBackdrop } from "@bardcast/app-kit";
+import { font, on, shadow } from "@bardcast/brand";
+import { askedByDm, campaignPath, waitingAcross } from "@bardcast/domain";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { loadTables, sendAnswer, whoAmI, type Table } from "./api.js";
+
+type Loaded = { is: "loading" } | { is: "failed" } | { is: "signed-out" } | { is: "in"; did: string; tables: Table[]; missed: boolean };
 
 /**
- * The player surface: see the prompt, tap to record, send.
- * Uploads the audio recording to the orchestrator's reply endpoint,
- * which posts to Antiphony and folds the reply into the character's signal.
+ * The player surface: what's waiting for you, one question at a time, answered
+ * out loud. Every word of a question comes from the campaign it was asked in. A
+ * link can say which to start with, the same way a campaign's page does:
+ * `?campaign=…&question=…`.
  */
 export function App() {
-  const query = useMemo(() => new URLSearchParams(window.location.search), []);
+  const link = useMemo(() => {
+    const query = new URLSearchParams(window.location.search);
+    return { campaign: query.get("campaign"), question: query.get("question") };
+  }, []);
+  const [state, setState] = useState<Loaded>({ is: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const [sent, setSent] = useState<ReadonlySet<string>>(new Set());
+  /** The campaign of the answer that just went, until they move on. */
+  const [justSent, setJustSent] = useState<Table | null>(null);
 
-  const campaignId = query.get("campaign") ?? "gawain-green-knight";
-  const characterId = query.get("character") ?? "gawain";
-  const promptUri = query.get("promptUri") ?? "at://dev.antiphony.audio.post/sample-p1";
-  const intent = PromptIntent.catch("story").parse(query.get("intent"));
-
-  const promptTitle = query.get("title") ?? "Tell me about a scar you carry — where did it come from?";
-  const promptScene = query.get("scene") ?? "The party makes camp. Firelight catches an old mark on your skin.";
-
-  const { status, elapsedMs, start, stop, recording, reset, error, errorKind } = useAudioRecorder({
-    maxDurationMs: MAX_AUDIO_DURATION_MS,
-  });
-  useReportMicrophone({ error, errorKind });
-  const blob = recording?.blob;
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [sendError, setSendError] = useState<string | null>(null);
-
-  // Who will hear this, from the question itself rather than the link: a player is told before they record.
-  const [heardBy, setHeardBy] = useState<Prompt["heardBy"]>(undefined);
   useEffect(() => {
     let cancelled = false;
-    fetch(`${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/prompts`, { credentials: "include" })
-      .then(async (res) => (res.ok ? ((await res.json()) as { prompts: Prompt[] }).prompts : []))
-      .then((prompts) => {
-        if (!cancelled) setHeardBy(prompts.find((p) => p.antiphonyPromptUri === promptUri)?.heardBy);
-      })
-      .catch(() => undefined);
+    load().then(
+      (next) => !cancelled && setState(next),
+      () => !cancelled && setState({ is: "failed" }),
+    );
     return () => {
       cancelled = true;
     };
-  }, [campaignId, promptUri]);
+  }, [attempt]);
 
-  async function send() {
-    if (!blob || sending) return;
-    setSending(true);
-    setSendError(null);
+  const retry = useCallback(() => {
+    setState({ is: "loading" });
+    setAttempt((n) => n + 1);
+  }, []);
 
-    const form = new FormData();
-    form.append("audio", blob, "reply.webm");
-    form.append("promptUri", promptUri);
-    form.append("intent", intent);
+  if (state.is === "loading") return <Page title="One moment." />;
+  if (state.is === "failed") {
+    return (
+      <Page title="We couldn't load your questions.">
+        <Sheet>
+          <p style={plain}>Check your connection and try again.</p>
+          <button style={{ ...buttons.candle, alignSelf: "flex-start" }} onClick={retry}>
+            Try again
+          </button>
+        </Sheet>
+      </Page>
+    );
+  }
+  if (state.is === "signed-out") {
+    return (
+      <Page title="Your DM has questions.">
+        <Sheet>
+          <p style={plain}>Sign in to see what's waiting for you.</p>
+          <Go href="/">Sign in</Go>
+        </Sheet>
+      </Page>
+    );
+  }
 
-    try {
-      const res = await fetch(`${ORCHESTRATOR}/api/campaigns/${campaignId}/characters/${characterId}/reply`, {
-        method: "POST",
-        body: form,
-        credentials: "include",
-      });
+  const { did, tables, missed } = state;
+  const waiting = waitingAcross(tables, did, sent, link);
+  const next = waiting[0];
 
-      if (!res.ok) {
-        const err = ((await res.json().catch(() => ({}))) as { message?: string }) || {};
-        throw new Error(err.message || "Failed to deliver audio to the DM.");
-      }
-      setSent(true);
-    } catch (err) {
-      setSendError(err instanceof Error ? err.message : "Could not reach the table. Check your connection and try again.");
-    } finally {
-      setSending(false);
-    }
+  if (justSent) {
+    return (
+      <Page eyebrow={justSent.title} title="Your DM has it.">
+        <Sheet>
+          <p role="status" style={plain}>
+            {next ? (waiting.length === 1 ? "There's one more question for you." : `There are ${waiting.length} more questions for you.`) : "That's everything for now."}
+          </p>
+          {next ? (
+            <button style={{ ...buttons.candle, alignSelf: "flex-start" }} onClick={() => setJustSent(null)}>
+              Next question
+            </button>
+          ) : (
+            <Go href={campaignPath(justSent.id)}>See the campaign</Go>
+          )}
+        </Sheet>
+      </Page>
+    );
+  }
+
+  if (next) {
+    const { table, prompt } = next;
+    return (
+      <Page eyebrow={table.title} title={`${table.character.name}, you're up.`}>
+        <QuestionSheet
+          key={prompt.antiphonyPromptUri}
+          asked={askedByDm(prompt)}
+          answer={{
+            withNote: true,
+            onSend: async (answer) => {
+              await sendAnswer(did, table, prompt, answer);
+              setSent((had) => new Set(had).add(prompt.antiphonyPromptUri!));
+              setJustSent(table);
+            },
+          }}
+        />
+        {waiting.length > 1 && <p style={{ ...plain, marginTop: 16 }}>{waiting.length === 2 ? "One more after this." : `${waiting.length - 1} more after this.`}</p>}
+      </Page>
+    );
   }
 
   return (
-    <main style={styles.main}>
-      <p style={styles.scene}>{promptScene}</p>
-      <h1 style={styles.title}>{promptTitle}</h1>
-
-      {heardBy && !sent && (
-        <p style={{ ...styles.scene, fontStyle: "normal" }}>
-          {heardBy === "party" ? "Your whole party will be able to hear your answer." : "Only your DM will hear your answer."}
+    <Page title={missed ? "Some of your campaigns didn't load." : tables.length === 0 ? "You're not in a campaign yet." : "Nothing's waiting for you."}>
+      <Sheet>
+        <p style={plain}>
+          {missed
+            ? "There may be a question in one of them. Try again."
+            : tables.length === 0
+              ? "When a DM sends you an invite, open it and bring a character. Their questions show up here."
+              : "You've answered everything so far. Your DM takes it from here."}
         </p>
-      )}
+        {missed ? (
+          <button style={{ ...buttons.candle, alignSelf: "flex-start" }} onClick={retry}>
+            Try again
+          </button>
+        ) : (
+          <Go href="/">Go to Bardcast</Go>
+        )}
+      </Sheet>
+    </Page>
+  );
+}
 
-      {sent ? (
-        <p style={styles.sent}>Sent. The bard will weave it in. ✨</p>
-      ) : (
-        <div style={styles.controls}>
-          {error && status === "error" && (
-            <p style={{ color: color.hearth, fontSize: "0.9rem", margin: 0, textAlign: "center" }}>
-              {errorKind === "permission-denied"
-                ? "Microphone access was denied. Please allow microphone permissions in your browser."
-                : error ?? "Could not access microphone."}
-            </p>
-          )}
+async function load(): Promise<Loaded> {
+  const did = await whoAmI();
+  if (!did) return { is: "signed-out" };
+  return { is: "in", did, ...(await loadTables(did)) };
+}
 
-          {sendError && (
-            <p style={{ color: color.hearth, fontSize: "0.9rem", margin: 0, textAlign: "center" }}>
-              {sendError}
-            </p>
-          )}
+const plain: CSSProperties = { color: on.dim, fontSize: 15, lineHeight: 1.45, margin: 0 };
 
-          {status !== "recording" ? (
-            <button style={blob ? styles.secondaryPill : styles.record} onClick={start} disabled={sending}>
-              {blob ? "Re-record" : "Hold the mic — tap to record"}
-            </button>
-          ) : (
-            <button style={{ ...styles.record, background: color.hearth, color: color.chalk }} onClick={stop}>
-              Stop ({Math.floor(elapsedMs / 1000)}s)
-            </button>
-          )}
-
-          {blob && status !== "recording" && (
-            <div style={styles.row}>
-              <button style={styles.secondary} onClick={reset} disabled={sending}>
-                Discard
-              </button>
-              <button style={styles.primary} onClick={send} disabled={sending}>
-                {sending ? "Sending…" : "Send to the DM"}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+function Page({ eyebrow, title, children }: { eyebrow?: string; title: string; children?: ReactNode }) {
+  return (
+    <main style={shell}>
+      <WoodsBackdrop />
+      <div style={{ width: "100%", maxWidth: 520, margin: "0 auto", padding: "12px 24px 48px", boxSizing: "border-box", textShadow: shadow.text }}>
+        <a href="/" aria-label="Bardcast home" style={{ display: "inline-flex", minHeight: 44, alignItems: "center", textDecoration: "none" }}>
+          <Logo />
+        </a>
+        {eyebrow && <p style={{ fontFamily: font.mono, fontSize: 12, letterSpacing: "0.1em", textTransform: "uppercase", color: on.dim, margin: "28px 0 0" }}>{eyebrow}</p>}
+        <h1 style={{ fontFamily: font.display, fontWeight: 400, fontSize: 36, lineHeight: 1.08, margin: eyebrow ? "8px 0 24px" : "28px 0 24px", textWrap: "pretty" }}>{title}</h1>
+        {children}
+      </div>
     </main>
   );
 }
 
-const styles: Record<string, React.CSSProperties> = {
-  main: {
-    minHeight: "100dvh",
-    display: "flex",
-    flexDirection: "column",
-    justifyContent: "center",
-    gap: "1.5rem",
-    padding: "1.5rem",
-    background: color.felt,
-    color: color.chalk,
-    fontFamily: font.ui,
-  },
-  scene: { color: color.chalkDim, fontFamily: font.ui, fontStyle: "italic", margin: 0 },
-  title: { fontFamily: font.display, fontSize: "1.6rem", lineHeight: 1.2, margin: 0 },
-  controls: { display: "flex", flexDirection: "column", gap: "1rem" },
-  record: {
-    padding: "1.1rem",
-    fontSize: "1.1rem",
-    fontWeight: 600,
-    borderRadius: "999px",
-    border: "none",
-    background: color.candle,
-    color: color.felt,
-    cursor: "pointer",
-  },
-  secondaryPill: {
-    padding: "1.1rem",
-    fontSize: "1.1rem",
-    borderRadius: "999px",
-    border: `1px solid ${color.chalkDim}`,
-    background: "transparent",
-    color: color.chalkDim,
-    cursor: "pointer",
-  },
-  row: { display: "flex", gap: "0.75rem" },
-  secondary: {
-    flex: 1,
-    padding: "0.9rem",
-    borderRadius: "12px",
-    border: `1px solid ${color.chalkDim}`,
-    background: "transparent",
-    color: color.chalkDim,
-    cursor: "pointer",
-  },
-  primary: {
-    flex: 2,
-    padding: "0.9rem",
-    borderRadius: "12px",
-    border: "none",
-    background: color.candle,
-    color: color.felt,
-    fontWeight: 600,
-    cursor: "pointer",
-  },
-  sent: { fontFamily: font.ui, fontSize: "1.2rem", textAlign: "center" },
-};
+function Go({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} style={{ ...buttons.candle, alignSelf: "flex-start", textDecoration: "none" }}>
+      {children}
+    </a>
+  );
+}

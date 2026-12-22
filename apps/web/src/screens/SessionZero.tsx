@@ -1,14 +1,13 @@
-import { useReportMicrophone } from "@bardcast/app-kit";
-import { useAudioRecorder } from "@antiphony/capture-kit";
+import { QuestionSheet, Sheet } from "@bardcast/app-kit";
 import { color, font, on, shadow, voiceColor } from "@bardcast/brand";
-import { isPersonality, MAX_AUDIO_DURATION_MS, optionLabel, placeTemplate, playOwnSheet, type CharacterSheet, type Creation, type CreationAttribute, type CreationTurn } from "@bardcast/domain";
+import { askedByNarrator, isPersonality, optionLabel, placeTemplate, playOwnSheet, type CharacterSheet, type Creation, type CreationAttribute } from "@bardcast/domain";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { fetchMyCharacters, joinCampaignApi } from "../api.js";
 import { Backdrop } from "../components/Backdrop.js";
 import { SheetNumbers } from "../components/SheetNumbers.js";
 import { PlaceScene } from "../components/place/PlaceScene.js";
 import { creations, type CreationView } from "../creations.js";
-import { Dot, HexKey, LoadFailed, PlayGlyph, Sheet, styles } from "../ui.js";
+import { Dot, LoadFailed, styles } from "../ui.js";
 import type { useVoiceClone } from "../voice.js";
 import { CreationWalk, lookOf } from "./CreationWalk.js";
 import { CONSENT_TERMS } from "./VoiceClone.js";
@@ -20,8 +19,6 @@ import { RevealCard } from "./RevealCard.js";
 const POLL_MS = 4000;
 /** After this long, stop asking the player to just wait. */
 const SLOW_MS = 25_000;
-/** Matches Antiphony's 90-second audio post cap. */
-const MAX_ANSWER_MS = MAX_AUDIO_DURATION_MS;
 /** From keeping the character to being in the room: the steps to the door, and through it. */
 const GOING_IN_MS = 1400;
 
@@ -175,6 +172,7 @@ export function SessionZero({
     );
   }
 
+  const picking = view.next.kind === "pick" ? view.next.attribute : null;
   const name = creation.name.confirmed;
   const ink = voiceColor(hue, "vellum");
   const done = creation.turns.filter((t) => t !== last);
@@ -238,12 +236,11 @@ export function SessionZero({
         ) : voiceStep === "ask" ? (
           <AskForVoice name={name ?? "them"} voice={voice} onNotNow={() => setNotNow(true)} />
         ) : view.next.kind === "pick" ? (
-          <Pick
-            question={last?.question ?? ""}
-            attribute={view.next.attribute}
-            candidates={view.next.candidates}
+          <QuestionSheet
+            key="pick"
+            asked={{ text: last?.question ?? "", options: view.next.candidates.map((value) => ({ value, label: optionLabel(picking!, value) })) }}
             busy={busy === "pick"}
-            onPick={(value) => run("pick", () => creations.pick(did, id, view.next.kind === "pick" ? view.next.attribute : "", value))}
+            onPick={(value) => void run("pick", () => creations.pick(did, id, picking!, value))}
           />
         ) : listening && replacing !== answeredAt ? (
           <Sheet>
@@ -262,19 +259,18 @@ export function SessionZero({
             )}
           </Sheet>
         ) : last && (!last.reply || unheard || (listening && !last.reply.transcript)) ? (
-          <Question
+          <QuestionSheet
             // A fresh recorder and text box for every question, and for every try at one.
             key={`${creation.turns.length}-${answeredAt ?? ""}`}
-            {...(unheard ? { note: "We couldn't make out that recording. Try again, or type it." } : {})}
-            did={did}
-            id={id}
-            index={creation.turns.length - 1}
-            turn={last}
-            ink={ink}
-            forVoice={voiceStep === "growing"}
-            busy={busy === "answer"}
-            onAnswer={(answer) => run("answer", () => creations.answer(did, id, answer))}
-            onPick={(attribute, value) => run("pick", () => creations.pick(did, id, attribute, value))}
+            asked={askedByNarrator(last)}
+            note={unheard ? "We couldn't make out that recording. Try again, or type it." : undefined}
+            hear={() => creations.questionAudio(did, id, creation.turns.length - 1)}
+            busy={busy !== null}
+            onPick={(value) => void run("pick", () => creations.pick(did, id, last.attribute!, value))}
+            answer={{
+              typing: { ink, hint: voiceStep === "growing" ? "Typed answers count for who they are, but not for your voice." : undefined },
+              onSend: (answer) => run("answer", () => creations.answer(did, id, answer)),
+            }}
           />
         ) : (
           <Sheet>
@@ -384,170 +380,6 @@ function Settled({ creation }: { creation: CreationView["creation"] }) {
 /** A trait is one word ("bold"); species, class and background go by their names. */
 function chipLabel(attribute: CreationAttribute, value: string): string {
   return isPersonality(attribute) ? value.replace(/_/g, " ") : optionLabel(attribute, value);
-}
-
-/** The narrator's question, a way to hear it, and the answer: spoken, or typed. */
-function Question({
-  did,
-  id,
-  index,
-  turn,
-  ink,
-  forVoice,
-  busy,
-  note,
-  onAnswer,
-  onPick,
-}: {
-  did: string;
-  id: string;
-  /** Why they're being asked again. */
-  note?: string;
-  index: number;
-  turn: CreationTurn;
-  ink: string;
-  /** What they say out loud here is building their voice. */
-  forVoice: boolean;
-  busy: boolean;
-  onAnswer: (answer: { audio?: Blob; text?: string }) => void;
-  onPick: (attribute: string, value: string) => void;
-}) {
-  const recorder = useAudioRecorder({ maxDurationMs: MAX_ANSWER_MS });
-  useReportMicrophone(recorder);
-  const [typing, setTyping] = useState(false);
-  const [text, setText] = useState("");
-  const [hearing, setHearing] = useState<"idle" | "loading" | "playing" | "none">("idle");
-  const audio = useRef<HTMLAudioElement | null>(null);
-
-  useEffect(() => () => audio.current?.pause(), []);
-
-  // The link is signed and short-lived, so it's fetched each time it's played.
-  async function hear() {
-    setHearing("loading");
-    try {
-      const url = await creations.questionAudio(did, id, index);
-      audio.current?.pause();
-      audio.current = new Audio(url);
-      audio.current.onended = () => setHearing("idle");
-      await audio.current.play();
-      setHearing("playing");
-    } catch {
-      setHearing("none");
-    }
-  }
-
-  const seconds = Math.floor(recorder.elapsedMs / 1000);
-  const choose = turn.kind === "choose" && turn.attribute && turn.candidates?.length === 2;
-
-  return (
-    <Sheet>
-      <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
-        <HexKey size={44} background={color.ink} label="Hear the narrator ask" onClick={() => void hear()}>
-          <PlayGlyph size={40} fill={color.vellum} />
-        </HexKey>
-        <p style={{ fontFamily: font.display, fontSize: 22, lineHeight: 1.3, margin: 0 }}>{turn.question}</p>
-      </div>
-      {note && <p style={{ ...plain, color: on.bad }}>{note}</p>}
-      {hearing === "none" && <p style={{ ...styles.meta, margin: 0 }}>There's no audio for this question yet.</p>}
-
-      {choose && (
-        <div style={{ ...styles.row }}>
-          {turn.candidates!.map((value) => (
-            <button key={value} style={styles.compact} onClick={() => onPick(turn.attribute!, value)}>
-              {optionLabel(turn.attribute!, value)}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {typing ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            rows={4}
-            placeholder="Say it how they'd say it."
-            style={{ ...styles.input, height: "auto", padding: 12, resize: "vertical", color: ink }}
-          />
-          {forVoice && <p style={{ ...plain, fontSize: 14 }}>Typed answers count for who they are, but not for your voice.</p>}
-          <div style={styles.row}>
-            <button style={styles.candle} disabled={busy || !text.trim()} onClick={() => onAnswer({ text })}>
-              {busy ? "Sending…" : "Answer"}
-            </button>
-            <button style={styles.quiet} onClick={() => setTyping(false)}>
-              Speak instead
-            </button>
-          </div>
-        </div>
-      ) : recorder.status === "recording" ? (
-        <div style={styles.row}>
-          <button style={{ ...styles.candle, background: color.hearth, color: color.chalk }} onClick={recorder.stop}>
-            ■ Stop · {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
-          </button>
-        </div>
-      ) : recorder.status === "recorded" && recorder.recording ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <audio src={recorder.recording.previewUrl} controls style={{ width: "100%" }} />
-          <div style={styles.row}>
-            <button style={styles.candle} disabled={busy} onClick={() => onAnswer({ audio: recorder.recording!.blob })}>
-              {busy ? "Sending…" : "Send answer"}
-            </button>
-            <button style={styles.quiet} disabled={busy} onClick={recorder.reset}>
-              Record again
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={styles.row}>
-            <button style={styles.candle} onClick={() => void recorder.start()}>
-              ● Answer out loud
-            </button>
-            <button style={styles.quiet} onClick={() => setTyping(true)}>
-              Type instead
-            </button>
-          </div>
-          {recorder.status === "error" && (
-            <p style={{ ...styles.meta, color: on.bad, margin: 0 }}>
-              {recorder.errorKind === "permission-denied"
-                ? "Your browser said no to the microphone. Allow it in your settings, or type instead."
-                : recorder.errorKind === "no-device"
-                  ? "There's no microphone here. Type instead, or try on your phone."
-                  : "The microphone wouldn't open. Type instead, or try again."}
-            </p>
-          )}
-        </div>
-      )}
-    </Sheet>
-  );
-}
-
-/** The narrator couldn't tell from the answers: the player picks, with a tap. */
-function Pick({
-  question,
-  attribute,
-  candidates,
-  busy,
-  onPick,
-}: {
-  question: string;
-  attribute: CreationAttribute;
-  candidates: [string, string];
-  busy: boolean;
-  onPick: (value: string) => void;
-}) {
-  return (
-    <Sheet>
-      <p style={{ fontFamily: font.display, fontSize: 22, lineHeight: 1.3, margin: 0 }}>{question}</p>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {candidates.map((value) => (
-          <button key={value} style={{ ...styles.secondary, justifyContent: "flex-start" }} disabled={busy} onClick={() => onPick(value)}>
-            {optionLabel(attribute, value)}
-          </button>
-        ))}
-      </div>
-    </Sheet>
-  );
 }
 
 /** Names are never guessed: the player confirms what the narrator heard, or spells it right. */

@@ -1,19 +1,6 @@
-import { HearAnswers, ShareButton, SealMark } from "@bardcast/app-kit";
+import { HearAnswers, ShareButton, SealMark, Sheet } from "@bardcast/app-kit";
 import { color, font, on, shadow, voice, voiceHues, type SpeakerSegment } from "@bardcast/brand";
-import {
-  PROCESSING_STATUSES,
-  episodeMessage,
-  questionKey,
-  questionMessage,
-  placeTemplate,
-  type PartyReadiness,
-  type PlaceForPlayer,
-  type Player,
-  type PromptWithAnswers,
-  type RollLogEntry,
-  type RpgActorSpriteView,
-  type ScriptLine,
-} from "@bardcast/domain";
+import { answersOf, HEARD_BY_LINE, isAnswered, myQuestions, promptIsFor, toldSince, PROCESSING_STATUSES, episodeMessage, questionKey, questionMessage, placeTemplate, type PartyReadiness, type PlaceForPlayer, type Player, type PromptWithAnswers, type RollLogEntry, type RpgActorSpriteView, type ScriptLine } from "@bardcast/domain";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchAnswers,
@@ -31,8 +18,7 @@ import { ToldChapter, GatheringChapter, SealedChapter } from "../components/camp
 import { PlaceScene, type SceneCharacter } from "../components/place/PlaceScene.js";
 import { campaign, dm, party, type Beat, type ChapterView, type PartyMember, type Roll } from "../fixtures/gawain.js";
 import { imprintFrom, playerSeal, type MySeal } from "../seal.js";
-import { answersOf, isAnswered, myQuestions, promptIsFor, toldSince } from "../tables.js";
-import { LoadFailed, Sheet, Stop, styles } from "../ui.js";
+import { LoadFailed, Stop, styles } from "../ui.js";
 
 const ABILITY_SHORT: Record<string, string> = {
   strength: "str",
@@ -556,7 +542,7 @@ export function CampaignProgress({
           {/* Said before recording, not after: who will hear this. */}
           {answerAs && activePrompt.heardBy && (answering || !activePrompt.done) && (
             <p style={{ ...styles.muted, fontSize: 14, margin: 0 }}>
-              {activePrompt.heardBy === "party" ? "Your whole party will be able to hear your answer." : "Only your DM will hear your answer."}
+              {HEARD_BY_LINE[activePrompt.heardBy]}
             </p>
           )}
 

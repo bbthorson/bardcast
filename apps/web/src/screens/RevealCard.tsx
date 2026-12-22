@@ -1,3 +1,4 @@
+import { Sheet } from "@bardcast/app-kit";
 import { color, font, shadow, shape } from "@bardcast/brand";
 import {
   ABILITY_SCORES,
@@ -14,7 +15,7 @@ import { getBackground } from "@bardcast/srd";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { SheetNumbers } from "../components/SheetNumbers.js";
 import type { CardLine, CreationView } from "../creations.js";
-import { Sheet, styles } from "../ui.js";
+import { styles } from "../ui.js";
 
 /**
  * The review at the tavern door (docs/character-creation.md, "The reveal"):

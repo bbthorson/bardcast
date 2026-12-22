@@ -112,8 +112,10 @@ into the loop. `apps/player` is the live PWA; `packages/engagement/src/adapters/
   (`ALERT_KINDS`). Add an entry; the typecheck and tests say if anything else is needed. Make a new
   template only when a second example is really coming.
 - What the browser apps share (the orchestrator's address, the woods behind every page,
-  the buttons, the seal and logo, `ShareButton`, `HearAnswers`) lives in
+  the buttons, the seal and logo, `ShareButton`, `HearAnswers`, `QuestionSheet`) lives in
   `@bardcast/app-kit`.
+- A screen that asks a player something takes an `Asked` (`packages/domain/src/questions.ts`) and shows it
+  with `QuestionSheet` or `AnswerRecorder`. Don't write a question or a recorder into a screen.
 - Game-rules data (classes, species, equipment, …) comes from `@bardcast/srd`, the SRD 5.2. Its
   `src/generated` is produced by its importer from a pinned commit: never hand-edit it, and fix
   source errors in the importer's `CORRECTIONS`. Anything that shows SRD material to people also
