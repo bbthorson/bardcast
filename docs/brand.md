@@ -10,8 +10,8 @@ and the assets are in [`packages/brand`](../packages/brand).
 The app is the game table. It combines three things: a tavern, a tabletop RPG, and the players' own
 voices.
 
-- **Felt is the table.** Menus and the DM console sit on a dark felt ground. In the front door
-  (`apps/web`), the ground is the woods at night (see "Every page is in the woods").
+- **Felt is the table.** Menus and passing messages are dark felt. The page itself is set in the woods
+  at night (see "Every page is in the woods").
 - **Vellum is what you hold.** Anything you'd pick up at the table (a character sheet, an episode, a
   prompt card) is paper laid on the felt, with ink-coloured text.
 - **One candle per screen.** Candle amber marks the single next action. Nothing else uses it.
@@ -127,7 +127,9 @@ reduced motion. A mistyped handle stays in the dialog and never sees it.
 ## Every page is in the woods
 
 Once you're signed in, every page is set in the same woods as the walk to the tavern
-(`components/Backdrop.tsx`), so nothing after it feels like a different app.
+(`WoodsBackdrop` in `@bardcast/app-kit`), so nothing after it feels like a different app. That goes
+for the DM console too: each job there is one sheet of vellum. The buttons, the logo and the page
+reset (`base.css`) come from `app-kit` as well, so the apps can't drift apart.
 
 - The woods stay put and the page moves over them. Headings are chalk, straight on the trees; anything
   to read or act on is vellum. Never set more than a few lines of text on the trees.

@@ -1,6 +1,7 @@
+import { trailX } from "@bardcast/app-kit";
 import { describe, expect, it } from "vitest";
 import { party } from "../../fixtures/gawain.js";
-import { beatAt, cardShown, clockOf, planWalk, trailX, travelled } from "./path.js";
+import { beatAt, cardShown, clockOf, planWalk, travelled } from "./path.js";
 import { CHOICES, EPISODE } from "./story.js";
 
 const walk = planWalk(4);

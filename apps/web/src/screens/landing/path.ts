@@ -6,6 +6,7 @@
  * Up is forward. The party stays put on screen and the woods come down past
  * them; `up` is a distance along the trail from the fire, in pixels.
  */
+import { clamp, type Stop, type Walk } from "@bardcast/app-kit";
 
 /** Scroll spent at a stop, while the party stands still and the card is up. */
 const HOLD = 400;
@@ -17,24 +18,7 @@ const LAST_LEG = 460;
 /** How long a card takes to come and go, either side of its hold. */
 const FADE = 70;
 
-export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const ease = (k: number) => k * k * (3 - 2 * k);
-
-export interface Stop {
-  /** Scroll positions where the hold starts and ends. */
-  from: number;
-  to: number;
-  /** How far up the trail it is. */
-  up: number;
-}
-
-export interface Walk {
-  stops: Stop[];
-  /** The last scroll position. */
-  end: number;
-  /** How far up the trail that is. */
-  length: number;
-}
 
 export function planWalk(stopCount: number): Walk {
   const stops = Array.from({ length: stopCount }, (_, i): Stop => {
@@ -75,11 +59,6 @@ export function between(points: ReadonlyArray<readonly [at: number, value: numbe
     if (v <= b) return b === a ? y : x + ((y - x) * (v - a)) / (b - a);
   }
   return points.at(-1)![1];
-}
-
-/** How far the trail has wandered from the middle of the page, at a height. Straight at both ends. */
-export function trailX(walk: Walk, up: number): number {
-  return 58 * Math.sin(up / 170) * clamp(up / 160) * clamp((walk.length - up) / 200);
 }
 
 /** "Thu 10:00 pm", to the nearest five minutes. Hours of 24 and up are Friday. */

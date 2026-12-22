@@ -1,5 +1,5 @@
-import { HearAnswers } from "@bardcast/app-kit";
-import { color, font, shape } from "@bardcast/brand";
+import { HearAnswers, Logo, WoodsBackdrop } from "@bardcast/app-kit";
+import { font, on, shape } from "@bardcast/brand";
 import {
   DEFAULT_READINESS,
   READINESS_PRESETS,
@@ -178,7 +178,7 @@ export function App() {
     try {
       const { code } = await createInviteApi(selectedCampaignId, session?.did);
       setInviteCode(code);
-      setStatus(`Invite ready: ${code}`);
+      setStatus("");
     } catch (err) {
       setStatus(`Could not create invite: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -262,6 +262,7 @@ export function App() {
   if (!authChecked) {
     return (
       <main style={styles.main}>
+        <WoodsBackdrop />
         <div style={styles.page}>
           <p style={styles.muted}>Loading…</p>
         </div>
@@ -272,6 +273,7 @@ export function App() {
   if (!session && !import.meta.env.DEV) {
     return (
       <main style={styles.main}>
+        <WoodsBackdrop />
         <div style={{ ...styles.page, maxWidth: 480, paddingTop: "5rem" }}>
           <h1 style={styles.h1}>DM console</h1>
           <p style={{ ...styles.muted, marginTop: "1rem", lineHeight: 1.5 }}>
@@ -280,7 +282,7 @@ export function App() {
           <div style={{ marginTop: "1.5rem" }}>
             <a
               href="/"
-              style={{ ...styles.candleBtn, textDecoration: "none", display: "inline-block" }}
+              style={{ ...styles.candleBtn, textDecoration: "none" }}
             >
               Sign in at Bardcast
             </a>
@@ -292,99 +294,76 @@ export function App() {
 
   return (
     <main style={styles.main}>
+        <WoodsBackdrop />
       <div style={styles.page}>
-        {/* Header and Campaign Selector */}
+        <div style={styles.topBar}>
+          <a href="/" aria-label="Back to Bardcast" style={{ textDecoration: "none", borderRadius: shape.radius.card }}>
+            <Logo />
+          </a>
+          {session && <span style={{ ...styles.muted, fontFamily: font.mono, fontSize: 13, overflowWrap: "anywhere" }}>{session.handle ? `@${session.handle}` : session.did}</span>}
+        </div>
+
         <header style={styles.header}>
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 4 }}>
-              <a href="/" style={{ color: color.chalkDim, fontSize: "0.85rem", textDecoration: "none" }}>
-                ‹ Back to Bardcast
-              </a>
-              {session && (
-                <span style={{ ...styles.muted, fontFamily: font.mono, fontSize: "0.75rem" }}>
-                  {session.handle ? `@${session.handle}` : session.did}
-                </span>
-              )}
-            </div>
-              <h1 style={styles.h1}>DM console</h1>
+          <div style={{ flex: "1 1 320px", minWidth: 0 }}>
+            <span style={styles.eyebrow}>DM console</span>
+            <h1 style={styles.h1}>{campaignDetail?.campaign.title ?? (selectedCampaignId ? "Your campaign" : "No campaigns yet")}</h1>
+            {campaignDetail?.campaign.premise && <p style={{ ...styles.muted, margin: 0 }}>{campaignDetail.campaign.premise}</p>}
+            {campaignDetail && !isOwner && <p style={{ ...styles.muted, color: on.bad, margin: "6px 0 0" }}>You're a player in this campaign, so you can look but not change anything here.</p>}
           </div>
-          <div style={styles.campaignPicker}>
-            <label htmlFor="campaign-select" style={styles.muted}>
-              Campaign:
-            </label>
-            <select
-              id="campaign-select"
-              value={selectedCampaignId}
-              onChange={(e) => setSelectedCampaignId(e.target.value)}
-              style={styles.select}
-            >
-              {campaigns.length > 0 ? (
-                campaigns.map((c) => (
+          {campaigns.length > 1 && (
+            <label style={{ ...styles.label, display: "flex", flexDirection: "column", gap: 6, maxWidth: "100%" }}>
+              Campaign
+              <select value={selectedCampaignId} onChange={(e) => setSelectedCampaignId(e.target.value)} style={styles.select}>
+                {campaigns.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.campaign.title} ({c.id})
+                    {c.campaign.title}
                   </option>
-                ))
-              ) : (
-                <option value="">No campaigns yet</option>
-              )}
-            </select>
-            <button style={styles.btnSecondary} onClick={() => void refreshCampaign(selectedCampaignId)} disabled={!selectedCampaignId}>
-              Refresh
-            </button>
-          </div>
+                ))}
+              </select>
+            </label>
+          )}
         </header>
 
         {!selectedCampaignId && (
-          <div style={styles.campaignMeta}>
-            <p style={{ margin: 0 }}>You don't have any campaigns yet.</p>
-            <p style={{ ...styles.muted, marginTop: 6, marginBottom: 0 }}>
-              <a href="/campaigns/new" style={{ color: color.candle }}>
-                Start a campaign
-              </a>{" "}
-              and come back here to invite your players.
-            </p>
+          <div style={styles.section}>
+            <p style={{ ...styles.muted, margin: "0 0 14px" }}>Start one, then come back here to invite your players.</p>
+            <a href="/campaigns/new" style={{ ...styles.candleBtn, textDecoration: "none" }}>
+              Start a campaign
+            </a>
           </div>
         )}
 
-        {campaignDetail && (
-          <div style={styles.campaignMeta}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", flexWrap: "wrap" }}>
-              <div>
-                <p style={{ margin: "0 0 4px", fontSize: "1.1rem", fontFamily: font.display }}>
-                  {campaignDetail.campaign.title}
-                </p>
-                {campaignDetail.campaign.premise && (
-                  <p style={{ ...styles.muted, margin: 0 }}>{campaignDetail.campaign.premise}</p>
-                )}
-                {!isOwner && (
-                  <p style={{ color: color.hearthSoft, fontSize: "0.8rem", margin: "6px 0 0" }}>
-                    You're a player in this campaign, so you can look but not change anything here.
-                  </p>
-                )}
-              </div>
-              {isOwner && (
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  {inviteCode ? (
-                    <>
-                      <span style={{ fontFamily: font.mono, fontSize: "0.95rem", letterSpacing: "0.1em", padding: "0.45rem 0.75rem", background: color.felt, borderRadius: shape.radius.chip, border: `1px solid ${color.feltLine}` }}>
-                        {inviteCode}
-                      </span>
-                      <button style={styles.btnSecondary} onClick={() => void handleCopyInvite()}>
-                        {copiedInvite ? "Copied link" : "Copy invite link"}
-                      </button>
-                    </>
-                  ) : (
-                    <button style={styles.btnSecondary} onClick={() => void handleMintInvite()} disabled={isMintingInvite}>
-                      {isMintingInvite ? "Creating…" : "New invite link"}
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
+        {selectedCampaignId && (
+          <div style={{ ...styles.row, marginTop: 14 }}>
+            {campaignDetail && isOwner && inviteCode ? (
+              <>
+                <span style={{ fontFamily: font.mono, fontSize: 17, letterSpacing: "0.12em" }}>{inviteCode}</span>
+                <button style={styles.btnSecondary} onClick={() => void handleCopyInvite()}>
+                  {copiedInvite ? "Copied link" : "Copy invite link"}
+                </button>
+              </>
+            ) : campaignDetail && isOwner ? (
+              <button style={styles.btnSecondary} onClick={() => void handleMintInvite()} disabled={isMintingInvite}>
+                {isMintingInvite ? "Creating…" : "New invite link"}
+              </button>
+            ) : null}
+            <a href={`/campaigns/${encodeURIComponent(selectedCampaignId)}`} style={{ ...styles.btnSecondary, textDecoration: "none" }}>
+              View campaign
+            </a>
+            <button style={styles.btnQuiet} onClick={() => void refreshCampaign(selectedCampaignId)}>
+              Refresh
+            </button>
           </div>
         )}
 
-        {status && <div style={styles.statusBar}>{status}</div>}
+        {status && (
+          <div role="status" style={styles.statusBar}>
+            <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{status}</span>
+            <button style={styles.btnQuiet} onClick={() => setStatus("")}>
+              Close
+            </button>
+          </div>
+        )}
 
         {/* Readiness Gate Section */}
         <section style={styles.section}>
@@ -396,14 +375,14 @@ export function App() {
                   ? "Everyone's ready. You can make the next chapter."
                   : "Waiting on answers from the party."}
               </p>
-              <label style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 10, fontSize: "0.85rem", color: color.chalkDim }}>
+              <label style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 10, fontSize: 15, color: on.dim }}>
                 How well to know them first
                 <select
                   value={level}
                   disabled={!isOwner || !campaignDetail}
                   aria-describedby="readiness-note"
                   onChange={(e) => void handleReadinessLevel(e.target.value as ReadinessPreset)}
-                  style={{ ...styles.select, padding: "0.35rem 0.6rem" }}
+                  style={{ ...styles.select }}
                 >
                   {ReadinessPreset.options.map((preset) => (
                     <option key={preset} value={preset}>
@@ -412,7 +391,7 @@ export function App() {
                   ))}
                 </select>
               </label>
-              <p id="readiness-note" style={{ ...styles.muted, margin: "6px 0 0", fontSize: "0.8rem" }}>
+              <p id="readiness-note" style={{ ...styles.muted, margin: "6px 0 0", fontSize: 13 }}>
                 {READINESS_PRESETS[level].about}
               </p>
             </div>

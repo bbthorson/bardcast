@@ -1,4 +1,4 @@
-import { HearAnswers, ShareButton } from "@bardcast/app-kit";
+import { HearAnswers, ShareButton, SealMark } from "@bardcast/app-kit";
 import { color, font, on, shadow, voice, voiceHues, type SpeakerSegment } from "@bardcast/brand";
 import {
   PROCESSING_STATUSES,
@@ -32,7 +32,7 @@ import { PlaceScene, type SceneCharacter } from "../components/place/PlaceScene.
 import { campaign, dm, party, type Beat, type ChapterView, type PartyMember, type Roll } from "../fixtures/gawain.js";
 import { imprintFrom, playerSeal, type MySeal } from "../seal.js";
 import { answersOf, isAnswered, myQuestions, promptIsFor, toldSince } from "../tables.js";
-import { LoadFailed, SealMark, Sheet, Stop, styles } from "../ui.js";
+import { LoadFailed, Sheet, Stop, styles } from "../ui.js";
 
 const ABILITY_SHORT: Record<string, string> = {
   strength: "str",

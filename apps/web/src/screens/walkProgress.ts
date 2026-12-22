@@ -1,5 +1,6 @@
+import { type Walk } from "@bardcast/app-kit";
 import { CREATION_ATTRIBUTES, isPersonality, MIN_PERSONALITY_TRAITS, REQUIRED_ATTRIBUTES, settledPersonality, type Creation } from "@bardcast/domain";
-import { planWalk, type Walk } from "./landing/path.js";
+import { planWalk } from "./landing/path.js";
 
 /**
  * Making a character is a walk to the tavern (docs/character-creation.md,

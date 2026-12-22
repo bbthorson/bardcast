@@ -1,6 +1,6 @@
+import { Logo, SealMark } from "@bardcast/app-kit";
 import { color, shadow, type Seal } from "@bardcast/brand";
 import type { CSSProperties, ReactNode } from "react";
-import { Logo, SealMark } from "../ui.js";
 import { Badge } from "./SideMenu.js";
 
 const key: CSSProperties = { position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: 44, height: 44, padding: 0, background: "transparent", border: "none", color: color.chalk, cursor: "pointer" };

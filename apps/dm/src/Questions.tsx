@@ -1,5 +1,5 @@
 import { HearAnswers, ShareButton } from "@bardcast/app-kit";
-import { color } from "@bardcast/brand";
+import { on } from "@bardcast/brand";
 import { PromptIntent, questionMessage, type HeardBy, type PromptWithAnswers } from "@bardcast/domain";
 import { useState } from "react";
 import { fetchAnswers, fetchSuggestedPrompts, publishPromptApi, type PromptSuggestion } from "./api.js";
@@ -123,18 +123,18 @@ export function Questions({
 
       {/* Suggestions from the loop */}
       {suggestions.length > 0 && (
-        <div style={styles.suggestionsContainer}>
+        <div>
           <span style={styles.label}>Suggested questions</span>
           <div style={styles.suggestionList}>
             {suggestions.map((s, idx) => (
               <div key={idx} style={styles.suggestionCard}>
-                <div style={{ flex: 1 }}>
+                <div style={{ flex: "1 1 240px" }}>
                   <span style={styles.tag}>{INTENT[s.intent]}</span>
                   {s.characterId && (
                     <span style={{ ...styles.tag, marginLeft: 6 }}>for {nameById[s.characterId] ?? s.characterId}</span>
                   )}
                   <p style={{ margin: "6px 0 2px", fontWeight: 500 }}>{s.title}</p>
-                  <p style={{ ...styles.muted, margin: 0, fontSize: "0.8rem" }}>{s.rationale}</p>
+                  <p style={{ ...styles.muted, margin: 0, fontSize: 13 }}>{s.rationale}</p>
                 </div>
                 <button style={styles.btnSmall} onClick={() => applySuggestion(s)}>
                   Use this
@@ -148,7 +148,7 @@ export function Questions({
       {/* Prompt composer form */}
       <form onSubmit={(e) => void handlePublishPrompt(e)} style={styles.composerForm}>
         <div style={styles.formRow}>
-          <div style={{ flex: 2, display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ flex: "2 1 280px", display: "flex", flexDirection: "column", gap: 6 }}>
             <label style={styles.label}>Question</label>
             <input
               type="text"
@@ -160,7 +160,7 @@ export function Questions({
             />
           </div>
 
-          <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ flex: "1 1 160px", display: "flex", flexDirection: "column", gap: 6 }}>
             <label style={styles.label}>Who it's for</label>
             <select
               value={promptAudience}
@@ -176,7 +176,7 @@ export function Questions({
             </select>
           </div>
 
-          <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ flex: "1 1 160px", display: "flex", flexDirection: "column", gap: 6 }}>
             <label style={styles.label}>What it's for</label>
             <select
               value={promptIntent}
@@ -216,7 +216,7 @@ export function Questions({
               <option value="party">The whole party</option>
               <option value="dm">Only me</option>
             </select>
-            <span id="heard-by-note" style={{ ...styles.muted, fontSize: "0.8rem" }}>
+            <span id="heard-by-note" style={{ ...styles.muted, fontSize: 13 }}>
               {heardBy === "dm" ? "What they say stays out of the episode, unless you put it in the chapter note. " : ""}
               Players see this choice before they record, and it can't be changed later.
             </span>
@@ -244,12 +244,12 @@ export function Questions({
               const share = isOwner && p.answers?.waiting.length ? questionMessage(campaignId, campaignTitle, p) : null;
               return (
               <div key={i} style={styles.promptItem}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-                  <span style={{ fontWeight: 500, fontSize: "0.95rem" }}>{p.title}</span>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
+                  <span style={{ fontWeight: 500, fontSize: 15 }}>{p.title}</span>
                   <span style={styles.tag}>{INTENT[p.intent]}</span>
                 </div>
-                {p.scene && <p style={{ ...styles.muted, margin: "4px 0 0", fontSize: "0.85rem" }}>{p.scene}</p>}
-                <span style={{ ...styles.muted, fontSize: "0.75rem", marginTop: 4, display: "block" }}>
+                {p.scene && <p style={{ ...styles.muted, margin: "4px 0 0", fontSize: 15 }}>{p.scene}</p>}
+                <span style={{ ...styles.muted, fontSize: 13, marginTop: 4, display: "block" }}>
                   {new Date(p.createdAt).toLocaleString()} · for{" "}
                   {p.audience && p.audience.length > 0
                     ? p.audience.map((u) => nameById[u.replace(/^at:\/\//, "")] ?? u).join(", ")
@@ -257,7 +257,7 @@ export function Questions({
                   {p.answers && p.answers.answered.length + p.answers.waiting.length > 0 && (
                     <>
                       {" · "}
-                      <span style={{ color: p.answers.waiting.length === 0 ? color.moss : color.chalk }}>
+                      <span style={{ color: p.answers.waiting.length === 0 ? on.good : on.text }}>
                         {p.answers.waiting.length === 0
                           ? "everyone's answered"
                           : `${p.answers.answered.length} of ${p.answers.answered.length + p.answers.waiting.length} answered, waiting on ${p.answers.waiting.map((id) => nameById[id] ?? "a new player").join(", ")}`}

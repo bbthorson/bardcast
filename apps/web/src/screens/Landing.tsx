@@ -1,14 +1,14 @@
+import { useReducedMotion, useViewport, Logo, clamp, trailX, Woods, type Ground } from "@bardcast/app-kit";
 import { color, font, placeScene, scene, shadow, shape, voice, voiceColor, walkScene } from "@bardcast/brand";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Pose } from "../components/place/Figure.js";
 import { campaign, party, speakerColor } from "../fixtures/gawain.js";
-import { useReducedMotion, useViewport } from "../motion.js";
-import { Die, EpisodeWave, HexKey, Logo, PlayGlyph, Sheet, styles, Waveform } from "../ui.js";
+import { Die, EpisodeWave, HexKey, PlayGlyph, Sheet, styles, Waveform } from "../ui.js";
 import { Fire } from "./landing/Fire.js";
-import { beatAt, between, cardShown, clamp, clockOf, ease, planWalk, trailX, travelled, type Beat } from "./landing/path.js";
+import { beatAt, between, cardShown, clockOf, ease, planWalk, travelled, type Beat } from "./landing/path.js";
 import { CHOICES, EPISODE, lineAt, type Choice } from "./landing/story.js";
 import { useClip, type Clip } from "./landing/useClip.js";
-import { landmarkAt, Landmark, Milestone, Mist, VoiceSmoke, Woods, type Ground } from "./landing/World.js";
+import { landmarkAt, Landmark, Milestone, Mist, VoiceSmoke } from "./landing/World.js";
 
 /**
  * The public home page: a party gets up from the fire and walks up the trail,

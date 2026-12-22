@@ -1,8 +1,9 @@
+import { Logo } from "@bardcast/app-kit";
 import { color, font, shadow, texture, wash } from "@bardcast/brand";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { campaign } from "../fixtures/gawain.js";
 import { whereYouAre, type Table } from "../tables.js";
-import { LoadFailed, Logo, styles } from "../ui.js";
+import { LoadFailed, styles } from "../ui.js";
 
 /**
  * The menu that slides in from the left: what needs you, then your campaigns,

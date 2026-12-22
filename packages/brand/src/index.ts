@@ -156,8 +156,6 @@ export const shadow = {
   tile: "0 4px 16px rgba(0,0,0,0.25)",
   card: "0 10px 24px rgba(0,0,0,0.35)",
   sheet: "0 16px 36px rgba(0,0,0,0.36)",
-  /** The candle's own light, in the DM console. */
-  candle: "0 0 16px rgba(235,170,76,0.35)",
   /** Keeps chalk readable over an illustration. */
   text: "0 1px 12px rgba(11,17,14,0.9)",
 } as const;
