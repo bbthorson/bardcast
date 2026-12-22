@@ -1,7 +1,7 @@
 # Behavior model, emergent contradictions and secrets
 
-**Status: proposed 2026-12-05.** Only a first step is built: the DM chooses who hears each
-question's answers (§5.1). It is Bardcast's half of
+**Status: proposed 2026-12-05.** Only part of §5.1 is built: the DM chooses who hears each
+question's answers, and a player can tell the DM a secret. It is Bardcast's half of
 a shared design; the schema half (the behavior model, trait axes as evidence,
 dated secrets) is Pinakes' [`design/behavior-model-and-secrets.md`](https://github.com/bbthorson/pinakes/blob/main/design/behavior-model-and-secrets.md).
 It sets what M5 (chapter generation) is built on, so it should be decided before
@@ -126,8 +126,9 @@ campaign audio. See [`spaces-beta-readiness.md`](spaces-beta-readiness.md).
 
 **Built so far: `Prompt.heardBy`.** The DM picks, per question, whether the whole party can hear the
 answers or only the DM. Players are told before they record, and it can't change afterwards. Bardcast
-enforces it, not the space: a DM-only answer still sits in the campaign space, which is safe only while
-every read goes through Bardcast. DM-only answers are played to the DM and their own player, their
+enforces it on every read. A question put to one player alone also lives in the whisper space with its
+answer; one the DM asks several players but hears alone still sits in the campaign space, which is safe
+only while every read goes through Bardcast (`TODO` in `use-cases/publish-prompt.ts`). DM-only answers are played to the DM and their own player, their
 quotes are hidden from everyone else (`openBehavior`), and until there are reveals (§5.3) and a leak
 gate (§5.4) they never reach the chapter writer. They do still shape traits. The DM can put a
 secret in play through the chapter note.
@@ -138,6 +139,15 @@ requires every reply to name the prompt it answers, so the cheapest way is a
 **standing whisper prompt**: one open prompt per player in their whisper space,
 created with the space, that the player can answer at any time. It needs no
 change to Antiphony; a new prompt-less post type would.
+
+**Built 2026-12-22.** The whisper space is `app.bardcast.space.whisper`, keyed `{campaignId}:{did}`
+(`whisperSpace`), and `checkSpaceAccess` opens it to that player and the DM. The standing prompt is
+made the first time a player tells a secret (`use-cases/secrets.ts`), not with the space.
+
+A secret is an offer. The DM doesn't have to take it: nothing waits on them, it feeds no trait or
+quote, and the player isn't told whether it was used. To take one, the DM adds its words to the
+chapter note and edits them. The player is told before recording that the DM may put it in the story,
+which stands in for the veto (§5.3) until reveals are built.
 
 ### 5.2 What a secret is
 
@@ -172,7 +182,7 @@ rendered.
 
 1. `Prompt.register`, and per-reply observations with full distributions
    (§2–3). Small, and useful even without the rest.
-2. The whisper space (§5.1). Before any kept campaign.
+2. ~~The whisper space (§5.1).~~ Built, apart from private questions put to several players.
 3. Projection of seats, observations and secrets into a Pinakes universe, on the
    Pinakes version that ships the behavior model.
 4. M5 on `sceneRun`, with the leak gate (§5.4).

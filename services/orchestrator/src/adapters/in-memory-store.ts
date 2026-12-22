@@ -10,6 +10,7 @@ import type {
   Prompt,
   StrongRef,
   VoiceProfile,
+  Whisper,
 } from "@bardcast/domain";
 import type { CampaignInvite, SheetVersion, Store, StoredCreation } from "../ports/store.js";
 
@@ -28,6 +29,7 @@ export class InMemoryStore implements Store {
   private voices = new Map<string, VoiceProfile>();
   private chapters = new Map<string, Chapter>();
   private prompts = new Map<string, Prompt>();
+  private whispers = new Map<string, Whisper>();
   private invites = new Map<string, CampaignInvite>();
   private creations = new Map<string, Creation>();
 
@@ -153,5 +155,14 @@ export class InMemoryStore implements Store {
   }
   async getPrompt(id: string) {
     return this.prompts.get(id) ?? null;
+  }
+  async getWhisper(campaignId: string, playerDid: string) {
+    return this.whispers.get(`${campaignId}/${playerDid}`) ?? null;
+  }
+  async claimWhisper(campaignId: string, playerDid: string, whisper: Whisper) {
+    const key = `${campaignId}/${playerDid}`;
+    const kept = this.whispers.get(key) ?? whisper;
+    this.whispers.set(key, kept);
+    return kept;
   }
 }

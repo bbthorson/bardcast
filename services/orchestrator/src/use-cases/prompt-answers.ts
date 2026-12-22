@@ -1,4 +1,5 @@
 import type { Prompt, PromptAnswer, PromptAnswers, PromptWithAnswers } from "@bardcast/domain";
+import type { AntiphonyReply } from "../ports/antiphony-gateway.js";
 import type { CoreServices } from "../ports/index.js";
 import { partyOf, type PartyMember } from "./seats.js";
 
@@ -7,8 +8,17 @@ const MAX_LOOKUPS = 10;
 /** Who answered is a nicety: never hold up the questions themselves for longer than this. */
 const LOOKUP_TIMEOUT_MS = 3_000;
 
-const asks = (prompt: Prompt, member: PartyMember) =>
+export const asks = (prompt: Pick<Prompt, "audience">, member: PartyMember) =>
   prompt.audience.length === 0 || prompt.audience.some((uri) => uri === `at://${member.id}` || uri === `at://${member.player}`);
+
+/** A recording as clients read it. Its link is signed and expires: hand it on, never store it. */
+export const toAnswer = (characterId: string, r: AntiphonyReply): PromptAnswer => ({
+  characterId,
+  replyUri: r.uri,
+  ...(r.audioUrl ? { audioUrl: r.audioUrl } : {}),
+  ...(r.transcript ? { transcript: r.transcript } : {}),
+  createdAt: r.createdAt,
+});
 
 /** Who is reading: their DID, and whether they run this campaign. */
 export interface Reader {
@@ -39,15 +49,7 @@ export async function listAnswers(svc: CoreServices, input: { campaignId: string
       const author = r.authorDid ?? r.author;
       const member = party.find((m) => m.player === author && asks(prompt, m));
       if (!member || !(hearsAll || author === reader.did)) return [];
-      return [
-        {
-          characterId: member.id,
-          replyUri: r.uri,
-          ...(r.audioUrl ? { audioUrl: r.audioUrl } : {}),
-          ...(r.transcript ? { transcript: r.transcript } : {}),
-          createdAt: r.createdAt,
-        },
-      ];
+      return [toAnswer(member.id, r)];
     })
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }

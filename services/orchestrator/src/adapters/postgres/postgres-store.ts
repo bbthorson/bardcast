@@ -10,6 +10,7 @@ import type {
   Prompt,
   StrongRef,
   VoiceProfile,
+  Whisper,
 } from "@bardcast/domain";
 import type { SqlClient } from "../../ports/sql-client.js";
 import type { CampaignInvite, SheetVersion, Store, StoredCreation } from "../../ports/store.js";
@@ -264,5 +265,23 @@ export class PostgresStore implements Store {
       [id],
     );
     return rows[0]?.data ?? null;
+  }
+
+  async getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null> {
+    const rows = await this.sql.query<{ data: Whisper }>(
+      "SELECT data FROM whispers WHERE campaign_id = $1 AND player_did = $2",
+      [campaignId, playerDid],
+    );
+    return rows[0]?.data ?? null;
+  }
+
+  async claimWhisper(campaignId: string, playerDid: string, whisper: Whisper): Promise<Whisper> {
+    await this.sql.query(
+      `INSERT INTO whispers (campaign_id, player_did, data, created_at)
+       VALUES ($1, $2, $3::jsonb, $4)
+       ON CONFLICT (campaign_id, player_did) DO NOTHING`,
+      [campaignId, playerDid, JSON.stringify(whisper), whisper.createdAt],
+    );
+    return (await this.getWhisper(campaignId, playerDid)) ?? whisper;
   }
 }

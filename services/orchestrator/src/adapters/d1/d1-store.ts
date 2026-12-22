@@ -10,6 +10,7 @@ import type {
   Prompt,
   StrongRef,
   VoiceProfile,
+  Whisper,
 } from "@bardcast/domain";
 import type { CampaignInvite, SheetVersion, Store, StoredCreation } from "../../ports/store.js";
 import { parseJson, type D1Database } from "./d1.js";
@@ -283,5 +284,21 @@ export class D1Store implements Store {
 
   async getPrompt(id: string): Promise<Prompt | null> {
     return this.one<Prompt>("SELECT data FROM prompts WHERE id = ?1", id);
+  }
+
+  async getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null> {
+    return this.one<Whisper>("SELECT data FROM whispers WHERE campaign_id = ?1 AND player_did = ?2", campaignId, playerDid);
+  }
+
+  async claimWhisper(campaignId: string, playerDid: string, whisper: Whisper): Promise<Whisper> {
+    await this.exec(
+      `INSERT INTO whispers (campaign_id, player_did, data, created_at) VALUES (?1, ?2, ?3, ?4)
+       ON CONFLICT (campaign_id, player_did) DO NOTHING`,
+      campaignId,
+      playerDid,
+      JSON.stringify(whisper),
+      whisper.createdAt,
+    );
+    return (await this.getWhisper(campaignId, playerDid)) ?? whisper;
   }
 }

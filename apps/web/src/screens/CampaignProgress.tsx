@@ -29,7 +29,9 @@ import {
   fetchCampaignDetail,
   fetchCampaignPrompts,
   fetchPartyReadiness,
+  fetchSecrets,
   submitPromptReplyApi,
+  tellSecretApi,
   type CampaignDetail,
 } from "../api.js";
 
@@ -138,6 +140,8 @@ export function CampaignProgress({
   const [answering, setAnswering] = useState(false);
   // The question just answered stays up, finished, until the player moves on.
   const [justSent, setJustSent] = useState<string | null>(null);
+  // Telling a secret borrows the candle from the DM's question, so only one is ever open.
+  const [telling, setTelling] = useState(false);
   const isSample = !campaignId || campaignId === campaign.id;
 
   const [attempt, setAttempt] = useState(0);
@@ -428,7 +432,7 @@ export function CampaignProgress({
           )}
 
           {!answering && activePrompt.hear && activePrompt.antiphonyPromptUri && (
-            <HearAnswers key={activePrompt.antiphonyPromptUri} label={activePrompt.hear} campaignId={liveCampaignId} promptUri={activePrompt.antiphonyPromptUri} partyList={partyList} />
+            <HearAnswers key={activePrompt.antiphonyPromptUri} label={activePrompt.hear} load={() => fetchAnswers(liveCampaignId, activePrompt.antiphonyPromptUri!)} partyList={partyList} />
           )}
 
           {/* Said before recording, not after: who will hear this. */}
@@ -439,13 +443,27 @@ export function CampaignProgress({
           )}
 
           {!answerAs ? null : answering ? (
-            <InlinePromptRecorder
-              campaignId={liveCampaignId}
-              characterId={answerAs.id}
-              characterName={answerAs.name}
-              promptUri={activePrompt.antiphonyPromptUri}
-              intent={activePrompt.intent}
-              actingDid={player.did}
+            <InlineRecorder
+              label={`Record as ${answerAs.name}`}
+              sendLabel="Send answer"
+              withNote
+              submit={
+                activePrompt.antiphonyPromptUri
+                  ? async (audio, note) => {
+                      await submitPromptReplyApi(
+                        {
+                          campaignId: liveCampaignId,
+                          characterId: answerAs.id,
+                          promptUri: activePrompt.antiphonyPromptUri!,
+                          intent: activePrompt.intent,
+                          audio,
+                          ...(note ? { text: note } : {}),
+                        },
+                        player.did,
+                      );
+                    }
+                  : null
+              }
               onCancel={() => setAnswering(false)}
               onSent={() => {
                 setAnswering(false);
@@ -459,21 +477,21 @@ export function CampaignProgress({
           ) : activePrompt.done ? (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
               {activePrompt.more > 0 && (
-                <button style={styles.candle} onClick={() => setJustSent(null)}>
+                <button style={telling ? styles.secondary : styles.candle} onClick={() => setJustSent(null)}>
                   {activePrompt.more === 1 ? "One more question" : `${activePrompt.more} more questions`}
                 </button>
               )}
-              <button style={{ ...styles.quiet, marginLeft: activePrompt.more > 0 ? 0 : -10 }} onClick={() => setAnswering(true)}>
+              <button style={{ ...styles.quiet, marginLeft: activePrompt.more > 0 ? 0 : -10 }} onClick={() => { setTelling(false); setAnswering(true); }}>
                 Record another answer
               </button>
             </div>
           ) : (
             /* The one candle on this screen. */
             <button
-              style={styles.candle}
-              onClick={() => setAnswering(true)}
+              style={telling ? styles.secondary : styles.candle}
+              onClick={() => { setTelling(false); setAnswering(true); }}
             >
-              <span style={{ width: 12, height: 12, borderRadius: 999, background: color.felt }} />
+              <span style={{ width: 12, height: 12, borderRadius: 999, background: telling ? color.chalk : color.felt }} />
               {voice.answerAs(answerAs.name)}
             </button>
           )}
@@ -489,10 +507,24 @@ export function CampaignProgress({
                 {p.answers!.answered.map((id) => partyList.find((m) => m.id === id)?.shortName ?? "a new player").join(" and ")} answered
               </span>
               <p style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1.35, margin: 0 }}>{p.title}</p>
-              <HearAnswers label="Hear the answer" campaignId={liveCampaignId} promptUri={p.antiphonyPromptUri!} partyList={partyList} />
+              <HearAnswers label="Hear the answer" load={() => fetchAnswers(liveCampaignId, p.antiphonyPromptUri!)} partyList={partyList} />
             </div>
           ))}
         </section>
+      )}
+
+      {(isDm || mySeat) && (
+        <Secrets
+          key={liveCampaignId}
+          campaignId={liveCampaignId}
+          isDm={isDm}
+          partyList={partyList}
+          telling={telling}
+          onTelling={(on) => {
+            if (on) setAnswering(false);
+            setTelling(on);
+          }}
+        />
       )}
 
       <div style={{ padding: "34px 24px 44px", position: "relative" }}>
@@ -547,15 +579,94 @@ function AnswerStatus({ answers, mine, seals, partyList }: { answers: PromptAnsw
   );
 }
 
+/**
+ * What a player tells the DM without being asked. It asks nothing of the DM: they
+ * see it's there, and nothing happens if they leave it, so the player is told that
+ * up front and never shown whether it was picked up.
+ */
+function Secrets({ campaignId, isDm, partyList, telling, onTelling }: { campaignId: string; isDm: boolean; partyList: PartyMember[]; telling: boolean; onTelling: (on: boolean) => void }) {
+  const [told, setTold] = useState<PromptAnswer[]>([]);
+  const [sentCount, setSentCount] = useState(0);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchSecrets(campaignId).then(
+      (list) => {
+        if (cancelled) return;
+        setTold(list);
+        setFailed(false);
+      },
+      () => {
+        if (!cancelled) setFailed(true);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [campaignId, sentCount]);
+
+  const load = () => fetchSecrets(campaignId);
+  const shell = { margin: "26px 24px 0", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12 } as const;
+
+  if (isDm) {
+    if (failed) return <p style={{ ...styles.muted, margin: "26px 24px 0" }}>We couldn't check whether anyone has told you a secret. Reload to try again.</p>;
+    if (told.length === 0) return null;
+    const names = [...new Set(told.map((t) => partyList.find((p) => p.id === t.characterId)?.shortName ?? "A new player"))];
+    return (
+      <section style={shell}>
+        <h2 style={{ ...styles.h2, margin: 0 }}>Told only to you</h2>
+        <p style={{ ...styles.muted, margin: 0 }}>
+          {names.join(" and ")} told you {told.length === 1 ? "a secret" : "some secrets"}. Use {told.length === 1 ? "it" : "them"} or don't. To put one in the next chapter, open the DM console.
+        </p>
+        <HearAnswers label={told.length === 1 ? "Hear the secret" : `Hear ${told.length} secrets`} load={load} partyList={partyList} />
+      </section>
+    );
+  }
+
+  return (
+    <section style={shell}>
+      <h2 style={{ ...styles.h2, margin: 0 }}>Tell your DM a secret</h2>
+      <p style={{ ...styles.muted, margin: 0 }}>
+        Something your character knows, wants or did. Only your DM will hear this recording. They may work it into the story, where everyone will hear it, or leave it.
+      </p>
+      {sentCount > 0 && !telling && (
+        <p role="status" style={{ fontSize: 14, margin: 0, color: color.moss }}>
+          Your DM has your secret.
+        </p>
+      )}
+      {telling ? (
+        <div style={{ width: "100%" }}>
+          <InlineRecorder
+            label="Record your secret"
+            sendLabel="Send to your DM"
+            submit={(audio) => tellSecretApi(campaignId, audio)}
+            onCancel={() => onTelling(false)}
+            onSent={() => {
+              onTelling(false);
+              setSentCount((n) => n + 1);
+            }}
+          />
+        </div>
+      ) : (
+        <button style={styles.compact} onClick={() => onTelling(true)}>
+          {told.length > 0 || sentCount > 0 ? "Tell another secret" : "Tell a secret"}
+        </button>
+      )}
+      {told.length > 0 && !telling && <HearAnswers label={told.length === 1 ? "Hear your secret" : "Hear your secrets"} load={load} partyList={partyList} />}
+    </section>
+  );
+}
+
 /** Opens the recorded answers. Their links expire within the hour, so they're fetched on each opening. */
-function HearAnswers({ label, campaignId, promptUri, partyList }: { label: string; campaignId: string; promptUri: string; partyList: PartyMember[] }) {
+function HearAnswers({ label, load, partyList }: { label: string; load: () => Promise<PromptAnswer[]>; partyList: PartyMember[] }) {
   const [state, setState] = useState<"closed" | "loading" | "failed" | PromptAnswer[]>("closed");
   const open = Array.isArray(state);
 
   async function toggle() {
     if (open) return setState("closed");
     setState("loading");
-    setState(await fetchAnswers(campaignId, promptUri).catch(() => "failed" as const));
+    setState(await load().catch(() => "failed" as const));
   }
 
   return (
@@ -582,22 +693,20 @@ function HearAnswers({ label, campaignId, promptUri, partyList }: { label: strin
 
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
-function InlinePromptRecorder({
-  campaignId,
-  characterId,
-  characterName,
-  promptUri,
-  intent,
-  actingDid,
+function InlineRecorder({
+  label,
+  sendLabel,
+  withNote = false,
+  submit,
   onCancel,
   onSent,
 }: {
-  campaignId: string;
-  characterId: string;
-  characterName: string;
-  promptUri?: string | undefined;
-  intent: "sheet" | "behavior" | "voice" | "story";
-  actingDid: string;
+  label: string;
+  sendLabel: string;
+  /** Offer a line of text to go with the recording. */
+  withNote?: boolean;
+  /** Null on the sample campaign, where there's nobody to send it to. */
+  submit: ((audio: Blob, note: string) => Promise<void>) | null;
   onCancel: () => void;
   onSent: () => void;
 }) {
@@ -617,7 +726,7 @@ function InlinePromptRecorder({
     };
   }, [previewUrl]);
 
-  if (!promptUri) {
+  if (!submit) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <p style={{ ...styles.muted, margin: 0 }}>
@@ -629,21 +738,11 @@ function InlinePromptRecorder({
   }
 
   async function send() {
-    if (!blob || !promptUri || sending) return;
+    if (!blob || !submit || sending) return;
     setSending(true);
     setSendError(null);
     try {
-      await submitPromptReplyApi(
-        {
-          campaignId,
-          characterId,
-          promptUri,
-          intent,
-          audio: blob,
-          ...(note.trim() ? { text: note.trim() } : {}),
-        },
-        actingDid,
-      );
+      await submit(blob, note.trim());
       reset();
       onSent();
     } catch (err) {
@@ -674,7 +773,7 @@ function InlinePromptRecorder({
       ) : (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button style={blob ? styles.secondary : styles.candle} onClick={start} disabled={sending}>
-            {blob ? "Record again" : `Record as ${characterName}`}
+            {blob ? "Record again" : label}
           </button>
           <button style={styles.quiet} onClick={() => { reset(); onCancel(); }} disabled={sending}>
             Cancel
@@ -685,21 +784,23 @@ function InlinePromptRecorder({
       {blob && status !== "recording" && (
         <>
           {previewUrl && <audio controls src={previewUrl} style={{ width: "100%" }} />}
-          <input
-            type="text"
-            aria-label="Note to go with your answer (optional)"
-            placeholder="Add a note (optional)"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            disabled={sending}
-            style={styles.input}
-          />
+          {withNote && (
+            <input
+              type="text"
+              aria-label="Note to go with your answer (optional)"
+              placeholder="Add a note (optional)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              disabled={sending}
+              style={styles.input}
+            />
+          )}
           <div style={{ display: "flex", gap: 8 }}>
             <button style={styles.secondary} onClick={reset} disabled={sending}>
               Discard
             </button>
             <button style={styles.candle} onClick={() => void send()} disabled={sending}>
-              {sending ? "Sending…" : "Send answer"}
+              {sending ? "Sending…" : sendLabel}
             </button>
           </div>
         </>

@@ -128,6 +128,11 @@ export const Prompt = z.object({
    * existed: nobody was told, so those stay with the DM.
    */
   heardBy: z.enum(["party", "dm"]).optional(),
+  /**
+   * Set when the question and its answers live in this player's whisper space
+   * (`whisperSpace`) instead of the campaign's: a question put to them alone.
+   */
+  whisperTo: z.string().startsWith("did:").optional(),
   /** Set once published to Antiphony. */
   antiphonyPromptUri: AtUri.optional(),
   /** The Antiphony prompt's CID, set with `antiphonyPromptUri`. Replies name it. */
@@ -151,6 +156,16 @@ export interface PromptAnswer {
   replyUri: string;
   audioUrl?: string;
   transcript?: string;
+  createdAt: string;
+}
+
+/**
+ * A player's open line to the DM of one campaign: the standing prompt, in their
+ * whisper space, that every secret they tell is a reply to. App state.
+ */
+export interface Whisper {
+  promptUri: string;
+  promptCid: string;
   createdAt: string;
 }
 

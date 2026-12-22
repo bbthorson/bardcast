@@ -21,6 +21,8 @@ import {
   revokeVoice,
   startCreation,
   listAnswers,
+  listSecrets,
+  tellSecret,
   listPromptsWithAnswers,
   syncCampaignReplies,
   trainVoiceIvc,
@@ -60,6 +62,7 @@ import {
   AtUri,
   BackgroundIncreases,
   campaignSpace,
+  whisperSpace,
   Did,
   isAllowedAudioMimeType,
   managingAppRef,
@@ -1017,7 +1020,8 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     // The reply seals the prompt's CID, and Antiphony refuses a wrong one: take
     // it from the prompt as this campaign published it, never from the client.
     const prompt = (await svc.store.listPrompts(campaignId)).find((p) => p.antiphonyPromptUri === promptUri);
-    if (!prompt?.antiphonyPromptCid) {
+    // A question whispered to someone else doesn't exist for this player.
+    if (!prompt?.antiphonyPromptCid || (prompt.whisperTo && prompt.whisperTo !== access.player.did)) {
       return c.json({ error: "not_found", message: "No published prompt with that promptUri in this campaign." }, 404);
     }
 
@@ -1025,7 +1029,7 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     const replyUri = await svc.antiphony.createReply({
       promptUri: promptUri,
       promptCid: prompt.antiphonyPromptCid,
-      space: campaignSpace(campaignId),
+      space: prompt.whisperTo ? whisperSpace(campaignId, access.player.did as `did:${string}`) : campaignSpace(campaignId),
       audioBlob,
       actingDid: access.player.did as `did:${string}`,
       // A player's reply is their own record at the table.
@@ -1048,6 +1052,39 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     }
 
     return c.json({ success: true, replyUri }, 201);
+  });
+
+  // --- Secrets: a player tells the DM something nobody asked about -----------
+  app.get("/api/campaigns/:campaignId/secrets", async (c) => {
+    const campaignId = c.req.param("campaignId");
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
+
+    const secrets = await listSecrets(svc, { campaignId, reader: { did: access.player.did, isDm: access.role === "dm" } });
+    // Signed, short-lived links to private recordings.
+    c.header("cache-control", "no-store");
+    return c.json({ secrets });
+  });
+
+  app.post("/api/campaigns/:campaignId/secrets", audioBodyLimit, async (c) => {
+    const campaignId = c.req.param("campaignId");
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
+    if (access.role === "dm") {
+      return c.json({ error: "forbidden", message: "Secrets go to the DM, and that's you." }, 403);
+    }
+
+    const audio = (await c.req.formData().catch(() => null))?.get("audio");
+    if (!(audio instanceof Blob)) {
+      return c.json({ error: "validation_failed", message: "audio file is required" }, 400);
+    }
+    const audioErr = validateAudioBlob(audio);
+    if (audioErr) {
+      const status = audio.size > MAX_AUDIO_UPLOAD_BYTES ? 413 : 400;
+      return c.json({ error: status === 413 ? "payload_too_large" : "validation_failed", message: audioErr }, status);
+    }
+    const replyUri = await tellSecret(svc, { campaignId, did: access.player.did as `did:${string}`, audio });
+    return c.json({ replyUri }, 201);
   });
 
   // --- Step 3: Readiness gate query ------------------------------------------

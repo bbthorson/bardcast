@@ -10,6 +10,7 @@ import type {
   Prompt,
   StrongRef,
   VoiceProfile,
+  Whisper,
 } from "@bardcast/domain";
 
 export interface SheetVersion {
@@ -90,4 +91,8 @@ export interface Store {
   listPrompts(campaignId: string): Promise<Prompt[]>;
   putPrompt(id: string, prompt: Prompt): Promise<void>;
   getPrompt(id: string): Promise<Prompt | null>;
+  /** A player's open line to a campaign's DM, once they've used it. Never among `listPrompts`. */
+  getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null>;
+  /** Keep this line unless the player already has one. Returns the one that's kept. */
+  claimWhisper(campaignId: string, playerDid: string, whisper: Whisper): Promise<Whisper>;
 }

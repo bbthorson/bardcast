@@ -42,7 +42,8 @@ kit, not the private repo.
   history, so these chains are the history. Write sheets only through
   `services/orchestrator/src/use-cases/sheets.ts` and actions only through `use-cases/actions.ts`.
 - **Every recording goes into a space.** A campaign's prompts and replies live in
-  `campaignSpace(campaignId)`, a player's creation recordings in `playerSpace(did)`
+  `campaignSpace(campaignId)`, what one player and the DM say alone (secrets, private questions) in
+  `whisperSpace(campaignId, did)`, a player's creation recordings in `playerSpace(did)`
   (`packages/domain/src/spaces.ts`). Never post audio flat. Audio in a space plays only from
   signed links that expire within the hour: read one when you need it, never store it.
 - **Space URIs are spelled in one file.** Build, parse and validate record URIs only through

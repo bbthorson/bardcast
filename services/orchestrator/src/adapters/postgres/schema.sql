@@ -96,6 +96,15 @@ CREATE TABLE IF NOT EXISTS prompts (
 
 CREATE INDEX IF NOT EXISTS idx_prompts_campaign_id ON prompts (campaign_id);
 
+-- Each player's open line to a campaign's DM (use-cases/secrets.ts).
+CREATE TABLE IF NOT EXISTS whispers (
+    campaign_id VARCHAR(128) NOT NULL,
+    player_did VARCHAR(256) NOT NULL,
+    data JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (campaign_id, player_did)
+);
+
 CREATE TABLE IF NOT EXISTS campaign_invites (
     code VARCHAR(64) PRIMARY KEY,
     campaign_id VARCHAR(128) NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,

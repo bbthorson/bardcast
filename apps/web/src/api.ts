@@ -192,6 +192,19 @@ export async function fetchAnswers(campaignId: string, promptUri: string): Promi
   return (await read<{ answers: PromptAnswer[] }>(`/api/campaigns/${encodeURIComponent(campaignId)}/answers?promptUri=${encodeURIComponent(promptUri)}`))?.answers ?? [];
 }
 
+/** Secrets told to the DM: every one for the DM, only your own for a player. The links expire, as above. */
+export async function fetchSecrets(campaignId: string): Promise<PromptAnswer[]> {
+  return (await read<{ secrets: PromptAnswer[] }>(`/api/campaigns/${encodeURIComponent(campaignId)}/secrets`))?.secrets ?? [];
+}
+
+/** Tell the DM something they didn't ask about. */
+export async function tellSecretApi(campaignId: string, audio: Blob): Promise<void> {
+  const form = new FormData();
+  form.append("audio", audio, "secret.webm");
+  const res = await fetch(`${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/secrets`, { method: "POST", credentials: "include", body: form });
+  if (!res.ok) throw new Error("We couldn't send your secret. Try again.");
+}
+
 export async function fetchPartyReadiness(
   campaignId: string,
   characterIds: string[],

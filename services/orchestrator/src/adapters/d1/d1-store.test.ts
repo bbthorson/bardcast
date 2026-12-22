@@ -205,6 +205,15 @@ describe("D1Store (node:sqlite stand-in)", () => {
     expect((await store.listCreations("did:plc:wren")).map((c) => c.id)).toEqual(["creation.b", "creation.a"]);
   });
 
+  it("keeps one open line to the DM per player, and never lists it as a question", async () => {
+    const line = (n: number) => ({ promptUri: `at://p/${n}`, promptCid: "c", createdAt: "2026-12-22T00:00:00Z" });
+    expect(await store.getWhisper("camp.w", "did:plc:a")).toBeNull();
+    expect(await store.claimWhisper("camp.w", "did:plc:a", line(1))).toEqual(line(1));
+    expect(await store.claimWhisper("camp.w", "did:plc:a", line(2))).toEqual(line(1));
+    expect(await store.claimWhisper("camp.w", "did:plc:b", line(3))).toEqual(line(3));
+    expect(await store.listPrompts("camp.w")).toEqual([]);
+  });
+
   it("persists chapters and prompts", async () => {
     const campaignId = "camp.chapters";
     const now = new Date().toISOString();

@@ -8,6 +8,7 @@ import {
   fetchReadiness,
   fetchAnswers,
   fetchPrompts,
+  fetchSecrets,
   fetchSuggestedPrompts,
   createInviteApi,
   syncCampaignApi,
@@ -35,6 +36,9 @@ const INTENT: Record<Prompt["intent"], string> = {
   voice: "voice sample",
 };
 
+/** The longest chapter note the server takes. */
+const MAX_NOTE = 2000;
+
 const PLAYTEST_THRESHOLDS: ReadinessThresholds = {
   minConfidentTraits: 0,
   minTraitConfidence: 60,
@@ -43,22 +47,28 @@ const PLAYTEST_THRESHOLDS: ReadinessThresholds = {
 };
 
 /** Opens the recorded answers to a question. Their links expire within the hour, so they're fetched on each opening. */
-function HearAnswers({ campaignId, promptUri, nameById }: { campaignId: string; promptUri: string; nameById: Record<string, string> }) {
+function HearAnswers({ label, load, nameById, onUse }: {
+  label: string;
+  load: () => Promise<PromptAnswer[]>;
+  nameById: Record<string, string>;
+  /** Offered on recordings with a transcript: put these words in the chapter note. */
+  onUse?: (name: string, words: string) => void;
+}) {
   const [state, setState] = useState<"closed" | "loading" | "failed" | PromptAnswer[]>("closed");
   const open = Array.isArray(state);
 
   async function toggle() {
     if (open) return setState("closed");
     setState("loading");
-    setState(await fetchAnswers(campaignId, promptUri).catch(() => "failed" as const));
+    setState(await load().catch(() => "failed" as const));
   }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 10, marginTop: 10 }}>
       <button type="button" style={styles.btnSecondary} aria-expanded={open} disabled={state === "loading"} onClick={() => void toggle()}>
-        {open ? "Close" : state === "loading" ? "Loading…" : "Hear the answers"}
+        {open ? "Close" : state === "loading" ? "Loading…" : label}
       </button>
-      {state === "failed" && <p role="alert" style={{ color: color.hearthSoft, fontSize: "0.85rem", margin: 0 }}>We couldn't load the answers. Try again.</p>}
+      {state === "failed" && <p role="alert" style={{ color: color.hearthSoft, fontSize: "0.85rem", margin: 0 }}>We couldn't load that. Try again.</p>}
       {open && state.length === 0 && <p style={{ ...styles.muted, fontSize: "0.85rem", margin: 0 }}>No answers yet.</p>}
       {open &&
         state.map((a) => {
@@ -68,6 +78,11 @@ function HearAnswers({ campaignId, promptUri, nameById }: { campaignId: string; 
               <figcaption style={{ fontSize: "0.85rem", fontWeight: 600 }}>{name}</figcaption>
               {a.audioUrl && <audio controls preload="none" src={a.audioUrl} aria-label={`${name}'s answer`} style={{ width: "100%" }} />}
               {a.transcript && <blockquote style={{ ...styles.muted, fontSize: "0.85rem", margin: 0 }}>“{a.transcript}”</blockquote>}
+              {onUse && a.transcript && (
+                <button type="button" style={{ ...styles.btnSecondary, alignSelf: "flex-start", marginTop: 4 }} onClick={() => onUse(name, a.transcript!)}>
+                  Add to the chapter note
+                </button>
+              )}
             </figure>
           );
         })}
@@ -99,6 +114,8 @@ export function App() {
   const [readiness, setReadiness] = useState<PartyReadiness | null>(null);
   const [prompts, setPrompts] = useState<PromptWithAnswers[]>([]);
   const [suggestions, setSuggestions] = useState<PromptSuggestion[]>([]);
+  /** Null when they couldn't be read, which isn't the same as none. */
+  const [secrets, setSecrets] = useState<PromptAnswer[] | null>([]);
   const [status, setStatus] = useState<string>("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -162,7 +179,7 @@ export function App() {
 
   const fetchCampaignState = useCallback(
     async (cId: string) => {
-      const detail = await fetchCampaignDetail(cId);
+      const [detail, told] = await Promise.all([fetchCampaignDetail(cId), fetchSecrets(cId).catch(() => null)]);
       const charIds = detail?.party.map((p) => p.id) ?? [];
       if (charIds.length > 0) {
         const [r, p, s] = await Promise.all([
@@ -170,10 +187,10 @@ export function App() {
           fetchPrompts(cId),
           fetchSuggestedPrompts(cId, charIds),
         ]);
-        return { detail, readiness: r, prompts: p, suggestions: s };
+        return { detail, readiness: r, prompts: p, suggestions: s, secrets: told };
       }
       const p = await fetchPrompts(cId);
-      return { detail, readiness: null, prompts: p, suggestions: [] };
+      return { detail, readiness: null, prompts: p, suggestions: [], secrets: told };
     },
     [activeThresholds],
   );
@@ -188,6 +205,7 @@ export function App() {
       setReadiness(next.readiness);
       setPrompts(next.prompts);
       setSuggestions(next.suggestions);
+      setSecrets(next.secrets);
       setStatus("");
     },
     [fetchCampaignState],
@@ -204,6 +222,7 @@ export function App() {
       setReadiness(next.readiness);
       setPrompts(next.prompts);
       setSuggestions(next.suggestions);
+      setSecrets(next.secrets);
       setStatus("");
     });
     return () => {
@@ -315,6 +334,19 @@ export function App() {
     } finally {
       setIsPublishing(false);
     }
+  }
+
+  /** The DM's choice to use a secret: its words go in the note, which they can edit before making the chapter. */
+  function addSecretToNote(name: string, words: string) {
+    const line = `${name}'s secret: ${words}`;
+    const note = directorNote.includes(line) ? directorNote : [directorNote.trim(), line].filter(Boolean).join(" ");
+    if (note.length > MAX_NOTE) {
+      setStatus("That won't fit in the chapter note. Write a shorter version in your own words.");
+      return;
+    }
+    setDirectorNote(note);
+    setStatus("Added to the chapter note. Edit it however you like before you make the chapter.");
+    document.getElementById("director-note")?.focus();
   }
 
   function applySuggestion(s: PromptSuggestion) {
@@ -504,6 +536,7 @@ export function App() {
               <input
                 id="director-note"
                 type="text"
+                maxLength={MAX_NOTE}
                 placeholder="End on a cliffhanger at the bridge"
                 value={directorNote}
                 onChange={(e) => setDirectorNote(e.target.value)}
@@ -682,7 +715,7 @@ export function App() {
                       {p.heardBy === "party" ? " · the party can hear" : " · only you can hear"}
                     </span>
                     {p.antiphonyPromptUri && (!p.answers || p.answers.answered.length > 0) && (
-                      <HearAnswers campaignId={selectedCampaignId} promptUri={p.antiphonyPromptUri} nameById={nameById} />
+                      <HearAnswers label="Hear the answers" load={() => fetchAnswers(selectedCampaignId, p.antiphonyPromptUri!)} nameById={nameById} />
                     )}
                   </div>
                 ))}
@@ -690,6 +723,29 @@ export function App() {
             </div>
           )}
         </section>
+
+        {/* What players told the DM unasked. Nothing here is waiting on the DM. */}
+        {isOwner && (secrets === null || secrets.length > 0) && (
+          <section style={styles.section}>
+            <h2 style={styles.h2}>Told only to you</h2>
+            {secrets === null ? (
+              <p style={{ ...styles.muted, margin: 0 }}>We couldn't check for secrets. Refresh to try again.</p>
+            ) : (
+              <>
+                <p style={{ ...styles.muted, margin: 0 }}>
+                  Secrets from your players. Use them or don't: they stay out of the episode unless you add them to the chapter note.
+                </p>
+                <HearAnswers
+                  key={selectedCampaignId}
+                  label={secrets.length === 1 ? "Hear the secret" : `Hear ${secrets.length} secrets`}
+                  load={() => fetchSecrets(selectedCampaignId)}
+                  nameById={nameById}
+                  onUse={addSecretToNote}
+                />
+              </>
+            )}
+          </section>
+        )}
 
         {/* Chronicle / Chapters Section */}
         <section style={styles.section}>

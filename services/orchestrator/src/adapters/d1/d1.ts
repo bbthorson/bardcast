@@ -107,6 +107,14 @@ export const D1_SCHEMA: readonly string[] = [
     created_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_prompts_campaign_id ON prompts (campaign_id)`,
+  // Each player's open line to a campaign's DM (use-cases/secrets.ts).
+  `CREATE TABLE IF NOT EXISTS whispers (
+    campaign_id TEXT NOT NULL,
+    player_did TEXT NOT NULL,
+    data TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (campaign_id, player_did)
+  )`,
   `CREATE TABLE IF NOT EXISTS campaign_invites (
     code TEXT PRIMARY KEY,
     campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,

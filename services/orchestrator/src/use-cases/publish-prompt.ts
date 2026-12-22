@@ -1,5 +1,7 @@
-import { campaignSpace, type Prompt } from "@bardcast/domain";
+import { campaignSpace, whisperSpace, type Prompt } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
+import { asks } from "./prompt-answers.js";
+import { partyOf } from "./seats.js";
 
 export interface PublishPromptInput {
   promptId: string;
@@ -19,15 +21,24 @@ export interface PublishPromptInput {
 /**
  * Step 1 of the loop: the DM publishes a prompt. We create the backing audio
  * prompt in Antiphony, in the campaign's private space (so the players' replies
- * land there too), persist the Bardcast Prompt with the link, then hand it to
+ * land there too) or, when the DM asks one player alone, in the whisper space
+ * only the two of them can read. Then we persist the Bardcast Prompt with the link, then hand it to
  * the engagement channel for delivery to the players.
  */
 export async function publishPrompt(svc: CoreServices, input: PublishPromptInput): Promise<Prompt> {
+  const audience = input.audience.map((id) => `at://${id}` as const);
+  const heardBy = input.heardBy ?? "dm";
+  // TODO(bardcast): a question the DM asks several players privately still sits in the
+  // campaign's space, because a reply must live where its question does. It needs a
+  // prompt per player before a PDS hosts campaign spaces (use-cases/space-access.ts).
+  const asked = heardBy === "dm" && audience.length === 1 ? (await partyOf(svc, input.campaignId)).filter((m) => asks({ audience }, m)) : [];
+  const whisperTo = asked.length === 1 ? asked[0]!.player : undefined;
+
   const vp = await svc.antiphony.createPrompt({
     title: input.title,
     ...(input.scene !== undefined ? { scene: input.scene } : {}),
     actingDid: input.dmDid,
-    space: campaignSpace(input.campaignId),
+    space: whisperTo ? whisperSpace(input.campaignId, whisperTo) : campaignSpace(input.campaignId),
     // The DM's prompt is the DM's own record at the table.
     spaceAuthor: "actor",
   });
@@ -36,9 +47,10 @@ export async function publishPrompt(svc: CoreServices, input: PublishPromptInput
     campaign: `at://${input.campaignId}`,
     title: input.title,
     ...(input.scene !== undefined ? { scene: input.scene } : {}),
-    audience: input.audience.map((id) => `at://${id}`),
+    audience,
     intent: input.intent ?? "story",
-    heardBy: input.heardBy ?? "dm",
+    heardBy,
+    ...(whisperTo ? { whisperTo } : {}),
     antiphonyPromptUri: vp.uri,
     // Kept with the uri: a reply must name the prompt's real CID.
     antiphonyPromptCid: vp.cid,

@@ -146,6 +146,13 @@ export async function fetchAnswers(campaignId: string, promptUri: string): Promi
   return ((await res.json()) as { answers: PromptAnswer[] }).answers;
 }
 
+/** Every secret the players have told this DM, newest first. The links expire: fetch again when the DM listens. */
+export async function fetchSecrets(campaignId: string): Promise<PromptAnswer[]> {
+  const res = await fetch(`${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/secrets`, { credentials: "include" });
+  if (!res.ok) throw new Error(`Couldn't load the secrets (${res.status}).`);
+  return ((await res.json()) as { secrets: PromptAnswer[] }).secrets;
+}
+
 export async function fetchSuggestedPrompts(
   campaignId: string,
   characterIds: string[],

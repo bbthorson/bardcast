@@ -70,6 +70,10 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
           Your DM can hear them all. For each question, they choose whether the rest of the party can hear the answers too, and we tell you which before
           you record.
         </Item>
+        <Item name="What you tell your DM alone">
+          Secrets you tell your DM, and your answers to questions they ask only you and hear alone, are kept in a separate space for just the two of you.
+          Secrets don't change your character's traits. Your DM may put what you said into the story, and then your party will hear it.
+        </Item>
         <Item name="Your seat">
           When you join, the campaign plays from its own copy of your sheet, set to its starting level, so a veteran can join a party of beginners. Hit
           points rise and fall here and never touch your own sheet. Levels and gear earned here stay with the campaign until it ends, then you can bring them home.
