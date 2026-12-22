@@ -1,3 +1,5 @@
+export { listAnswers, listPromptsWithAnswers } from "./prompt-answers.js";
+export { listSecrets, tellSecret } from "./secrets.js";
 export { publishPrompt, type PublishPromptInput } from "./publish-prompt.js";
 export { ingestReplies, syncCampaignReplies, type IngestRepliesInput, type SyncCampaignResult } from "./ingest-replies.js";
 export { checkReadiness } from "./check-readiness.js";

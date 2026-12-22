@@ -44,6 +44,8 @@ export interface CoreServices {
   rpgActor?: RpgActorReader;
   rpgActorWriter?: RpgActorWriter;
   groupHost?: GroupHostGateway;
+  /** Alerts on players' devices. Absent without a `VAPID_PRIVATE_KEY`, and then nobody is offered them. */
+  alerts?: { publicKey(): string; accepts(endpoint: string): boolean };
   clock: () => Date;
   managingApp?: ManagingApp;
 }

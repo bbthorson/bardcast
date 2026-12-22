@@ -78,6 +78,8 @@ export interface Beat {
 }
 
 export interface ChapterView {
+  /** The chapter's own number, on a real campaign. */
+  index?: number;
   numeral: string;
   title: string;
   state: "told" | "gathering" | "sealed";

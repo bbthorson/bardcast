@@ -26,3 +26,5 @@ export * from "./starting-kit.js";
 export * from "./traits.js";
 export * from "./creation.js";
 export * from "./rpg-actor.js";
+export * from "./alerts.js";
+export * from "./links.js";

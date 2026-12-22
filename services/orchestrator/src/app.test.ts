@@ -53,7 +53,6 @@ function mockServices(replies: ReplyInput[] = []): CoreServices {
     engagement: new PwaEngagementChannel({
       apiBaseUrl: "http://test",
       sendPush: async () => {},
-      promptUrl: (p) => `http://test/${p}`,
     }),
     clock: () => new Date("2026-01-01T00:00:00Z"),
   };

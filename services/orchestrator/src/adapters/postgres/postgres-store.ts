@@ -8,8 +8,10 @@ import type {
   CharacterSheet,
   Creation,
   Prompt,
+  PushSubscription,
   StrongRef,
   VoiceProfile,
+  Whisper,
 } from "@bardcast/domain";
 import type { SqlClient } from "../../ports/sql-client.js";
 import type { CampaignInvite, SheetVersion, Store, StoredCreation } from "../../ports/store.js";
@@ -264,5 +266,61 @@ export class PostgresStore implements Store {
       [id],
     );
     return rows[0]?.data ?? null;
+  }
+
+  async getHeard(campaignId: string, playerDid: string): Promise<number> {
+    const rows = await this.sql.query<{ chapter_index: number }>(
+      "SELECT chapter_index FROM heard_chapters WHERE campaign_id = $1 AND player_did = $2",
+      [campaignId, playerDid],
+    );
+    return rows[0]?.chapter_index ?? 0;
+  }
+
+  async putHeard(campaignId: string, playerDid: string, chapterIndex: number): Promise<void> {
+    await this.sql.query(
+      `INSERT INTO heard_chapters (campaign_id, player_did, chapter_index)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (campaign_id, player_did) DO UPDATE SET chapter_index = GREATEST(heard_chapters.chapter_index, $3)`,
+      [campaignId, playerDid, chapterIndex],
+    );
+  }
+
+  async putPushSubscription(playerDid: string, subscription: PushSubscription): Promise<void> {
+    await this.sql.query(
+      `INSERT INTO push_subscriptions (endpoint, player_did, data)
+       VALUES ($1, $2, $3::jsonb)
+       ON CONFLICT (endpoint) DO UPDATE SET player_did = $2, data = $3::jsonb`,
+      [subscription.endpoint, playerDid, JSON.stringify(subscription)],
+    );
+  }
+
+  async listPushSubscriptions(playerDid: string): Promise<PushSubscription[]> {
+    const rows = await this.sql.query<{ data: PushSubscription }>(
+      "SELECT data FROM push_subscriptions WHERE player_did = $1 LIMIT 20",
+      [playerDid],
+    );
+    return rows.map((r) => r.data);
+  }
+
+  async deletePushSubscription(playerDid: string, endpoint: string): Promise<void> {
+    await this.sql.query("DELETE FROM push_subscriptions WHERE endpoint = $1 AND player_did = $2", [endpoint, playerDid]);
+  }
+
+  async getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null> {
+    const rows = await this.sql.query<{ data: Whisper }>(
+      "SELECT data FROM whispers WHERE campaign_id = $1 AND player_did = $2",
+      [campaignId, playerDid],
+    );
+    return rows[0]?.data ?? null;
+  }
+
+  async claimWhisper(campaignId: string, playerDid: string, whisper: Whisper): Promise<Whisper> {
+    await this.sql.query(
+      `INSERT INTO whispers (campaign_id, player_did, data, created_at)
+       VALUES ($1, $2, $3::jsonb, $4)
+       ON CONFLICT (campaign_id, player_did) DO NOTHING`,
+      [campaignId, playerDid, JSON.stringify(whisper), whisper.createdAt],
+    );
+    return (await this.getWhisper(campaignId, playerDid)) ?? whisper;
   }
 }

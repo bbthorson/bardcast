@@ -8,8 +8,10 @@ import type {
   CharacterSheet,
   Creation,
   Prompt,
+  PushSubscription,
   StrongRef,
   VoiceProfile,
+  Whisper,
 } from "@bardcast/domain";
 
 export interface SheetVersion {
@@ -90,4 +92,17 @@ export interface Store {
   listPrompts(campaignId: string): Promise<Prompt[]>;
   putPrompt(id: string, prompt: Prompt): Promise<void>;
   getPrompt(id: string): Promise<Prompt | null>;
+  /** The last chapter (by index) a player has played in a campaign; 0 for none. */
+  getHeard(campaignId: string, playerDid: string): Promise<number>;
+  /** Only ever moves forward: replaying an old episode doesn't make newer ones new again. */
+  putHeard(campaignId: string, playerDid: string, chapterIndex: number): Promise<void>;
+  /** Alerts on for this device. A device belongs to whoever turned them on last. */
+  putPushSubscription(playerDid: string, subscription: PushSubscription): Promise<void>;
+  listPushSubscriptions(playerDid: string): Promise<PushSubscription[]>;
+  /** Only the player's own device: someone else's endpoint is left alone. */
+  deletePushSubscription(playerDid: string, endpoint: string): Promise<void>;
+  /** A player's open line to a campaign's DM, once they've used it. Never among `listPrompts`. */
+  getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null>;
+  /** Keep this line unless the player already has one. Returns the one that's kept. */
+  claimWhisper(campaignId: string, playerDid: string, whisper: Whisper): Promise<Whisper>;
 }

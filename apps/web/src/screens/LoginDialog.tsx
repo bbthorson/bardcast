@@ -1,4 +1,4 @@
-import { color, font, shape } from "@bardcast/brand";
+import { color, shape } from "@bardcast/brand";
 import {
   createSignInController,
   type AuthError,
@@ -91,7 +91,7 @@ function Dialog({ controller, error, onClose }: LoginDialogProps & { controller:
           ×
         </button>
         <h2 style={{ ...styles.h2, marginBottom: "0.25rem" }}>Sign in</h2>
-        <p style={{ ...styles.muted, marginTop: 0 }}>Use your AT-Protocol handle to pull up a chair.</p>
+        <p style={{ ...styles.muted, marginTop: 0 }}>Use your Bluesky handle, or any AT Protocol handle.</p>
 
         {hasAccounts && (
           <>
@@ -120,7 +120,7 @@ function Dialog({ controller, error, onClose }: LoginDialogProps & { controller:
           }}
         >
           <label htmlFor="handle" style={styles.label}>
-            Your AT Protocol handle
+            Your handle
           </label>
           {/* The package's HANDLE_INPUT_ATTRIBUTES, in React's spelling. */}
           <input
@@ -148,7 +148,7 @@ function Dialog({ controller, error, onClose }: LoginDialogProps & { controller:
             style={{ ...(hasAccounts ? styles.secondary : styles.candle), width: "100%", marginTop: "1rem", ...(canSubmit ? null : styles.disabled) }}
             disabled={!canSubmit}
           >
-            {loading && state.action === "sign-in" && !isAccount(state.pending, state.accounts) ? "Opening your PDS…" : "Sign in with your handle"}
+            {loading && state.action === "sign-in" && !isAccount(state.pending, state.accounts) ? "Opening sign-in…" : "Sign in with your handle"}
           </button>
         </form>
 
@@ -159,9 +159,8 @@ function Dialog({ controller, error, onClose }: LoginDialogProps & { controller:
           </button>
         </p>
         <p style={{ ...styles.muted, fontSize: "0.8rem", marginTop: "0.75rem", marginBottom: 0 }}>
-          You'll authorize Bardcast at your own PDS. We key everything on your{" "}
-          <span style={{ fontFamily: font.mono, color: color.chalk }}>did</span> — so a
-          character follows you across campaigns.
+          You'll sign in with your own provider, so we never see your password. Your characters stay with your account and come with you to
+          every campaign.
         </p>
       </div>
     </div>
@@ -209,7 +208,7 @@ function AccountCard({
           </span>
         )}
         <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", minWidth: 0, lineHeight: 1.2 }}>
-          <span style={ellipsis}>{pending ? "Opening your PDS…" : `Continue as ${name}`}</span>
+          <span style={ellipsis}>{pending ? "Opening sign-in…" : `Continue as ${name}`}</span>
           {account.displayName && (
             <span style={{ ...ellipsis, fontSize: 13, fontWeight: 400, opacity: 0.8 }}>@{account.handle}</span>
           )}

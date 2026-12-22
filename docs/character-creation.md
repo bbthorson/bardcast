@@ -414,7 +414,7 @@ what's left.
      `takeSeat` (`use-cases/seats.ts`) branches the seat from that character's current sheet, one
      seat per player per table. The party still lists players; which character each one brought
      is read off their seat (`partyOf`), so a table's party shows characters by their own ids.
-   - **Still to do:** pressing the seal from the player's voice (the "Lend them your voice" step
+   - **Still to do:** pressing the seal from the player's voice (the "Set up my voice" step
      goes to the existing consent screen, whose voice hook is still a local stub), and the table's
      starting kit on a new seat.
 6. **Projection.** Write profile, sheet and seat records once repo scopes land.

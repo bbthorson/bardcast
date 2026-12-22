@@ -42,4 +42,10 @@ export const SpaceTypes = {
    * first character (antiphony atproto-authority-model.md D6).
    */
   player: nsid("space.player"),
+  /**
+   * One per player per campaign; skey: `{campaignId}:{did}`. Private: that
+   * player and the campaign's DM. Holds the secrets they tell the DM and what
+   * the DM asks them alone.
+   */
+  whisper: nsid("space.whisper"),
 } as const;

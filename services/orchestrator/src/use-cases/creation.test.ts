@@ -107,7 +107,7 @@ function services(): CoreServices & { antiphony: FakeAntiphony; decisions: Scrip
     audio: new StubAudioRenderer(),
     identity: new StubIdentityProvider(),
     decisions: new ScriptedClef(),
-    engagement: new PwaEngagementChannel({ apiBaseUrl: "http://test", sendPush: async () => {}, promptUrl: (r) => r }),
+    engagement: new PwaEngagementChannel({ apiBaseUrl: "http://test", sendPush: async () => {} }),
     clock: () => new Date(Date.UTC(2026, 9, 28, 0, 0, tick++)),
   };
 }

@@ -2,15 +2,17 @@ import { color, font, seal } from "@bardcast/brand";
 import { SRD_CLASS_INDEXES, type Player, type SrdClass, type VoiceProfile } from "@bardcast/domain";
 import { useMemo, useState } from "react";
 import type { MyCharacter, RpgActorLookupResponse } from "../api.js";
+import type { Alerts } from "../alerts.js";
+import { AlertsControl } from "../components/AlertsControl.js";
 import { RpgActorSprite } from "../components/RpgActorSprite.js";
 import type { CreationView } from "../creations.js";
 import type { Table } from "../tables.js";
-import { Dot, SealMark, styles } from "../ui.js";
+import { Dot, LoadFailed, SealMark, styles } from "../ui.js";
 
 const VOICE_LABEL: Record<VoiceProfile["status"], string> = {
-  unlinked: "not linked yet",
-  ivc: "instant voice clone active",
-  pvc: "professional voice clone active",
+  unlinked: "not set up yet",
+  ivc: "ready",
+  pvc: "ready · professional clone",
 };
 
 /**
@@ -22,8 +24,14 @@ export function You({
   player,
   tables,
   voice,
+  alerts,
   simulated,
   characters,
+  charactersFailed,
+  onRetryCharacters,
+  tablesFailed,
+  onRetryTables,
+  voiceFailed,
   ownedCharacters,
   rpgActor,
   making,
@@ -45,9 +53,15 @@ export function You({
   player: Player;
   tables: Table[];
   voice: VoiceProfile | null;
+  alerts: Alerts;
   simulated: boolean;
   /** Characters made and being made, newest first. Null while loading. */
   characters: CreationView[] | null;
+  charactersFailed: boolean;
+  onRetryCharacters: () => void;
+  tablesFailed: boolean;
+  onRetryTables: () => void;
+  voiceFailed: boolean;
   /** Characters with a saved sheet (including any imported from rpg.actor). */
   ownedCharacters?: MyCharacter[];
   /** Public rpg.actor presence for this player's DID, if any. */
@@ -109,6 +123,7 @@ export function You({
 
       <p style={{ ...styles.label, marginTop: 28 }}>Your characters</p>
       <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {charactersFailed && <LoadFailed what="your characters" onRetry={onRetryCharacters} />}
         {(characters ?? []).map(({ id, creation }) => {
           const name = creation.name.confirmed ?? creation.name.heard;
           const kept = creation.status === "confirmed";
@@ -153,7 +168,7 @@ export function You({
                         : "Sync to rpg.actor"}
                   </button>
                   {syncedCharacterId === charId && (
-                    <span style={{ ...styles.meta, color: color.moss }}>written to actor.rpg.stats</span>
+                    <span style={{ ...styles.meta, color: color.moss }}>saved to your account</span>
                   )}
                 </div>
               )}
@@ -166,7 +181,7 @@ export function You({
               <span style={{ display: "block", fontFamily: font.display, fontSize: 18 }}>{c.profile.displayName}</span>
               <span style={styles.meta}>
                 level {c.level}
-                {c.profile.concept ? ` · ${c.profile.concept}` : " · ready for a table"}
+                {c.profile.concept ? ` · ${c.profile.concept}` : " · ready to play"}
               </span>
             </span>
             {onSyncRpgActor && (
@@ -183,7 +198,7 @@ export function You({
                       : "Sync to rpg.actor"}
                 </button>
                 {syncedCharacterId === c.id && (
-                  <span style={{ ...styles.meta, color: color.moss }}>written to actor.rpg.stats</span>
+                  <span style={{ ...styles.meta, color: color.moss }}>saved to your account</span>
                 )}
               </div>
             )}
@@ -197,7 +212,7 @@ export function You({
           disabled={making}
           onClick={onMakeCharacter}
         >
-          {making ? "Pulling up a chair…" : "Make a character"}
+          {making ? "Getting started…" : "Make a character"}
         </button>
         {makeError && <p style={{ ...styles.meta, color: color.hearthSoft, margin: 0 }}>{makeError}</p>}
       </section>
@@ -269,7 +284,7 @@ export function You({
                     })
                   }
                 >
-                  {importingRpgActor ? "Bringing them to the table…" : "Bring from rpg.actor"}
+                  {importingRpgActor ? "Importing…" : "Import from rpg.actor"}
                 </button>
                 {importRpgActorError && (
                   <p style={{ ...styles.meta, color: color.hearthSoft, margin: 0 }}>{importRpgActorError}</p>
@@ -280,40 +295,51 @@ export function You({
         </>
       )}
 
-      <p style={{ ...styles.label, marginTop: 28 }}>At your tables</p>
-      {playing.length > 0 ? (
+      <p style={{ ...styles.label, marginTop: 28 }}>In your campaigns</p>
+      {tablesFailed ? (
+        <LoadFailed what="your campaigns" onRetry={onRetryTables} />
+      ) : playing.length > 0 ? (
         <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {playing.map((t) => (
             <button key={t.id} onClick={() => onOpenCharacter(t.id, t.myCharacterId)} style={rowButton}>
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: "block", fontFamily: font.display, fontSize: 18 }}>Sheet at {t.campaign.title}</span>
-                <span style={styles.meta}>traits, behaviour and voice for this table</span>
+                <span style={{ display: "block", fontFamily: font.display, fontSize: 18 }}>{t.campaign.title}</span>
+                <span style={styles.meta}>your character sheet in this campaign</span>
               </span>
               <span style={{ color: color.chalkDim }}>›</span>
             </button>
           ))}
         </section>
       ) : (
-        <p style={{ ...styles.muted, margin: 0 }}>You're not sitting at a table yet. An invite from your DM brings you to one.</p>
+        <p style={{ ...styles.muted, margin: 0 }}>You haven't joined a campaign yet. Ask your DM for an invite link.</p>
       )}
 
       {running.length > 0 && (
         <p style={{ ...styles.meta, marginTop: 10 }}>
-          You run {running.length} {running.length === 1 ? "table" : "tables"} as DM.
+          You run {running.length} {running.length === 1 ? "campaign" : "campaigns"} as DM.
         </p>
       )}
 
       <p style={{ ...styles.label, marginTop: 28 }}>Voice</p>
       <button onClick={onManageVoice} style={rowButton}>
         <span style={{ flex: 1 }}>
-          <span style={{ display: "block", fontFamily: font.display, fontSize: 18 }}>Your voice seal</span>
+          <span style={{ display: "block", fontFamily: font.display, fontSize: 18 }}>Your voice</span>
           <span style={{ ...styles.meta, display: "flex", alignItems: "center", gap: 8, marginTop: 4 }}>
             <Dot tone={status === "ivc" || status === "pvc" ? color.moss : color.chalkDim} />
-            {status ? VOICE_LABEL[status] : "not set up yet"}
+            {voiceFailed ? "couldn't load" : status ? VOICE_LABEL[status] : "not set up yet"}
           </span>
         </span>
         <span style={{ color: color.chalkDim }}>Manage ›</span>
       </button>
+
+      {alerts.state !== "hidden" && (
+        <>
+          <p style={{ ...styles.label, marginTop: 28 }}>Alerts</p>
+          <div style={styles.card}>
+            <AlertsControl alerts={alerts} />
+          </div>
+        </>
+      )}
 
       <p style={{ ...styles.label, marginTop: 28 }}>Account</p>
       <div style={{ ...styles.card, display: "flex", flexDirection: "column", gap: 10 }}>
@@ -321,7 +347,7 @@ export function You({
         <span style={{ ...styles.meta, color: color.chalk, overflowWrap: "anywhere" }}>{player.did}</span>
         <div style={styles.row}>
           <button style={styles.compact} onClick={onOpenData}>
-            What's yours
+            Your data
           </button>
           <button style={styles.compact} onClick={onSignOut}>
             Sign out

@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { color, font } from "@bardcast/brand";
 import type { VoiceProfile } from "@bardcast/domain";
-import { styles } from "../ui.js";
+import { LoadFailed, styles } from "../ui.js";
 
 interface VoiceActions {
   profile: VoiceProfile | null;
   loading: boolean;
+  loadFailed: boolean;
+  reload: () => void;
   busy: boolean;
   error: string | null;
   notice: string | null;
@@ -18,6 +20,8 @@ interface VoiceActions {
 export function VoiceClone({
   profile,
   loading,
+  loadFailed,
+  reload,
   busy,
   error,
   notice,
@@ -33,26 +37,26 @@ export function VoiceClone({
   return (
     <div style={styles.page}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <button style={{ ...styles.back, marginLeft: -10 }} onClick={onBack}>‹ Back to your table</button>
+        <button style={{ ...styles.back, marginLeft: -10 }} onClick={onBack}>‹ Back</button>
         <div style={{ display: "flex", gap: "0.5rem", fontSize: "0.8rem", background: color.felt, padding: "0.25rem 0.5rem", borderRadius: 4 }}>
           <button
-            style={{ border: "none", background: role === "player" ? color.chalk : "transparent", color: role === "player" ? color.felt : color.chalk, borderRadius: 2, padding: "2px 6px", cursor: "pointer" }}
+            style={{ border: "none", background: role === "player" ? color.chalk : "transparent", color: role === "player" ? color.felt : color.chalk, borderRadius: 2, fontFamily: font.ui, fontSize: 13, minHeight: 32, padding: "4px 10px", cursor: "pointer" }}
             onClick={() => setRole("player")}
           >
-            Player Flow
+            I'm a player
           </button>
           <button
-            style={{ border: "none", background: role === "dm" ? color.chalk : "transparent", color: role === "dm" ? color.felt : color.chalk, borderRadius: 2, padding: "2px 6px", cursor: "pointer" }}
+            style={{ border: "none", background: role === "dm" ? color.chalk : "transparent", color: role === "dm" ? color.felt : color.chalk, borderRadius: 2, fontFamily: font.ui, fontSize: 13, minHeight: 32, padding: "4px 10px", cursor: "pointer" }}
             onClick={() => setRole("dm")}
           >
-            DM Flow
+            I'm the DM
           </button>
         </div>
       </div>
 
-      <h1 style={{ ...styles.h1, marginTop: "0.75rem" }}>Your voice clone</h1>
+      <h1 style={{ ...styles.h1, marginTop: "0.75rem" }}>Your voice</h1>
       <p style={styles.muted}>
-        Your character speaks in your voice. Whether that happens is up to you, and you can change your mind.
+        Your character can speak in your voice. It's up to you, and you can change your mind.
       </p>
 
       {error && (
@@ -64,7 +68,9 @@ export function VoiceClone({
 
       <div style={{ marginTop: "1.5rem" }}>
         {loading ? (
-          <p style={styles.muted}>Checking your voice seal…</p>
+          <p style={styles.muted}>Loading…</p>
+        ) : loadFailed ? (
+          <LoadFailed what="your voice settings" onRetry={reload} />
         ) : !profile?.consent ? (
           <ConsentGate busy={busy} onConsent={() => void startClone()} />
         ) : status === "unlinked" ? (
@@ -145,18 +151,18 @@ function DmOrientation({
 
   return (
     <article style={styles.card}>
-      <h2 style={styles.h2}>DM Setup: Professional Voice Clone</h2>
+      <h2 style={styles.h2}>Link your narrator voice</h2>
       <p style={styles.muted}>
-        As the DM/Narrator, you carry the voice weight. Link your ElevenLabs Professional Voice Clone:
+        You narrate every chapter, so your voice gets the most airtime. A professional voice clone from ElevenLabs works best:
       </p>
       <ol style={{ ...styles.muted, paddingLeft: "1.25rem", margin: "0.5rem 0", display: "flex", flexDirection: "column", gap: "0.35rem" }}>
-        <li>Go to ElevenLabs.io and create a Creator account.</li>
-        <li>Upload 30+ minutes of clean voice recordings.</li>
-        <li>Verify your voice in the ElevenLabs console.</li>
-        <li>Enable private sharing on the voice and copy the sharing link.</li>
+        <li>Sign up for a Creator account at ElevenLabs.</li>
+        <li>Upload at least 30 minutes of clear recordings.</li>
+        <li>Verify your voice there.</li>
+        <li>Turn on private sharing and copy the link.</li>
       </ol>
       <div style={{ marginTop: "1rem" }}>
-        <label style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.35rem" }}>Paste private ElevenLabs sharing link:</label>
+        <label style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.35rem" }}>ElevenLabs sharing link</label>
         <input
           type="text"
           value={linkInput}
@@ -167,7 +173,7 @@ function DmOrientation({
         />
         <div style={{ ...styles.row, gap: "0.5rem" }}>
           <button style={styles.candle} onClick={() => onLink(linkInput)} disabled={!linkInput.trim() || busy}>
-            {busy ? "Linking…" : "Link my Narrator voice"}
+            {busy ? "Linking…" : "Link this voice"}
           </button>
           <button style={styles.secondary} onClick={onRevoke} disabled={busy}>
             Revoke consent
@@ -194,17 +200,17 @@ function PlayerOrientation({
 
   return (
     <article style={styles.card}>
-      <h2 style={styles.h2}>Player Setup: Instant Voice Clone</h2>
+      <h2 style={styles.h2}>Build your voice</h2>
       <p style={styles.muted}>
-        Your consent is saved. If you answered Session Zero out loud, build your Instant Voice Clone now — otherwise Bardcast will build it automatically from your first spoken answer at the table.
+        Your consent is saved. If you recorded answers while making a character, we can build your voice from them now. If not, we'll build it from your first recorded answer in a campaign.
       </p>
 
       <div style={{ marginTop: "1.25rem", display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
         <button style={styles.candle} onClick={onTrainIvc} disabled={busy}>
-          {busy ? "Building voice clone…" : "Build my voice clone now"}
+          {busy ? "Building…" : "Build my voice"}
         </button>
         <button style={styles.secondary} onClick={() => setShowOverride(!showOverride)} disabled={busy}>
-          Link PVC instead
+          Use an ElevenLabs voice
         </button>
         <button style={styles.quiet} onClick={onRevoke} disabled={busy}>
           Revoke consent
@@ -213,7 +219,7 @@ function PlayerOrientation({
 
       {showOverride && (
         <div style={{ marginTop: "1.25rem", borderTop: `1px solid ${color.feltLine}`, paddingTop: "1rem" }}>
-          <label style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.35rem" }}>Paste private ElevenLabs sharing link:</label>
+          <label style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.35rem" }}>ElevenLabs sharing link</label>
           <input
             type="text"
             value={linkInput}
@@ -223,7 +229,7 @@ function PlayerOrientation({
             style={{ ...styles.input, marginBottom: 12 }}
           />
           <button style={styles.compact} onClick={() => onLink(linkInput)} disabled={!linkInput.trim() || busy}>
-            {busy ? "Linking…" : "Link PVC Voice"}
+            {busy ? "Linking…" : "Link this voice"}
           </button>
         </div>
       )}
@@ -244,31 +250,50 @@ function Ready({
   onRevoke: () => void;
   onDone: () => void;
 }) {
+  const [confirming, setConfirming] = useState(false);
   return (
     <article style={{ ...styles.card, borderColor: color.moss, borderWidth: 1, borderStyle: "solid" }}>
       <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
         <span style={{ width: 10, height: 10, borderRadius: 999, background: color.moss }} />
         <h2 style={{ ...styles.h2, margin: 0 }}>
-          Voice active ({status.toUpperCase()})
+          Your voice is ready
         </h2>
       </div>
       <p style={{ ...styles.muted, marginTop: "0.75rem" }}>
         {status === "ivc"
-          ? "Your Instant Voice Clone is active and ready for chapters."
-          : "Your Professional Voice Clone has been linked to your account."}
+          ? "New chapters can use it."
+          : "Your ElevenLabs professional voice is linked. New chapters can use it."}
       </p>
       <p style={{ ...styles.muted, fontSize: "0.78rem" }}>
         Reference: <span style={{ fontFamily: font.mono, color: color.chalk }}>{modelRef}</span>
       </p>
-      <p style={{ ...styles.muted, fontSize: 14 }}>
-        Revoking deletes the clone at ElevenLabs. Chapters already told keep your voice, and your recordings stay where they are in Antiphony.
-      </p>
-      <div style={{ ...styles.row, marginTop: "1rem", gap: "0.5rem" }}>
-        <button style={styles.danger} onClick={onRevoke} disabled={busy}>
-          {busy ? "Revoking…" : "Revoke consent & unlink"}
-        </button>
-        <button style={styles.candle} onClick={onDone} disabled={busy}>Done</button>
-      </div>
+      {confirming ? (
+        <div role="group" aria-labelledby="revoke-question" style={{ borderTop: `1px solid ${color.feltLine}`, marginTop: 16, paddingTop: 16 }}>
+          <h3 id="revoke-question" style={{ ...styles.h2, fontSize: 18 }}>Delete your voice clone?</h3>
+          <p style={{ ...styles.muted, marginTop: 0 }}>
+            We'll delete the clone at ElevenLabs and stop using your voice in new chapters. Chapters already told keep it, and your recordings stay where
+            they are.
+          </p>
+          <div style={styles.row}>
+            {/* The safe choice takes focus, so a second tap or Enter doesn't delete anything. */}
+            <button autoFocus style={styles.compact} onClick={() => setConfirming(false)} disabled={busy}>
+              Keep my voice
+            </button>
+            <button style={styles.danger} onClick={onRevoke} disabled={busy}>
+              {busy ? "Deleting…" : "Delete it"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div style={{ ...styles.row, marginTop: "1rem" }}>
+          <button style={styles.candle} onClick={onDone} disabled={busy}>
+            Done
+          </button>
+          <button style={styles.danger} onClick={() => setConfirming(true)} disabled={busy}>
+            Revoke consent
+          </button>
+        </div>
+      )}
     </article>
   );
 }

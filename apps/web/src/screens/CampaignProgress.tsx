@@ -1,10 +1,17 @@
 import { useAudioRecorder } from "@antiphony/capture-kit";
 import { color, font, seal, shape, trail, voice, voiceColor, voiceHues, type Seal, type SpeakerSegment } from "@bardcast/brand";
 import {
+  MAX_AUDIO_DURATION_MS,
   PROCESSING_STATUSES,
+  episodeMessage,
+  questionKey,
+  questionMessage,
+  type GroupMessage,
   type PartyReadiness,
+  type PromptAnswer,
+  type PromptAnswers,
   type Player,
-  type Prompt,
+  type PromptWithAnswers,
   type RollLogEntry,
   type ScriptLine,
 } from "@bardcast/domain";
@@ -19,12 +26,17 @@ import {
   type PartyMember,
   type Roll,
 } from "../fixtures/gawain.js";
-import { Die, EpisodeWave, HandNote, HexKey, PlayGlyph, SealMark, SplatterStain, Stop, styles } from "../ui.js";
+import { answerCount, answersOf, myQuestions, promptIsFor, toldSince } from "../tables.js";
+import { ShareButton } from "../components/ShareButton.js";
+import { CrookedCard, Die, EpisodeWave, HandNote, HexKey, LoadFailed, PlayGlyph, SealMark, SplatterStain, Stop, styles } from "../ui.js";
 import {
+  fetchAnswers,
   fetchCampaignDetail,
   fetchCampaignPrompts,
   fetchPartyReadiness,
+  fetchSecrets,
   submitPromptReplyApi,
+  tellSecretApi,
   type CampaignDetail,
 } from "../api.js";
 
@@ -101,24 +113,40 @@ function formatBeatForParty(
  * The candle rule: "Answer as <character>" on the DM's question is the single
  * lit action on this screen.
  */
-const EMPTY_PROMPTS: Prompt[] = [];
+const EMPTY_PROMPTS: PromptWithAnswers[] = [];
 
 export function CampaignProgress({
   campaignId,
   player,
+  sent,
+  onAnswered,
+  heard,
+  onHeard,
+  episode,
+  question,
   onOpenCharacter,
 }: {
   campaignId?: string;
   player: Player;
+  /** Questions answered since the page loaded, by their Antiphony uri. */
+  sent: ReadonlySet<string>;
+  onAnswered: (promptUri: string) => void;
+  /** The last chapter played here since the page loaded; 0 for none. */
+  heard: number;
+  onHeard: (campaignId: string, chapter: number) => void;
+  /** Came for this chapter (from an alert, or Up next): go straight to it. */
+  episode: number | undefined;
+  /** Came for this question (`questionKey`): ask it before any newer one. */
+  question: string | undefined;
   onOpenCharacter: (id: string) => void;
 }) {
   const cId = campaignId || campaign.id;
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [loadedState, setLoadedState] = useState<{
     campaignData: CampaignDetail | null;
-    prompts: Prompt[];
+    prompts: PromptWithAnswers[];
     readiness: PartyReadiness | null;
-    load: "loading" | "ready" | "missing";
+    load: "loading" | "ready" | "missing" | "failed";
   }>({ campaignData: null, prompts: EMPTY_PROMPTS, readiness: null, load: "loading" });
   const isCurrent = loadedFor === cId;
   const campaignData = isCurrent ? loadedState.campaignData : null;
@@ -126,52 +154,45 @@ export function CampaignProgress({
   const readiness = isCurrent ? loadedState.readiness : null;
   const load = isCurrent ? loadedState.load : "loading";
   const [answering, setAnswering] = useState(false);
-  const [answeredBanner, setAnsweredBanner] = useState<string | null>(null);
+  // The question just answered stays up, finished, until the player moves on.
+  const [justSent, setJustSent] = useState<string | null>(null);
+  // Telling a secret borrows the candle from the DM's question, so only one is ever open.
+  const [telling, setTelling] = useState(false);
   const isSample = !campaignId || campaignId === campaign.id;
 
-  const loadCampaign = useCallback(async (targetId: string) => {
-    const detail = await fetchCampaignDetail(targetId);
-    if (!detail) {
-      setLoadedFor(targetId);
-      setLoadedState({ campaignData: null, prompts: [], readiness: null, load: "missing" });
-      return;
-    }
-    setLoadedFor(targetId);
-    setLoadedState((prev) => ({ ...prev, campaignData: detail, load: "ready" }));
-    const charIds = detail.party.map((p) => p.id);
-    const [promptList, ready] = await Promise.all([
-      fetchCampaignPrompts(targetId),
-      charIds.length > 0 ? fetchPartyReadiness(targetId, charIds) : Promise.resolve(null),
-    ]);
-    setLoadedState({ campaignData: detail, prompts: promptList, readiness: ready, load: "ready" });
-  }, []);
+  const [attempt, setAttempt] = useState(0);
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
+  // A reload keeps what's on screen (a sent answer refreshes in place) until the new state is in.
   useEffect(() => {
     let cancelled = false;
-    fetchCampaignDetail(cId).then(async (detail) => {
-      if (cancelled) return;
-      setAnswering(false);
-      setAnsweredBanner(null);
-      if (!detail) {
-        setLoadedFor(cId);
-        setLoadedState({ campaignData: null, prompts: [], readiness: null, load: "missing" });
-        return;
-      }
-      setLoadedFor(cId);
-      setLoadedState({ campaignData: detail, prompts: [], readiness: null, load: "ready" });
+    (async () => {
+      const detail = await fetchCampaignDetail(cId);
+      if (!detail) return { campaignData: null, prompts: [], readiness: null, load: "missing" as const };
       const charIds = detail.party.map((p) => p.id);
       const [promptList, ready] = await Promise.all([
         fetchCampaignPrompts(cId),
         charIds.length > 0 ? fetchPartyReadiness(cId, charIds) : Promise.resolve(null),
       ]);
-      if (!cancelled) {
-        setLoadedState({ campaignData: detail, prompts: promptList, readiness: ready, load: "ready" });
-      }
-    });
+      return { campaignData: detail, prompts: promptList, readiness: ready, load: "ready" as const };
+    })()
+      .catch(() => null)
+      .then((next) => {
+        if (cancelled) return;
+        setLoadedFor(cId);
+        setLoadedState((prev) => next ?? (prev.load === "ready" && prev.campaignData?.id === cId ? prev : { campaignData: null, prompts: [], readiness: null, load: "failed" }));
+      });
     return () => {
       cancelled = true;
     };
-  }, [cId]);
+  }, [cId, attempt]);
+
+  const arrivedFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (load !== "ready" || !episode || arrivedFor.current === episode) return;
+    arrivedFor.current = episode;
+    document.getElementById(`chapter-${episode}`)?.scrollIntoView();
+  }, [load, episode]);
 
   const partyList: PartyMember[] = useMemo(() => {
     if (!campaignData?.party || campaignData.party.length === 0) {
@@ -200,38 +221,78 @@ export function CampaignProgress({
     [campaignData, player.did],
   );
 
+  const isDm = Boolean(campaignData && campaignData.campaign.dm === player.did);
+
+  /**
+   * The question on the table. A player sees the newest one still waiting on
+   * them, and can answer it as their own character; once they have, it says so
+   * and who the party is waiting on. A DM sees what they last asked and who has
+   * answered, with nothing to press: only the character's own player can answer. Nobody is shown a question meant for someone else.
+   */
   const activePrompt = useMemo(() => {
-    if (prompts.length > 0) {
-      // Pick the newest prompt aimed at this player (or whole party), else newest overall.
-      const sorted = [...prompts].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      const p =
-        sorted.find(
-          (pr) =>
-            pr.audience.length === 0 ||
-            pr.audience.some(
-              (uri) => uri === `at://${player.did}` || (mySeat ? uri === `at://${mySeat.id}` : false),
-            ),
-        ) ?? sorted[0]!;
-      const targetId = mySeat?.id || p.audience?.[0]?.replace(/^at:\/\//, "") || partyList[0]?.id || "gawain";
+    const sorted = [...prompts].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const { ask, answered } = mySeat
+      ? myQuestions({ prompts, chapters: campaignData?.chapters ?? [] }, player.did, mySeat.id, sent)
+      : { ask: [], answered: null };
+    const finished = sorted.find((p) => justSent !== null && p.antiphonyPromptUri === justSent);
+    // Once it's answered, or if it was never theirs, the link has done its job.
+    const cameFor = question ? ask.find((p) => questionKey(p) === question) : undefined;
+    const forMe = finished ?? cameFor ?? ask[0] ?? (isDm ? undefined : answered) ?? undefined;
+    const p = forMe ?? (isDm ? sorted[0] : undefined);
+    if (p) {
+      const nameOf = (id: string) => partyList.find((m) => m.id === id)?.shortName;
+      const asked = p.audience.map((uri) => nameOf(uri.replace(/^at:\/\//, ""))).filter(Boolean);
+      const me = forMe && mySeat ? { id: mySeat.id, name: nameOf(mySeat.id) ?? "you" } : null;
+      const done = Boolean(me && (finished || !ask.length));
+      const answers = toldSince(p, campaignData?.chapters ?? []) ? undefined : answersOf(p, mySeat?.id ?? null, sent);
       return {
-        to: targetId,
+        done,
+        more: done ? ask.length : 0,
+        answers,
+        heading: me && done ? `You answered as ${me.name}.` : me ? voice.promptNotification(me.name) : `You asked ${asked.length > 0 ? asked.join(" and ") : "the party"}`,
         asked: `asked ${new Date(p.createdAt).toLocaleDateString()}`,
-        text: p.title + (p.scene ? ` — ${p.scene}` : ""),
-        seconds: 30,
+        text: p.title,
+        scene: p.scene,
         intent: p.intent ?? ("story" as const),
         antiphonyPromptUri: p.antiphonyPromptUri,
+        heardBy: p.heardBy,
+        // What there is to listen to: everyone's if it was asked in the open (or you're the DM), otherwise your own.
+        hear: !answers || answers.answered.length === 0 ? null : isDm || p.heardBy === "party" ? "Hear the answers" : done ? "Hear your answer" : null,
+        answerAs: me,
+        // While someone still has to answer, the DM can nudge them where they already talk.
+        share: isDm && campaignData && answers?.waiting.length ? questionMessage(campaignData.id, campaignData.campaign.title, p) : null,
       };
     }
-    if (!isSample) return null;
+    // The sample table's own question, only when there's no real one.
+    if (!isSample || prompts.length > 0) return null;
+    const sampleName = partyList.find((m) => m.id === campaign.prompt.to)?.shortName ?? "Gawain";
     return {
-      to: campaign.prompt.to,
+      done: false,
+      more: 0,
+      answers: undefined,
+      heading: voice.promptNotification(sampleName),
       asked: campaign.prompt.asked,
       text: campaign.prompt.text,
-      seconds: campaign.prompt.seconds,
+      scene: undefined,
       intent: "story" as const,
-      antiphonyPromptUri: undefined as string | undefined,
+      antiphonyPromptUri: undefined,
+      heardBy: undefined,
+      hear: null,
+      share: null,
+      answerAs: { id: campaign.prompt.to, name: sampleName },
     };
-  }, [prompts, partyList, isSample, player.did, mySeat]);
+  }, [prompts, partyList, isSample, isDm, player.did, mySeat, campaignData, sent, justSent, question]);
+
+  /** Questions put to someone else in the open, once there's something to hear. The DM has these in the console. */
+  const overheard = useMemo(
+    () =>
+      isDm
+        ? []
+        : prompts
+            .filter((p) => p.heardBy === "party" && p.antiphonyPromptUri && p.answers?.answered.length && !promptIsFor(p, player.did, mySeat?.id) && !toldSince(p, campaignData?.chapters ?? []))
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [prompts, isDm, player.did, mySeat, campaignData],
+  );
 
   const chapterList: ChapterView[] = useMemo(() => {
     if (isSample && !campaignData?.chapters.length) return campaign.chapters;
@@ -249,11 +310,11 @@ export function CampaignProgress({
           : PROCESSING_STATUSES.has(ch.status)
             ? ch.status === "writing"
               ? "writing chapter…"
-              : "rendering voices…"
+              : "recording the voices…"
             : ch.status === "awaiting_input"
-              ? "waiting on the table"
+              ? "waiting on the party"
               : ch.status === "failed"
-                ? "could not render"
+                ? "didn't finish"
                 : (ch.storyDate ?? "drafting");
       const spokenWords = ch.script
         .filter((line) => line.spoken !== false)
@@ -271,6 +332,7 @@ export function CampaignProgress({
         };
       });
       return {
+        index: ch.index,
         numeral: romanNumerals[idx] ?? String(ch.index),
         title: ch.title,
         state,
@@ -308,7 +370,6 @@ export function CampaignProgress({
   const dmHandle = campaignData?.campaign.dm
     ? `@${campaignData.campaign.dm.replace(/^did:[^:]+:/, "").slice(0, 10)}`
     : dm.handle;
-  const isDm = Boolean(campaignData && campaignData.campaign.dm === player.did);
 
   const seals = useMemo(
     () => Object.fromEntries(partyList.map((p) => [p.id, seal(p.id, { hue: p.hue, bars: 29 })])),
@@ -316,13 +377,23 @@ export function CampaignProgress({
   );
   const dmSeal = useMemo(() => seal(dm.seed, { bone: true, bars: 29 }), []);
   const path = useMemo(() => trail("trail", walkedRatio), [walkedRatio]);
-  const asked = activePrompt ? partyList.find((p) => p.id === activePrompt.to) ?? partyList[0] : undefined;
+  const answerAs = activePrompt?.answerAs ?? null;
   const liveCampaignId = campaignData?.id ?? campaignId ?? campaign.id;
 
   if (!isSample && load !== "ready") {
     return (
       <div style={styles.page}>
-        <p style={styles.muted}>{load === "loading" ? "Setting out the table…" : "We couldn't find that campaign."}</p>
+        {load === "failed" ? (
+          <LoadFailed
+            what="this campaign"
+            onRetry={() => {
+              setLoadedFor(null);
+              reload();
+            }}
+          />
+        ) : (
+          <p style={styles.muted}>{load === "loading" ? "Loading campaign…" : "We couldn't find that campaign, or you're not in it. If you should be, ask your DM for an invite link."}</p>
+        )}
       </div>
     );
   }
@@ -348,7 +419,7 @@ export function CampaignProgress({
               href={`/dm/?campaign=${encodeURIComponent(liveCampaignId)}`}
               style={{ ...styles.compact, textDecoration: "none", display: "inline-flex", alignItems: "center" }}
             >
-              DM Console ›
+              DM console ›
             </a>
           )}
         </div>
@@ -356,18 +427,18 @@ export function CampaignProgress({
 
       {partyList.length === 0 && (
         <p style={{ ...styles.muted, margin: "22px 24px 0" }}>
-          No one has joined yet. Once players take a seat, their readiness shows up here.
+          No one has joined yet. Your players will show up here once they do.
         </p>
       )}
 
-      {/* The DM's question, set down a little crooked. */}
-      {activePrompt && asked && (
-        <section
+      {/* The DM's question, on paper set down a little crooked. */}
+      {activePrompt && (
+        <CrookedCard
+          tilt={1.2}
+          paper={{ background: color.feltRaised, boxShadow: "0 10px 24px rgba(0,0,0,0.35)" }}
           style={{
-            ...styles.card,
             margin: "22px 16px 0",
-            transform: answering ? "none" : "rotate(0.9deg)",
-            boxShadow: "0 10px 24px rgba(0,0,0,0.35)",
+            padding: 20,
             display: "flex",
             flexDirection: "column",
             gap: 14,
@@ -376,47 +447,115 @@ export function CampaignProgress({
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <SealMark seal={dmSeal} size={36} />
             <div style={{ display: "flex", flexDirection: "column" }}>
-              <span style={{ fontSize: 14, fontWeight: 600 }}>{voice.promptNotification(asked.shortName)}</span>
+              <span style={{ fontSize: 14, fontWeight: 600 }}>{activePrompt.heading}</span>
               <span style={styles.meta}>{activePrompt.asked}</span>
             </div>
           </div>
           <p style={{ fontFamily: font.display, fontSize: 20, lineHeight: 1.35, margin: 0, textWrap: "pretty" }}>
             {activePrompt.text}
           </p>
+          {activePrompt.scene && <p style={{ ...styles.muted, margin: 0 }}>{activePrompt.scene}</p>}
 
-          {answeredBanner && (
-            <p style={{ color: color.moss, fontSize: 14, margin: 0 }}>{answeredBanner}</p>
+          {(activePrompt.done || !answerAs) && !answering && (
+            <AnswerStatus answers={activePrompt.answers} mine={activePrompt.done} seals={seals} partyList={partyList} />
           )}
 
-          {answering ? (
-            <InlinePromptRecorder
-              campaignId={liveCampaignId}
-              characterId={mySeat?.id ?? asked.id}
-              characterName={asked.shortName}
-              promptUri={activePrompt.antiphonyPromptUri}
-              intent={activePrompt.intent}
-              actingDid={player.did}
+          {!answering && activePrompt.hear && activePrompt.antiphonyPromptUri && (
+            <HearAnswers key={activePrompt.antiphonyPromptUri} label={activePrompt.hear} load={() => fetchAnswers(liveCampaignId, activePrompt.antiphonyPromptUri!)} partyList={partyList} />
+          )}
+
+          {activePrompt.share && !answering && <ShareButton key={activePrompt.share.path} message={activePrompt.share} />}
+
+          {/* Said before recording, not after: who will hear this. */}
+          {answerAs && activePrompt.heardBy && (answering || !activePrompt.done) && (
+            <p style={{ ...styles.muted, fontSize: 14, margin: 0 }}>
+              {activePrompt.heardBy === "party" ? "Your whole party will be able to hear your answer." : "Only your DM will hear your answer."}
+            </p>
+          )}
+
+          {!answerAs ? null : answering ? (
+            <InlineRecorder
+              label={`Record as ${answerAs.name}`}
+              sendLabel="Send answer"
+              withNote
+              submit={
+                activePrompt.antiphonyPromptUri
+                  ? async (audio, note) => {
+                      await submitPromptReplyApi(
+                        {
+                          campaignId: liveCampaignId,
+                          characterId: answerAs.id,
+                          promptUri: activePrompt.antiphonyPromptUri!,
+                          intent: activePrompt.intent,
+                          audio,
+                          ...(note ? { text: note } : {}),
+                        },
+                        player.did,
+                      );
+                    }
+                  : null
+              }
               onCancel={() => setAnswering(false)}
               onSent={() => {
                 setAnswering(false);
-                setAnsweredBanner("Sent. Your DM can sync replies and weave it into the next chapter.");
-                void loadCampaign(liveCampaignId);
+                if (activePrompt.antiphonyPromptUri) {
+                  setJustSent(activePrompt.antiphonyPromptUri);
+                  onAnswered(activePrompt.antiphonyPromptUri);
+                }
+                reload();
               }}
             />
+          ) : activePrompt.done ? (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {activePrompt.more > 0 && (
+                <button style={telling ? styles.secondary : styles.candle} onClick={() => setJustSent(null)}>
+                  {activePrompt.more === 1 ? "One more question" : `${activePrompt.more} more questions`}
+                </button>
+              )}
+              <button style={{ ...styles.quiet, marginLeft: activePrompt.more > 0 ? 0 : -10 }} onClick={() => { setTelling(false); setAnswering(true); }}>
+                Record another answer
+              </button>
+            </div>
           ) : (
             /* The one candle on this screen. */
             <button
-              style={styles.candle}
-              onClick={() => {
-                setAnsweredBanner(null);
-                setAnswering(true);
-              }}
+              style={telling ? styles.secondary : styles.candle}
+              onClick={() => { setTelling(false); setAnswering(true); }}
             >
-              <span style={{ width: 12, height: 12, borderRadius: 999, background: color.felt }} />
-              {voice.answerAs(asked.shortName)}
+              <span style={{ width: 12, height: 12, borderRadius: 999, background: telling ? color.chalk : color.felt }} />
+              {voice.answerAs(answerAs.name)}
             </button>
           )}
+        </CrookedCard>
+      )}
+
+      {overheard.length > 0 && (
+        <section style={{ margin: "26px 24px 0", display: "flex", flexDirection: "column", gap: 16 }}>
+          <h2 style={{ ...styles.h2, margin: 0 }}>Said in front of everyone</h2>
+          {overheard.map((p) => (
+            <div key={p.antiphonyPromptUri} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
+              <span style={styles.meta}>
+                {p.answers!.answered.map((id) => partyList.find((m) => m.id === id)?.shortName ?? "a new player").join(" and ")} answered
+              </span>
+              <p style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1.35, margin: 0 }}>{p.title}</p>
+              <HearAnswers label="Hear the answer" load={() => fetchAnswers(liveCampaignId, p.antiphonyPromptUri!)} partyList={partyList} />
+            </div>
+          ))}
         </section>
+      )}
+
+      {(isDm || mySeat) && (
+        <Secrets
+          key={liveCampaignId}
+          campaignId={liveCampaignId}
+          isDm={isDm}
+          partyList={partyList}
+          telling={telling}
+          onTelling={(on) => {
+            if (on) setAnswering(false);
+            setTelling(on);
+          }}
+        />
       )}
 
       <div style={{ padding: "34px 24px 44px", position: "relative" }}>
@@ -432,10 +571,18 @@ export function CampaignProgress({
 
         <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {chapterList.map((ch, i) => (
-            <li key={ch.numeral} style={{ display: "grid", gridTemplateColumns: "40px 1fr", gap: 14, position: "relative", marginTop: i === 0 ? 0 : i === 1 ? 26 : 30 }}>
+            <li key={ch.numeral} id={ch.index ? `chapter-${ch.index}` : undefined} style={{ scrollMarginTop: 24, display: "grid", gridTemplateColumns: "40px 1fr", gap: 14, position: "relative", marginTop: i === 0 ? 0 : i === 1 ? 26 : 30 }}>
               <Stop numeral={ch.numeral} state={ch.state} />
               {ch.state === "told" ? (
-                <ToldChapter ch={ch} partyList={partyList} />
+                <ToldChapter
+                  ch={ch}
+                  partyList={partyList}
+                  share={campaignData && ch.index !== undefined ? episodeMessage(campaignData.id, campaignData.campaign.title, { index: ch.index, title: ch.title }) : null}
+                  isNew={!isDm && ch.index !== undefined && campaignData !== null && ch.index > Math.max(heard, campaignData.heardThrough ?? 0)}
+                  onStart={() => {
+                    if (ch.index !== undefined && campaignData) onHeard(campaignData.id, ch.index);
+                  }}
+                />
               ) : ch.state === "gathering" ? (
                 <GatheringChapter ch={ch} seals={seals} partyList={partyList} readiness={readiness} onOpenCharacter={onOpenCharacter} />
               ) : (
@@ -449,27 +596,161 @@ export function CampaignProgress({
   );
 }
 
-function InlinePromptRecorder({
-  campaignId,
-  characterId,
-  characterName,
-  promptUri,
-  intent,
-  actingDid,
+/** Who has answered: a seal each, dim until they have, and the same in words. */
+function AnswerStatus({ answers, mine, seals, partyList }: { answers: PromptAnswers | undefined; mine: boolean; seals: Record<string, Seal>; partyList: PartyMember[] }) {
+  const nameOf = (id: string) => partyList.find((p) => p.id === id)?.shortName ?? "a new player";
+  const ids = answers ? [...answers.answered, ...answers.waiting] : [];
+  if (ids.length === 0) return mine ? <p role="status" style={{ ...styles.muted, margin: 0 }}>Your answer is with your DM.</p> : null;
+  const everyone = answers!.waiting.length === 0;
+  return (
+    <div role="status" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div aria-hidden style={{ display: "flex", gap: 6 }}>
+        {partyList
+          .filter((p) => ids.includes(p.id) && seals[p.id])
+          .map((p) => (
+            <SealMark key={p.id} seal={seals[p.id]!} size={30} style={{ opacity: answers!.answered.includes(p.id) ? 1 : 0.3 }} />
+          ))}
+      </div>
+      <p style={{ fontSize: 14, lineHeight: 1.45, margin: 0, color: everyone ? color.moss : color.chalkDim }}>
+        {mine && ids.length === 1 ? "Your DM takes it from here." : `${answerCount(answers!, nameOf)}${mine && everyone ? " Your DM takes it from here." : ""}`}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * What a player tells the DM without being asked. It asks nothing of the DM: they
+ * see it's there, and nothing happens if they leave it, so the player is told that
+ * up front and never shown whether it was picked up.
+ */
+function Secrets({ campaignId, isDm, partyList, telling, onTelling }: { campaignId: string; isDm: boolean; partyList: PartyMember[]; telling: boolean; onTelling: (on: boolean) => void }) {
+  const [told, setTold] = useState<PromptAnswer[]>([]);
+  const [sentCount, setSentCount] = useState(0);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchSecrets(campaignId).then(
+      (list) => {
+        if (cancelled) return;
+        setTold(list);
+        setFailed(false);
+      },
+      () => {
+        if (!cancelled) setFailed(true);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [campaignId, sentCount]);
+
+  const load = () => fetchSecrets(campaignId);
+  const shell = { margin: "26px 24px 0", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12 } as const;
+
+  if (isDm) {
+    if (failed) return <p style={{ ...styles.muted, margin: "26px 24px 0" }}>We couldn't check whether anyone has told you a secret. Reload to try again.</p>;
+    if (told.length === 0) return null;
+    const names = [...new Set(told.map((t) => partyList.find((p) => p.id === t.characterId)?.shortName ?? "A new player"))];
+    return (
+      <section style={shell}>
+        <h2 style={{ ...styles.h2, margin: 0 }}>Told only to you</h2>
+        <p style={{ ...styles.muted, margin: 0 }}>
+          {names.join(" and ")} told you {told.length === 1 ? "a secret" : "some secrets"}. Use {told.length === 1 ? "it" : "them"} or don't. To put one in the next chapter, open the DM console.
+        </p>
+        <HearAnswers label={told.length === 1 ? "Hear the secret" : `Hear ${told.length} secrets`} load={load} partyList={partyList} />
+      </section>
+    );
+  }
+
+  return (
+    <section style={shell}>
+      <h2 style={{ ...styles.h2, margin: 0 }}>Tell your DM a secret</h2>
+      <p style={{ ...styles.muted, margin: 0 }}>
+        Something your character knows, wants or did. Only your DM will hear this recording. They may work it into the story, where everyone will hear it, or leave it.
+      </p>
+      {sentCount > 0 && !telling && (
+        <p role="status" style={{ fontSize: 14, margin: 0, color: color.moss }}>
+          Your DM has your secret.
+        </p>
+      )}
+      {telling ? (
+        <div style={{ width: "100%" }}>
+          <InlineRecorder
+            label="Record your secret"
+            sendLabel="Send to your DM"
+            submit={(audio) => tellSecretApi(campaignId, audio)}
+            onCancel={() => onTelling(false)}
+            onSent={() => {
+              onTelling(false);
+              setSentCount((n) => n + 1);
+            }}
+          />
+        </div>
+      ) : (
+        <button style={styles.compact} onClick={() => onTelling(true)}>
+          {told.length > 0 || sentCount > 0 ? "Tell another secret" : "Tell a secret"}
+        </button>
+      )}
+      {told.length > 0 && !telling && <HearAnswers label={told.length === 1 ? "Hear your secret" : "Hear your secrets"} load={load} partyList={partyList} />}
+    </section>
+  );
+}
+
+/** Opens the recorded answers. Their links expire within the hour, so they're fetched on each opening. */
+function HearAnswers({ label, load, partyList }: { label: string; load: () => Promise<PromptAnswer[]>; partyList: PartyMember[] }) {
+  const [state, setState] = useState<"closed" | "loading" | "failed" | PromptAnswer[]>("closed");
+  const open = Array.isArray(state);
+
+  async function toggle() {
+    if (open) return setState("closed");
+    setState("loading");
+    setState(await load().catch(() => "failed" as const));
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12, width: "100%" }}>
+      <button style={styles.compact} aria-expanded={open} disabled={state === "loading"} onClick={() => void toggle()}>
+        {open ? "Close" : state === "loading" ? "Loading…" : label}
+      </button>
+      {state === "failed" && <p role="alert" style={{ color: color.hearthSoft, fontSize: 14, margin: 0 }}>We couldn't load that. Try again.</p>}
+      {open && state.length === 0 && <p style={{ ...styles.muted, margin: 0 }}>Nothing to hear yet. Try again in a moment.</p>}
+      {open &&
+        state.map((a) => {
+          const name = partyList.find((p) => p.id === a.characterId)?.shortName ?? "A new player";
+          return (
+            <figure key={a.replyUri} style={{ margin: 0, width: "100%", display: "flex", flexDirection: "column", gap: 6 }}>
+              <figcaption style={{ fontSize: 14, fontWeight: 600 }}>{name}</figcaption>
+              {a.audioUrl && <audio controls preload="none" src={a.audioUrl} aria-label={`${name}'s answer`} style={{ width: "100%" }} />}
+              {a.transcript && <blockquote style={{ ...styles.muted, fontSize: 14, margin: 0 }}>“{a.transcript}”</blockquote>}
+            </figure>
+          );
+        })}
+    </div>
+  );
+}
+
+const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+
+function InlineRecorder({
+  label,
+  sendLabel,
+  withNote = false,
+  submit,
   onCancel,
   onSent,
 }: {
-  campaignId: string;
-  characterId: string;
-  characterName: string;
-  promptUri?: string | undefined;
-  intent: "sheet" | "behavior" | "voice" | "story";
-  actingDid: string;
+  label: string;
+  sendLabel: string;
+  /** Offer a line of text to go with the recording. */
+  withNote?: boolean;
+  /** Null on the sample campaign, where there's nobody to send it to. */
+  submit: ((audio: Blob, note: string) => Promise<void>) | null;
   onCancel: () => void;
   onSent: () => void;
 }) {
   const { status, elapsedMs, start, stop, recording, reset, error, errorKind } = useAudioRecorder({
-    maxDurationMs: 180_000,
+    maxDurationMs: MAX_AUDIO_DURATION_MS,
   });
   const blob = recording?.blob;
   const previewUrl = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob]);
@@ -484,11 +765,11 @@ function InlinePromptRecorder({
     };
   }, [previewUrl]);
 
-  if (!promptUri) {
+  if (!submit) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <p style={{ ...styles.muted, margin: 0 }}>
-          This is a sample prompt. Join or start a live campaign to record answers for your DM.
+          This is a sample campaign. Join or start your own to record an answer.
         </p>
         <button style={styles.secondary} onClick={onCancel}>Close</button>
       </div>
@@ -496,21 +777,11 @@ function InlinePromptRecorder({
   }
 
   async function send() {
-    if (!blob || !promptUri || sending) return;
+    if (!blob || !submit || sending) return;
     setSending(true);
     setSendError(null);
     try {
-      await submitPromptReplyApi(
-        {
-          campaignId,
-          characterId,
-          promptUri,
-          intent,
-          audio: blob,
-          ...(note.trim() ? { text: note.trim() } : {}),
-        },
-        actingDid,
-      );
+      await submit(blob, note.trim());
       reset();
       onSent();
     } catch (err) {
@@ -536,12 +807,12 @@ function InlinePromptRecorder({
           style={{ ...styles.candle, background: color.hearth, color: color.chalk }}
           onClick={stop}
         >
-          Stop recording ({Math.floor(elapsedMs / 1000)}s)
+          Stop · {clock(elapsedMs)} of {clock(MAX_AUDIO_DURATION_MS)}
         </button>
       ) : (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button style={blob ? styles.secondary : styles.candle} onClick={start} disabled={sending}>
-            {blob ? "Re-record" : `Record as ${characterName}`}
+            {blob ? "Record again" : label}
           </button>
           <button style={styles.quiet} onClick={() => { reset(); onCancel(); }} disabled={sending}>
             Cancel
@@ -552,20 +823,23 @@ function InlinePromptRecorder({
       {blob && status !== "recording" && (
         <>
           {previewUrl && <audio controls src={previewUrl} style={{ width: "100%" }} />}
-          <input
-            type="text"
-            placeholder="Optional short note / transcript hint…"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            disabled={sending}
-            style={styles.input}
-          />
+          {withNote && (
+            <input
+              type="text"
+              aria-label="Note to go with your answer (optional)"
+              placeholder="Add a note (optional)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              disabled={sending}
+              style={styles.input}
+            />
+          )}
           <div style={{ display: "flex", gap: 8 }}>
             <button style={styles.secondary} onClick={reset} disabled={sending}>
               Discard
             </button>
             <button style={styles.candle} onClick={() => void send()} disabled={sending}>
-              {sending ? "Sending to table…" : "Send answer"}
+              {sending ? "Sending…" : sendLabel}
             </button>
           </div>
         </>
@@ -574,7 +848,7 @@ function InlinePromptRecorder({
   );
 }
 
-function ToldChapter({ ch, partyList }: { ch: ChapterView; partyList: PartyMember[] }) {
+function ToldChapter({ ch, partyList, share, isNew, onStart }: { ch: ChapterView; partyList: PartyMember[]; share: GroupMessage | null; isNew: boolean; onStart: () => void }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(ch.played ?? 0);
@@ -629,7 +903,10 @@ function ToldChapter({ ch, partyList }: { ch: ChapterView; partyList: PartyMembe
       setPlaying(false);
     } else {
       el.play()
-        .then(() => setPlaying(true))
+        .then(() => {
+          setPlaying(true);
+          if (isNew) onStart();
+        })
         .catch(() => {
           setPlaying(false);
           setPlayError("Could not start audio playback.");
@@ -647,28 +924,27 @@ function ToldChapter({ ch, partyList }: { ch: ChapterView; partyList: PartyMembe
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingBottom: 10, minWidth: 0 }}>
       <span style={styles.meta}>
-        told · {ch.when} · {ch.minutes} min
+        {isNew && <span style={{ color: color.moss }}>new · </span>}told · {ch.when} · {ch.minutes} min
       </span>
       <h2 style={{ ...styles.h2, margin: 0 }}>{ch.title}</h2>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <HexKey
-          size={44}
-          background={playing ? color.candle : color.feltLine}
-          label={ch.audioRef ? (playing ? `Pause ${ch.title}` : `Play ${ch.title}`) : `${ch.title} (sample audio unavailable)`}
-          {...(ch.audioRef ? { onClick: togglePlay } : {})}
-        >
-          {playing ? (
-            <span style={{ fontFamily: font.mono, fontSize: 13, fontWeight: 700, color: color.felt }}>||</span>
-          ) : (
-            <PlayGlyph size={40} fill={ch.audioRef ? color.chalk : color.chalkDim} />
-          )}
-        </HexKey>
+        {/* No audio, no button: the waveform still shows who speaks when. */}
+        {ch.audioRef && (
+          <HexKey size={44} background={playing ? color.candle : color.feltLine} label={playing ? `Pause ${ch.title}` : `Play ${ch.title}`} onClick={togglePlay}>
+            {playing ? (
+              <span style={{ fontFamily: font.mono, fontSize: 13, fontWeight: 700, color: color.felt }}>||</span>
+            ) : (
+              <PlayGlyph size={40} fill={color.chalk} />
+            )}
+          </HexKey>
+        )}
         <EpisodeWave
           seed={`ch${ch.numeral}`}
           bars={46}
           height={30}
           segments={ch.segments ?? []}
-          played={progress}
+          // Nothing to play means nothing left to hear, so it isn't dimmed.
+          played={ch.audioRef ? progress : 1}
           colorOf={colorOfSpeaker}
           {...(ch.audioRef ? { onSeek: handleSeek } : {})}
         />
@@ -694,7 +970,13 @@ function ToldChapter({ ch, partyList }: { ch: ChapterView; partyList: PartyMembe
         })}
       </ul>
       {ch.script && ch.script.length > 0 && (
-        <details style={{ marginTop: 4 }}>
+        <details
+          style={{ marginTop: 4 }}
+          onToggle={(e) => {
+            // With nothing to play, reading it is how you catch up.
+            if (e.currentTarget.open && !ch.audioRef && isNew) onStart();
+          }}
+        >
           <summary style={{ ...styles.meta, cursor: "pointer" }}>
             Read script ({ch.script.length} {ch.script.length === 1 ? "line" : "lines"})
           </summary>
@@ -721,6 +1003,7 @@ function ToldChapter({ ch, partyList }: { ch: ChapterView; partyList: PartyMembe
           </div>
         </details>
       )}
+      {share && <ShareButton message={share} />}
     </div>
   );
 }
@@ -765,7 +1048,7 @@ function GatheringChapter({
       <span style={styles.meta}>
         {ch.pipelineStatus === "writing" || ch.pipelineStatus === "rendering" || ch.pipelineStatus === "awaiting_input"
           ? ch.when
-          : `gathering voices · ${ch.when}`}
+          : `collecting answers · ${ch.when}`}
       </span>
       <h2 style={{ ...styles.h2, margin: 0 }}>{ch.title}</h2>
       {ch.dmNote && (
@@ -775,7 +1058,7 @@ function GatheringChapter({
       )}
       <section style={{ background: color.feltRaised, borderRadius: shape.radius.card, padding: 16, display: "flex", flexDirection: "column", gap: 16, marginTop: 4 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-          <span style={{ fontSize: 14, fontWeight: 600 }}>Who's ready to be heard</span>
+          <span style={{ fontSize: 14, fontWeight: 600 }}>Ready for the next chapter</span>
           <span style={styles.meta}>
             {ready} of {rows.length} ready
           </span>

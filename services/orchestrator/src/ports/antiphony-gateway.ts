@@ -58,8 +58,8 @@ export interface AntiphonyReply {
  * call site chooses it explicitly.
  *
  * Every recording lives in a space (antiphony specs/spaces.md): a campaign's
- * prompts and replies in `campaignSpace`, a player's creation recordings in
- * `playerSpace`. Audio in a space plays only from signed links that expire
+ * prompts and replies in `campaignSpace`, what one player and the DM say alone in
+ * `whisperSpace`, a player's creation recordings in `playerSpace`. Audio in a space plays only from signed links that expire
  * within the hour, so an `audioUrl` read here is used at once, never stored.
  */
 export interface AntiphonyGateway {

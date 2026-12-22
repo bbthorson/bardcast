@@ -121,6 +121,18 @@ export const Prompt = z.object({
   audience: z.array(AtUri).max(32).default([]),
   /** What the answer is meant to develop — drives sheet/behavior/voice growth. */
   intent: z.enum(["sheet", "behavior", "voice", "story"]).default("story"),
+  /**
+   * Who may hear the answers: the whole party, as if said at the table, or only
+   * the DM. The DM decides when asking, players are told before they record, and
+   * it never changes afterwards. Unset on questions asked before the choice
+   * existed: nobody was told, so those stay with the DM.
+   */
+  heardBy: z.enum(["party", "dm"]).optional(),
+  /**
+   * Set when the question and its answers live in this player's whisper space
+   * (`whisperSpace`) instead of the campaign's: a question put to them alone.
+   */
+  whisperTo: z.string().startsWith("did:").optional(),
   /** Set once published to Antiphony. */
   antiphonyPromptUri: AtUri.optional(),
   /** The Antiphony prompt's CID, set with `antiphonyPromptUri`. Replies name it. */
@@ -131,3 +143,31 @@ export const Prompt = z.object({
   path: ["antiphonyPromptCid"],
 });
 export type Prompt = z.infer<typeof Prompt>;
+
+/** Who has answered a question, by the character ids of the players it asks. Read from Antiphony, never stored. */
+export interface PromptAnswers {
+  answered: string[];
+  waiting: string[];
+}
+
+/** One recorded answer. `audioUrl` is a signed link that expires within the hour: play it, never store it. */
+export interface PromptAnswer {
+  characterId: string;
+  replyUri: string;
+  audioUrl?: string;
+  transcript?: string;
+  createdAt: string;
+}
+
+/**
+ * A player's open line to the DM of one campaign: the standing prompt, in their
+ * whisper space, that every secret they tell is a reply to. App state.
+ */
+export interface Whisper {
+  promptUri: string;
+  promptCid: string;
+  createdAt: string;
+}
+
+/** A question as clients read it. No `answers` means unknown or no longer in play, never "nobody". */
+export type PromptWithAnswers = Prompt & { answers?: PromptAnswers };

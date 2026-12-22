@@ -39,10 +39,19 @@ export const BehaviorModel = z.object({
   modelRef: z.string().max(300).nullable().default(null),
   /** Representative lines/decisions mined from replies, used as exemplars. */
   exemplars: z.array(z.string().max(1000)).max(256).default([]),
+  /** The exemplars said only to a DM. Never show these to other players or put them in a chapter (`openBehavior`). */
+  privateExemplars: z.array(z.string().max(1000)).max(256).optional(),
   sourceReplies: z.array(AtUri).max(512).default([]),
   updatedAt: IsoDateTime,
 });
 export type BehaviorModel = z.infer<typeof BehaviorModel>;
+
+/** A behavior model without anything said only to a DM: what the party, or a chapter they'll all hear, may draw on. */
+export function openBehavior({ privateExemplars, ...behavior }: BehaviorModel): BehaviorModel {
+  if (!privateExemplars) return behavior;
+  const hidden = new Set(privateExemplars);
+  return { ...behavior, exemplars: behavior.exemplars.filter((line) => !hidden.has(line)) };
+}
 
 export const Register = z.enum(["public", "private", "under-pressure", "transition"]);
 export type Register = z.infer<typeof Register>;

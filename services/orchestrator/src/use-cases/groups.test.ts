@@ -34,7 +34,6 @@ function makeServices(groupHost?: GroupHostGateway): CoreServices {
     engagement: new PwaEngagementChannel({
       apiBaseUrl: "http://test",
       sendPush: async () => {},
-      promptUrl: (p) => p,
     }),
     ...(groupHost ? { groupHost } : {}),
     clock: () => new Date("2026-12-15T00:00:00Z"),

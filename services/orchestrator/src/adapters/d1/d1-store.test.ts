@@ -205,6 +205,35 @@ describe("D1Store (node:sqlite stand-in)", () => {
     expect((await store.listCreations("did:plc:wren")).map((c) => c.id)).toEqual(["creation.b", "creation.a"]);
   });
 
+  it("remembers the furthest chapter a player has played", async () => {
+    expect(await store.getHeard("camp.h", "did:plc:a")).toBe(0);
+    await store.putHeard("camp.h", "did:plc:a", 3);
+    await store.putHeard("camp.h", "did:plc:a", 1);
+    expect(await store.getHeard("camp.h", "did:plc:a")).toBe(3);
+    expect(await store.getHeard("camp.h", "did:plc:b")).toBe(0);
+  });
+
+  it("gives a device's alerts to whoever turned them on last, and only they can turn them off", async () => {
+    const device = (n: number) => ({ endpoint: `https://fcm.googleapis.com/${n}`, keys: { p256dh: "p", auth: "a" } });
+    await store.putPushSubscription("did:plc:a", device(1));
+    await store.putPushSubscription("did:plc:a", device(2));
+    await store.putPushSubscription("did:plc:b", device(2));
+    expect(await store.listPushSubscriptions("did:plc:a")).toEqual([device(1)]);
+    await store.deletePushSubscription("did:plc:a", device(2).endpoint);
+    expect(await store.listPushSubscriptions("did:plc:b")).toEqual([device(2)]);
+    await store.deletePushSubscription("did:plc:b", device(2).endpoint);
+    expect(await store.listPushSubscriptions("did:plc:b")).toEqual([]);
+  });
+
+  it("keeps one open line to the DM per player, and never lists it as a question", async () => {
+    const line = (n: number) => ({ promptUri: `at://p/${n}`, promptCid: "c", createdAt: "2026-12-22T00:00:00Z" });
+    expect(await store.getWhisper("camp.w", "did:plc:a")).toBeNull();
+    expect(await store.claimWhisper("camp.w", "did:plc:a", line(1))).toEqual(line(1));
+    expect(await store.claimWhisper("camp.w", "did:plc:a", line(2))).toEqual(line(1));
+    expect(await store.claimWhisper("camp.w", "did:plc:b", line(3))).toEqual(line(3));
+    expect(await store.listPrompts("camp.w")).toEqual([]);
+  });
+
   it("persists chapters and prompts", async () => {
     const campaignId = "camp.chapters";
     const now = new Date().toISOString();

@@ -54,7 +54,6 @@ function services(gateway: AntiphonyGateway): CoreServices {
     engagement: new PwaEngagementChannel({
       apiBaseUrl: "http://test",
       sendPush: async () => {},
-      promptUrl: (r) => `http://test/play/${r}`,
     }),
     clock: () => new Date("2026-01-01T00:00:00Z"),
   };
@@ -380,7 +379,6 @@ describe("publishing into a space", () => {
       title: "A scar you carry",
       dmDid: "did:example:dm",
       audience: [CHAR],
-      audienceDids: ["did:example:alice"],
     });
     expect(seen).toEqual([{ type: "app.bardcast.space.campaign", skey: CAMPAIGN }]);
   });
@@ -394,7 +392,6 @@ describe("publishing into a space", () => {
       title: "A scar you carry",
       dmDid: "did:example:dm",
       audience: [CHAR],
-      audienceDids: ["did:example:alice"],
     });
     expect(published).toMatchObject({ antiphonyPromptUri: "at://prompt/1", antiphonyPromptCid: "bafyprompt" });
     expect(await svc.store.getPrompt("prompt.thornwood.2")).toMatchObject({

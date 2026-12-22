@@ -1,5 +1,7 @@
-import { campaignSpace, type Prompt } from "@bardcast/domain";
+import { campaignPath, campaignSpace, questionKey, whisperSpace, type Prompt } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
+import { asks } from "./prompt-answers.js";
+import { partyOf } from "./seats.js";
 
 export interface PublishPromptInput {
   promptId: string;
@@ -10,22 +12,33 @@ export interface PublishPromptInput {
   dmDid: `did:${string}`;
   /** Character ids the prompt targets. */
   audience: string[];
-  audienceDids: `did:${string}`[];
   intent?: Prompt["intent"];
+  /** Who may hear the answers. Only the DM, unless they say otherwise. */
+  heardBy?: Prompt["heardBy"];
 }
 
 /**
  * Step 1 of the loop: the DM publishes a prompt. We create the backing audio
  * prompt in Antiphony, in the campaign's private space (so the players' replies
- * land there too), persist the Bardcast Prompt with the link, then hand it to
+ * land there too) or, when the DM asks one player alone, in the whisper space
+ * only the two of them can read. Then we persist the Bardcast Prompt with the link, then hand it to
  * the engagement channel for delivery to the players.
  */
 export async function publishPrompt(svc: CoreServices, input: PublishPromptInput): Promise<Prompt> {
+  const audience = input.audience.map((id) => `at://${id}` as const);
+  const heardBy = input.heardBy ?? "dm";
+  const [campaign, party] = await Promise.all([svc.store.getCampaign(input.campaignId), partyOf(svc, input.campaignId)]);
+  const asked = party.filter((m) => asks({ audience }, m));
+  // TODO(bardcast): a question the DM asks several players privately still sits in the
+  // campaign's space, because a reply must live where its question does. It needs a
+  // prompt per player before a PDS hosts campaign spaces (use-cases/space-access.ts).
+  const whisperTo = heardBy === "dm" && audience.length === 1 && asked.length === 1 ? asked[0]!.player : undefined;
+
   const vp = await svc.antiphony.createPrompt({
     title: input.title,
     ...(input.scene !== undefined ? { scene: input.scene } : {}),
     actingDid: input.dmDid,
-    space: campaignSpace(input.campaignId),
+    space: whisperTo ? whisperSpace(input.campaignId, whisperTo) : campaignSpace(input.campaignId),
     // The DM's prompt is the DM's own record at the table.
     spaceAuthor: "actor",
   });
@@ -34,8 +47,10 @@ export async function publishPrompt(svc: CoreServices, input: PublishPromptInput
     campaign: `at://${input.campaignId}`,
     title: input.title,
     ...(input.scene !== undefined ? { scene: input.scene } : {}),
-    audience: input.audience.map((id) => `at://${id}`),
+    audience,
     intent: input.intent ?? "story",
+    heardBy,
+    ...(whisperTo ? { whisperTo } : {}),
     antiphonyPromptUri: vp.uri,
     // Kept with the uri: a reply must name the prompt's real CID.
     antiphonyPromptCid: vp.cid,
@@ -43,13 +58,21 @@ export async function publishPrompt(svc: CoreServices, input: PublishPromptInput
   };
   await svc.store.putPrompt(input.promptId, prompt);
 
-  await svc.engagement.deliverPrompt({
-    promptRef: input.promptId,
-    antiphonyPromptUri: vp.uri,
-    title: input.title,
-    ...(input.scene !== undefined ? { scene: input.scene } : {}),
-    audience: input.audienceDids,
-  });
+  // The question is asked and waiting in Bardcast whether or not anyone's phone rings.
+  try {
+    await svc.engagement.deliverPrompt({
+      promptRef: input.promptId,
+      antiphonyPromptUri: vp.uri,
+      campaignTitle: campaign?.title ?? "Your campaign",
+      title: input.title,
+      ...(input.scene !== undefined ? { scene: input.scene } : {}),
+      isPrivate: heardBy === "dm",
+      url: campaignPath(input.campaignId, { question: questionKey(prompt) }),
+      audience: asked.map((m) => m.player).filter((did) => did !== input.dmDid),
+    });
+  } catch (err) {
+    console.warn(`[publish-prompt] couldn't deliver ${input.promptId}:`, err);
+  }
 
   return prompt;
 }

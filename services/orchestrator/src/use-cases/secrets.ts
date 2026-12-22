@@ -1,0 +1,71 @@
+import { whisperSpace, type PromptAnswer, type Whisper } from "@bardcast/domain";
+import type { CoreServices } from "../ports/index.js";
+import { toAnswer, type Reader } from "./prompt-answers.js";
+import { partyOf } from "./seats.js";
+
+/**
+ * The player's open line to their DM. Antiphony requires every recording to
+ * answer a prompt, so a player who wants to say something unprompted answers
+ * this standing one. Made the first time they need it, in the space only the
+ * two of them can read.
+ */
+async function openLine(svc: CoreServices, campaignId: string, did: `did:${string}`): Promise<Whisper> {
+  const existing = await svc.store.getWhisper(campaignId, did);
+  if (existing) return existing;
+  const prompt = await svc.antiphony.createPrompt({
+    title: "Tell your DM a secret",
+    actingDid: did,
+    space: whisperSpace(campaignId, did),
+    // Bardcast asks this one, not the DM.
+    spaceAuthor: "authority",
+  });
+  // Two first secrets at once would each make a line: the store keeps one, and both use it.
+  return svc.store.claimWhisper(campaignId, did, { promptUri: prompt.uri, promptCid: prompt.cid, createdAt: svc.clock().toISOString() });
+}
+
+/**
+ * A player tells their DM something nobody asked about. It isn't ingested: it
+ * changes no trait, no quote and no chapter. It's an offer, and nothing comes of
+ * it unless the DM picks it up. Returns the recording's uri.
+ */
+export async function tellSecret(svc: CoreServices, input: { campaignId: string; did: `did:${string}`; audio: Blob }): Promise<string> {
+  const line = await openLine(svc, input.campaignId, input.did);
+  const uri = await svc.antiphony.createReply({
+    promptUri: line.promptUri,
+    promptCid: line.promptCid,
+    space: whisperSpace(input.campaignId, input.did),
+    audioBlob: input.audio,
+    actingDid: input.did,
+    spaceAuthor: "actor",
+  });
+  // Told is told: a failure here must not read as "not sent" and have the player say it again.
+  try {
+    const campaign = await svc.store.getCampaign(input.campaignId);
+    if (campaign) {
+      await svc.engagement.announceSecret({
+        secretRef: uri,
+        campaignTitle: campaign.title,
+        url: `/campaigns/${encodeURIComponent(input.campaignId)}`,
+        dm: campaign.dm as `did:${string}`,
+      });
+    }
+  } catch (err) {
+    console.warn(`[secrets] couldn't tell the DM about ${uri}:`, err);
+  }
+  return uri;
+}
+
+/** Secrets told in this campaign, newest first: all of them for the DM, only their own for a player. */
+export async function listSecrets(svc: CoreServices, input: { campaignId: string; reader: Reader }): Promise<PromptAnswer[]> {
+  const { campaignId, reader } = input;
+  const tellers = (await partyOf(svc, campaignId)).filter((m) => reader.isDm || m.player === reader.did);
+  const told = await Promise.all(
+    tellers.map(async (member) => {
+      const line = await svc.store.getWhisper(campaignId, member.player);
+      if (!line) return [];
+      const replies = await svc.antiphony.listReplies(line.promptUri);
+      return replies.filter((r) => (r.authorDid ?? r.author) === member.player).map((r) => toAnswer(member.id, r));
+    }),
+  );
+  return told.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}

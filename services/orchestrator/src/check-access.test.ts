@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { P256Keypair } from "@atproto/crypto";
-import { campaignSpace, managingAppRef, playerSpace, spaceRefUri, type SpaceKey } from "@bardcast/domain";
+import { campaignSpace, managingAppRef, playerSpace, spaceRefUri, whisperSpace, type SpaceKey } from "@bardcast/domain";
 import { PwaEngagementChannel } from "@bardcast/engagement";
 import { createApp } from "./app.js";
 import { InMemoryStore } from "./adapters/in-memory-store.js";
@@ -31,7 +31,7 @@ function services(store: InMemoryStore, opts: { managing?: boolean } = {}): Core
     audio: new StubAudioRenderer(),
     identity: new StubIdentityProvider(),
     decisions: new StubDecisionModel(),
-    engagement: new PwaEngagementChannel({ apiBaseUrl: "http://test", sendPush: async () => {}, promptUrl: (p) => p }),
+    engagement: new PwaEngagementChannel({ apiBaseUrl: "http://test", sendPush: async () => {} }),
     clock: () => new Date(NOW * 1000),
     ...(opts.managing === false
       ? {}
@@ -89,6 +89,20 @@ describe("com.atproto.managedspace.checkAccess", () => {
   it("lets a player alone into their own space", async () => {
     expect((await check(svc, { space: ref(playerSpace(ALICE)), repo: ALICE })).body).toEqual({ read: true, write: true });
     expect((await check(svc, { space: ref(playerSpace(ALICE)), repo: DM })).body).toEqual({ read: false, write: false });
+  });
+
+  it("lets only the DM and the player themself into a whisper space", async () => {
+    const BRAM = "did:plc:bram";
+    await store.putCampaign("campaign.whispers", { title: "W", dm: DM, party: [`at://${ALICE}`, `at://${BRAM}`], createdAt: "2026-12-22T00:00:00Z" });
+    const read = async (repo: string, key = whisperSpace("campaign.whispers", ALICE)) => (await check(svc, { space: ref(key), repo })).body["read"];
+    expect(await read(DM)).toBe(true);
+    expect(await read(ALICE)).toBe(true);
+    // In the party, but not who it's between.
+    expect(await read(BRAM)).toBe(false);
+    expect(await read(STRANGER)).toBe(false);
+    // Named in the key, but not in the campaign.
+    expect(await read(STRANGER, whisperSpace("campaign.whispers", STRANGER))).toBe(false);
+    expect(await read(DM, { ...whisperSpace("campaign.whispers", ALICE), skey: "campaign.whispers" })).toBe(false);
   });
 
   it("answers no for public reads (no repo), an unknown campaign, or a space type it doesn't make", async () => {

@@ -3,7 +3,7 @@ import { DEFAULT_THRESHOLDS, type CampaignAction, type PlayedSeat, type Register
 import { SRD_ATTRIBUTION } from "@bardcast/srd/source";
 import { useMemo, useState, useEffect, type CSSProperties, type ReactNode } from "react";
 import type { CharacterView } from "../fixtures/gawain.js";
-import { Dot, HandNote, HexKey, PlayGlyph, RingStain, SealMark, styles, Waveform } from "../ui.js";
+import { CrookedCard, Dot, HandNote, LoadFailed, RingStain, SealMark, styles, Waveform } from "../ui.js";
 import { fetchCharacterDetail, type CharacterActionEntry, type CharacterDetailResponse } from "../api.js";
 
 const REGISTER: Record<Register, string> = {
@@ -97,19 +97,26 @@ export function CharacterSheet({
   onBack: () => void;
 }) {
   const [liveData, setLiveData] = useState<CharacterDetailResponse | null>(null);
+  const [load, setLoad] = useState<"loading" | "ready" | "missing" | "failed">("loading");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     const cId = campaignId || "gawain-green-knight";
-    fetchCharacterDetail(cId, characterId).then((res) => {
-      if (!cancelled && res) {
+    fetchCharacterDetail(cId, characterId).then(
+      (res) => {
+        if (cancelled) return;
         setLiveData(res);
-      }
-    });
+        setLoad(res ? "ready" : "missing");
+      },
+      () => {
+        if (!cancelled) setLoad("failed");
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [campaignId, characterId]);
+  }, [campaignId, characterId, attempt]);
 
   const c: SheetView = useMemo(() => {
     if (!liveData) {
@@ -148,7 +155,7 @@ export function CharacterSheet({
         liveData.behavior?.exemplars?.length
           ? liveData.behavior.exemplars.map((quote, i) => ({
               quote,
-              chapter: "Recent reply",
+              chapter: "Recent answer",
               rotate: i % 2 === 0 ? 1 : -1,
             }))
           : fallback?.exemplars ?? [],
@@ -164,7 +171,7 @@ export function CharacterSheet({
   );
 
   const hue = propHue ?? hueForCharacter(characterId);
-  const chapterLabel = propChapterLabel ?? "Character Profile";
+  const chapterLabel = propChapterLabel ?? "Character sheet";
   const heroSeal = useMemo(() => seal(c.id, { hue, bars: 72, amp: 15 }), [c.id, hue]);
   const torn = useMemo(() => tornEdge(`sheet-${c.id}`), [c.id]);
   const inkVoice = voiceColor(hue, "vellum");
@@ -174,21 +181,36 @@ export function CharacterSheet({
       ? { subj: "them", poss: "Their" }
       : { subj: "him", poss: "His" };
 
+  // Only the sample table has something to show without the orchestrator.
+  if (!liveData && !fallback) {
+    return (
+      <div style={styles.page}>
+        <button style={{ ...styles.back, marginLeft: -10 }} onClick={onBack}>‹ Back</button>
+        {load === "failed" ? (
+          <LoadFailed
+            what="this character"
+            onRetry={() => {
+              setLoad("loading");
+              setAttempt((n) => n + 1);
+            }}
+          />
+        ) : (
+          <p style={styles.muted}>{load === "loading" ? "Loading character…" : "We couldn't find that character in this campaign."}</p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div style={{ width: "100%", maxWidth: 480, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 12px" }}>
-        <button style={styles.back} onClick={onBack}>‹ The party</button>
+        <button style={styles.back} onClick={onBack}>‹ Back</button>
         <span style={{ ...styles.meta, paddingRight: 12 }}>{chapterLabel}</span>
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: "12px 24px 28px", textAlign: "center" }}>
-        <div style={{ position: "relative", width: 210, height: 210 }}>
-          <SealMark seal={heroSeal} size={210} label={`${c.name}'s voice seal`} />
-          {/* TODO(bardcast): play a short sample of the character's cloned voice. */}
-          <HexKey size={64} background={color.feltLine} label={`Hear ${c.name.split(" ").pop()}'s voice`} style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)" }}>
-            <PlayGlyph size={56} fill={color.chalk} />
-          </HexKey>
-        </div>
+        {/* TODO(bardcast): add a play button here once a sample of the character's cloned voice exists. */}
+        <SealMark seal={heroSeal} size={210} label={`${c.name}'s voice seal`} />
         <h1 style={{ fontFamily: font.display, fontWeight: 400, fontSize: 38, margin: "4px 0 0", lineHeight: 1 }}>{c.name}</h1>
         <p style={{ fontSize: 16, lineHeight: 1.45, color: color.chalkDim, margin: 0, maxWidth: 300, textWrap: "pretty" }}>{c.concept}</p>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
@@ -209,8 +231,8 @@ export function CharacterSheet({
         <div style={{ display: "flex", alignItems: "center", gap: 8, ...styles.meta }}>
           <Dot tone={c.voice.status === "unlinked" ? color.hearthSoft : color.moss} />
           {c.voice.status === "unlinked"
-            ? "needs voice"
-            : `voice clone · ${c.voice.status}` + (c.voice.sampledMinutes ? ` · ${c.voice.sampledMinutes} min sampled` : "")}
+            ? "voice not set up"
+            : "voice ready" + (c.voice.sampledMinutes ? ` · ${c.voice.sampledMinutes} min sampled` : "")}
         </div>
       </div>
 
@@ -311,7 +333,7 @@ export function CharacterSheet({
         )}
 
         <Section title="Traits, as heard" aside="confidence" gap={14}>
-          {c.traits.length === 0 && <span style={{ fontSize: 15, color: color.inkDim }}>Nothing heard yet. Traits show up as replies come in.</span>}
+          {c.traits.length === 0 && <span style={{ fontSize: 15, color: color.inkDim }}>No traits yet. They show up as answers come in.</span>}
           {c.traits.map(([name, conf]) => {
             const learning = conf < LINE;
             return (
@@ -333,26 +355,26 @@ export function CharacterSheet({
         {c.exemplars.length > 0 && (
         <Section title={`In ${pronoun.poss.toLowerCase()} own words`}>
           {c.exemplars.map((e, i) => (
-            <figure
+            <CrookedCard
               key={i}
-              style={{ margin: 0, border: `1px solid ${color.vellumLine}`, borderRadius: shape.radius.well, padding: 16, display: "flex", flexDirection: "column", gap: 12, background: color.vellumRaised, boxShadow: "0 3px 8px rgba(60,45,25,0.18)", transform: `rotate(${e.rotate}deg)` }}
+              tilt={e.rotate}
+              paper={{ border: `1px solid ${color.vellumLine}`, borderRadius: shape.radius.well, background: color.vellumRaised, boxShadow: "0 3px 8px rgba(60,45,25,0.18)" }}
             >
+            <figure style={{ margin: 0, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
               <blockquote style={{ margin: 0, fontFamily: font.display, fontSize: 18, lineHeight: 1.35 }}>“{e.quote}”</blockquote>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                {/* TODO(bardcast): play the source reply this exemplar was mined from. */}
-                <HexKey size={44} background={color.ink} label={`Play “${e.quote}”`}>
-                  <PlayGlyph size={40} fill={color.vellum} />
-                </HexKey>
+                {/* TODO(bardcast): add a play button here once the reply this quote came from can be played. */}
                 <Waveform seed={`ex${i + 1}`} bars={30} height={24} fill={inkVoice} />
                 <span style={{ fontFamily: font.mono, fontSize: 12, color: color.inkDim, marginLeft: "auto" }}>{e.chapter}</span>
               </div>
             </figure>
+            </CrookedCard>
           ))}
         </Section>
         )}
 
         {tableLog.length > 0 ? (
-        <Section title="Table chronicle" gap={0}>
+        <Section title="What happened here" gap={0}>
           {tableLog.map(({ uri, action, chapterTitle, storyDate }) => {
             const roll = action.roll;
             const mod = roll ? (roll.modifier >= 0 ? `+${roll.modifier}` : String(roll.modifier)) : "";

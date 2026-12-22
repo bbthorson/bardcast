@@ -27,10 +27,14 @@ async function readError(res: Response, fallback: string): Promise<string> {
   return body.message || body.error || fallback;
 }
 
-export function useVoiceClone(did: string) {
+export function useVoiceClone(did: string, simulated: boolean) {
+  const [attempt, setAttempt] = useState(0);
+  const key = `${did}#${attempt}`;
+  const [loadFailed, setLoadFailed] = useState(false);
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
   const [profile, setProfile] = useState<VoiceProfile | null>(null);
-  const [loadedDid, setLoadedDid] = useState<string | null>(null);
-  const loading = loadedDid !== did;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const loading = loadedKey !== key;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -42,23 +46,25 @@ export function useVoiceClone(did: string) {
       credentials: "include",
     })
       .then(async (res) => {
-        if (!res.ok) return null;
+        if (!res.ok) throw new Error("voice profile didn't load");
         const data = (await res.json()) as { profile: VoiceProfile | null };
-        return data.profile ?? null;
+        return { profile: data.profile ?? null, failed: false };
       })
-      .catch(() => null)
+      // A demo session has no orchestrator to ask: no voice, and no error.
+      .catch(() => ({ profile: null, failed: !simulated }))
       .then((loaded) => {
         if (!cancelled) {
-          setProfile(loaded);
+          setProfile(loaded.profile);
+          setLoadFailed(loaded.failed);
           setError(null);
           setNotice(null);
-          setLoadedDid(did);
+          setLoadedKey(key);
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [did]);
+  }, [did, key, simulated]);
 
   /** Give consent and mark as unlinked (ready for IVC or PVC). */
   const startClone = useCallback(async () => {
@@ -99,12 +105,12 @@ export function useVoiceClone(did: string) {
       if (data.trained) {
         setNotice(
           data.sampleCount > 0
-            ? `Built your voice clone from ${data.sampleCount} ${data.sampleCount === 1 ? "recording" : "recordings"}.`
-            : "Your voice clone is active.",
+            ? `Built your voice from ${data.sampleCount} ${data.sampleCount === 1 ? "recording" : "recordings"}.`
+            : "Your voice is ready.",
         );
       } else {
         setNotice(
-          "You're all set. No recordings yet — Bardcast will build your Instant Voice Clone automatically from your first spoken answer.",
+          "No recordings yet. We'll build your voice from your first recorded answer.",
         );
       }
     } catch (err) {
@@ -160,5 +166,5 @@ export function useVoiceClone(did: string) {
     }
   }, [did]);
 
-  return { profile, loading, busy, error, notice, startClone, trainIvc, linkPvc, revoke };
+  return { profile, loading, loadFailed, reload, busy, error, notice, startClone, trainIvc, linkPvc, revoke };
 }

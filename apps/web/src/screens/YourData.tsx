@@ -14,17 +14,20 @@ import { styles } from "../ui.js";
  */
 export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean; onBack: () => void; onOpenLogin: () => void }) {
   // Arriving from the home page's long scroll, start at the top.
-  useEffect(() => window.scrollTo(0, 0), []);
+  // Braces matter: scrollTo returns a Promise in newer browsers, and React would call it as the cleanup.
+  useEffect(() => {
+    void window.scrollTo(0, 0);
+  }, []);
 
   return (
     <div style={{ ...styles.page, maxWidth: 640, paddingBottom: 96 }}>
       <button style={{ ...styles.back, marginLeft: -10 }} onClick={onBack}>
-        ‹ {signedIn ? "Back to your table" : "Back to the table"}
+        ‹ Back
       </button>
 
       <header style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 16 }}>
         <p style={styles.eyebrow}>your data</p>
-        <h1 style={{ ...styles.h1, fontSize: "clamp(32px,6vw,44px)", lineHeight: 1.1, margin: 0 }}>What's yours, and what belongs to the table.</h1>
+        <h1 style={{ ...styles.h1, fontSize: "clamp(32px,6vw,44px)", lineHeight: 1.1, margin: 0 }}>What's yours, and what's shared.</h1>
         <p style={styles.lede}>
           Bardcast is built on the AT Protocol, the open network behind Bluesky. Some of what you make here lives in your own account and goes wherever you
           go. Some of it belongs to the campaign you made it in. Here's the whole map.
@@ -52,24 +55,31 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
         </Item>
         <Item name="How your character behaves">
           What Bardcast learns from your answers about how your character talks and acts. We keep it with your character rather than with any one campaign,
-          so it follows you to every table.
+          so it follows you to every campaign.
         </Item>
         <p style={para}>
           One thing to know: what's in your AT Protocol account is public, like a Bluesky post. Anyone can look up your characters and their sheets. What
-          happens at the table stays private.
+          happens in a campaign stays private.
         </p>
       </Section>
 
-      <Section title="The table's">
-        <p style={para}>Each campaign has its own private space on the AT Protocol. Your DM and your party can see what's in it. Nobody else can.</p>
+      <Section title="Shared with your campaign">
+        <p style={para}>Each campaign has its own private space on the AT Protocol. It's for your DM and your party. Nobody else can see it.</p>
         <Item name="Your recordings">
           Every answer you record is stored by Antiphony, the audio service Bardcast is built on, in the campaign's space. They stay with the campaign.
+          Your DM can hear them all. For each question, they choose whether the rest of the party can hear the answers too, and we tell you which before
+          you record.
+        </Item>
+        <Item name="What you tell your DM alone">
+          Secrets you tell your DM, and your answers to questions they ask only you and hear alone, are kept in a separate space for just the two of you.
+          Secrets don't change your character's traits. Your DM may put what you said into the story, and then your party will hear it.
         </Item>
         <Item name="Your seat">
-          When you join, your sheet sits down at the table's starting level, so a veteran can join a table of beginners. Hit points rise and fall here and
-          never touch your own sheet. Levels and gear earned here stay with the campaign until it ends, then you can bring them home.
+          When you join, the campaign plays from its own copy of your sheet, set to its starting level, so a veteran can join a party of beginners. Hit
+          points rise and fall here and never touch your own sheet. Levels and gear earned here stay with the campaign until it ends, then you can bring them home.
         </Item>
-        <Item name="The episodes">Every chapter is published to the campaign's space, for the party only.</Item>
+        <Item name="The episodes">Every chapter is published to the campaign's space, for the party only. We remember the last one you played, so we can tell
+          you about new ones.</Item>
       </Section>
 
       <Section title="Your voice">
@@ -87,18 +97,22 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
         </p>
       </Section>
 
-      <Section title="Who else is at the table">
+      <Section title="Who else handles your data">
         {/* TODO(bardcast): add the story writer once NarrativeWriter has a real adapter. */}
         <Item name="Antiphony">Stores the DM's questions and your recorded answers.</Item>
         <Item name="ElevenLabs">Builds your voice clone, with your consent, and speaks your lines in it.</Item>
         <Item name="Cloudflare">Hosts Bardcast, and reads the transcripts of your answers to work out your character's traits.</Item>
+        <Item name="Your browser's alert service">
+          If you turn on alerts, Apple, Google, Microsoft or Mozilla delivers them, depending on your browser. We encrypt them, so only your device can
+          read what they say. Turning alerts off or signing out stops them.
+        </Item>
       </Section>
 
       <p style={{ ...styles.muted, fontSize: 13, marginTop: 56 }}>{SRD_ATTRIBUTION}</p>
 
       {!signedIn && (
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12, marginTop: 48 }}>
-          <p style={{ fontFamily: font.display, fontSize: 24, margin: 0 }}>There's an open seat at the table.</p>
+          <p style={{ fontFamily: font.display, fontSize: 24, margin: 0 }}>Who will you play?</p>
           <button style={{ ...styles.candle, padding: "0 40px" }} onClick={onOpenLogin}>
             {voice.cta}
           </button>

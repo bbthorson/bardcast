@@ -8,8 +8,10 @@ import type {
   CharacterSheet,
   Creation,
   Prompt,
+  PushSubscription,
   StrongRef,
   VoiceProfile,
+  Whisper,
 } from "@bardcast/domain";
 import type { CampaignInvite, SheetVersion, Store, StoredCreation } from "../ports/store.js";
 
@@ -28,6 +30,9 @@ export class InMemoryStore implements Store {
   private voices = new Map<string, VoiceProfile>();
   private chapters = new Map<string, Chapter>();
   private prompts = new Map<string, Prompt>();
+  private whispers = new Map<string, Whisper>();
+  private heard = new Map<string, number>();
+  private devices = new Map<string, { playerDid: string; subscription: PushSubscription }>();
   private invites = new Map<string, CampaignInvite>();
   private creations = new Map<string, Creation>();
 
@@ -153,5 +158,29 @@ export class InMemoryStore implements Store {
   }
   async getPrompt(id: string) {
     return this.prompts.get(id) ?? null;
+  }
+  async getHeard(campaignId: string, playerDid: string) {
+    return this.heard.get(`${campaignId}/${playerDid}`) ?? 0;
+  }
+  async putHeard(campaignId: string, playerDid: string, chapterIndex: number) {
+    this.heard.set(`${campaignId}/${playerDid}`, Math.max(chapterIndex, await this.getHeard(campaignId, playerDid)));
+  }
+  async putPushSubscription(playerDid: string, subscription: PushSubscription) {
+    this.devices.set(subscription.endpoint, { playerDid, subscription });
+  }
+  async listPushSubscriptions(playerDid: string) {
+    return [...this.devices.values()].filter((d) => d.playerDid === playerDid).map((d) => d.subscription);
+  }
+  async deletePushSubscription(playerDid: string, endpoint: string) {
+    if (this.devices.get(endpoint)?.playerDid === playerDid) this.devices.delete(endpoint);
+  }
+  async getWhisper(campaignId: string, playerDid: string) {
+    return this.whispers.get(`${campaignId}/${playerDid}`) ?? null;
+  }
+  async claimWhisper(campaignId: string, playerDid: string, whisper: Whisper) {
+    const key = `${campaignId}/${playerDid}`;
+    const kept = this.whispers.get(key) ?? whisper;
+    this.whispers.set(key, kept);
+    return kept;
   }
 }

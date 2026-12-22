@@ -20,6 +20,10 @@ import {
   reviseLine,
   revokeVoice,
   startCreation,
+  listAnswers,
+  listSecrets,
+  tellSecret,
+  listPromptsWithAnswers,
   syncCampaignReplies,
   trainVoiceIvc,
   VoiceError,
@@ -58,10 +62,13 @@ import {
   AtUri,
   BackgroundIncreases,
   campaignSpace,
+  whisperSpace,
   Did,
   isAllowedAudioMimeType,
   managingAppRef,
   MAX_AUDIO_UPLOAD_BYTES,
+  openBehavior,
+  PushSubscription,
   parseSpaceRef,
   playSeat,
   playSheet,
@@ -89,7 +96,7 @@ const PublishPromptSchema = z.object({
   title: z.string().min(1).max(300),
   scene: z.string().max(3000).optional(),
   audience: z.array(z.string()).default([]),
-  audienceDids: z.array(z.string()).default([]),
+  heardBy: z.enum(["party", "dm"]).default("dm"),
   intent: z.enum(["sheet", "behavior", "voice", "story"]).default("story"),
 });
 
@@ -529,11 +536,55 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     const access = await requireCampaignMember(c, svc, campaignId);
     if (access instanceof Response) return access;
 
-    const chapters = await svc.store.listChapters(campaignId);
+    const [chapters, heardThrough] = await Promise.all([svc.store.listChapters(campaignId), svc.store.getHeard(campaignId, access.player.did)]);
     // Each player and the character they brought (found through their seat).
     const party = (await partyOf(svc, campaignId)).map(({ player, id, profile }) => ({ player, id, profile }));
 
-    return c.json({ id: campaignId, campaign: access.campaign, chapters, party });
+    return c.json({ id: campaignId, campaign: access.campaign, chapters, party, heardThrough });
+  });
+
+  // This player has started a chapter: it isn't a new episode to them any more.
+  app.post("/api/campaigns/:campaignId/heard", async (c) => {
+    const campaignId = c.req.param("campaignId");
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
+
+    const parsed = z.object({ chapter: z.number().int().positive() }).safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    const { chapter } = parsed.data;
+    if (!(await svc.store.listChapters(campaignId)).some((ch) => ch.index === chapter && ch.status === "ready")) {
+      return c.json({ error: "not_found", message: "That chapter hasn't been told." }, 404);
+    }
+    await svc.store.putHeard(campaignId, access.player.did, chapter);
+    return c.body(null, 204);
+  });
+
+  // --- Alerts on a player's own devices ---------------------------------------
+  app.get("/api/alerts", (c) => c.json({ publicKey: svc.alerts?.publicKey() ?? null }));
+
+  app.post("/api/alerts/devices", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    if (!svc.alerts) return c.json({ error: "not_configured", message: "Alerts aren't available." }, 501);
+    const parsed = PushSubscription.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    if (!svc.alerts.accepts(parsed.data.endpoint)) {
+      return c.json({ error: "validation_failed", message: "That isn't a browser's push service." }, 400);
+    }
+    // No `kinds` means "as this player left it". A device new to them gets episodes only.
+    const known = (await svc.store.listPushSubscriptions(player.did)).find((d) => d.endpoint === parsed.data.endpoint);
+    const kinds = parsed.data.kinds ?? known?.kinds ?? ["episode"];
+    await svc.store.putPushSubscription(player.did, { ...parsed.data, kinds });
+    return c.json({ kinds });
+  });
+
+  app.delete("/api/alerts/devices", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    const parsed = PushSubscription.pick({ endpoint: true }).safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    await svc.store.deletePushSubscription(player.did, parsed.data.endpoint);
+    return c.body(null, 204);
   });
 
   // Generate an invite code for a campaign
@@ -722,7 +773,7 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
       return c.json({ error: "not_found", message: `Character ${characterId} is not in this campaign.` }, 404);
     }
 
-    const [profile, sheet, seat, behavior, voice, allActions, chapters] = await Promise.all([
+    const [profile, sheet, seat, storedBehavior, voice, allActions, chapters] = await Promise.all([
       svc.store.getCharacter(characterId),
       currentSheet(svc, characterId).then((v) => v?.sheet ?? null),
       svc.store.getSeat(campaignId, characterId),
@@ -735,6 +786,13 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     if (!profile) {
       return c.json({ error: "not_found", message: `Character ${characterId} not found` }, 404);
     }
+
+    // Quotes come from what a player said, some of it only to a DM. Everyone but
+    // the player sees the rest: behavior follows the character between campaigns,
+    // so even this DM may not be the one it was said to.
+    const mine = (profile.player ?? characterId) === access.player.did;
+    const behavior = storedBehavior && { ...(mine ? storedBehavior : openBehavior(storedBehavior)) };
+    delete behavior?.privateExemplars;
 
     let played: PlayedSeat | null = seat ? playSeat(seat) : null;
     if (!played && sheet) {
@@ -847,8 +905,24 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     const access = await requireCampaignMember(c, svc, campaignId);
     if (access instanceof Response) return access;
 
-    const prompts = await svc.store.listPrompts(campaignId);
-    return c.json({ prompts });
+    return c.json({ prompts: await listPromptsWithAnswers(svc, campaignId, { did: access.player.did, isDm: access.role === "dm" }) });
+  });
+
+  // The recorded answers to one question, as far as this member may hear them.
+  app.get("/api/campaigns/:campaignId/answers", async (c) => {
+    const campaignId = c.req.param("campaignId");
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
+
+    const answers = await listAnswers(svc, {
+      campaignId,
+      promptUri: c.req.query("promptUri") ?? "",
+      reader: { did: access.player.did, isDm: access.role === "dm" },
+    });
+    if (!answers) return c.json({ error: "not_found", message: "No such question in this campaign." }, 404);
+    // Signed, short-lived links to private recordings.
+    c.header("cache-control", "no-store");
+    return c.json({ answers });
   });
 
   app.post("/api/campaigns/:campaignId/prompts", async (c) => {
@@ -871,8 +945,8 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
       ...(parsed.data.scene !== undefined ? { scene: parsed.data.scene } : {}),
       dmDid,
       audience: parsed.data.audience,
-      audienceDids: parsed.data.audienceDids as `did:${string}`[],
       intent: parsed.data.intent,
+      heardBy: parsed.data.heardBy,
     });
     return c.json(prompt, 201);
   });
@@ -989,7 +1063,8 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     // The reply seals the prompt's CID, and Antiphony refuses a wrong one: take
     // it from the prompt as this campaign published it, never from the client.
     const prompt = (await svc.store.listPrompts(campaignId)).find((p) => p.antiphonyPromptUri === promptUri);
-    if (!prompt?.antiphonyPromptCid) {
+    // A question whispered to someone else doesn't exist for this player.
+    if (!prompt?.antiphonyPromptCid || (prompt.whisperTo && prompt.whisperTo !== access.player.did)) {
       return c.json({ error: "not_found", message: "No published prompt with that promptUri in this campaign." }, 404);
     }
 
@@ -997,7 +1072,7 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     const replyUri = await svc.antiphony.createReply({
       promptUri: promptUri,
       promptCid: prompt.antiphonyPromptCid,
-      space: campaignSpace(campaignId),
+      space: prompt.whisperTo ? whisperSpace(campaignId, access.player.did as `did:${string}`) : campaignSpace(campaignId),
       audioBlob,
       actingDid: access.player.did as `did:${string}`,
       // A player's reply is their own record at the table.
@@ -1005,15 +1080,54 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
       ...(text ? { text } : {}),
     });
 
-    // Ingest into character signal
-    await ingestReplies(svc, {
-      campaignId,
-      characterId,
-      antiphonyPromptUri: promptUri,
-      intent,
-    });
+    // Ingest into character signal. The answer is already saved, so a failure here
+    // must not read as "not sent" and have the player record it again: the DM's
+    // next sync ingests the same reply.
+    try {
+      await ingestReplies(svc, {
+        campaignId,
+        characterId,
+        antiphonyPromptUri: promptUri,
+        intent,
+      });
+    } catch (err) {
+      console.warn(`reply ${replyUri} saved, but ingesting it failed:`, err);
+    }
 
     return c.json({ success: true, replyUri }, 201);
+  });
+
+  // --- Secrets: a player tells the DM something nobody asked about -----------
+  app.get("/api/campaigns/:campaignId/secrets", async (c) => {
+    const campaignId = c.req.param("campaignId");
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
+
+    const secrets = await listSecrets(svc, { campaignId, reader: { did: access.player.did, isDm: access.role === "dm" } });
+    // Signed, short-lived links to private recordings.
+    c.header("cache-control", "no-store");
+    return c.json({ secrets });
+  });
+
+  app.post("/api/campaigns/:campaignId/secrets", audioBodyLimit, async (c) => {
+    const campaignId = c.req.param("campaignId");
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
+    if (access.role === "dm") {
+      return c.json({ error: "forbidden", message: "Secrets go to the DM, and that's you." }, 403);
+    }
+
+    const audio = (await c.req.formData().catch(() => null))?.get("audio");
+    if (!(audio instanceof Blob)) {
+      return c.json({ error: "validation_failed", message: "audio file is required" }, 400);
+    }
+    const audioErr = validateAudioBlob(audio);
+    if (audioErr) {
+      const status = audio.size > MAX_AUDIO_UPLOAD_BYTES ? 413 : 400;
+      return c.json({ error: status === 413 ? "payload_too_large" : "validation_failed", message: audioErr }, status);
+    }
+    const replyUri = await tellSecret(svc, { campaignId, did: access.player.did as `did:${string}`, audio });
+    return c.json({ replyUri }, 201);
   });
 
   // --- Step 3: Readiness gate query ------------------------------------------

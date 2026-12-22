@@ -25,7 +25,8 @@ import { useMemo, type CSSProperties, type ReactNode } from "react";
  * If a screen shows two candle elements, one is wrong. Semantic states
  * (moss / hearth) are not accents and don't count against it.
  *
- * Loose, not tidy: cards and seals may sit 1–2° off, but text stays straight.
+ * Loose, not tidy: seals, dice and the paper under a card sit a little off, but
+ * text and buttons stay straight (see CrookedCard).
  */
 
 const button: CSSProperties = {
@@ -94,6 +95,33 @@ export const styles = {
   vellum: { ...texture.vellum, position: "relative", overflow: "hidden", borderRadius: shape.radius.card } as CSSProperties,
   vellumEyebrow: { fontFamily: font.mono, fontSize: 12, letterSpacing: "0.1em", textTransform: "uppercase", color: color.inkDim } as CSSProperties,
 } as const;
+
+/**
+ * A card set down a little crooked. Only the paper tilts: what's on it (text,
+ * buttons) stays straight, so it's easy to read and press.
+ */
+export function CrookedCard({ tilt, paper, stain, style, children }: { tilt: number; /** The tilted surface: background, border, shadow. */ paper: CSSProperties; /** A stain on the paper, cut off at its edge. */ stain?: ReactNode; style?: CSSProperties; children: ReactNode }) {
+  return (
+    <div style={{ position: "relative", isolation: "isolate", ...style }}>
+      <div aria-hidden style={{ position: "absolute", inset: 0, zIndex: -1, borderRadius: shape.radius.card, overflow: "hidden", ...paper, transform: `rotate(${tilt}deg)` }}>
+        {stain}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Something didn't load. Never shown as an empty state: say so, and offer another go. */
+export function LoadFailed({ what, onRetry }: { what: string; onRetry: () => void }) {
+  return (
+    <div role="alert" style={{ ...styles.card, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12, marginTop: 12 }}>
+      <p style={{ ...styles.muted, color: color.chalk, margin: 0 }}>We couldn't load {what}. Check your connection and try again.</p>
+      <button style={styles.compact} onClick={onRetry}>
+        Try again
+      </button>
+    </div>
+  );
+}
 
 /** Stroke weights that read the same at every seal size. */
 function sealStroke(size: number): number {

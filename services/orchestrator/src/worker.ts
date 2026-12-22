@@ -31,6 +31,11 @@ export interface Env {
    */
   OAUTH_PRIVATE_KEY?: string;
   /**
+   * ES256 private JWK (JSON) that signs alerts. Optional: without it nobody is
+   * offered alerts. Changing it turns off every alert already on. See docs/hosting.md.
+   */
+  VAPID_PRIVATE_KEY?: string;
+  /**
    * Durable Object namespace for class `AuthLock`: one lock per player DID, so
    * isolates in any location never refresh the same session at once (a
    * refresh token is single-use; the loser would be signed out).
@@ -87,6 +92,7 @@ function appFor(origin: string, env: Env): Hono {
       ...(env.SESSION_SECRET !== undefined ? { sessionSecret: env.SESSION_SECRET } : {}),
       ...(env.APP_NAME !== undefined ? { appName: env.APP_NAME } : {}),
       ...(env.OAUTH_PRIVATE_KEY !== undefined ? { oauthPrivateKey: env.OAUTH_PRIVATE_KEY } : {}),
+      ...(env.VAPID_PRIVATE_KEY !== undefined ? { vapidPrivateKey: env.VAPID_PRIVATE_KEY } : {}),
       ...(env.AUTH_LOCK !== undefined ? { authLock: env.AUTH_LOCK } : {}),
       ...(env.ANTIPHONY_SERVICE_AUTH_KEY !== undefined
         ? { antiphonyServiceAuthKey: env.ANTIPHONY_SERVICE_AUTH_KEY }

@@ -92,7 +92,7 @@ export function SessionZero({
     return (
       <div style={styles.page}>
         <BackLink onBack={onBack} />
-        <p style={styles.muted}>{error ?? "Pulling up a chair…"}</p>
+        <p style={styles.muted}>{error ?? "Loading…"}</p>
       </div>
     );
   }
@@ -144,13 +144,13 @@ export function SessionZero({
           ) : name ? (
             <article style={styles.card}>
               <h2 style={styles.h2}>That's enough to go on.</h2>
-              <p style={{ ...styles.muted, marginTop: 0 }}>The narrator has a fair idea who {name} is. Time to see if they're right.</p>
+              <p style={{ ...styles.muted, marginTop: 0 }}>We have a good sense of {name} now. Take a look, and change anything that's off.</p>
               <button style={{ ...styles.candle, marginTop: 8 }} disabled={busy === "propose"} onClick={() => run("propose", () => creations.propose(did, id))}>
-                {busy === "propose" ? "Writing it down…" : `Meet ${name}`}
+                {busy === "propose" ? "Writing their card…" : `Meet ${name}`}
               </button>
             </article>
           ) : (
-            <p style={styles.muted}>One last thing: tell us their name above.</p>
+            <p style={styles.muted}>One last thing: confirm their name above.</p>
           )
         ) : view.next.kind === "pick" ? (
           <Pick
@@ -163,7 +163,7 @@ export function SessionZero({
         ) : listening ? (
           <article style={styles.card}>
             <p style={{ ...styles.muted, margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-              <Dot tone={color.chalkDim} /> The narrator is listening back. This can take a moment.
+              <Dot tone={color.chalkDim} /> Listening to your answer. This can take a moment.
             </p>
           </article>
         ) : last && !last.reply ? (
@@ -181,7 +181,7 @@ export function SessionZero({
           />
         ) : (
           <article style={styles.card}>
-            <p style={{ ...styles.muted, margin: 0 }}>The narrator lost their place.</p>
+            <p style={{ ...styles.muted, margin: 0 }}>We couldn't get the next question.</p>
             <button style={{ ...styles.compact, marginTop: 12 }} onClick={() => run("advance", () => creations.advance(did, id))}>
               Try again
             </button>
@@ -205,7 +205,7 @@ function BackLink({ onBack }: { onBack: () => void }) {
 /** What's settled so far, as the character takes shape. Shown, not hidden: the card is where it changes. */
 function Settled({ creation }: { creation: CreationView["creation"] }) {
   const entries = Object.entries(creation.settled);
-  if (!entries.length) return <p style={{ ...styles.meta, margin: 0 }}>Nothing settled yet. Just talk.</p>;
+  if (!entries.length) return <p style={{ ...styles.meta, margin: 0 }}>This fills in as you talk.</p>;
   return (
     <div style={{ ...styles.row, gap: 6, marginTop: 6 }}>
       {entries.map(([attribute, s]) => (
@@ -276,7 +276,7 @@ function Question({
         </HexKey>
         <p style={{ fontFamily: font.display, fontSize: 22, lineHeight: 1.3, margin: 0 }}>{turn.question}</p>
       </div>
-      {hearing === "none" && <p style={{ ...styles.meta, margin: 0 }}>The narrator's voice isn't here yet. Read it out to yourself.</p>}
+      {hearing === "none" && <p style={{ ...styles.meta, margin: 0 }}>There's no audio for this question yet.</p>}
 
       {choose && (
         <div style={{ ...styles.row }}>
@@ -317,10 +317,10 @@ function Question({
           <audio src={recorder.recording.previewUrl} controls style={{ width: "100%" }} />
           <div style={styles.row}>
             <button style={styles.candle} disabled={busy} onClick={() => onAnswer({ audio: recorder.recording!.blob })}>
-              {busy ? "Sending…" : "Send it"}
+              {busy ? "Sending…" : "Send answer"}
             </button>
             <button style={styles.quiet} disabled={busy} onClick={recorder.reset}>
-              Say it again
+              Record again
             </button>
           </div>
         </div>
@@ -402,8 +402,8 @@ function Sealed({ name, voiceConsent, onVoice, onDone }: { name: string; voiceCo
       <h2 style={styles.h2}>{name} is yours.</h2>
       <p style={{ ...styles.muted, marginTop: 0 }}>
         {voiceConsent
-          ? `Bring ${name} to any table. They'll sit down at the table's level, and come home with what they earn.`
-          : `What you said is who ${name} is. How you said it can be how they sound, if you'd like.`}
+          ? `You can bring ${name} to any campaign.`
+          : `Want ${name} to sound like you in the chapters? You can set up your voice now, or do it later.`}
       </p>
       <div style={{ ...styles.row, marginTop: 8 }}>
         {voiceConsent ? (
@@ -413,7 +413,7 @@ function Sealed({ name, voiceConsent, onVoice, onDone }: { name: string; voiceCo
         ) : (
           <>
             <button style={styles.candle} onClick={onVoice}>
-              Lend {name} your voice
+              Set up my voice
             </button>
             <button style={styles.quiet} onClick={onDone}>
               Not now
@@ -454,9 +454,9 @@ function TakeSeat({
   return (
     <article style={styles.card}>
       <h2 style={styles.h2}>{name} is yours.</h2>
-      <p style={{ ...styles.muted, marginTop: 0 }}>Your table is waiting. They'll sit down at the table's level, and come home with what they earn.</p>
+      <p style={{ ...styles.muted, marginTop: 0 }}>One step left: join your DM's campaign.</p>
       <button style={{ ...styles.candle, marginTop: 8 }} disabled={busy} onClick={sit}>
-        {busy ? "Taking the seat…" : `Bring ${name} to the table`}
+        {busy ? "Joining…" : `Join as ${name}`}
       </button>
       {error && <p style={{ ...styles.meta, color: color.hearthSoft }}>{error}</p>}
     </article>

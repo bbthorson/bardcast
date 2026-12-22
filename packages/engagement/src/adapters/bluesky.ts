@@ -1,4 +1,4 @@
-import type { DeliverablePrompt, EngagementChannel, ReplyNotice } from "../port.js";
+import type { DeliverablePrompt, EngagementChannel, EpisodeNotice, ReplyNotice, SecretNotice } from "../port.js";
 
 /**
  * Bluesky private-communities engagement channel — STUB.
@@ -23,6 +23,14 @@ export class BlueskyEngagementChannel implements EngagementChannel {
     throw new Error(
       "BlueskyEngagementChannel is a stub: Bluesky communities API is not yet available.",
     );
+  }
+
+  async announceEpisode(_episode: EpisodeNotice): Promise<void> {
+    throw new Error("BlueskyEngagementChannel is a stub: Bluesky communities API is not yet available.");
+  }
+
+  async announceSecret(_secret: SecretNotice): Promise<void> {
+    throw new Error("BlueskyEngagementChannel is a stub: Bluesky communities API is not yet available.");
   }
 
   onReply(_handler: (notice: ReplyNotice) => void): () => void {

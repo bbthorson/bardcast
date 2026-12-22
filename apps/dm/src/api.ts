@@ -3,6 +3,8 @@ import type {
   CharacterProfile,
   Chapter,
   Prompt,
+  PromptAnswer,
+  PromptWithAnswers,
   PartyReadiness,
   ReadinessThresholds,
 } from "@bardcast/domain";
@@ -43,8 +45,9 @@ export interface PublishPromptParams {
   title: string;
   scene?: string | undefined;
   audience?: string[] | undefined;
-  audienceDids?: string[] | undefined;
   intent?: ("sheet" | "behavior" | "voice" | "story") | undefined;
+  /** Who may hear the answers: everyone in the party, or only the DM. */
+  heardBy: "party" | "dm";
   dmDid?: string | undefined;
 }
 
@@ -118,18 +121,35 @@ export async function fetchReadiness(
   }
 }
 
-export async function fetchPrompts(campaignId: string): Promise<Prompt[]> {
+export async function fetchPrompts(campaignId: string): Promise<PromptWithAnswers[]> {
   try {
     const res = await fetch(
       `${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/prompts`,
       { credentials: "include" },
     );
     if (!res.ok) return [];
-    const data = (await res.json()) as { prompts: Prompt[] };
+    const data = (await res.json()) as { prompts: PromptWithAnswers[] };
     return data.prompts ?? [];
   } catch {
     return [];
   }
+}
+
+/** The recorded answers to a question. The links expire: fetch when the DM listens. */
+export async function fetchAnswers(campaignId: string, promptUri: string): Promise<PromptAnswer[]> {
+  const res = await fetch(
+    `${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/answers?promptUri=${encodeURIComponent(promptUri)}`,
+    { credentials: "include" },
+  );
+  if (!res.ok) throw new Error(`Couldn't load the answers (${res.status}).`);
+  return ((await res.json()) as { answers: PromptAnswer[] }).answers;
+}
+
+/** Every secret the players have told this DM, newest first. The links expire: fetch again when the DM listens. */
+export async function fetchSecrets(campaignId: string): Promise<PromptAnswer[]> {
+  const res = await fetch(`${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/secrets`, { credentials: "include" });
+  if (!res.ok) throw new Error(`Couldn't load the secrets (${res.status}).`);
+  return ((await res.json()) as { secrets: PromptAnswer[] }).secrets;
 }
 
 export async function fetchSuggestedPrompts(
@@ -202,8 +222,8 @@ export async function publishPromptApi(
         title: params.title,
         ...(params.scene ? { scene: params.scene } : {}),
         audience: params.audience ?? [],
-        audienceDids: params.audienceDids ?? [],
         intent: params.intent ?? "story",
+        heardBy: params.heardBy,
         ...(params.dmDid ? { dmDid: params.dmDid } : {}),
       }),
     },

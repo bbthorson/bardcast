@@ -7,7 +7,7 @@ import { SpaceTypes } from "./nsid.js";
  * it only from signed links that expire within the hour.
  *
  * The type and key are sealed into every URI in the space, so neither may
- * change once a recording is kept. Both helpers below are the only place they
+ * change once a recording is kept. The helpers below are the only place they
  * are decided.
  */
 export interface SpaceKey {
@@ -25,6 +25,18 @@ export function campaignSpace(campaignId: string): SpaceKey {
 /** A player's own space: their character-creation recordings. Keyed by their DID. */
 export function playerSpace(did: `did:${string}`): SpaceKey {
   return { type: SpaceTypes.player, skey: did };
+}
+
+/** What passes between one player and the DM of one campaign: secrets, and questions the DM asks them alone. */
+export function whisperSpace(campaignId: string, did: `did:${string}`): SpaceKey {
+  return { type: SpaceTypes.whisper, skey: `${campaignId}:${did}` };
+}
+
+/** The campaign and player a whisper space's skey names, or null if it isn't one. */
+export function parseWhisperKey(skey: string): { campaignId: string; did: `did:${string}` } | null {
+  const at = skey.indexOf(":did:");
+  if (at <= 0) return null;
+  return { campaignId: skey.slice(0, at), did: skey.slice(at + 1) as `did:${string}` };
 }
 
 /**

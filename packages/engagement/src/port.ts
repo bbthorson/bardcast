@@ -16,10 +16,33 @@ export interface DeliverablePrompt {
   promptRef: string;
   /** The Antiphony prompt the player will reply to. */
   antiphonyPromptUri: AtUri;
+  campaignTitle: string;
   title: string;
   scene?: string;
+  /** Only the DM hears the answers, so the question itself is kept off lock screens too. */
+  isPrivate: boolean;
+  /** Where to answer it: a path on Bardcast's own origin. */
+  url: string;
   /** DIDs of the players this prompt is aimed at. */
   audience: Did[];
+}
+
+export interface EpisodeNotice {
+  campaignTitle: string;
+  title: string;
+  /** Where to listen: a path on Bardcast's own origin. */
+  url: string;
+  /** DIDs of the players in the campaign. */
+  audience: Did[];
+}
+
+export interface SecretNotice {
+  /** Identifies the secret, so each one rings. */
+  secretRef: string;
+  campaignTitle: string;
+  /** Where to hear it: a path on Bardcast's own origin. */
+  url: string;
+  dm: Did;
 }
 
 export interface ReplyNotice {
@@ -35,6 +58,12 @@ export interface EngagementChannel {
 
   /** Push a prompt to its audience. Resolves once accepted for delivery. */
   deliverPrompt(prompt: DeliverablePrompt): Promise<void>;
+
+  /** Tell players a chapter is ready to hear. Best effort: a player who can't be reached is skipped. */
+  announceEpisode(episode: EpisodeNotice): Promise<void>;
+
+  /** Tell a DM a player told them a secret, without saying who: someone may be looking over their shoulder. */
+  announceSecret(secret: SecretNotice): Promise<void>;
 
   /**
    * Subscribe to reply notices for this channel. Returns an unsubscribe fn.

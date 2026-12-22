@@ -124,7 +124,7 @@ export function voiceColor(hue: number, ground: "felt" | "vellum" = "felt"): str
 /** Canonical voice lines — the tone reference for any copy an adapter emits. */
 export const voice = {
   tagline: "Answer tonight. Wake up in the story.",
-  cta: "Pull up a chair",
+  cta: "Start playing",
   promptNotification: (characterName: string) => `The DM has a question for ${characterName}.`,
   answerAs: (characterName: string) => `Answer as ${characterName}`,
   chapterRelease: (chapterTitle: string, minutes: number, voices: number) =>

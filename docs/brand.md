@@ -15,8 +15,9 @@ voices.
   prompt card) is paper laid on the felt, with ink-coloured text.
 - **One candle per screen.** Candle amber marks the single next action. Nothing else uses it.
 - **Voices carry colour.** Colour on a screen means a person is speaking or is being described.
-- **Loose, not tidy.** Things on a table get set down, not lined up. Cards sit 1–2° off, seals
-  overlap, and the trail is drawn by hand. Text itself always stays straight.
+- **Loose, not tidy.** Things on a table get set down, not lined up. The paper under a card sits 1–2°
+  off, seals overlap, dice land crooked, and the trail is drawn by hand. Text and buttons
+  always stay straight: only the paper behind them tilts (`CrookedCard` in `apps/web/src/ui.tsx`).
 
 ## Palette
 
@@ -83,12 +84,11 @@ The signed-out home page (`apps/web/src/screens/Landing.tsx`, from Claude Design
 is one night and day at the table, read bottom-up. You land at the hearth on Thursday at 8pm and
 scroll up through the week's loop as six vellum cards, while the sky turns over from night through a
 vellum-pale day and back. The party's voices rise from the fire as strands (the DM in bone, each
-player in their voice hue) and gather into an empty seal at the top: "There's an open seat at the
-table."
+player in their voice hue) and gather into an empty seal at the top: "Who will you play?"
 
 - The sky, sun, moon, fire and strand colours are illustration colours in `scene` (`packages/brand/src/scene.ts`),
   not UI tokens. Nothing outside the home page uses them.
-- The candle still lights once: "Pull up a chair" sits in the hero and at the open seat, and rides in
+- The candle still lights once: "Start playing" sits in the hero and at the open seat, and rides in
   the bottom bar only while neither is on screen.
 - Motion (flicker, smoke, embers, cards easing in) switches off under `prefers-reduced-motion`.
 
@@ -124,14 +124,14 @@ everything else:
 They're exported from `@bardcast/brand` as `voice`:
 
 - **Tagline:** "Answer tonight. Wake up in the story."
-- **Call to action:** "Pull up a chair"
+- **Call to action:** "Start playing"
 - **Prompt:** "The DM has a question for Gawain." → "Answer as Gawain"
 - **Chapter release:** "Chapter Four is told — 22 minutes, all five of you."
 
 ### Rules of thumb
 
-1. **Tell a story instead of listing features.** Name a time, a place, a person. "Thirty seconds,
-   from bed, at half past midnight" beats "Record short audio replies."
+1. **Tell a story instead of listing features.** Name a time, a place, a person. "From bed at half
+   past midnight is fine" beats "Record short audio replies."
 2. **Be specific.** The green stranger, Cadoc's 3, twenty-two minutes. If a line would work for any
    product, rewrite it.
 3. **Keep something at stake.** The dice are honest and the DM is plotting. A choice should cost
@@ -146,6 +146,11 @@ They're exported from `@bardcast/brand` as `voice`:
 8. **Write short.** Use second person, present tense, and short sentences that end on the strong
    word. Read it out loud: it's a podcast, after all.
 
+9. **Clear before charming.** On a working screen, a button says what it does ("Try again", "Send
+   question", "Join as Wren"), and loading, errors and settings are plain. Save the voice for
+   headlines, the home page and the story itself. If a line needs a second read, rewrite it.
+10. **Say "campaign".** "Table" is fine as colour in a headline, not as the name of a thing to open.
+
 ### Avoid
 
 - Fantasy clichés: *epic*, *embark*, *adventure awaits*, *realm*, *ye olde*, thee and thou.
@@ -156,7 +161,7 @@ They're exported from `@bardcast/brand` as `voice`:
 
 | Flat | At the table |
 | --- | --- |
-| A question lands on your phone, addressed to your character. | Your phone buzzes. The message isn't for you. It's for your character. |
-| Every reply fills in your sheet and teaches Bardcast your voice. | What you say becomes who they are. How you say it becomes how they sound. |
-| Your answers and rolls decide the next scene. | Your answers and rolls decide the next scene. The DM decides how much you'll regret them. |
-| Bring a character. | Bring a character, or just a name and a bad idea. |
+| A question lands on your phone, addressed to your character. | The DM has a question for Gawain. |
+| Every reply fills in your sheet and builds your profile. | The more you answer, the better we know them. |
+| Your answers and rolls decide the next scene. | They heard everything you said. It will come up. |
+| Bring a character. | Bring a character you love, or just a name and a bad idea. |

@@ -101,7 +101,6 @@ function createTestHarness() {
     engagement: new PwaEngagementChannel({
       apiBaseUrl: "https://bardcast.test",
       sendPush: async () => {},
-      promptUrl: (p) => `https://bardcast.test/play/${p}`,
     }),
     clock: () => new Date(T),
   };
