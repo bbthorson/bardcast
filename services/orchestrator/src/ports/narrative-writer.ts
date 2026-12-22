@@ -9,6 +9,8 @@ import type {
   CharacterCard,
   CharacterProfile,
   CreationAttribute,
+  PromptIntent,
+  ReadinessAxis,
   RollLogEntry,
   RollMode,
   RpgActorEquipmentItem,
@@ -36,7 +38,7 @@ export interface PromptReplyInput {
 export interface RoundPromptInput {
   title: string;
   scene?: string;
-  intent: "sheet" | "behavior" | "voice" | "story";
+  intent: PromptIntent;
   antiphonyPromptUri?: string;
   replies: PromptReplyInput[];
 }
@@ -97,14 +99,14 @@ export interface SuggestPromptsWriterInput {
     spots: Array<{ id: string; about: string }>;
   };
   /** Characters who must each get an idea of their own, and what we'd still like to learn about them. */
-  spotlight?: Array<{ characterId: string; learn?: "sheet" | "behavior" | "voice" }>;
+  spotlight?: Array<{ characterId: string; learn?: ReadinessAxis }>;
 }
 
 export interface StoryPromptIdea {
   title: string;
   scene: string;
   characterId: string;
-  intent: "story" | "behavior" | "sheet" | "voice";
+  intent: PromptIntent;
   rationale: string;
   /** The spot it happens at, when a place was given. */
   spot?: string;

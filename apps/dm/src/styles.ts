@@ -1,7 +1,7 @@
 import { color, font, shape } from "@bardcast/brand";
 import type { CSSProperties } from "react";
 
-export const styles: Record<string, CSSProperties> = {
+export const styles = {
   main: { minHeight: "100vh", background: color.felt, color: color.chalk, fontFamily: font.ui },
   page: { maxWidth: 960, margin: "0 auto", padding: "2rem 1.5rem 4rem" },
   header: {
@@ -192,4 +192,4 @@ export const styles: Record<string, CSSProperties> = {
     fontSize: "0.85rem",
     lineHeight: 1.4,
   },
-};
+} satisfies Record<string, CSSProperties>;

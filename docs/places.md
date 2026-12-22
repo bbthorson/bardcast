@@ -105,7 +105,8 @@ The smallest version that changes how it feels to play.
   as a camp if it already has chapters.
 - `use-cases/places.ts`: draft moments, keep, change, swap, open. Drafting reuses `suggestPrompts`
   (readiness gaps plus `NarrativeWriter` ideas), extended to take the place and the DM's `aim`. If
-  the writer can't be reached, each player still gets a stand-by question.
+  the writer can't be reached, each player still gets one from `MOMENT_LIBRARY`
+  (`packages/domain/src/moments.ts`): ready-written moments, by what they draw out and where they fit.
 - Every player gets at least one moment of their own before the DM can open the doors.
 - **One alert when the doors open.** `publishPrompt` alerts players on each call, so five moments
   would be five notifications.

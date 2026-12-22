@@ -1,5 +1,5 @@
 import { color } from "@bardcast/brand";
-import { MAX_MOMENTS, placeTemplate, withoutOwnMoment, type Moment, type Place } from "@bardcast/domain";
+import { MAX_MOMENTS, placeTemplate, withoutOwnMoment, type HeardBy, type Moment, type Place } from "@bardcast/domain";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { placeApi, type CampaignDetail, type MomentDraft } from "./api.js";
 import { styles } from "./styles.js";
@@ -298,7 +298,7 @@ function MomentForm({
         </div>
         <div style={field}>
           <label htmlFor="moment-heard-by" style={styles.label}>Who can hear the answer</label>
-          <select id="moment-heard-by" value={heardBy} onChange={(e) => setHeardBy(e.target.value as "party" | "dm")} style={styles.select}>
+          <select id="moment-heard-by" value={heardBy} onChange={(e) => setHeardBy(e.target.value as HeardBy)} style={styles.select}>
             <option value="party">The whole party</option>
             <option value="dm">Only me</option>
           </select>

@@ -1,4 +1,4 @@
-import { MAX_MOMENTS, withoutOwnMoment, type Chapter, type Place } from "@bardcast/domain";
+import { MAX_MOMENTS, withoutOwnMoment, type Chapter, type PartyReadiness, type Place } from "@bardcast/domain";
 import { PwaEngagementChannel } from "@bardcast/engagement";
 import { beforeEach, describe, expect, it } from "vitest";
 import { InMemoryStore } from "../adapters/in-memory-store.js";
@@ -10,6 +10,7 @@ import { StubVoiceCloner } from "../adapters/stub-voice-cloner.js";
 import { createApp } from "../app.js";
 import type { CoreServices, StoryPromptIdea, SuggestPromptsWriterInput } from "../ports/index.js";
 import { addMoment, changeMoment, currentPlace, describePlace, draftMoments, openPlace, placeForPlayer, removeMoment, swapMoment } from "./places.js";
+import { publishPrompt } from "./publish-prompt.js";
 
 const TABLE = "campaign.greybridge";
 const DM = "did:plc:dm" as const;
@@ -150,6 +151,16 @@ describe("drafting", () => {
     expect(new Set(place.moments.map((m) => m.title)).size).toBe(2);
   });
 
+  it("never stands in with a question this campaign has already asked", async () => {
+    const first = (await draftMoments(svc, TABLE)).moments;
+    expect(first.every((m) => m.scene)).toBe(true);
+    for (const m of first) await changeMoment(svc, TABLE, m.id, { status: "kept" });
+    await openPlace(svc, { campaignId: TABLE, dmDid: DM });
+    await svc.store.putChapter("c1", chapter("2026-12-23T00:00:00Z", { visibility: "party" }));
+    const second = (await draftMoments(svc, TABLE)).moments.map((m) => m.title);
+    expect(second.filter((title) => first.some((m) => m.title === title))).toEqual([]);
+  });
+
   it("adds to what's there, up to a full room", async () => {
     writer.next = () => Array.from({ length: 5 }, (_, i) => idea({ title: `Idea ${writer.asked.length}.${i}` }));
     let count = 0;
@@ -245,6 +256,23 @@ describe("opening the doors", () => {
   });
 });
 
+describe("alerts", () => {
+  it("keeps a private question, and who told a secret, off the lock screen", async () => {
+    const sent: Array<{ kind: string; title: string; body: string }> = [];
+    const channel = new PwaEngagementChannel({ apiBaseUrl: "http://test", sendPush: async ({ kind, title, body }) => void sent.push({ kind, title, body }) });
+    svc.engagement = channel;
+    const ask = { campaignId: TABLE, title: "Who are you lying to?", dmDid: DM, audience: [WREN] };
+    await publishPrompt(svc, { ...ask, promptId: "p1", heardBy: "dm" });
+    await publishPrompt(svc, { ...ask, promptId: "p2", heardBy: "party" });
+    await channel.notify({ about: "secret", ref: "s", campaignTitle: "Greybridge", url: "/", audience: [DM] });
+    expect(sent).toEqual([
+      { kind: "question", title: "Your DM has a question for you", body: "Greybridge" },
+      { kind: "question", title: "Your DM has a question for you", body: "Greybridge: Who are you lying to?" },
+      { kind: "secret", title: "A player told you a secret", body: "Greybridge" },
+    ]);
+  });
+});
+
 describe("over HTTP", () => {
   const as = (did: string) => ({ "X-Acting-Did": did, "content-type": "application/json" });
   const path = `/api/campaigns/${TABLE}/place`;
@@ -274,6 +302,21 @@ describe("over HTTP", () => {
     expect((await app.request(`${path}/open`, { method: "POST", headers: as(DM) })).status).toBe(409);
     expect((await app.request(`${path}/moments/nope`, { method: "DELETE", headers: as(DM) })).status).toBe(404);
     expect((await app.request(path, { method: "PUT", headers: as(DM), body: JSON.stringify({ name: "" }) })).status).toBe(400);
+  });
+
+  it("keeps one readiness level for the whole campaign, which only the DM sets", async () => {
+    const app = createApp(svc);
+    const rules = `/api/campaigns/${TABLE}/rules`;
+    const behaviorAs = async (did: string) => {
+      const res = await app.request(`/api/campaigns/${TABLE}/readiness?character=${WREN}`, { headers: as(did) });
+      return ((await res.json()) as PartyReadiness).perCharacter[WREN]!.behavior.detail;
+    };
+    expect(await behaviorAs(WREN)).toBe("0/1 behavior exemplars");
+    const body = JSON.stringify({ readiness: "standard" });
+    expect((await app.request(rules, { method: "PUT", headers: as(WREN), body })).status).toBe(403);
+    expect((await app.request(rules, { method: "PUT", headers: as(DM), body })).status).toBe(200);
+    expect([await behaviorAs(WREN), await behaviorAs(DM)]).toEqual(["0/8 behavior exemplars", "0/8 behavior exemplars"]);
+    expect((await app.request(rules, { method: "PUT", headers: as(DM), body: JSON.stringify({ readiness: "psychic" }) })).status).toBe(400);
   });
 
   it("changes only the fields it's sent", async () => {

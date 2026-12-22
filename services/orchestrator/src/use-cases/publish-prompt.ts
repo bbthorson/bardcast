@@ -64,13 +64,12 @@ export async function publishPrompt(svc: CoreServices, input: PublishPromptInput
 
   // The question is asked and waiting in Bardcast whether or not anyone's phone rings.
   try {
-    await svc.engagement.deliverPrompt({
-      promptRef: input.promptId,
-      antiphonyPromptUri: vp.uri,
+    await svc.engagement.notify({
+      about: "question",
+      ref: input.promptId,
       campaignTitle: campaign?.title ?? "Your campaign",
-      title: input.title,
-      ...(input.scene !== undefined ? { scene: input.scene } : {}),
-      isPrivate: heardBy === "dm",
+      // Only the DM hears the answers, so the question itself is kept off lock screens too.
+      ...(heardBy === "party" ? { title: input.title } : {}),
       url: campaignPath(input.campaignId, { question: questionKey(prompt) }),
       audience: asked.map((m) => m.player).filter((did) => did !== input.dmDid),
     });

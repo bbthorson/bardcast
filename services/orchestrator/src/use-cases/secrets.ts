@@ -42,11 +42,12 @@ export async function tellSecret(svc: CoreServices, input: { campaignId: string;
   try {
     const campaign = await svc.store.getCampaign(input.campaignId);
     if (campaign) {
-      await svc.engagement.announceSecret({
-        secretRef: uri,
+      await svc.engagement.notify({
+        about: "secret",
+        ref: uri,
         campaignTitle: campaign.title,
         url: `/campaigns/${encodeURIComponent(input.campaignId)}`,
-        dm: campaign.dm as `did:${string}`,
+        audience: [campaign.dm as `did:${string}`],
       });
     }
   } catch (err) {

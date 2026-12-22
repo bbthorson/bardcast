@@ -1,9 +1,8 @@
+import { ORCHESTRATOR } from "@bardcast/app-kit";
 import { color, font } from "@bardcast/brand";
-import { MAX_AUDIO_DURATION_MS, type Prompt } from "@bardcast/domain";
+import { MAX_AUDIO_DURATION_MS, PromptIntent, type Prompt } from "@bardcast/domain";
 import { useAudioRecorder } from "@antiphony/capture-kit";
 import { useEffect, useMemo, useState } from "react";
-
-const ORCHESTRATOR = (import.meta.env["VITE_ORCHESTRATOR_URL"] as string | undefined) ?? "http://localhost:8787";
 
 /**
  * The player surface: see the prompt, tap to record, send.
@@ -16,7 +15,7 @@ export function App() {
   const campaignId = query.get("campaign") ?? "gawain-green-knight";
   const characterId = query.get("character") ?? "gawain";
   const promptUri = query.get("promptUri") ?? "at://dev.antiphony.audio.post/sample-p1";
-  const intent = (query.get("intent") as "sheet" | "behavior" | "voice" | "story" | null) ?? "story";
+  const intent = PromptIntent.catch("story").parse(query.get("intent"));
 
   const promptTitle = query.get("title") ?? "Tell me about a scar you carry — where did it come from?";
   const promptScene = query.get("scene") ?? "The party makes camp. Firelight catches an old mark on your skin.";

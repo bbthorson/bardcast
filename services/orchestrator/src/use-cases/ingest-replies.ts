@@ -1,4 +1,4 @@
-import type { AtUri, CampaignSeat } from "@bardcast/domain";
+import type { AtUri, CampaignSeat, PromptIntent } from "@bardcast/domain";
 import type { AntiphonyReply } from "../ports/antiphony-gateway.js";
 import type { CoreServices } from "../ports/index.js";
 import { inferTraits, mergeTraits } from "./infer-traits.js";
@@ -13,7 +13,7 @@ export interface IngestRepliesInput {
   /** Antiphony prompt whose replies to pull. */
   antiphonyPromptUri: AtUri;
   /** The prompt's intent — which signal axis these replies primarily feed. */
-  intent: "sheet" | "behavior" | "voice" | "story";
+  intent: PromptIntent;
 }
 
 /**

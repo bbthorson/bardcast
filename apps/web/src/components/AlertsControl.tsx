@@ -1,13 +1,7 @@
 import { color } from "@bardcast/brand";
-import type { AlertKind } from "@bardcast/domain";
+import { ALERT_KINDS, alertKindsFor } from "@bardcast/domain";
 import type { Alerts } from "../alerts.js";
 import { styles } from "../ui.js";
-
-const KINDS: Array<{ kind: AlertKind; label: string; dmOnly?: true }> = [
-  { kind: "episode", label: "New episodes" },
-  { kind: "question", label: "Questions from your DM" },
-  { kind: "secret", label: "Secrets your players tell you", dmOnly: true },
-];
 
 /** The alert switch, in words that say what this device can do. */
 export function AlertsControl({ alerts }: { alerts: Alerts }) {
@@ -28,10 +22,10 @@ export function AlertsControl({ alerts }: { alerts: Alerts }) {
                   : "Get an alert on this device for new episodes and questions from your DM."}
       </p>
       {state === "on" &&
-        KINDS.filter((k) => !k.dmOnly || runsCampaign).map(({ kind, label }) => (
+        alertKindsFor(runsCampaign).map((kind) => (
           <label key={kind} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 32, fontSize: 15 }}>
             <input type="checkbox" checked={kinds.includes(kind)} disabled={busy} onChange={(e) => void setKind(kind, e.target.checked)} style={{ width: 18, height: 18, accentColor: color.moss }} />
-            {label}
+            {ALERT_KINDS[kind].label}
           </label>
         ))}
       {(state === "off" || state === "on") && (

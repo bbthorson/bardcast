@@ -1,14 +1,17 @@
+import { ORCHESTRATOR } from "@bardcast/app-kit";
 import type {
   Campaign,
   CharacterProfile,
   Chapter,
+  HeardBy,
+  PromptIntent,
+  ReadinessPreset,
   Moment,
   Place,
   Prompt,
   PromptAnswer,
   PromptWithAnswers,
   PartyReadiness,
-  ReadinessThresholds,
   ScriptLine,
   ChapterVisibility,
 } from "@bardcast/domain";
@@ -17,7 +20,7 @@ export interface PromptSuggestion {
   title: string;
   scene: string;
   characterId: string;
-  intent: "sheet" | "behavior" | "voice" | "story";
+  intent: PromptIntent;
   rationale: string;
 }
 
@@ -26,12 +29,6 @@ export interface RenderPlanSummary {
   totalCharacters: number;
   bySpeaker: Record<string, { segments: number; characters: number; voiceId?: string | undefined; modelId?: string | undefined }>;
 }
-
-// Same-origin in production (served under `/dm/` on the `bardcast` Worker so
-// the `bsky_sid` first-party cookie applies); local Vite dev talks to 127.0.0.1:8787.
-const ORCHESTRATOR =
-  (import.meta.env["VITE_ORCHESTRATOR_URL"] as string | undefined) ??
-  (import.meta.env.DEV ? "http://127.0.0.1:8787" : "");
 
 export interface DmSession {
   did: string;
@@ -55,9 +52,9 @@ export interface PublishPromptParams {
   title: string;
   scene?: string | undefined;
   audience?: string[] | undefined;
-  intent?: ("sheet" | "behavior" | "voice" | "story") | undefined;
+  intent?: PromptIntent | undefined;
   /** Who may hear the answers: everyone in the party, or only the DM. */
-  heardBy: "party" | "dm";
+  heardBy: HeardBy;
   dmDid?: string | undefined;
 }
 
@@ -110,15 +107,9 @@ export async function fetchCampaignDetail(campaignId: string): Promise<CampaignD
 export async function fetchReadiness(
   campaignId: string,
   characterIds: string[],
-  thresholds?: Pick<ReadinessThresholds, "minConfidentTraits" | "minBehaviorExemplars" | "requireVoice">,
 ): Promise<PartyReadiness | null> {
   const params = new URLSearchParams();
   for (const c of characterIds) params.append("character", c);
-  if (thresholds) {
-    params.set("minTraits", String(thresholds.minConfidentTraits));
-    params.set("minExemplars", String(thresholds.minBehaviorExemplars));
-    params.set("requireVoice", String(thresholds.requireVoice));
-  }
   try {
     const res = await fetch(
       `${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/readiness?${params.toString()}`,
@@ -129,6 +120,17 @@ export async function fetchReadiness(
   } catch {
     return null;
   }
+}
+
+/** How well Bardcast must know the party before a chapter, for everyone in the campaign. */
+export async function setReadinessApi(campaignId: string, readiness: ReadinessPreset): Promise<void> {
+  const res = await fetch(`${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/rules`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ readiness }),
+  });
+  if (!res.ok) throw new Error("We couldn't save that. Try again.");
 }
 
 export async function fetchPrompts(campaignId: string): Promise<PromptWithAnswers[]> {
@@ -253,7 +255,6 @@ export async function draftChapterScriptApi(
   characterIds: string[],
   options?: {
     directorNote?: string;
-    thresholds?: ReadinessThresholds;
     visibility?: ChapterVisibility;
     actingDid?: string;
   },
@@ -271,7 +272,6 @@ export async function draftChapterScriptApi(
         mode: "script_only",
         visibility: options?.visibility ?? "dm_draft",
         ...(options?.directorNote ? { directorNote: options.directorNote } : {}),
-        ...(options?.thresholds ? { thresholds: options.thresholds } : {}),
       }),
     },
   );
@@ -363,7 +363,6 @@ export async function generateChapterApi(
   characterIds: string[],
   options?: {
     directorNote?: string;
-    thresholds?: ReadinessThresholds;
     actingDid?: string;
   },
 ): Promise<{ chapter: Chapter }> {
@@ -378,7 +377,6 @@ export async function generateChapterApi(
       body: JSON.stringify({
         characterIds,
         ...(options?.directorNote ? { directorNote: options.directorNote } : {}),
-        ...(options?.thresholds ? { thresholds: options.thresholds } : {}),
       }),
     },
   );

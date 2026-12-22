@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Chapter } from "./campaign.js";
+import { HeardBy, PromptIntent, type Chapter } from "./campaign.js";
 import { AtUri, IsoDateTime } from "./ids.js";
 
 /**
@@ -147,8 +147,8 @@ export const Moment = z.object({
   scene: z.string().max(3000).optional(),
   /** Character ids it's for (a player's DID before they've brought one). Empty means everyone. */
   audience: z.array(z.string().min(1).max(256)).max(32).default([]),
-  heardBy: z.enum(["party", "dm"]).default("party"),
-  intent: z.enum(["sheet", "behavior", "voice", "story"]).default("story"),
+  heardBy: HeardBy.default("party"),
+  intent: PromptIntent.default("story"),
   status: z.enum(["draft", "kept"]),
   /** Set once players can see it. It can't change after that. */
   promptUri: AtUri.optional(),

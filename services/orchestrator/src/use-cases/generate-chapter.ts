@@ -1,5 +1,6 @@
 import {
   abilityCheck,
+  campaignPath,
   campaignSpace,
   isFailure,
   modifierFor,
@@ -358,11 +359,14 @@ async function announceEpisodeIfVisible(
   chapter: Chapter,
 ): Promise<void> {
   if (chapter.status !== "ready" || chapter.visibility === "dm_draft") return;
+  const url = campaignPath(campaignId, { episode: chapter.index });
   try {
-    await svc.engagement.announceEpisode({
+    await svc.engagement.notify({
+      about: "episode",
+      ref: url,
       campaignTitle: campaign.title,
       title: chapter.title,
-      url: `/campaigns/${encodeURIComponent(campaignId)}?episode=${chapter.index}`,
+      url,
       audience: campaign.party
         .map((uri) => uri.replace(/^at:\/\//, "") as `did:${string}`)
         .filter((did) => did !== campaign.dm),
