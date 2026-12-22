@@ -42,8 +42,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      # Files, exports and dependencies nothing uses.
+      - run: npm run knip
       - run: npm run lint:lore
       - run: npm test
-      # Builds apps/web, apps/player and apps/dm (and stages apps/dm/dist under
-      # apps/web/dist/dm for the single bardcast Worker in wrangler.jsonc).
       - run: npm run build

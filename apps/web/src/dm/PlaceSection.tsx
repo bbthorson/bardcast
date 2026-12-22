@@ -1,7 +1,8 @@
 import { on } from "@bardcast/brand";
 import { MAX_MOMENTS, placeTemplate, withoutOwnMoment, type HeardBy, type Moment, type Place } from "@bardcast/domain";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { placeApi, type CampaignDetail, type MomentDraft } from "./api.js";
+import { placeApi, type MomentDraft } from "./api.js";
+import type { CampaignDetail } from "../api.js";
 import { styles } from "./styles.js";
 
 /**

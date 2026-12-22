@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "What Bardcast's browser apps share: where the orchestrator is, and components that mean the same thing in each.",
+  "description": "What Bardcast's pages are built from: the woods, sheets, buttons, the question card, and where the orchestrator is.",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@antiphony/capture-kit": "^0.2.2",
     "@bardcast/brand": "*",
     "@bardcast/domain": "*",
     "react": "^19.3.1"

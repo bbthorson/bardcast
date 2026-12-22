@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { voiceHues } from "@bardcast/brand";
 import { useSession } from "./session.js";
 import { useRouter } from "./router.js";
@@ -38,11 +38,13 @@ import {
 import { campaignPath, type Player, type SrdClass } from "@bardcast/domain";
 import { campaign, characters, party } from "./fixtures/gawain.js";
 
+const DmConsole = lazy(() => import("./dm/DmConsole.js"));
+
 /** Routes for the signed-in views. Home ("/") is Up next. */
 const path = {
   home: "/",
-  /** Home, with the menu open on their campaigns: there's no page of them. */
-  campaigns: "/campaigns",
+  /** The DM console, for whichever campaign `?campaign=` names. */
+  dm: "/dm",
   you: "/you",
   create: "/campaigns/new",
   join: "/join",
@@ -280,7 +282,7 @@ function SignedIn({
     voice: () => navigate(path.voice),
   });
   const pending = loading ? 0 : actions.length;
-  const [menuOpen, setMenuOpen] = useState(router.path === path.campaigns);
+  const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   // Characters made (and being made) in session zero, for the You page.
   const [myCharacters, setMyCharacters] = useState<CreationView[] | null>(null);
@@ -382,6 +384,17 @@ function SignedIn({
     session.signOut();
   };
 
+  // A plain link to somewhere in Bardcast changes the page without loading the app again.
+  const followLink = (e: MouseEvent) => {
+    const link = e.target instanceof Element ? e.target.closest("a") : null;
+    if (!link || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (link.target || link.hasAttribute("download") || link.origin !== window.location.origin || /^\/(api|atproto)\//.test(link.pathname) || link.hash) return;
+    e.preventDefault();
+    navigate(link.pathname + link.search);
+    window.scrollTo({ top: 0 });
+  };
+
+  const inConsole = router.path === path.dm;
   const charMatch = CHARACTER_ROUTE.exec(router.path);
   const routeCharCampaignId = segment(charMatch?.[1]);
   const routeCharacterId = segment(charMatch?.[2]);
@@ -403,7 +416,7 @@ function SignedIn({
   }, [routeCampaignId, known, player.did]);
 
   // Whoever is in the campaign that needs you, or else the last one you joined, looking as they do on its page.
-  const atHome = router.path === path.home || router.path === path.campaigns;
+  const atHome = router.path === path.home;
   const campOf = tables.find((t) => t.id === actions.find((a) => a.campaignId)?.campaignId) ?? tables[0];
   const camp = useMemo(
     (): Camper[] => Object.keys(campOf?.names ?? {}).map((id, i) => ({ id, look: i, hue: voiceHues[i % voiceHues.length]!, isMe: id === campOf?.myCharacterId })),
@@ -411,10 +424,11 @@ function SignedIn({
   );
 
   return (
-    <main style={styles.main}>
+    <main style={styles.main} onClick={followLink}>
       {/* The walk to the tavern brings its own woods. */}
       {!routeCreationId && <Backdrop camp={atHome ? camp : undefined} />}
       <TopBar
+        wide={inConsole}
         // Someone on the walk to the tavern has one thing to do, and they're doing it.
         pending={routeCreationId ? 0 : pending}
         youSeal={youSeal}
@@ -472,6 +486,10 @@ function SignedIn({
           question={query.get("question") ?? undefined}
           onOpenCharacter={(id) => navigate(path.character(routeCampaignId, id))}
         />
+      ) : inConsole ? (
+        <Suspense fallback={<p style={{ ...styles.page, ...styles.muted }}>Loading…</p>}>
+          <DmConsole did={player.did} campaign={query.get("campaign")} tables={tables} loading={loading} failed={tablesFailed} onRetry={reloadTables} onLeave={reloadTables} />
+        </Suspense>
       ) : router.path === path.create ? (
         <CreateCampaign
           player={player}
@@ -556,7 +574,7 @@ function SignedIn({
         onRetry={reloadTables}
         pending={pending}
         waiting={new Set(actions.flatMap((a) => (a.campaignId ? [a.campaignId] : [])))}
-        here={router.path === path.home || router.path === path.campaigns ? "home" : isCampaignView ? routeCampaignId : routeCharCampaignId}
+        here={router.path === path.home ? "home" : isCampaignView ? routeCampaignId : routeCharCampaignId}
         onHome={() => navigate(path.home)}
         onOpenCampaign={(id) => navigate(path.campaign(id))}
         onCreate={() => navigate(path.create)}

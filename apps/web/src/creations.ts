@@ -1,4 +1,4 @@
-import { ORCHESTRATOR } from "@bardcast/app-kit";
+import { ORCHESTRATOR, type Answer } from "@bardcast/app-kit";
 import type { AbilityScores, BackgroundIncreases, Creation, CreationStep } from "@bardcast/domain";
 
 /**
@@ -41,7 +41,7 @@ export const creations = {
   list: (did: string) => call<{ creations: CreationView[] }>(did, "/api/creations").then((r) => r.creations),
   start: (did: string) => call<CreationView>(did, "/api/creations", { method: "POST" }),
   get: (did: string, id: string) => call<CreationView>(did, at(id)),
-  answer(did: string, id: string, answer: { audio?: Blob; text?: string }) {
+  answer(did: string, id: string, answer: Answer) {
     if (answer.audio) {
       const form = new FormData();
       form.append("audio", answer.audio, "answer.webm");

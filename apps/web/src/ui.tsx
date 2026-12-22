@@ -1,4 +1,4 @@
-import { button, buttons, Logo } from "@bardcast/app-kit";
+import { buttons, card, input, Logo, shell } from "@bardcast/app-kit";
 import {
   color,
   episodeWaveform,
@@ -30,20 +30,7 @@ import { useMemo, type CSSProperties, type ReactNode } from "react";
  */
 
 export const styles = {
-  main: {
-    minHeight: "100dvh",
-    ...texture.felt,
-    color: color.chalk,
-    fontFamily: font.ui,
-    display: "flex",
-    flexDirection: "column",
-    // Stains and hero seals are positioned against the page column.
-    position: "relative",
-    // `clip`, not `hidden`: a phone still scrolls the page itself.
-    overflowX: "clip",
-    // Keeps the woods (components/Backdrop.tsx) behind the page and in front of the felt.
-    isolation: "isolate",
-  } as CSSProperties,
+  main: shell,
   /** The mobile column: a 24px gutter, capped so it reads as a phone on desktop. */
   page: { width: "100%", maxWidth: 520, margin: "0 auto", padding: "24px 24px 48px", boxSizing: "border-box", position: "relative", textShadow: shadows.text } as CSSProperties,
 
@@ -55,36 +42,20 @@ export const styles = {
   meta: { fontFamily: font.mono, fontSize: 12, color: on.dim } as CSSProperties,
 
   /** A sheet of vellum set down on the page. `Sheet` is the same, for a stack of things. */
-  card: { ...texture.vellum, ...ground.vellum, borderRadius: shape.radius.card, boxShadow: shadows.card, padding: 20 } as CSSProperties,
+  card,
   row: { display: "flex", gap: 12, flexWrap: "wrap" } as CSSProperties,
 
   ...buttons,
   /** A text-only back link in the header row. */
   back: { height: 44, padding: "0 10px", background: "transparent", border: "none", color: on.dim, textShadow: "inherit", fontFamily: font.ui, fontSize: 15, cursor: "pointer" } as CSSProperties,
 
-  input: {
-    width: "100%",
-    boxSizing: "border-box",
-    height: 52,
-    padding: "0 16px",
-    fontSize: 17,
-    fontFamily: font.ui,
-    background: on.well,
-    color: on.text,
-    border: `1px solid ${on.line}`,
-    borderRadius: shape.radius.well,
-  } as CSSProperties,
+  input,
   label: { display: "block", fontSize: 14, color: on.dim, margin: "0 0 6px" } as CSSProperties,
   chip: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, padding: "6px 12px", borderRadius: shape.radius.chip, background: color.feltRaised, color: color.chalk, textShadow: "none" } as CSSProperties,
   /** A sheet of vellum laid on the felt. */
   vellum: { ...texture.vellum, ...ground.vellum, position: "relative", overflow: "hidden", borderRadius: shape.radius.card } as CSSProperties,
   vellumEyebrow: { fontFamily: font.mono, fontSize: 12, letterSpacing: "0.1em", textTransform: "uppercase", color: color.inkDim } as CSSProperties,
 } as const;
-
-/** Something handed to you to read or act on: a sheet of vellum, lying straight. */
-export function Sheet({ style, children }: { style?: CSSProperties; children: ReactNode }) {
-  return <article style={{ ...styles.card, boxShadow: shadows.sheet, position: "relative", display: "flex", flexDirection: "column", gap: 16, ...style }}>{children}</article>;
-}
 
 /** Something didn't load. Never shown as an empty state: say so, and offer another go. */
 export function LoadFailed({ what, onRetry }: { what: string; onRetry: () => void }) {
@@ -176,39 +147,6 @@ export function EpisodeWave({
       ))}
     </svg>
   );
-}
-
-/** Play/record keys are hexagons — a die set down on the table. */
-export function HexKey({
-  size,
-  background,
-  children,
-  onClick,
-  label,
-  style,
-}: {
-  size: number;
-  background: string;
-  children: ReactNode;
-  onClick?: () => void;
-  label: string;
-  style?: CSSProperties;
-}) {
-  return (
-    <button
-      aria-label={label}
-      onClick={onClick}
-      style={{ ...button, flex: "none", width: size, height: size, padding: 0, background, clipPath: shape.hex, ...style }}
-    >
-      {children}
-    </button>
-  );
-}
-
-/** The play glyph, sized to its key. */
-export function PlayGlyph({ size, fill }: { size: number; fill: string }) {
-  const h = Math.round(size * 0.29);
-  return <span style={{ width: 0, height: 0, borderLeft: `${Math.round(size * 0.27)}px solid ${fill}`, borderTop: `${h / 2}px solid transparent`, borderBottom: `${h / 2}px solid transparent`, marginLeft: Math.round(size * 0.08) }} />;
 }
 
 /**

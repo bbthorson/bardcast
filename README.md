@@ -53,9 +53,7 @@ reverse. In-world (fantasy-calendar) dates are stored as plain string fields, wh
 | `packages/antiphony-client` | Typed client for the engine's `/api/v1/*` API. |
 | `packages/engagement` | The engagement **port** + a PWA adapter (live) + a Bluesky-communities adapter (stub). |
 | `services/orchestrator` | Hono service: the readiness gate, chapter pipeline, prompt suggestion, and Bardcast's own AT-Proto OAuth routes. |
-| `apps/web` | Public **front door** (Cloudflare Workers static assets) — AT-Proto sign-in, create/join a campaign, and manage your voice clone. |
-| `apps/player` | Mobile-first **PWA** — hear a prompt, tap to record a reply. Built for near-zero friction. |
-| `apps/dm` | DM console — campaign lore, character roster, generation dashboard, prompt suggestions. |
+| `apps/web` | The **app** (Cloudflare Workers static assets): the home page, AT-Proto sign-in, making a character, answering, listening, and the DM console at `/dm`. |
 | `content/campaigns/*` | Staff-curated, licensing-reviewed campaign canon as **OKF** bundles (seed: *Sir Gawain and the Green Knight*). |
 | `docs/*` | Design docs — see [Docs](#docs). |
 

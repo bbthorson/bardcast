@@ -129,7 +129,7 @@ reduced motion. A mistyped handle stays in the dialog and never sees it.
 Once you're signed in, every page is set in the same woods as the walk to the tavern
 (`WoodsBackdrop` in `@bardcast/app-kit`), so nothing after it feels like a different app. That goes
 for the DM console too: each job there is one sheet of vellum. The buttons, the logo and the page
-reset (`base.css`) come from `app-kit` as well, so the apps can't drift apart.
+reset (`base.css`) come from `app-kit` as well, so pages can't drift apart.
 
 - The woods stay put and the page moves over them. Headings are chalk, straight on the trees; anything
   to read or act on is vellum. Never set more than a few lines of text on the trees.

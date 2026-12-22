@@ -93,13 +93,14 @@ only logging: whoever runs Bardcast sees it and can be alerted. Never put a play
 
 The player surface is decided as **PWA-first** with a **Bluesky-communities** option held open
 (unreleased at time of writing). Both are adapters behind `EngagementChannel` so the choice isn't baked
-into the loop. `apps/player` is the live PWA; `packages/engagement/src/adapters/bluesky.ts` is a stub.
+into the loop. `apps/web` is the live PWA; `packages/engagement/src/adapters/bluesky.ts` is a stub.
 
 ## Stack
 
 - npm workspaces, Node ≥ 26 (`.nvmrc`), TypeScript strict.
 - `services/orchestrator`: **Hono** (matches Antiphony — lean JSON service, no framework magic).
-- `apps/web`, `apps/player`, `apps/dm`: **Vite + React** (web is the front door; player is a PWA).
+- `apps/web`: **Vite + React**, the only app: players and DMs both use it, and it installs as a PWA. The DM
+  console is its `/dm` page (`src/dm`), loaded only when opened. Decided 2026-12-22: no second app.
 - Rules data: `@bardcast/srd`, a generated, typed subset of the D&D SRD 5.2.
 - Validation: **Zod** (matches Antiphony).
 - Identity: **@bbthorson/atproto-cf-auth** (AT-Proto OAuth on Workers: players sign in with their own PDS; Bardcast never handles passwords). See `docs/hosting.md`.
@@ -111,9 +112,11 @@ into the loop. `apps/player` is the live PWA; `packages/engagement/src/adapters/
   ready-written moments (`MOMENT_LIBRARY`), readiness levels (`READINESS_PRESETS`), alert kinds
   (`ALERT_KINDS`). Add an entry; the typecheck and tests say if anything else is needed. Make a new
   template only when a second example is really coming.
-- What the browser apps share (the orchestrator's address, the woods behind every page,
-  the buttons, the seal and logo, `ShareButton`, `HearAnswers`) lives in
+- What a new page is built from (the orchestrator's address, the woods behind every page,
+  the buttons, the seal and logo, `ShareButton`, `HearAnswers`, `QuestionSheet`) lives in
   `@bardcast/app-kit`.
+- A screen that asks a player something takes an `Asked` (`packages/domain/src/questions.ts`) and shows it
+  with `QuestionSheet` or `AnswerRecorder`. Don't write a question or a recorder into a screen.
 - Game-rules data (classes, species, equipment, …) comes from `@bardcast/srd`, the SRD 5.2. Its
   `src/generated` is produced by its importer from a pinned commit: never hand-edit it, and fix
   source errors in the importer's `CORRECTIONS`. Anything that shows SRD material to people also
@@ -134,5 +137,7 @@ into the loop. `apps/player` is the live PWA; `packages/engagement/src/adapters/
 ## Verify
 
 ```bash
-npm install && npm run typecheck && npm run lint && npm test
+npm install && npm run typecheck && npm run lint && npm run knip && npm test
 ```
+
+`knip` fails on files, exports and dependencies nothing uses: delete them, or say in `knip.json` why they stay.

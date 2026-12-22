@@ -1,3 +1,4 @@
+export * from "./AnswerRecorder.js";
 export * from "./CrashScreen.js";
 export * from "./failures.js";
 export * from "./HearAnswers.js";
@@ -5,5 +6,7 @@ export * from "./orchestrator.js";
 export * from "./ShareButton.js";
 export * from "./buttons.js";
 export * from "./motion.js";
+export * from "./QuestionSheet.js";
 export * from "./Seal.js";
+export * from "./surfaces.js";
 export * from "./Woods.js";

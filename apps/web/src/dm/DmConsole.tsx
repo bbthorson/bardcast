@@ -1,5 +1,5 @@
-import { HearAnswers, Logo, WoodsBackdrop } from "@bardcast/app-kit";
-import { font, on, shape } from "@bardcast/brand";
+import { HearAnswers } from "@bardcast/app-kit";
+import { font, on } from "@bardcast/brand";
 import {
   DEFAULT_READINESS,
   READINESS_PRESETS,
@@ -13,48 +13,45 @@ import { ChapterList } from "./ChapterList.js";
 import { CharacterCard } from "./CharacterCard.js";
 import { PlaceSection } from "./PlaceSection.js";
 import { Questions } from "./Questions.js";
-import {
-  fetchSession,
-  fetchCampaigns,
-  fetchCampaignDetail,
-  fetchReadiness,
-  fetchPrompts,
-  fetchSecrets,
-  fetchSuggestedPrompts,
-  createInviteApi,
-  syncCampaignApi,
-  draftChapterScriptApi,
-  setReadinessApi,
-  type DmSession,
-  type CampaignSummary,
-  type CampaignDetail,
-  type PromptSuggestion,
-} from "./api.js";
+import { fetchCampaignDetail, fetchCampaignPrompts, fetchPartyReadiness, fetchSecrets, type CampaignDetail } from "../api.js";
+import type { Table } from "../tables.js";
+import { LoadFailed } from "../ui.js";
+import { createInviteApi, draftChapterScriptApi, fetchSuggestedPrompts, setReadinessApi, syncCampaignApi, type PromptSuggestion } from "./api.js";
 import { styles } from "./styles.js";
 
 /** The longest chapter note the server takes. */
 const MAX_NOTE = 2000;
+const COULDNT_LOAD = "We couldn't load this campaign. Check your connection, then refresh.";
 
 /**
- * DM console: gives the DM full control over their table:
- * 1. Same-origin AT-Proto session check (shares cookie with apps/web).
- * 2. Campaign selection, invite code minting, reply syncing, and party readiness gate.
- * 3. Prompt station with loop-suggested prompts and prompt publishing.
- * 4. Chapter generation when the party is ready, with R2 audio playback and script viewing.
- *
- * Adheres strictly to the Felt & Vellum brand design and the Candle Rule.
+ * The DM's side of a campaign, at /dm: invites, how ready the party is, writing
+ * the next chapter, the place they're in, questions, secrets, and the chapters
+ * themselves. Loaded only when someone opens it, so players never download it.
  */
-export function App() {
-  const initialCampaign = useMemo(
-    () => new URLSearchParams(window.location.search).get("campaign") ?? "",
-    [],
-  );
-
-  const [session, setSession] = useState<DmSession | null>(null);
-  const [authChecked, setAuthChecked] = useState(false);
-
-  const [campaigns, setCampaigns] = useState<CampaignSummary[]>([]);
-  const [selectedCampaignId, setSelectedCampaignId] = useState<string>(initialCampaign);
+export default function DmConsole({
+  did,
+  campaign,
+  tables,
+  loading,
+  failed,
+  onRetry,
+  onLeave,
+}: {
+  did: string;
+  /** The one the address names. */
+  campaign: string | null;
+  tables: Table[];
+  loading: boolean;
+  failed: boolean;
+  onRetry: () => void;
+  /** What they changed here matters to the pages they go back to. */
+  onLeave: () => void;
+}) {
+  useEffect(() => onLeave, [onLeave]);
+  // The ones they run first.
+  const campaigns = useMemo(() => [...tables].sort((a, b) => Number(b.isDm) - Number(a.isDm)), [tables]);
+  const [picked, setPicked] = useState(campaign);
+  const selectedCampaignId = (campaigns.find((c) => c.id === picked) ?? campaigns[0])?.id ?? "";
   const [campaignDetail, setCampaignDetail] = useState<CampaignDetail | null>(null);
   const [readiness, setReadiness] = useState<PartyReadiness | null>(null);
   const [prompts, setPrompts] = useState<PromptWithAnswers[]>([]);
@@ -71,68 +68,20 @@ export function App() {
   const [isMintingInvite, setIsMintingInvite] = useState(false);
   const [copiedInvite, setCopiedInvite] = useState(false);
 
-  // Resolve AT-Proto session (same-origin cookie from apps/web)
-  useEffect(() => {
-    let cancelled = false;
-    fetchSession().then((s) => {
-      if (!cancelled) {
-        setSession(s);
-        setAuthChecked(true);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
+  const fetchCampaignState = useCallback(async (cId: string) => {
+    const [detail, p, told] = await Promise.all([fetchCampaignDetail(cId), fetchCampaignPrompts(cId), fetchSecrets(cId).catch(() => null)]);
+    const charIds = detail?.party.map((m) => m.id) ?? [];
+    const [r, s] = charIds.length > 0 ? await Promise.all([fetchPartyReadiness(cId, charIds), fetchSuggestedPrompts(cId, charIds)]) : [null, []];
+    return { detail, readiness: r, prompts: p, suggestions: s, secrets: told };
   }, []);
-
-  // Load campaigns for the signed-in user
-  useEffect(() => {
-    if (!authChecked) return;
-    if (!session && !import.meta.env.DEV) return;
-    let cancelled = false;
-    fetchCampaigns(session?.did).then((list) => {
-      if (cancelled) return;
-      // Prefer campaigns where this user is DM
-      const sorted = [...list].sort((a, b) => {
-        const aDm = session && a.campaign.dm === session.did ? 0 : 1;
-        const bDm = session && b.campaign.dm === session.did ? 0 : 1;
-        return aDm - bDm;
-      });
-      setCampaigns(sorted);
-      setSelectedCampaignId((current) => {
-        if (current && sorted.some((c) => c.id === current)) return current;
-        return sorted[0]?.id ?? current;
-      });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [authChecked, session]);
-
-  const fetchCampaignState = useCallback(
-    async (cId: string) => {
-      const [detail, told] = await Promise.all([fetchCampaignDetail(cId), fetchSecrets(cId).catch(() => null)]);
-      const charIds = detail?.party.map((p) => p.id) ?? [];
-      if (charIds.length > 0) {
-        const [r, p, s] = await Promise.all([
-          fetchReadiness(cId, charIds),
-          fetchPrompts(cId),
-          fetchSuggestedPrompts(cId, charIds),
-        ]);
-        return { detail, readiness: r, prompts: p, suggestions: s, secrets: told };
-      }
-      const p = await fetchPrompts(cId);
-      return { detail, readiness: null, prompts: p, suggestions: [], secrets: told };
-    },
-    [],
-  );
 
   // Refresh current campaign data
   const refreshCampaign = useCallback(
     async (cId: string) => {
       if (!cId) return;
       setStatus("Refreshing…");
-      const next = await fetchCampaignState(cId);
+      const next = await fetchCampaignState(cId).catch(() => null);
+      if (!next) return setStatus(COULDNT_LOAD);
       setCampaignDetail(next.detail);
       setReadiness(next.readiness);
       setPrompts(next.prompts);
@@ -146,8 +95,10 @@ export function App() {
   useEffect(() => {
     if (!selectedCampaignId) return;
     let cancelled = false;
-    void fetchCampaignState(selectedCampaignId).then((next) => {
+    const loadingIt = fetchCampaignState(selectedCampaignId).catch(() => null);
+    void loadingIt.then((next) => {
       if (cancelled) return;
+      if (!next) return setStatus(COULDNT_LOAD);
       setInviteCode(null);
       setCopiedInvite(false);
       setCampaignDetail(next.detail);
@@ -169,14 +120,14 @@ export function App() {
     [party],
   );
   const level = campaignDetail?.campaign.readiness ?? DEFAULT_READINESS;
-  const isOwner = !campaignDetail || !session || campaignDetail.campaign.dm === session.did;
+  const isOwner = !campaignDetail || campaignDetail.campaign.dm === did;
 
   async function handleMintInvite() {
     if (!selectedCampaignId) return;
     setIsMintingInvite(true);
     setCopiedInvite(false);
     try {
-      const { code } = await createInviteApi(selectedCampaignId, session?.did);
+      const { code } = await createInviteApi(selectedCampaignId, did);
       setInviteCode(code);
       setStatus("");
     } catch (err) {
@@ -202,7 +153,7 @@ export function App() {
     setIsSyncing(true);
     setStatus("Checking for new answers…");
     try {
-      const res = await syncCampaignApi(selectedCampaignId, session?.did);
+      const res = await syncCampaignApi(selectedCampaignId, did);
       await refreshCampaign(selectedCampaignId);
       setStatus(
         `Checked ${res.promptsChecked} ${res.promptsChecked === 1 ? "question" : "questions"} for ${res.charactersSynced} ${res.charactersSynced === 1 ? "character" : "characters"}.`,
@@ -231,7 +182,7 @@ export function App() {
       const { chapter, renderPlan } = await draftChapterScriptApi(selectedCampaignId, characterIds, {
         ...(directorNote.trim() ? { directorNote: directorNote.trim() } : {}),
         visibility: "dm_draft",
-        ...(session?.did ? { actingDid: session.did } : {}),
+        actingDid: did,
       });
       setDirectorNote("");
       const estMin = Math.max(1, Math.round(renderPlan.totalCharacters / 15 / 60));
@@ -259,50 +210,23 @@ export function App() {
     document.getElementById("director-note")?.focus();
   }
 
-  if (!authChecked) {
+  if (failed && tables.length === 0) {
     return (
-      <main style={styles.main}>
-        <WoodsBackdrop />
-        <div style={styles.page}>
-          <p style={styles.muted}>Loading…</p>
-        </div>
-      </main>
+      <div style={styles.page}>
+        <LoadFailed what="your campaigns" onRetry={onRetry} />
+      </div>
     );
   }
-
-  if (!session && !import.meta.env.DEV) {
+  if (loading && tables.length === 0) {
     return (
-      <main style={styles.main}>
-        <WoodsBackdrop />
-        <div style={{ ...styles.page, maxWidth: 480, paddingTop: "5rem" }}>
-          <h1 style={styles.h1}>DM console</h1>
-          <p style={{ ...styles.muted, marginTop: "1rem", lineHeight: 1.5 }}>
-            Sign in to Bardcast first, then come back here.
-          </p>
-          <div style={{ marginTop: "1.5rem" }}>
-            <a
-              href="/"
-              style={{ ...styles.candleBtn, textDecoration: "none" }}
-            >
-              Sign in at Bardcast
-            </a>
-          </div>
-        </div>
-      </main>
+      <div style={styles.page}>
+        <p style={styles.muted}>Loading…</p>
+      </div>
     );
   }
 
   return (
-    <main style={styles.main}>
-        <WoodsBackdrop />
       <div style={styles.page}>
-        <div style={styles.topBar}>
-          <a href="/" aria-label="Back to Bardcast" style={{ textDecoration: "none", borderRadius: shape.radius.card }}>
-            <Logo />
-          </a>
-          {session && <span style={{ ...styles.muted, fontFamily: font.mono, fontSize: 13, overflowWrap: "anywhere" }}>{session.handle ? `@${session.handle}` : session.did}</span>}
-        </div>
-
         <header style={styles.header}>
           <div style={{ flex: "1 1 320px", minWidth: 0 }}>
             <span style={styles.eyebrow}>DM console</span>
@@ -313,7 +237,7 @@ export function App() {
           {campaigns.length > 1 && (
             <label style={{ ...styles.label, display: "flex", flexDirection: "column", gap: 6, maxWidth: "100%" }}>
               Campaign
-              <select value={selectedCampaignId} onChange={(e) => setSelectedCampaignId(e.target.value)} style={styles.select}>
+              <select value={selectedCampaignId} onChange={(e) => setPicked(e.target.value)} style={styles.select}>
                 {campaigns.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.campaign.title}
@@ -474,7 +398,7 @@ export function App() {
           characterIds={characterIds}
           nameById={nameById}
           isOwner={isOwner}
-          actingDid={session?.did}
+          actingDid={did}
           onStatus={setStatus}
           onChanged={() => refreshCampaign(selectedCampaignId)}
         />
@@ -519,11 +443,10 @@ export function App() {
           characterIds={characterIds}
           nameById={nameById}
           isOwner={isOwner}
-          actingDid={session?.did}
+          actingDid={did}
           onStatus={setStatus}
           onChanged={() => refreshCampaign(selectedCampaignId)}
         />
       </div>
-    </main>
   );
 }
