@@ -19,7 +19,7 @@
     "@atproto/lex-cbor": "0.1.12",
     "@atproto/oauth-scopes": "0.6.0",
     "@antiphony/client": "0.6.1",
-    "@antiphony/shared": "0.20.1",
+    "@antiphony/shared": "0.20.2",
     "@bardcast/domain": "*",
     "@bardcast/engagement": "*",
     "@bbthorson/atproto-cf-auth": "0.7.1",
