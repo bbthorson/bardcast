@@ -5,9 +5,9 @@
  * re-render. Output is SVG path data in a 100×100 box (seals, stains) or plain
  * numbers (waveforms) — rendering stays with each app.
  *
- * TODO(bardcast): seals and waveforms are seeded placeholders. Feed `envelope`
- * from the loudness envelope of the player's recordings once the voice
- * pipeline exposes it.
+ * A player's seal takes its spokes from their voice (`envelope`, made by
+ * `imprintOf` in @bardcast/domain) and is seeded until they've pressed one.
+ * TODO(bardcast): waveforms are still seeded placeholders.
  */
 
 /** FNV-1a string hash → 32-bit seed. */

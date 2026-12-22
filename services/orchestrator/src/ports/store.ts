@@ -9,6 +9,7 @@ import type {
   Creation,
   Prompt,
   PushSubscription,
+  SealImprint,
   StrongRef,
   VoiceProfile,
   Whisper,
@@ -96,6 +97,9 @@ export interface Store {
   getHeard(campaignId: string, playerDid: string): Promise<number>;
   /** Only ever moves forward: replaying an old episode doesn't make newer ones new again. */
   putHeard(campaignId: string, playerDid: string, chapterIndex: number): Promise<void>;
+  /** What a player's voice pressed into their seal, or null until they've pressed one. */
+  getSealImprint(playerDid: string): Promise<SealImprint | null>;
+  putSealImprint(playerDid: string, imprint: SealImprint): Promise<void>;
   /** Alerts on for this device. A device belongs to whoever turned them on last. */
   putPushSubscription(playerDid: string, subscription: PushSubscription): Promise<void>;
   listPushSubscriptions(playerDid: string): Promise<PushSubscription[]>;

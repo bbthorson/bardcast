@@ -205,6 +205,15 @@ describe("D1Store (node:sqlite stand-in)", () => {
     expect((await store.listCreations("did:plc:wren")).map((c) => c.id)).toEqual(["creation.b", "creation.a"]);
   });
 
+  it("keeps one seal per player: the last they pressed", async () => {
+    const imprint = (v: number) => Array.from({ length: 72 }, () => v);
+    expect(await store.getSealImprint("did:plc:a")).toBeNull();
+    await store.putSealImprint("did:plc:a", imprint(0.2));
+    await store.putSealImprint("did:plc:a", imprint(0.7));
+    expect(await store.getSealImprint("did:plc:a")).toEqual(imprint(0.7));
+    expect(await store.getSealImprint("did:plc:b")).toBeNull();
+  });
+
   it("remembers the furthest chapter a player has played", async () => {
     expect(await store.getHeard("camp.h", "did:plc:a")).toBe(0);
     await store.putHeard("camp.h", "did:plc:a", 3);

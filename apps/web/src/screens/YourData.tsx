@@ -74,6 +74,11 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
           Secrets you tell your DM, and your answers to questions they ask only you and hear alone, are kept in a separate space for just the two of you.
           Secrets don't change your character's traits. Your DM may put what you said into the story, and then your party will hear it.
         </Item>
+        <Item name="Your seal">
+          The wax mark by your name is the shape of your voice: how loud each moment of a short recording was. It holds none of your words, and can't be
+          used to recognise you. It's made on your device, from your first answer to the whole party or from a recording you make for it, which we never
+          receive. Your party and DM see it in every campaign, and you can press a new one whenever you like.
+        </Item>
         <Item name="Your seat">
           When you join, the campaign plays from its own copy of your sheet, set to its starting level, so a veteran can join a party of beginners. Hit
           points rise and fall here and never touch your own sheet. Levels and gear earned here stay with the campaign until it ends, then you can bring them home.

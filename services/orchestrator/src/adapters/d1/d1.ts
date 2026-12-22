@@ -114,6 +114,11 @@ export const D1_SCHEMA: readonly string[] = [
     chapter_index INTEGER NOT NULL,
     PRIMARY KEY (campaign_id, player_did)
   )`,
+  // What each player's voice pressed into their seal.
+  `CREATE TABLE IF NOT EXISTS seal_imprints (
+    player_did TEXT PRIMARY KEY,
+    data TEXT NOT NULL
+  )`,
   // Devices players turned alerts on for.
   `CREATE TABLE IF NOT EXISTS push_subscriptions (
     endpoint TEXT PRIMARY KEY,

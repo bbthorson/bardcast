@@ -106,6 +106,12 @@ CREATE TABLE IF NOT EXISTS heard_chapters (
     PRIMARY KEY (campaign_id, player_did)
 );
 
+-- What each player's voice pressed into their seal.
+CREATE TABLE IF NOT EXISTS seal_imprints (
+    player_did VARCHAR(256) PRIMARY KEY,
+    data JSONB NOT NULL
+);
+
 -- Devices players turned alerts on for.
 CREATE TABLE IF NOT EXISTS push_subscriptions (
     endpoint VARCHAR(2000) PRIMARY KEY,
