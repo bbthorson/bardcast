@@ -88,6 +88,52 @@ function isoDate(value: string | Date | undefined): string {
   return value ?? new Date().toISOString();
 }
 
+/** NIST P-256 (secp256r1) curve order `n` and half-order `floor(n / 2)`. */
+const P256_ORDER = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
+const P256_HALF_ORDER = P256_ORDER >> 1n;
+
+function decodeBase64Url(segment: string): Uint8Array {
+  const normalized = segment.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+function encodeBase64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]!);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/**
+ * Normalize an ES256 (P-256) JWT's 64-byte raw `(r || s)` signature to
+ * canonical low-S (`s <= floor(n / 2)`), as required by the AT Protocol
+ * Cryptography Spec and enforced by `@atproto/crypto`'s `verifySignature`.
+ * WebCrypto `crypto.subtle.sign` emits unnormalized `s` ~50% of the time.
+ */
+export function normalizeLowSEs256Jwt(jwt: string): string {
+  const parts = jwt.split(".");
+  if (parts.length !== 3) return jwt;
+  const [header, payload, sigB64] = parts as [string, string, string];
+  const sig = decodeBase64Url(sigB64);
+  if (sig.length !== 64) return jwt;
+
+  let s = 0n;
+  for (let i = 32; i < 64; i++) {
+    s = (s << 8n) | BigInt(sig[i]!);
+  }
+  if (s <= P256_HALF_ORDER) return jwt;
+
+  let lowS = P256_ORDER - s;
+  for (let i = 63; i >= 32; i--) {
+    sig[i] = Number(lowS & 0xffn);
+    lowS >>= 8n;
+  }
+  return `${header}.${payload}.${encodeBase64Url(sig)}`;
+}
+
 /**
  * Build a `ServiceAuthSigner` for `@antiphony/client` when `serviceAuthKey` + `appDid`
  * are configured: mints short-lived ES256 AT Protocol service-auth JWTs bound to each
@@ -115,7 +161,7 @@ export function buildAntiphonyServiceAuthSigner(
       }
       return signerPromise;
     };
-    return async (operation) => (await getSigner())(operation);
+    return async (operation) => normalizeLowSEs256Jwt(await (await getSigner())(operation));
   }
 
   return undefined;
