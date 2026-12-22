@@ -4,8 +4,9 @@ import {
   MAX_AUDIO_DURATION_MS,
   PROCESSING_STATUSES,
   type PartyReadiness,
+  type PromptAnswers,
   type Player,
-  type Prompt,
+  type PromptWithAnswers,
   type RollLogEntry,
   type ScriptLine,
 } from "@bardcast/domain";
@@ -20,7 +21,7 @@ import {
   type PartyMember,
   type Roll,
 } from "../fixtures/gawain.js";
-import { promptIsFor } from "../tables.js";
+import { answerCount, answersOf, myQuestions, toldSince } from "../tables.js";
 import { CrookedCard, Die, EpisodeWave, HandNote, HexKey, LoadFailed, PlayGlyph, SealMark, SplatterStain, Stop, styles } from "../ui.js";
 import {
   fetchCampaignDetail,
@@ -103,22 +104,27 @@ function formatBeatForParty(
  * The candle rule: "Answer as <character>" on the DM's question is the single
  * lit action on this screen.
  */
-const EMPTY_PROMPTS: Prompt[] = [];
+const EMPTY_PROMPTS: PromptWithAnswers[] = [];
 
 export function CampaignProgress({
   campaignId,
   player,
+  sent,
+  onAnswered,
   onOpenCharacter,
 }: {
   campaignId?: string;
   player: Player;
+  /** Questions answered since the page loaded, by their Antiphony uri. */
+  sent: ReadonlySet<string>;
+  onAnswered: (promptUri: string) => void;
   onOpenCharacter: (id: string) => void;
 }) {
   const cId = campaignId || campaign.id;
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [loadedState, setLoadedState] = useState<{
     campaignData: CampaignDetail | null;
-    prompts: Prompt[];
+    prompts: PromptWithAnswers[];
     readiness: PartyReadiness | null;
     load: "loading" | "ready" | "missing" | "failed";
   }>({ campaignData: null, prompts: EMPTY_PROMPTS, readiness: null, load: "loading" });
@@ -128,7 +134,8 @@ export function CampaignProgress({
   const readiness = isCurrent ? loadedState.readiness : null;
   const load = isCurrent ? loadedState.load : "loading";
   const [answering, setAnswering] = useState(false);
-  const [answeredBanner, setAnsweredBanner] = useState<string | null>(null);
+  // The question just answered stays up, finished, until the player moves on.
+  const [justSent, setJustSent] = useState<string | null>(null);
   const isSample = !campaignId || campaignId === campaign.id;
 
   const [attempt, setAttempt] = useState(0);
@@ -188,21 +195,30 @@ export function CampaignProgress({
   const isDm = Boolean(campaignData && campaignData.campaign.dm === player.did);
 
   /**
-   * The question on the table. A player sees the newest one that asks them, and
-   * can answer it as their own character. A DM without a character here sees
-   * what they last asked, with nothing to press: only the character's own player
-   * can answer. Nobody is shown a question meant for someone else.
+   * The question on the table. A player sees the newest one still waiting on
+   * them, and can answer it as their own character; once they have, it says so
+   * and who the party is waiting on. A DM sees what they last asked and who has
+   * answered, with nothing to press: only the character's own player can answer. Nobody is shown a question meant for someone else.
    */
   const activePrompt = useMemo(() => {
     const sorted = [...prompts].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    const forMe = mySeat ? sorted.find((p) => promptIsFor(p, player.did, mySeat.id)) : undefined;
+    const { ask, answered } = mySeat
+      ? myQuestions({ prompts, chapters: campaignData?.chapters ?? [] }, player.did, mySeat.id, sent)
+      : { ask: [], answered: null };
+    const finished = sorted.find((p) => justSent !== null && p.antiphonyPromptUri === justSent);
+    const forMe = finished ?? ask[0] ?? (isDm ? undefined : answered) ?? undefined;
     const p = forMe ?? (isDm ? sorted[0] : undefined);
     if (p) {
       const nameOf = (id: string) => partyList.find((m) => m.id === id)?.shortName;
       const asked = p.audience.map((uri) => nameOf(uri.replace(/^at:\/\//, ""))).filter(Boolean);
       const me = forMe && mySeat ? { id: mySeat.id, name: nameOf(mySeat.id) ?? "you" } : null;
+      const done = Boolean(me && (finished || !ask.length));
+      const answers = toldSince(p, campaignData?.chapters ?? []) ? undefined : answersOf(p, mySeat?.id ?? null, sent);
       return {
-        heading: me ? voice.promptNotification(me.name) : `You asked ${asked.length > 0 ? asked.join(" and ") : "the party"}`,
+        done,
+        more: done ? ask.length : 0,
+        answers,
+        heading: me && done ? `You answered as ${me.name}.` : me ? voice.promptNotification(me.name) : `You asked ${asked.length > 0 ? asked.join(" and ") : "the party"}`,
         asked: `asked ${new Date(p.createdAt).toLocaleDateString()}`,
         text: p.title,
         scene: p.scene,
@@ -215,6 +231,9 @@ export function CampaignProgress({
     if (!isSample || prompts.length > 0) return null;
     const sampleName = partyList.find((m) => m.id === campaign.prompt.to)?.shortName ?? "Gawain";
     return {
+      done: false,
+      more: 0,
+      answers: undefined,
       heading: voice.promptNotification(sampleName),
       asked: campaign.prompt.asked,
       text: campaign.prompt.text,
@@ -223,7 +242,7 @@ export function CampaignProgress({
       antiphonyPromptUri: undefined,
       answerAs: { id: campaign.prompt.to, name: sampleName },
     };
-  }, [prompts, partyList, isSample, isDm, player.did, mySeat]);
+  }, [prompts, partyList, isSample, isDm, player.did, mySeat, campaignData, sent, justSent]);
 
   const chapterList: ChapterView[] = useMemo(() => {
     if (isSample && !campaignData?.chapters.length) return campaign.chapters;
@@ -386,13 +405,11 @@ export function CampaignProgress({
           </p>
           {activePrompt.scene && <p style={{ ...styles.muted, margin: 0 }}>{activePrompt.scene}</p>}
 
-          {answeredBanner && (
-            <p style={{ color: color.moss, fontSize: 14, margin: 0 }}>{answeredBanner}</p>
+          {(activePrompt.done || !answerAs) && !answering && (
+            <AnswerStatus answers={activePrompt.answers} mine={activePrompt.done} seals={seals} partyList={partyList} />
           )}
 
-          {!answerAs ? (
-            <p style={{ ...styles.muted, margin: 0 }}>Your players answer from their own accounts. Check for new answers in the DM console.</p>
-          ) : answering ? (
+          {!answerAs ? null : answering ? (
             <InlinePromptRecorder
               campaignId={liveCampaignId}
               characterId={answerAs.id}
@@ -403,18 +420,29 @@ export function CampaignProgress({
               onCancel={() => setAnswering(false)}
               onSent={() => {
                 setAnswering(false);
-                setAnsweredBanner("Sent. Your answer is with your DM.");
+                if (activePrompt.antiphonyPromptUri) {
+                  setJustSent(activePrompt.antiphonyPromptUri);
+                  onAnswered(activePrompt.antiphonyPromptUri);
+                }
                 reload();
               }}
             />
+          ) : activePrompt.done ? (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {activePrompt.more > 0 && (
+                <button style={styles.candle} onClick={() => setJustSent(null)}>
+                  {activePrompt.more === 1 ? "One more question" : `${activePrompt.more} more questions`}
+                </button>
+              )}
+              <button style={{ ...styles.quiet, marginLeft: activePrompt.more > 0 ? 0 : -10 }} onClick={() => setAnswering(true)}>
+                Record another answer
+              </button>
+            </div>
           ) : (
             /* The one candle on this screen. */
             <button
               style={styles.candle}
-              onClick={() => {
-                setAnsweredBanner(null);
-                setAnswering(true);
-              }}
+              onClick={() => setAnswering(true)}
             >
               <span style={{ width: 12, height: 12, borderRadius: 999, background: color.felt }} />
               {voice.answerAs(answerAs.name)}
@@ -449,6 +477,28 @@ export function CampaignProgress({
           ))}
         </ol>
       </div>
+    </div>
+  );
+}
+
+/** Who has answered: a seal each, dim until they have, and the same in words. */
+function AnswerStatus({ answers, mine, seals, partyList }: { answers: PromptAnswers | undefined; mine: boolean; seals: Record<string, Seal>; partyList: PartyMember[] }) {
+  const nameOf = (id: string) => partyList.find((p) => p.id === id)?.shortName ?? "a new player";
+  const ids = answers ? [...answers.answered, ...answers.waiting] : [];
+  if (ids.length === 0) return mine ? <p role="status" style={{ ...styles.muted, margin: 0 }}>Your answer is with your DM.</p> : null;
+  const everyone = answers!.waiting.length === 0;
+  return (
+    <div role="status" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div aria-hidden style={{ display: "flex", gap: 6 }}>
+        {partyList
+          .filter((p) => ids.includes(p.id) && seals[p.id])
+          .map((p) => (
+            <SealMark key={p.id} seal={seals[p.id]!} size={30} style={{ opacity: answers!.answered.includes(p.id) ? 1 : 0.3 }} />
+          ))}
+      </div>
+      <p style={{ fontSize: 14, lineHeight: 1.45, margin: 0, color: everyone ? color.moss : color.chalkDim }}>
+        {mine && ids.length === 1 ? "Your DM takes it from here." : `${answerCount(answers!, nameOf)}${mine && everyone ? " Your DM takes it from here." : ""}`}
+      </p>
     </div>
   );
 }

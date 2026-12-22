@@ -1,4 +1,4 @@
-import type { Chapter, PartyReadiness, Prompt } from "@bardcast/domain";
+import type { Chapter, PartyReadiness, Prompt, PromptAnswers, PromptWithAnswers } from "@bardcast/domain";
 import { useCallback, useEffect, useState } from "react";
 import {
   fetchCampaignDetail,
@@ -12,12 +12,14 @@ export interface Table extends CampaignSummary {
   /** Whether the signed-in player runs this table. */
   isDm: boolean;
   /** Newest first. */
-  prompts: Prompt[];
+  prompts: PromptWithAnswers[];
   chapters: Chapter[];
   /** Null when the orchestrator couldn't say. */
   readiness: PartyReadiness | null;
   /** The signed-in player's character at this table, if they've brought one. */
   myCharacterId: string | null;
+  /** What to call each character in the party, by id. */
+  names: Record<string, string>;
   /** Its prompts and chapters didn't load, so don't read anything into them being empty. */
   partial: boolean;
 }
@@ -62,11 +64,12 @@ async function loadTable(t: CampaignSummary, did: string): Promise<Table> {
     // The party's characters, as seated: a player who brought one is keyed by it, not their DID.
     const characterIds = detail?.party.map((p) => p.id) ?? t.campaign.party.map((uri) => uri.replace(/^at:\/\//, ""));
     const readiness = characterIds.length > 0 ? await fetchPartyReadiness(t.id, characterIds) : null;
+    const names = Object.fromEntries((detail?.party ?? []).map((p) => [p.id, p.profile?.displayName?.split(" ")[0] ?? "a new player"]));
     const mine = detail?.party.find((p) => p.player === did);
     prompts.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    return { ...t, isDm, prompts, chapters: detail?.chapters ?? [], readiness, myCharacterId: mine && mine.id !== did ? mine.id : null, partial: false };
+    return { ...t, isDm, prompts, chapters: detail?.chapters ?? [], readiness, myCharacterId: mine && mine.id !== did ? mine.id : null, names, partial: false };
   } catch {
-    return { ...t, isDm, prompts: [], chapters: [], readiness: null, myCharacterId: null, partial: true };
+    return { ...t, isDm, prompts: [], chapters: [], readiness: null, myCharacterId: null, names: {}, partial: true };
   }
 }
 
@@ -97,4 +100,55 @@ export function promptIsFor(prompt: Prompt, did: string, characterId?: string | 
     prompt.audience.length === 0 ||
     prompt.audience.some((uri) => uri.includes(did) || (characterId ? uri === `at://${characterId}` : false))
   );
+}
+
+/** Who has answered, counting what this player sent since the page loaded. Undefined when we don't know. */
+export function answersOf(prompt: PromptWithAnswers, me: string | null, sent: ReadonlySet<string>): PromptAnswers | undefined {
+  const { answers, antiphonyPromptUri } = prompt;
+  if (!answers || !me || !antiphonyPromptUri || !sent.has(antiphonyPromptUri) || !answers.waiting.includes(me)) return answers;
+  return { answered: [...answers.answered, me], waiting: answers.waiting.filter((id) => id !== me) };
+}
+
+/** A chapter has been told since this was asked, so nobody is waiting on it any more. */
+export function toldSince(prompt: Prompt, chapters: readonly Chapter[]): boolean {
+  return chapters.some((c) => c.status === "ready" && c.createdAt > prompt.createdAt);
+}
+
+/**
+ * A player's side of the questions: what still needs their answer, newest
+ * first, and the last one they answered if its chapter is still to come.
+ *
+ * The newest question counts as unanswered when we can't tell, so a failed
+ * lookup never hides it. Older ones only count while no chapter has been told since.
+ */
+export function myQuestions(
+  { prompts, chapters }: { prompts: PromptWithAnswers[]; chapters: readonly Chapter[] },
+  did: string,
+  characterId: string | null,
+  sent: ReadonlySet<string>,
+): { ask: PromptWithAnswers[]; answered: PromptWithAnswers | null } {
+  const me = characterId ?? did;
+  const mine = prompts.filter((p) => promptIsFor(p, did, characterId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const done = (p: PromptWithAnswers) =>
+    Boolean((p.antiphonyPromptUri && sent.has(p.antiphonyPromptUri)) || p.answers?.answered.includes(me));
+  return {
+    ask: mine.filter((p, i) => !done(p) && (i === 0 || (p.answers !== undefined && !toldSince(p, chapters)))),
+    answered: mine.find((p) => done(p) && !toldSince(p, chapters)) ?? null,
+  };
+}
+
+/** "Waiting on Bram and Oskar." */
+export function waitingOn({ waiting }: PromptAnswers, nameOf: (id: string) => string): string {
+  const names = waiting.map(nameOf);
+  return `Waiting on ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]}.`;
+}
+
+/** "2 of 3 answered so far. Waiting on Oskar." */
+export function answerCount(answers: PromptAnswers, nameOf: (id: string) => string): string {
+  const { answered, waiting } = answers;
+  const total = answered.length + waiting.length;
+  if (total === 0) return "";
+  if (waiting.length === 0) return total === 1 ? `${nameOf(answered[0]!)} has answered.` : "Everyone's answered.";
+  const soFar = total === 1 ? "" : answered.length === 0 ? "No answers yet. " : `${answered.length} of ${total} answered so far. `;
+  return soFar + waitingOn(answers, nameOf);
 }

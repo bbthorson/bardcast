@@ -131,3 +131,12 @@ export const Prompt = z.object({
   path: ["antiphonyPromptCid"],
 });
 export type Prompt = z.infer<typeof Prompt>;
+
+/** Who has answered a question, by the character ids of the players it asks. Read from Antiphony, never stored. */
+export interface PromptAnswers {
+  answered: string[];
+  waiting: string[];
+}
+
+/** A question as clients read it. No `answers` means unknown or no longer in play, never "nobody". */
+export type PromptWithAnswers = Prompt & { answers?: PromptAnswers };

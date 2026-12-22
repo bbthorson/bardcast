@@ -7,7 +7,7 @@ import type {
   BehaviorModel,
   PlayedSeat,
   VoiceProfile,
-  Prompt,
+  PromptWithAnswers,
   PartyReadiness,
   Chapter,
   RpgActorProfile,
@@ -182,8 +182,8 @@ export async function fetchCharacterDetail(
   return read<CharacterDetailResponse>(`/api/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(characterId)}`);
 }
 
-export async function fetchCampaignPrompts(campaignId: string): Promise<Prompt[]> {
-  return (await read<{ prompts: Prompt[] }>(`/api/campaigns/${encodeURIComponent(campaignId)}/prompts`))?.prompts ?? [];
+export async function fetchCampaignPrompts(campaignId: string): Promise<PromptWithAnswers[]> {
+  return (await read<{ prompts: PromptWithAnswers[] }>(`/api/campaigns/${encodeURIComponent(campaignId)}/prompts`))?.prompts ?? [];
 }
 
 export async function fetchPartyReadiness(

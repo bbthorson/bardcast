@@ -20,6 +20,7 @@ import {
   reviseLine,
   revokeVoice,
   startCreation,
+  listPromptsWithAnswers,
   syncCampaignReplies,
   trainVoiceIvc,
   VoiceError,
@@ -847,8 +848,7 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     const access = await requireCampaignMember(c, svc, campaignId);
     if (access instanceof Response) return access;
 
-    const prompts = await svc.store.listPrompts(campaignId);
-    return c.json({ prompts });
+    return c.json({ prompts: await listPromptsWithAnswers(svc, campaignId) });
   });
 
   app.post("/api/campaigns/:campaignId/prompts", async (c) => {
@@ -1005,13 +1005,19 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
       ...(text ? { text } : {}),
     });
 
-    // Ingest into character signal
-    await ingestReplies(svc, {
-      campaignId,
-      characterId,
-      antiphonyPromptUri: promptUri,
-      intent,
-    });
+    // Ingest into character signal. The answer is already saved, so a failure here
+    // must not read as "not sent" and have the player record it again: the DM's
+    // next sync ingests the same reply.
+    try {
+      await ingestReplies(svc, {
+        campaignId,
+        characterId,
+        antiphonyPromptUri: promptUri,
+        intent,
+      });
+    } catch (err) {
+      console.warn(`reply ${replyUri} saved, but ingesting it failed:`, err);
+    }
 
     return c.json({ success: true, replyUri }, 201);
   });

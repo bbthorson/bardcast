@@ -1,5 +1,5 @@
 import { color, font, shape } from "@bardcast/brand";
-import type { CharacterReadiness, PartyReadiness, Prompt, Chapter, ReadinessThresholds } from "@bardcast/domain";
+import type { CharacterReadiness, PartyReadiness, Prompt, PromptWithAnswers, Chapter, ReadinessThresholds } from "@bardcast/domain";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import {
   fetchSession,
@@ -63,7 +63,7 @@ export function App() {
   const [selectedCampaignId, setSelectedCampaignId] = useState<string>(initialCampaign);
   const [campaignDetail, setCampaignDetail] = useState<CampaignDetail | null>(null);
   const [readiness, setReadiness] = useState<PartyReadiness | null>(null);
-  const [prompts, setPrompts] = useState<Prompt[]>([]);
+  const [prompts, setPrompts] = useState<PromptWithAnswers[]>([]);
   const [suggestions, setSuggestions] = useState<PromptSuggestion[]>([]);
   const [status, setStatus] = useState<string>("");
   const [isGenerating, setIsGenerating] = useState(false);
@@ -613,6 +613,16 @@ export function App() {
                       {p.audience && p.audience.length > 0
                         ? p.audience.map((u) => nameById[u.replace(/^at:\/\//, "")] ?? u).join(", ")
                         : "the whole party"}
+                      {p.answers && p.answers.answered.length + p.answers.waiting.length > 0 && (
+                        <>
+                          {" · "}
+                          <span style={{ color: p.answers.waiting.length === 0 ? color.moss : color.chalk }}>
+                            {p.answers.waiting.length === 0
+                              ? "everyone's answered"
+                              : `${p.answers.answered.length} of ${p.answers.answered.length + p.answers.waiting.length} answered, waiting on ${p.answers.waiting.map((id) => nameById[id] ?? "a new player").join(", ")}`}
+                          </span>
+                        </>
+                      )}
                     </span>
                   </div>
                 ))}

@@ -1,6 +1,6 @@
 import { font } from "@bardcast/brand";
 import type { Player, VoiceProfile } from "@bardcast/domain";
-import { promptIsFor, type Table } from "../tables.js";
+import { answersOf, myQuestions, waitingOn, type Table } from "../tables.js";
 import { LoadFailed, styles } from "../ui.js";
 
 export interface UpNextAction {
@@ -17,13 +17,12 @@ export interface UpNextAction {
  * What needs you now, derived from your tables and your voice seal. Order is
  * priority: the DM's open questions to you first, then tables waiting on you
  * as DM, then your voice seal.
- *
- * TODO(bardcast): the orchestrator doesn't yet say whether you've answered a
- * prompt, so "answer" shows the newest prompt aimed at you on each table.
  */
 export function upNextActions(
   player: Player,
   tables: Table[],
+  /** Questions answered since the page loaded, by their Antiphony uri. */
+  sent: ReadonlySet<string>,
   /** "unknown" while it loads, or if it didn't: don't tell someone to set up a voice they may have. */
   voice: VoiceProfile | null | "unknown",
   nav: { openCampaign: (id: string) => void; voice: () => void },
@@ -32,11 +31,12 @@ export function upNextActions(
 
   for (const t of tables) {
     if (t.isDm) continue;
-    const prompt = t.prompts.find((p) => promptIsFor(p, player.did, t.myCharacterId));
+    const { ask } = myQuestions(t, player.did, t.myCharacterId, sent);
+    const prompt = ask[0];
     if (prompt) {
       actions.push({
         key: `answer:${t.id}`,
-        context: `${t.campaign.title} · your DM asks`,
+        context: `${t.campaign.title} · your DM asks${ask.length > 1 ? ` · 1 of ${ask.length}` : ""}`,
         title: prompt.title,
         ...(prompt.scene ? { body: prompt.scene } : {}),
         cta: "Answer out loud",
@@ -82,6 +82,24 @@ export function upNextActions(
   return actions;
 }
 
+/** Campaigns where you've done your part and the chapter is still to come: who it's waiting on now. */
+export function answeredNotes(player: Player, tables: Table[], sent: ReadonlySet<string>): AnsweredNote[] {
+  return tables.flatMap((t) => {
+    if (t.isDm || t.partial) return [];
+    const { ask, answered } = myQuestions(t, player.did, t.myCharacterId, sent);
+    if (ask.length > 0 || !answered) return [];
+    const answers = answersOf(answered, t.myCharacterId ?? player.did, sent);
+    const others = answers && answers.waiting.length > 0 ? waitingOn(answers, (id) => t.names[id] ?? "a new player") : "Your DM takes it from here.";
+    return [{ id: t.id, title: t.campaign.title, note: `You've answered. ${others}` }];
+  });
+}
+
+export interface AnsweredNote {
+  id: string;
+  title: string;
+  note: string;
+}
+
 /**
  * Middle tab, and home: the things waiting on you. The first one carries the
  * candle (the single next action on the page); the rest are felt.
@@ -89,6 +107,7 @@ export function upNextActions(
 export function UpNext({
   player,
   actions,
+  answered,
   loading,
   failed,
   onRetry,
@@ -98,6 +117,7 @@ export function UpNext({
 }: {
   player: Player;
   actions: UpNextAction[];
+  answered: AnsweredNote[];
   loading: boolean;
   /** Something here didn't load, so nothing on this page can claim to be the whole picture. */
   failed: boolean;
@@ -132,6 +152,13 @@ export function UpNext({
             </article>
           ))}
 
+          {answered.map((a) => (
+            <div key={a.id} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <span style={styles.meta}>{a.title}</span>
+              <p style={{ ...styles.muted, margin: 0 }}>{a.note}</p>
+            </div>
+          ))}
+
           {failed && <LoadFailed what="everything on this page" onRetry={onRetry} />}
 
           {!hasTables && !failed && (
@@ -151,7 +178,7 @@ export function UpNext({
             </article>
           )}
 
-          {hasTables && !failed && actions.length === 0 && (
+          {hasTables && !failed && actions.length === 0 && answered.length === 0 && (
             <p style={styles.muted}>Your DM's next question will show up here.</p>
           )}
         </section>

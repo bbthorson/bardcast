@@ -3,6 +3,7 @@ import type {
   CharacterProfile,
   Chapter,
   Prompt,
+  PromptWithAnswers,
   PartyReadiness,
   ReadinessThresholds,
 } from "@bardcast/domain";
@@ -118,14 +119,14 @@ export async function fetchReadiness(
   }
 }
 
-export async function fetchPrompts(campaignId: string): Promise<Prompt[]> {
+export async function fetchPrompts(campaignId: string): Promise<PromptWithAnswers[]> {
   try {
     const res = await fetch(
       `${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/prompts`,
       { credentials: "include" },
     );
     if (!res.ok) return [];
-    const data = (await res.json()) as { prompts: Prompt[] };
+    const data = (await res.json()) as { prompts: PromptWithAnswers[] };
     return data.prompts ?? [];
   } catch {
     return [];

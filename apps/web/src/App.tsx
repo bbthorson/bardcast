@@ -9,7 +9,7 @@ import { Landing } from "./screens/Landing.js";
 import { InvitedGate } from "./screens/InvitedGate.js";
 import { LoginDialog } from "./screens/LoginDialog.js";
 import { Campaigns } from "./screens/Campaigns.js";
-import { UpNext, upNextActions } from "./screens/UpNext.js";
+import { UpNext, answeredNotes, upNextActions } from "./screens/UpNext.js";
 import { You } from "./screens/You.js";
 import { CreateCampaign } from "./screens/CreateCampaign.js";
 import { JoinInvite } from "./screens/JoinInvite.js";
@@ -144,7 +144,16 @@ function SignedIn({
   const { navigate, back } = router;
   const { tables, loading, failed: tablesFailed, reload: reloadTables } = useTables(player.did, session.simulated);
   const youSeal = useMemo(() => seal(player.did, { hue: 35, bars: 36 }), [player.did]);
-  const actions = upNextActions(player, tables, voice.loading || voice.loadFailed ? "unknown" : voice.profile, {
+  // Questions answered since the page loaded, so they're finished at once, whatever the next load says.
+  const [sent, setSent] = useState<ReadonlySet<string>>(new Set());
+  const onAnswered = useCallback(
+    (promptUri: string) => {
+      setSent((prev) => new Set(prev).add(promptUri));
+      reloadTables();
+    },
+    [reloadTables],
+  );
+  const actions = upNextActions(player, tables, sent, voice.loading || voice.loadFailed ? "unknown" : voice.profile, {
     openCampaign: (id) => navigate(path.campaign(id)),
     voice: () => navigate(path.voice),
   });
@@ -302,6 +311,8 @@ function SignedIn({
           key={routeCampaignId}
           campaignId={routeCampaignId}
           player={player}
+          sent={sent}
+          onAnswered={onAnswered}
           onOpenCharacter={(id) => navigate(path.character(routeCampaignId, id))}
         />
       ) : router.path === path.create ? (
@@ -373,6 +384,7 @@ function SignedIn({
         <UpNext
           player={player}
           actions={actions}
+          answered={answeredNotes(player, tables, sent)}
           loading={loading || voice.loading}
           failed={tablesFailed || voice.loadFailed || tables.some((t) => t.partial)}
           onRetry={() => {
