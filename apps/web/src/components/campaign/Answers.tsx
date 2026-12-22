@@ -1,11 +1,11 @@
-import { HearAnswers } from "@bardcast/app-kit";
+import { HearAnswers, SealMark } from "@bardcast/app-kit";
 import { on, type Seal } from "@bardcast/brand";
 import type { PromptAnswer, PromptAnswers } from "@bardcast/domain";
 import { useEffect, useState } from "react";
 import { fetchSecrets, tellSecretApi } from "../../api.js";
 import type { PartyMember } from "../../fixtures/gawain.js";
 import { answerCount } from "../../tables.js";
-import { SealMark, styles } from "../../ui.js";
+import { styles } from "../../ui.js";
 import { InlineRecorder } from "./InlineRecorder.js";
 
 /** Who has answered: a seal each, dim until they have, and the same in words. */

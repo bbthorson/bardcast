@@ -1,10 +1,10 @@
-import { useReportMicrophone } from "@bardcast/app-kit";
+import { useReportMicrophone, SealMark } from "@bardcast/app-kit";
 import { useAudioRecorder } from "@antiphony/capture-kit";
 import { on } from "@bardcast/brand";
 import type { SealImprint } from "@bardcast/domain";
 import { useEffect, useMemo, useState } from "react";
 import { imprintFrom, playerSeal, PRESS_MS, type MySeal } from "../seal.js";
-import { SealMark, styles } from "../ui.js";
+import { styles } from "../ui.js";
 
 /** Say something, see the seal it makes, keep it or try again. The recording never leaves this component. */
 export function PressSeal({ did, mine }: { did: string; mine: MySeal }) {

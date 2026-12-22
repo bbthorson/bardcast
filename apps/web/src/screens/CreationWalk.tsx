@@ -1,12 +1,12 @@
+import { useReducedMotion, useViewport, clamp, trailX, Woods, type Ground } from "@bardcast/app-kit";
 import { color, font, placeScene, scene, voiceColor, walkScene } from "@bardcast/brand";
 import { placeTemplate, type Creation } from "@bardcast/domain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pose } from "../components/place/Figure.js";
-import { useReducedMotion, useViewport } from "../motion.js";
 import { TRAIL, walked } from "./walkProgress.js";
 import { Fire } from "./landing/Fire.js";
-import { clamp, ease, trailX } from "./landing/path.js";
-import { VoiceSmoke, Woods, type Ground } from "./landing/World.js";
+import { ease } from "./landing/path.js";
+import { VoiceSmoke } from "./landing/World.js";
 
 /** Where they stand, up from the bottom of the screen. */
 const FROM_BOTTOM = 64;

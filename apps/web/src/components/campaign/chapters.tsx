@@ -1,9 +1,9 @@
-import { ShareButton } from "@bardcast/app-kit";
+import { ShareButton, SealMark } from "@bardcast/app-kit";
 import { color, font, on, shape, voiceColor, type Seal } from "@bardcast/brand";
 import type { GroupMessage, PartyReadiness } from "@bardcast/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readinessOf, type ChapterView, type PartyMember } from "../../fixtures/gawain.js";
-import { Die, EpisodeWave, HandNote, HexKey, PlayGlyph, SealMark, SplatterStain, styles } from "../../ui.js";
+import { Die, EpisodeWave, HandNote, HexKey, PlayGlyph, SplatterStain, styles } from "../../ui.js";
 
 export function ToldChapter({ ch, partyList, share, isNew, onStart }: { ch: ChapterView; partyList: PartyMember[]; share: GroupMessage | null; isNew: boolean; onStart: () => void }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);

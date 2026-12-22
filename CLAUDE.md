@@ -111,7 +111,8 @@ into the loop. `apps/player` is the live PWA; `packages/engagement/src/adapters/
   ready-written moments (`MOMENT_LIBRARY`), readiness levels (`READINESS_PRESETS`), alert kinds
   (`ALERT_KINDS`). Add an entry; the typecheck and tests say if anything else is needed. Make a new
   template only when a second example is really coming.
-- What the browser apps share (the orchestrator's address, `ShareButton`, `HearAnswers`) lives in
+- What the browser apps share (the orchestrator's address, the woods behind every page,
+  the buttons, the seal and logo, `ShareButton`, `HearAnswers`) lives in
   `@bardcast/app-kit`.
 - Game-rules data (classes, species, equipment, …) comes from `@bardcast/srd`, the SRD 5.2. Its
   `src/generated` is produced by its importer from a pinned commit: never hand-edit it, and fix

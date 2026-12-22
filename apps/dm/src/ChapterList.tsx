@@ -1,5 +1,5 @@
 import { ShareButton } from "@bardcast/app-kit";
-import { color, font, shape } from "@bardcast/brand";
+import { color, font, on, shape } from "@bardcast/brand";
 import { episodeMessage, type Chapter, type ScriptLine } from "@bardcast/domain";
 import { useState } from "react";
 import { updateChapterScriptApi, renderChapterAudioApi } from "./api.js";
@@ -36,20 +36,20 @@ function RollBadge({ roll }: { roll: NonNullable<Chapter["rollLog"]>[number] }) 
   const mod = roll.modifier >= 0 ? `+${roll.modifier}` : String(roll.modifier);
   const toneColor =
     roll.outcome === "critical-success"
-      ? color.moss
+      ? on.good
       : roll.outcome === "failure" || roll.outcome === "critical-failure"
-        ? color.hearthSoft
-        : color.chalk;
+        ? on.bad
+        : on.text;
   return (
     <span
       style={{
         display: "inline-block",
         marginLeft: 8,
         fontFamily: font.mono,
-        fontSize: "0.72rem",
+        fontSize: 13,
         padding: "1px 6px",
         borderRadius: shape.radius.chip,
-        border: `1px solid ${color.feltLine}`,
+        border: `1px solid ${on.line}`,
         color: toneColor,
       }}
     >
@@ -169,23 +169,19 @@ export function ChapterList({
 
   return (
     <section style={styles.section}>
-      <h2 style={styles.h2}>Chapters</h2>
+      <h2 style={{ ...styles.h2, marginBottom: 14 }}>Chapters</h2>
 
       {chapters.length > 0 ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {chapters.map((ch: Chapter) => {
             const badgeTone =
               ch.status === "ready"
-                ? { background: color.moss, color: color.felt }
+                ? { background: color.moss, color: color.ink }
                 : ch.status === "script_ready"
-                  ? { background: color.feltWorn, color: color.candle }
-                  : ch.status === "writing" || ch.status === "rendering"
-                    ? { background: color.feltWorn, color: color.chalk }
-                    : ch.status === "awaiting_input"
-                      ? { background: color.hearthSoft, color: color.felt }
-                      : ch.status === "failed"
-                        ? { background: color.hearth, color: color.chalk }
-                        : { background: color.feltLine, color: color.chalkDim };
+                  ? { background: color.ink, color: color.vellum }
+                  : ch.status === "awaiting_input" || ch.status === "failed"
+                    ? { background: color.hearthInk, color: color.vellum }
+                    : {};
             const unpairedRolls = (ch.rollLog ?? []).slice(ch.beats?.length ?? 0);
             const spokenLines = (ch.script ?? []).filter((l) => l.spoken !== false && l.text.trim());
             const totalChars = spokenLines.reduce((sum, l) => sum + l.text.trim().length, 0);
@@ -201,24 +197,24 @@ export function ChapterList({
             <article key={ch.index} style={styles.chapterCard}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
                 <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "2px 16px", flexWrap: "wrap" }}>
                     <span style={styles.eyebrow}>
                       Chapter {ch.index}
                       {ch.storyDate ? ` · ${ch.storyDate}` : ""}
                     </span>
                     {ch.seed !== undefined && (
-                      <span style={{ ...styles.muted, fontFamily: font.mono, fontSize: "0.7rem" }}>
+                      <span style={{ ...styles.muted, fontFamily: font.mono, fontSize: 13 }}>
                         seed {ch.seed}
                       </span>
                     )}
                     {spokenLines.length > 0 && (
-                      <span style={{ ...styles.muted, fontFamily: font.mono, fontSize: "0.7rem" }}>
+                      <span style={{ ...styles.muted, fontFamily: font.mono, fontSize: 13 }}>
                         {spokenLines.length} lines · {totalChars.toLocaleString()} chars ·{" "}
                         {ch.durationMs ? formatDurationMs(ch.durationMs) : `~${estMinutes} min`}
                       </span>
                     )}
                   </div>
-                  <h3 style={{ margin: "2px 0 6px", fontFamily: font.display, fontSize: "1.3rem" }}>
+                  <h3 style={{ ...styles.h3, fontSize: 22, margin: "4px 0 6px" }}>
                     {ch.title}
                   </h3>
                 </div>
@@ -245,7 +241,7 @@ export function ChapterList({
                   <audio controls src={ch.audioRef} style={{ width: "100%" }} />
                 </div>
               ) : (
-                <p style={{ ...styles.muted, fontSize: "0.85rem", margin: "6px 0" }}>
+                <p style={{ ...styles.muted, fontSize: 15, margin: "6px 0" }}>
                   {ch.status === "script_ready"
                     ? "Script ready for review. Edit below if needed, then render audio."
                     : "No audio yet."}
@@ -296,7 +292,7 @@ export function ChapterList({
 
               {/* Inline script editor */}
               {isEditing && (
-                <div style={{ marginTop: 12, padding: "1rem", background: color.feltRaised, borderRadius: shape.radius.card, border: `1px solid ${color.feltLine}`, display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ marginTop: 12, padding: "16px 0 0", borderTop: `1px solid ${on.line}`, display: "flex", flexDirection: "column", gap: 10 }}>
                   <label style={styles.label}>
                     Chapter title
                     <input
@@ -308,7 +304,7 @@ export function ChapterList({
                   </label>
                   <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 360, overflowY: "auto", paddingRight: 4 }}>
                     {editLines.map((line, li) => (
-                      <div key={li} style={{ padding: 8, background: color.felt, borderRadius: shape.radius.well, border: `1px solid ${color.feltLine}`, display: "flex", flexDirection: "column", gap: 6 }}>
+                      <div key={li} style={{ padding: 8, borderBottom: `1px solid ${on.line}`, display: "flex", flexDirection: "column", gap: 6 }}>
                         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                           <select
                             value={line.speaker}
@@ -338,9 +334,9 @@ export function ChapterList({
                               next[li] = { ...line, direction: e.target.value };
                               setEditLines(next);
                             }}
-                            style={{ ...styles.input, flex: "1 1 140px", padding: "0.4rem 0.6rem", fontSize: "0.8rem" }}
+                            style={{ ...styles.input, flex: "1 1 140px", padding: "0.4rem 0.6rem", fontSize: 13 }}
                           />
-                          <label style={{ ...styles.muted, fontSize: "0.75rem", display: "inline-flex", alignItems: "center", gap: 4 }}>
+                          <label style={{ ...styles.muted, fontSize: 13, display: "inline-flex", alignItems: "center", gap: 4 }}>
                             <input
                               type="checkbox"
                               checked={line.spoken !== false}
@@ -354,7 +350,7 @@ export function ChapterList({
                           </label>
                           <button
                             type="button"
-                            style={styles.btnSmall}
+                            style={styles.btnQuiet}
                             onClick={() => setEditLines(editLines.filter((_, idx) => idx !== li))}
                           >
                             Remove
@@ -368,7 +364,7 @@ export function ChapterList({
                             next[li] = { ...line, text: e.target.value };
                             setEditLines(next);
                           }}
-                          style={{ ...styles.textarea, width: "100%", boxSizing: "border-box", fontSize: "0.85rem" }}
+                          style={{ ...styles.textarea, width: "100%", boxSizing: "border-box", fontSize: 15 }}
                         />
                       </div>
                     ))}
@@ -406,8 +402,8 @@ export function ChapterList({
               {/* Beats & dice rolls */}
               {((ch.beats && ch.beats.length > 0) || unpairedRolls.length > 0) && (
                 <div style={{ marginTop: 8 }}>
-                  <span style={{ ...styles.muted, fontSize: "0.8rem" }}>What happened</span>
-                  <ul style={{ margin: "6px 0 0", paddingLeft: 18, color: color.chalkDim, fontSize: "0.85rem", display: "flex", flexDirection: "column", gap: 6 }}>
+                  <span style={{ ...styles.muted, fontSize: 13 }}>What happened</span>
+                  <ul style={{ margin: "6px 0 0", paddingLeft: 18, color: on.dim, fontSize: 15, display: "flex", flexDirection: "column", gap: 6 }}>
                     {(ch.beats ?? []).map((b, bi) => {
                       const roll = ch.rollLog?.[bi];
                       const formatted = formatBeatLabel(b.summary, nameById);
@@ -415,7 +411,7 @@ export function ChapterList({
                         <li key={bi}>
                           <span>{formatted}</span>
                           {b.decisionNode && (
-                            <span style={{ ...styles.tag, marginLeft: 6, borderColor: color.feltWorn, color: color.chalkDim }}>
+                            <span style={{ ...styles.tag, marginLeft: 6 }}>
                               decision
                             </span>
                           )}
@@ -436,7 +432,7 @@ export function ChapterList({
               {/* Script dialogue excerpts */}
               {!isEditing && ch.script && ch.script.length > 0 && (
                 <details style={{ marginTop: 10, cursor: "pointer" }} open={ch.status === "script_ready"}>
-                  <summary style={{ ...styles.muted, fontSize: "0.85rem" }}>
+                  <summary style={{ ...styles.muted, fontSize: 15 }}>
                     Read script ({ch.script.length} lines)
                   </summary>
                   <div style={styles.scriptBox}>
@@ -447,26 +443,26 @@ export function ChapterList({
                           style={{
                             marginBottom: 6,
                             paddingTop: li > 0 ? 6 : 0,
-                            borderTop: li > 0 ? `1px solid ${color.feltLine}` : undefined,
+                            borderTop: li > 0 ? `1px solid ${on.line}` : undefined,
                             fontStyle: "italic",
                             fontFamily: font.mono,
-                            fontSize: "0.75rem",
-                            color: color.chalkDim,
+                            fontSize: 13,
+                            color: on.dim,
                           }}
                         >
                           {line.musicCue ? `[music: ${line.musicCue}]` : line.text}
                         </div>
                       ) : (
                         <div key={li} style={{ marginBottom: 6 }}>
-                          <span style={{ fontWeight: 600, color: color.chalk }}>
+                          <span style={{ fontWeight: 600, color: on.text }}>
                             {line.speaker === "narrator" ? "Narrator" : (nameById[line.speaker] ?? line.speaker)}:{" "}
                           </span>
                           {line.direction && (
-                            <span style={{ color: color.chalkDim, fontStyle: "italic", marginRight: 4 }}>
+                            <span style={{ color: on.dim, fontStyle: "italic", marginRight: 4 }}>
                               [{line.direction}]
                             </span>
                           )}
-                          <span style={{ color: color.chalkDim }}>{line.text}</span>
+                          <span style={{ color: on.dim }}>{line.text}</span>
                         </div>
                       ),
                     )}

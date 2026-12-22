@@ -1,3 +1,5 @@
+import "@bardcast/brand/tokens.css";
+import "@bardcast/app-kit/base.css";
 import { CrashScreen, watchForCrashes } from "@bardcast/app-kit";
 import React from "react";
 import { createRoot } from "react-dom/client";

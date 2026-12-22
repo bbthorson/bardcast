@@ -1,3 +1,4 @@
+import { button, buttons, Logo } from "@bardcast/app-kit";
 import {
   color,
   episodeWaveform,
@@ -5,16 +6,11 @@ import {
   ground,
   on,
   ringStain,
-  seal as pressSeal,
-  SEAL_GLINT,
-  SEAL_PRESS_R,
   shadow as shadows,
   shape,
   splatter,
   texture,
-  wash,
   waveform,
-  type Seal,
   type SpeakerSegment,
 } from "@bardcast/brand";
 import { useMemo, type CSSProperties, type ReactNode } from "react";
@@ -32,18 +28,6 @@ import { useMemo, type CSSProperties, type ReactNode } from "react";
  * Loose, not tidy: seals and dice sit a little off, but cards, text and
  * buttons are always straight.
  */
-
-const button: CSSProperties = {
-  border: "none",
-  fontFamily: font.ui,
-  cursor: "pointer",
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: 10,
-};
-const big: CSSProperties = { ...button, height: 56, padding: "0 32px", fontSize: 17, clipPath: shape.bevel(16) };
-const small: CSSProperties = { ...button, height: 44, padding: "0 22px", fontSize: 15, clipPath: shape.bevel(13) };
 
 export const styles = {
   main: {
@@ -74,14 +58,7 @@ export const styles = {
   card: { ...texture.vellum, ...ground.vellum, borderRadius: shape.radius.card, boxShadow: shadows.card, padding: 20 } as CSSProperties,
   row: { display: "flex", gap: 12, flexWrap: "wrap" } as CSSProperties,
 
-  // Buttons are the side of a d6. `candle` is the one next action per screen;
-  // `secondary` is the felt alternative; `quiet` and `danger` are 44px.
-  candle: { ...big, background: color.candle, color: color.felt, fontWeight: 600 } as CSSProperties,
-  secondary: { ...big, background: color.feltLine, color: color.chalk, fontWeight: 500 } as CSSProperties,
-  compact: { ...small, background: color.feltLine, color: color.chalk, fontWeight: 500 } as CSSProperties,
-  quiet: { ...small, background: "transparent", color: on.dim, textShadow: "inherit" } as CSSProperties,
-  danger: { ...small, background: wash.hearth, color: on.bad } as CSSProperties,
-  disabled: { background: color.feltLine, color: color.chalkDim, cursor: "not-allowed", fontWeight: 400 } as CSSProperties,
+  ...buttons,
   /** A text-only back link in the header row. */
   back: { height: 44, padding: "0 10px", background: "transparent", border: "none", color: on.dim, textShadow: "inherit", fontFamily: font.ui, fontSize: 15, cursor: "pointer" } as CSSProperties,
 
@@ -118,61 +95,6 @@ export function LoadFailed({ what, onRetry }: { what: string; onRetry: () => voi
         Try again
       </button>
     </div>
-  );
-}
-
-/** Stroke weights that read the same at every seal size. */
-function sealStroke(size: number): number {
-  return 0.75 + 70 / size;
-}
-
-/**
- * A voice seal: wax in the player's voice colour (bone for the DM and the logo),
- * the imprint facing in. Pass a pre-pressed `seal` or a `seed` + options.
- */
-export function SealMark({
-  seal,
-  size,
-  rotate = 0,
-  shadow = shadows.mark,
-  style,
-  label,
-}: {
-  seal: Seal;
-  size: number;
-  rotate?: number;
-  shadow?: string;
-  style?: CSSProperties;
-  label?: string;
-}) {
-  const sw = sealStroke(size);
-  return (
-    <svg
-      viewBox="0 0 100 100"
-      width={size}
-      height={size}
-      role={label ? "img" : undefined}
-      aria-label={label}
-      aria-hidden={label ? undefined : true}
-      style={{ flex: "none", overflow: "visible", filter: `drop-shadow(${shadow})`, transform: rotate ? `rotate(${rotate}deg)` : undefined, ...style }}
-    >
-      <path d={seal.blob} fill={seal.wax} />
-      <circle cx="50" cy="50" r={SEAL_PRESS_R} fill={seal.press} />
-      <circle cx="50" cy="50" r={SEAL_PRESS_R} fill="none" stroke={seal.deep} strokeWidth={sw} />
-      <path d={seal.spokes} stroke={seal.deep} strokeWidth={sw * 1.15} strokeLinecap="round" fill="none" />
-      <path d={SEAL_GLINT} stroke={wash.glint} strokeWidth={sw} strokeLinecap="round" fill="none" />
-    </svg>
-  );
-}
-
-/** The logo: a small bone seal, tilted slightly, beside the lowercase wordmark. */
-export function Logo() {
-  const logo = useMemo(() => pressSeal("bardcast", { bone: true, bars: 24 }), []);
-  return (
-    <span style={{ display: "flex", alignItems: "center", gap: 8, color: color.chalk }}>
-      <SealMark seal={logo} size={30} rotate={-8} />
-      <span style={{ fontFamily: font.display, fontSize: 21 }}>bardcast</span>
-    </span>
   );
 }
 

@@ -1,10 +1,11 @@
+import { SealMark } from "@bardcast/app-kit";
 import { color, font, shadow, shape, tornEdge, voiceColor, voiceHues } from "@bardcast/brand";
 import { DEFAULT_THRESHOLDS, type CampaignAction, type PlayedSeat, type Register } from "@bardcast/domain";
 import { SRD_ATTRIBUTION } from "@bardcast/srd/source";
 import { useMemo, useState, useEffect, type CSSProperties, type ReactNode } from "react";
 import type { CharacterView } from "../fixtures/gawain.js";
 import { playerSeal } from "../seal.js";
-import { Dot, HandNote, LoadFailed, RingStain, SealMark, styles, Waveform } from "../ui.js";
+import { Dot, HandNote, LoadFailed, RingStain, styles, Waveform } from "../ui.js";
 import { AttacksAndGear } from "../components/AttacksAndGear.js";
 import { fetchCharacterDetail, type CharacterActionEntry, type CharacterDetailResponse } from "../api.js";
 

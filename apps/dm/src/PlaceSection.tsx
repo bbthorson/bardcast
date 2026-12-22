@@ -1,4 +1,4 @@
-import { color } from "@bardcast/brand";
+import { on } from "@bardcast/brand";
 import { MAX_MOMENTS, placeTemplate, withoutOwnMoment, type HeardBy, type Moment, type Place } from "@bardcast/domain";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { placeApi, type CampaignDetail, type MomentDraft } from "./api.js";
@@ -122,7 +122,7 @@ export function PlaceSection({ campaignId, party, onOpened }: { campaignId: stri
       {place.moments.length > 0 && (
         <ul style={{ listStyle: "none", margin: "1.25rem 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
           {place.moments.map((m) => (
-            <li key={m.id} style={{ ...styles.promptItem, ...(m.status === "kept" ? { borderColor: color.moss } : {}) }}>
+            <li key={m.id} style={{ ...styles.promptItem, ...(m.status === "kept" ? { borderColor: on.good } : {}) }}>
               {editing === m.id ? (
                 <MomentForm
                   moment={m}
@@ -141,10 +141,10 @@ export function PlaceSection({ campaignId, party, onOpened }: { campaignId: stri
                     {template.spots.find((s) => s.id === m.spot)?.label ?? "Somewhere"} · for {m.audience.length > 0 ? m.audience.map(nameOf).join(" and ") : "everyone"} ·{" "}
                     {m.heardBy === "dm" ? "only you will hear" : "the party will hear"}
                   </p>
-                  {m.scene && <p style={{ margin: "6px 0 0", fontSize: "0.9rem" }}>{m.scene}</p>}
+                  {m.scene && <p style={{ margin: "6px 0 0", fontSize: 15 }}>{m.scene}</p>}
                   <p style={{ margin: "6px 0 0", fontWeight: 500 }}>{m.title}</p>
                   {m.promptUri ? (
-                    <p style={{ ...styles.muted, margin: "8px 0 0", color: color.moss }}>Players can see this one.</p>
+                    <p style={{ ...styles.muted, margin: "8px 0 0", color: on.good }}>Players can see this one.</p>
                   ) : (
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
                       <button
@@ -156,13 +156,13 @@ export function PlaceSection({ campaignId, party, onOpened }: { campaignId: stri
                       >
                         {m.status === "kept" ? "Kept ✓" : "Keep"}
                       </button>
-                      <button type="button" style={styles.btnSmall} disabled={busy !== null} onClick={() => setEditing(m.id)}>
+                      <button type="button" style={styles.btnQuiet} disabled={busy !== null} onClick={() => setEditing(m.id)}>
                         Change
                       </button>
-                      <button type="button" style={styles.btnSmall} disabled={busy !== null} onClick={() => void run(`swap ${m.id}`, () => placeApi.swap(campaignId, m.id))}>
+                      <button type="button" style={styles.btnQuiet} disabled={busy !== null} onClick={() => void run(`swap ${m.id}`, () => placeApi.swap(campaignId, m.id))}>
                         {busy === `swap ${m.id}` ? "Thinking…" : "Try another"}
                       </button>
-                      <button type="button" style={styles.btnSmall} disabled={busy !== null} onClick={() => void run(m.id, () => placeApi.remove(campaignId, m.id))}>
+                      <button type="button" style={styles.btnQuiet} disabled={busy !== null} onClick={() => void run(m.id, () => placeApi.remove(campaignId, m.id))}>
                         Take out
                       </button>
                     </div>
@@ -196,7 +196,7 @@ export function PlaceSection({ campaignId, party, onOpened }: { campaignId: stri
       )}
 
       {error && (
-        <p role="alert" style={{ color: color.hearthSoft, fontSize: "0.9rem", margin: "14px 0 0" }}>
+        <p role="alert" style={{ color: on.bad, fontSize: 15, margin: "14px 0 0" }}>
           {error}
         </p>
       )}
@@ -308,7 +308,7 @@ function MomentForm({
         <button type="submit" style={styles.btnSmall} disabled={busy || !title.trim()}>
           Keep it
         </button>
-        <button type="button" style={styles.btnSmall} onClick={onCancel}>
+        <button type="button" style={styles.btnQuiet} onClick={onCancel}>
           Cancel
         </button>
       </div>

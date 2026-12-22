@@ -1,3 +1,4 @@
+import { SealMark } from "@bardcast/app-kit";
 import { font, on } from "@bardcast/brand";
 import { SRD_CLASS_INDEXES, type Player, type SrdClass, type VoiceProfile } from "@bardcast/domain";
 import { useMemo, useState } from "react";
@@ -10,7 +11,7 @@ import { FailureList } from "../components/FailureList.js";
 import { RpgActorSprite } from "../components/RpgActorSprite.js";
 import type { CreationView } from "../creations.js";
 import type { Table } from "../tables.js";
-import { Dot, LoadFailed, SealMark, styles } from "../ui.js";
+import { Dot, LoadFailed, styles } from "../ui.js";
 
 const VOICE_LABEL: Record<VoiceProfile["status"], string> = {
   unlinked: "not set up yet",

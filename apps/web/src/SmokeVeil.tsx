@@ -1,7 +1,7 @@
+import { useReducedMotion } from "@bardcast/app-kit";
 import { color, font, placeScene, scene, shadow } from "@bardcast/brand";
 import { useEffect, useState, type CSSProperties } from "react";
 import { Pose } from "./components/place/Figure.js";
-import { useReducedMotion } from "./motion.js";
 import { party } from "./fixtures/gawain.js";
 import { useSmoke } from "./smoke.js";
 
