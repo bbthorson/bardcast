@@ -6,42 +6,60 @@ import type {
   DecisionQuestion,
 } from "../ports/decision-model.js";
 
-export interface WorkersAiDecisionModelConfig {
-  accountId: string;
-  /** Cloudflare API token with Workers AI access. */
-  apiToken: string;
-  /**
-   * Workers AI model id. Defaults to Clef-flash. Clef (`@cf/cloudflare/clef`)
-   * and TypeSafe's Jev (`typesafe/jev`) take the same request, so switching is
-   * a config change.
-   */
-  model?: string;
-  baseUrl?: string;
-  /**
-   * Send decisions through a Cloudflare AI Gateway (its `workers-ai` route)
-   * instead of the REST API. Same token, same response envelope. Takes
-   * precedence over `baseUrl`.
-   */
-  gateway?: AiGatewayConfig;
-  fetchImpl?: typeof fetch;
+/** Native Cloudflare Workers AI binding (`env.AI`). */
+export interface WorkersAiBinding {
+  run(
+    model: string,
+    inputs: Record<string, unknown>,
+    options?: { gateway?: { id: string } },
+  ): Promise<unknown>;
 }
+
+export type WorkersAiDecisionModelConfig =
+  | {
+      /** Native Cloudflare Workers AI binding (`env.AI`). */
+      ai: WorkersAiBinding;
+      /**
+       * Workers AI model id. Defaults to Clef-flash. Clef (`@cf/cloudflare/clef`)
+       * and TypeSafe's Jev (`typesafe/jev`) take the same request, so switching is
+       * a config change.
+       */
+      model?: string;
+      /** Optional Cloudflare AI Gateway (`AI_GATEWAY_ID`) to route through. */
+      gateway?: Pick<AiGatewayConfig, "gatewayId">;
+    }
+  | {
+      accountId: string;
+      /** Cloudflare API token with Workers AI access. */
+      apiToken: string;
+      /**
+       * Workers AI model id. Defaults to Clef-flash. Clef (`@cf/cloudflare/clef`)
+       * and TypeSafe's Jev (`typesafe/jev`) take the same request, so switching is
+       * a config change.
+       */
+      model?: string;
+      baseUrl?: string;
+      /**
+       * Send decisions through a Cloudflare AI Gateway (its `workers-ai` route)
+       * instead of the REST API. Same token, same response envelope. Takes
+       * precedence over `baseUrl`.
+       */
+      gateway?: AiGatewayConfig;
+      fetchImpl?: typeof fetch;
+    };
 
 export const DEFAULT_DECISION_MODEL = "@cf/cloudflare/clef-flash";
 
 /**
- * DecisionModel over the Workers AI REST API. The orchestrator is a Node
- * service, so there is no `env.AI` binding; this calls
- * `POST /accounts/:id/ai/run/:model` with a bearer token instead, or the same
- * model through an AI Gateway when one is configured.
+ * DecisionModel over Cloudflare Workers AI. Uses the native `env.AI` binding
+ * when running on Cloudflare Workers, and falls back to the REST API
+ * (`POST /accounts/:id/ai/run/:model`) for local Node development (or an AI
+ * Gateway when configured).
  */
 export class WorkersAiDecisionModel implements DecisionModel {
-  private readonly baseUrl: string;
-  private readonly fetchImpl: typeof fetch;
   readonly model: string;
 
   constructor(private readonly config: WorkersAiDecisionModelConfig) {
-    this.baseUrl = (config.baseUrl ?? "https://api.cloudflare.com/client/v4").replace(/\/+$/, "");
-    this.fetchImpl = config.fetchImpl ?? ((...args) => globalThis.fetch(...args));
     this.model = config.model ?? DEFAULT_DECISION_MODEL;
   }
 
@@ -51,29 +69,38 @@ export class WorkersAiDecisionModel implements DecisionModel {
     const clef = /^@cf\/cloudflare\/(clef(?:-flash)?)$/.exec(this.model);
     if (clef) body["model"] = clef[1];
 
-    const url = this.config.gateway
-      ? `${aiGatewayBaseUrl(this.config.gateway, "workers-ai")}/${this.model}`
-      : `${this.baseUrl}/accounts/${this.config.accountId}/ai/run/${this.model}`;
-    const res = await this.fetchImpl(
-      url,
-      {
+    let json: { result?: { answers?: unknown }; answers?: unknown };
+    if ("ai" in this.config && this.config.ai) {
+      const options = this.config.gateway ? { gateway: { id: this.config.gateway.gatewayId } } : undefined;
+      json = (await this.config.ai.run(this.model, body, options)) as {
+        result?: { answers?: unknown };
+        answers?: unknown;
+      };
+    } else {
+      const rest = this.config as Extract<WorkersAiDecisionModelConfig, { accountId: string }>;
+      const baseUrl = (rest.baseUrl ?? "https://api.cloudflare.com/client/v4").replace(/\/+$/, "");
+      const fetchImpl = rest.fetchImpl ?? ((...args) => globalThis.fetch(...args));
+      const url = rest.gateway
+        ? `${aiGatewayBaseUrl(rest.gateway, "workers-ai")}/${this.model}`
+        : `${baseUrl}/accounts/${rest.accountId}/ai/run/${this.model}`;
+      const res = await fetchImpl(url, {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${this.config.apiToken}`,
+          Authorization: `Bearer ${rest.apiToken}`,
           "Content-Type": "application/json",
-          ...aiGatewayHeaders(this.config.gateway),
+          ...aiGatewayHeaders(rest.gateway),
         },
         body: JSON.stringify(body),
-      },
-    );
-    if (!res.ok) {
-      const err = await res.text().catch(() => "");
-      throw new Error(`Workers AI ${this.model} failed (${res.status}): ${err}`);
+      });
+      if (!res.ok) {
+        const err = await res.text().catch(() => "");
+        throw new Error(`Workers AI ${this.model} failed (${res.status}): ${err}`);
+      }
+      json = (await res.json()) as { result?: { answers?: unknown }; answers?: unknown };
     }
 
-    // The REST API wraps the model output in Cloudflare's { result, success } envelope.
-    const json = (await res.json()) as { result?: { answers?: unknown }; answers?: unknown };
-    const answers = json.result?.answers ?? json.answers;
+    // Both the binding and REST API may return { answers } directly or wrapped in { result, success }.
+    const answers = json?.result?.answers ?? json?.answers;
     if (!answers || typeof answers !== "object") {
       throw new Error(`Workers AI ${this.model} returned no answers.`);
     }
