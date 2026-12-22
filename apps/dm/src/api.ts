@@ -45,7 +45,6 @@ export interface PublishPromptParams {
   title: string;
   scene?: string | undefined;
   audience?: string[] | undefined;
-  audienceDids?: string[] | undefined;
   intent?: ("sheet" | "behavior" | "voice" | "story") | undefined;
   /** Who may hear the answers: everyone in the party, or only the DM. */
   heardBy: "party" | "dm";
@@ -223,7 +222,6 @@ export async function publishPromptApi(
         title: params.title,
         ...(params.scene ? { scene: params.scene } : {}),
         audience: params.audience ?? [],
-        audienceDids: params.audienceDids ?? [],
         intent: params.intent ?? "story",
         heardBy: params.heardBy,
         ...(params.dmDid ? { dmDid: params.dmDid } : {}),

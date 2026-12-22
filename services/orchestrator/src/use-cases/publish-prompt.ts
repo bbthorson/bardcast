@@ -12,7 +12,6 @@ export interface PublishPromptInput {
   dmDid: `did:${string}`;
   /** Character ids the prompt targets. */
   audience: string[];
-  audienceDids: `did:${string}`[];
   intent?: Prompt["intent"];
   /** Who may hear the answers. Only the DM, unless they say otherwise. */
   heardBy?: Prompt["heardBy"];
@@ -28,11 +27,12 @@ export interface PublishPromptInput {
 export async function publishPrompt(svc: CoreServices, input: PublishPromptInput): Promise<Prompt> {
   const audience = input.audience.map((id) => `at://${id}` as const);
   const heardBy = input.heardBy ?? "dm";
+  const [campaign, party] = await Promise.all([svc.store.getCampaign(input.campaignId), partyOf(svc, input.campaignId)]);
+  const asked = party.filter((m) => asks({ audience }, m));
   // TODO(bardcast): a question the DM asks several players privately still sits in the
   // campaign's space, because a reply must live where its question does. It needs a
   // prompt per player before a PDS hosts campaign spaces (use-cases/space-access.ts).
-  const asked = heardBy === "dm" && audience.length === 1 ? (await partyOf(svc, input.campaignId)).filter((m) => asks({ audience }, m)) : [];
-  const whisperTo = asked.length === 1 ? asked[0]!.player : undefined;
+  const whisperTo = heardBy === "dm" && audience.length === 1 && asked.length === 1 ? asked[0]!.player : undefined;
 
   const vp = await svc.antiphony.createPrompt({
     title: input.title,
@@ -58,13 +58,21 @@ export async function publishPrompt(svc: CoreServices, input: PublishPromptInput
   };
   await svc.store.putPrompt(input.promptId, prompt);
 
-  await svc.engagement.deliverPrompt({
-    promptRef: input.promptId,
-    antiphonyPromptUri: vp.uri,
-    title: input.title,
-    ...(input.scene !== undefined ? { scene: input.scene } : {}),
-    audience: input.audienceDids,
-  });
+  // The question is asked and waiting in Bardcast whether or not anyone's phone rings.
+  try {
+    await svc.engagement.deliverPrompt({
+      promptRef: input.promptId,
+      antiphonyPromptUri: vp.uri,
+      campaignTitle: campaign?.title ?? "Your campaign",
+      title: input.title,
+      ...(input.scene !== undefined ? { scene: input.scene } : {}),
+      isPrivate: heardBy === "dm",
+      url: `/campaigns/${encodeURIComponent(input.campaignId)}`,
+      audience: asked.map((m) => m.player).filter((did) => did !== input.dmDid),
+    });
+  } catch (err) {
+    console.warn(`[publish-prompt] couldn't deliver ${input.promptId}:`, err);
+  }
 
   return prompt;
 }

@@ -96,7 +96,6 @@ const PublishPromptSchema = z.object({
   title: z.string().min(1).max(300),
   scene: z.string().max(3000).optional(),
   audience: z.array(z.string()).default([]),
-  audienceDids: z.array(z.string()).default([]),
   heardBy: z.enum(["party", "dm"]).default("dm"),
   intent: z.enum(["sheet", "behavior", "voice", "story"]).default("story"),
 });
@@ -560,7 +559,7 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     return c.body(null, 204);
   });
 
-  // --- New-episode alerts on a player's own devices --------------------------
+  // --- Alerts on a player's own devices ---------------------------------------
   app.get("/api/alerts", (c) => c.json({ publicKey: svc.alerts?.publicKey() ?? null }));
 
   app.post("/api/alerts/devices", async (c) => {
@@ -572,8 +571,11 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
     if (!svc.alerts.accepts(parsed.data.endpoint)) {
       return c.json({ error: "validation_failed", message: "That isn't a browser's push service." }, 400);
     }
-    await svc.store.putPushSubscription(player.did, parsed.data);
-    return c.body(null, 204);
+    // No `kinds` means "as this player left it". A device new to them gets episodes only.
+    const known = (await svc.store.listPushSubscriptions(player.did)).find((d) => d.endpoint === parsed.data.endpoint);
+    const kinds = parsed.data.kinds ?? known?.kinds ?? ["episode"];
+    await svc.store.putPushSubscription(player.did, { ...parsed.data, kinds });
+    return c.json({ kinds });
   });
 
   app.delete("/api/alerts/devices", async (c) => {
@@ -943,7 +945,6 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
       ...(parsed.data.scene !== undefined ? { scene: parsed.data.scene } : {}),
       dmDid,
       audience: parsed.data.audience,
-      audienceDids: parsed.data.audienceDids as `did:${string}`[],
       intent: parsed.data.intent,
       heardBy: parsed.data.heardBy,
     });

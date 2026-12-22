@@ -308,10 +308,6 @@ export function App() {
     setStatus("Sending your question…");
     try {
       const audience = promptAudience === "all" ? [] : [promptAudience];
-      const audienceDids =
-        promptAudience === "all"
-          ? party.map((p) => p.player)
-          : party.filter((p) => p.id === promptAudience).map((p) => p.player);
       await publishPromptApi(
         {
           campaignId: selectedCampaignId,
@@ -319,7 +315,6 @@ export function App() {
           scene: promptScene.trim() || undefined,
           intent: promptIntent,
           audience,
-          audienceDids,
           heardBy,
         },
         session?.did,

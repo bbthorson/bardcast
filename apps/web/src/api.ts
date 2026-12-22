@@ -1,4 +1,5 @@
 import type {
+  AlertKind,
   Campaign,
   CampaignAction,
   CharacterProfile,
@@ -37,7 +38,7 @@ async function read<T>(path: string, actingDid?: string): Promise<T | null> {
   return (await res.json()) as T;
 }
 
-async function send(method: "POST" | "DELETE", path: string, body: unknown): Promise<void> {
+async function send(method: "POST" | "DELETE", path: string, body: unknown): Promise<Response> {
   const res = await fetch(`${ORCHESTRATOR}${path}`, {
     method,
     headers: { "content-type": "application/json" },
@@ -45,6 +46,7 @@ async function send(method: "POST" | "DELETE", path: string, body: unknown): Pro
     body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`${method} ${path} failed (${res.status}).`);
+  return res;
 }
 
 export interface CreateCampaignParams {
@@ -227,9 +229,11 @@ export async function fetchAlertsKey(): Promise<string | null> {
   return (await read<{ publicKey: string | null }>("/api/alerts"))?.publicKey ?? null;
 }
 
-export async function saveDeviceApi(subscription: PushSubscription): Promise<void> {
+/** Without `kinds`, the player's choices for this device stay as they were. Returns what they are now. */
+export async function saveDeviceApi(subscription: PushSubscription, kinds?: AlertKind[]): Promise<AlertKind[]> {
   const { endpoint, keys } = subscription.toJSON();
-  await send("POST", "/api/alerts/devices", { endpoint, keys });
+  const res = await send("POST", "/api/alerts/devices", { endpoint, keys, ...(kinds ? { kinds } : {}) });
+  return ((await res.json()) as { kinds: AlertKind[] }).kinds;
 }
 
 export async function forgetDeviceApi(endpoint: string): Promise<void> {

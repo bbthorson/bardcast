@@ -27,7 +27,7 @@ const RFC = {
   plaintext: "When I grow up, I want to be a watermelon",
   body: "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN",
 };
-const device = { endpoint: ENDPOINT, keys: { p256dh: RFC.p256dh, auth: RFC.auth } };
+const device = { endpoint: ENDPOINT, keys: { p256dh: RFC.p256dh, auth: RFC.auth }, kinds: ["episode" as const] };
 
 const ec = { name: "ECDSA", namedCurve: "P-256" };
 const vapid = (await crypto.subtle.generateKey(ec, true, ["sign", "verify"])) as webcrypto.CryptoKeyPair;
@@ -52,7 +52,7 @@ describe("web push", () => {
     await store.putPushSubscription(WREN, device);
     const sent = vi.fn<typeof fetch>(async () => new Response(null, { status: 201 }));
     const push = new WebPushSender({ store, privateKey, subject: "https://bardcast.app/", fetch: sent, now: () => 1_000_000 });
-    await push.send(WREN, { title: "t", body: "b", url: "/" });
+    await push.send(WREN, "episode", { title: "t", body: "b", url: "/", tag: "t" });
 
     const [url, init] = sent.mock.calls[0]!;
     expect(url).toBe(ENDPOINT);
@@ -62,6 +62,16 @@ describe("web push", () => {
     expect(JSON.parse(new TextDecoder().decode(fromBase64Url(claims)))).toEqual({ aud: "https://fcm.googleapis.com", exp: 1000 + 43_200, sub: "https://bardcast.app/" });
     const verifier = await crypto.subtle.importKey("raw", fromBase64Url(key!), ec, false, ["verify"]);
     expect(await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, verifier, fromBase64Url(signature), new TextEncoder().encode(`${head}.${claims}`))).toBe(true);
+  });
+
+  it("rings only the devices that asked for that kind of alert", async () => {
+    const store = new InMemoryStore();
+    await store.putPushSubscription(WREN, device);
+    await store.putPushSubscription(WREN, { ...device, endpoint: "https://fcm.googleapis.com/both", kinds: ["episode", "question"] });
+    const rung: string[] = [];
+    const push = new WebPushSender({ store, privateKey, subject: "https://bardcast.app/", fetch: async (url) => (rung.push(String(url)), new Response(null, { status: 201 })) });
+    await push.send(WREN, "question", { title: "t", body: "b", url: "/", tag: "t" });
+    expect(rung).toEqual(["https://fcm.googleapis.com/both"]);
   });
 
   it("forgets a device that's gone, keeps one that's only having trouble, and never throws", async () => {
@@ -76,7 +86,7 @@ describe("web push", () => {
     };
     for (const id of Object.keys(replies)) await store.putPushSubscription(WREN, { ...device, endpoint: `https://fcm.googleapis.com/${id}` });
     const push = new WebPushSender({ store, privateKey, subject: "https://bardcast.app/", fetch: async (url) => replies[String(url).split("/").pop()!]!() });
-    await push.send(WREN, { title: "t", body: "b", url: "/" });
+    await push.send(WREN, "episode", { title: "t", body: "b", url: "/", tag: "t" });
     expect((await store.listPushSubscriptions(WREN)).map((d) => d.endpoint.split("/").pop())).toEqual(["busy", "down"]);
   });
 
@@ -90,10 +100,10 @@ describe("web push", () => {
   });
 });
 
-describe("a new episode", () => {
+describe("alerts: a new episode", () => {
   let store: InMemoryStore;
   let svc: CoreServices;
-  let pushes: Array<{ kind: string; to: string; title: string; body: string; url: string }>;
+  let pushes: Array<{ kind: string; to: string; title: string; body: string; url: string; tag: string }>;
   let sendPush: () => Promise<void>;
 
   const as = (did: string, path: string, method = "GET", body?: unknown) =>
@@ -120,7 +130,6 @@ describe("a new episode", () => {
           pushes.push(p);
           await sendPush();
         },
-        promptUrl: (p) => p,
       }),
       alerts: { publicKey: () => "key", accepts: isPushEndpoint },
       clock: () => new Date("2026-01-05T00:00:00Z"),
@@ -134,6 +143,37 @@ describe("a new episode", () => {
     expect(chapter.status).toBe("ready");
     expect(pushes.map((p) => p.to)).toEqual([WREN, "did:plc:bram"]);
     expect(pushes[0]).toMatchObject({ kind: "episode", title: "A new episode is out", body: `Vigil: ${chapter.title}`, url: `/campaigns/${CAMPAIGN}?episode=1` });
+  });
+
+  it("isn't the only thing: a question alerts the players it's for, and only them", async () => {
+    const ask = (body: object) => as(DM, `/api/campaigns/${CAMPAIGN}/prompts`, "POST", body);
+    await ask({ title: "Who's hungry?", heardBy: "party", audienceDids: ["did:plc:stranger"] });
+    await ask({ title: "What are you hiding?", audience: [WREN], heardBy: "dm" });
+    expect(pushes.map((p) => [p.to, p.body])).toEqual([
+      [WREN, "Vigil: Who's hungry?"],
+      ["did:plc:bram", "Vigil: Who's hungry?"],
+      // A private question isn't spelled out on a lock screen.
+      [WREN, "Vigil"],
+    ]);
+    expect(pushes.every((p) => p.kind === "question" && p.url === `/campaigns/${CAMPAIGN}`)).toBe(true);
+    expect(pushes[0]!.tag).not.toBe(pushes[2]!.tag);
+  });
+
+  it("nor is it only for players: a secret alerts the DM, without saying who told it", async () => {
+    svc.antiphony.createReply = async () => "at://secret/1";
+    const tellSecret = async () => {
+      const body = new FormData();
+      body.append("audio", new Blob(["x"], { type: "audio/webm" }), "a.webm");
+      return (await createApp(svc).request(`/api/campaigns/${CAMPAIGN}/secrets`, { method: "POST", headers: { "X-Acting-Did": WREN }, body })).status;
+    };
+    expect(await tellSecret()).toBe(201);
+    expect(pushes).toEqual([{ kind: "secret", to: DM, title: "A player told you a secret", body: "Vigil", url: `/campaigns/${CAMPAIGN}`, tag: "at://secret/1" }]);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    sendPush = async () => {
+      throw new Error("push is down");
+    };
+    expect(await tellSecret()).toBe(201);
+    expect((await as(DM, `/api/campaigns/${CAMPAIGN}/prompts`, "POST", { title: "Q" })).status).toBe(201);
   });
 
   it("is told even if the alert fails", async () => {
@@ -159,8 +199,15 @@ describe("a new episode", () => {
     expect(await (await as(WREN, "/api/alerts")).json()).toEqual({ publicKey: "key" });
     expect((await as(WREN, "/api/alerts/devices", "POST", { ...device, endpoint: "https://internal.test/x" })).status).toBe(400);
     expect((await as(WREN, "/api/alerts/devices", "POST", { endpoint: ENDPOINT })).status).toBe(400);
-    expect((await as(WREN, "/api/alerts/devices", "POST", device)).status).toBe(204);
+    expect((await as(WREN, "/api/alerts/devices", "POST", device)).status).toBe(200);
     expect(await store.listPushSubscriptions(WREN)).toEqual([device]);
+    // Checking in without a choice keeps the one they made; someone new to the device starts with episodes only.
+    const checkIn = async (did: string, kinds?: string[]) =>
+      (await (await as(did, "/api/alerts/devices", "POST", { endpoint: ENDPOINT, keys: device.keys, ...(kinds ? { kinds } : {}) })).json()) as { kinds: string[] };
+    expect(await checkIn(WREN, ["question"])).toEqual({ kinds: ["question"] });
+    expect(await checkIn(WREN)).toEqual({ kinds: ["question"] });
+    expect(await checkIn(DM)).toEqual({ kinds: ["episode"] });
+    await checkIn(WREN);
     expect((await as(WREN, "/api/alerts/devices", "DELETE", { endpoint: ENDPOINT })).status).toBe(204);
     expect(await store.listPushSubscriptions(WREN)).toEqual([]);
     delete svc.alerts;

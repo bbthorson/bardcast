@@ -1,8 +1,9 @@
+import type { AlertKind } from "@bardcast/domain";
 import { useCallback, useEffect, useState } from "react";
 import { fetchAlertsKey, forgetDeviceApi, saveDeviceApi } from "./api.js";
 
 /**
- * New-episode alerts on this device (Web Push; public/sw.js shows them).
+ * Alerts on this device (Web Push; public/sw.js shows them).
  *
  *  - `hidden`: not known yet, or this Bardcast can't send any. Say nothing.
  *  - `unsupported`: this browser can't.
@@ -15,7 +16,12 @@ export interface Alerts {
   state: AlertsState;
   busy: boolean;
   error: string | null;
+  /** What this device rings for, while it's on. */
+  kinds: readonly AlertKind[];
+  /** Whether they run a campaign, and so could be told a secret. */
+  runsCampaign: boolean;
   turnOn: () => Promise<void>;
+  setKind: (kind: AlertKind, on: boolean) => Promise<void>;
   turnOff: () => Promise<void>;
 }
 
@@ -37,9 +43,10 @@ function madeWith(subscription: PushSubscription, key: Uint8Array): boolean {
   return bytes.length === key.length && bytes.every((b, i) => b === key[i]);
 }
 
-export function useAlerts(did: string, simulated: boolean): Alerts {
+export function useAlerts(did: string, simulated: boolean, runsCampaign: boolean): Alerts {
   const [key, setKey] = useState<string | null>(null);
   const [state, setState] = useState<AlertsState>("hidden");
+  const [kinds, setKinds] = useState<AlertKind[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,7 +62,8 @@ export function useAlerts(did: string, simulated: boolean): Alerts {
       const subscription = await currentSubscription();
       if (!subscription || Notification.permission !== "granted" || !madeWith(subscription, keyBytes(publicKey))) return "off";
       // This device's alerts are for whoever is signed in on it now.
-      await saveDeviceApi(subscription);
+      const saved = await saveDeviceApi(subscription);
+      if (!cancelled) setKinds(saved);
       return "on";
     })()
       .catch((): AlertsState => "hidden")
@@ -86,14 +94,15 @@ export function useAlerts(did: string, simulated: boolean): Alerts {
         subscription = null;
       }
       subscription ??= await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
-      await saveDeviceApi(subscription);
+      // Only what the offer named: nobody who doesn't run a campaign was told about secrets.
+      setKinds(await saveDeviceApi(subscription, runsCampaign ? ["episode", "question", "secret"] : ["episode", "question"]));
       setState("on");
     } catch {
       setError("We couldn't turn on alerts. Try again.");
     } finally {
       setBusy(false);
     }
-  }, [key]);
+  }, [key, runsCampaign]);
 
   const turnOff = useCallback(async () => {
     setBusy(true);
@@ -108,7 +117,28 @@ export function useAlerts(did: string, simulated: boolean): Alerts {
     }
   }, []);
 
-  return { state, busy, error, turnOn, turnOff };
+  const setKind = useCallback(
+    async (kind: AlertKind, on: boolean) => {
+      const next = on ? [...kinds, kind] : kinds.filter((k) => k !== kind);
+      setBusy(true);
+      setError(null);
+      try {
+        const subscription = await currentSubscription();
+        if (!subscription) {
+          setState("off");
+          return;
+        }
+        setKinds(await saveDeviceApi(subscription, next));
+      } catch {
+        setError("We couldn't save that. Try again.");
+      } finally {
+        setBusy(false);
+      }
+    },
+    [kinds],
+  );
+
+  return { state, busy, error, kinds, runsCampaign, turnOn, setKind, turnOff };
 }
 
 /** Unsubscribing here is what stops them; telling the server just saves it trying. */

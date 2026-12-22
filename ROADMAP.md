@@ -221,7 +221,7 @@ The player makes and owns their characters; a campaign seats them. Design and de
       playback are also wired directly in `apps/web` (`CampaignProgress.tsx`).
 - [x] Web Push (VAPID) so players hear about new chapters (`adapters/web-push.ts`, `apps/web/public/sw.js`). Needs the
       `VAPID_PRIVATE_KEY` secret (`docs/hosting.md`).
-- [ ] Alerts for new questions to players, and new secrets to the DM.
+- [x] Alerts for new questions to players, and new secrets to the DM, each its own choice per device.
 - [x] Share one recorder hook between `apps/web` and `apps/player`: both now use `useAudioRecorder`
       from `@antiphony/capture-kit`.
 

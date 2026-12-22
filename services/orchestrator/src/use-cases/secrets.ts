@@ -30,7 +30,7 @@ async function openLine(svc: CoreServices, campaignId: string, did: `did:${strin
  */
 export async function tellSecret(svc: CoreServices, input: { campaignId: string; did: `did:${string}`; audio: Blob }): Promise<string> {
   const line = await openLine(svc, input.campaignId, input.did);
-  return svc.antiphony.createReply({
+  const uri = await svc.antiphony.createReply({
     promptUri: line.promptUri,
     promptCid: line.promptCid,
     space: whisperSpace(input.campaignId, input.did),
@@ -38,6 +38,21 @@ export async function tellSecret(svc: CoreServices, input: { campaignId: string;
     actingDid: input.did,
     spaceAuthor: "actor",
   });
+  // Told is told: a failure here must not read as "not sent" and have the player say it again.
+  try {
+    const campaign = await svc.store.getCampaign(input.campaignId);
+    if (campaign) {
+      await svc.engagement.announceSecret({
+        secretRef: uri,
+        campaignTitle: campaign.title,
+        url: `/campaigns/${encodeURIComponent(input.campaignId)}`,
+        dm: campaign.dm as `did:${string}`,
+      });
+    }
+  } catch (err) {
+    console.warn(`[secrets] couldn't tell the DM about ${uri}:`, err);
+  }
+  return uri;
 }
 
 /** Secrets told in this campaign, newest first: all of them for the DM, only their own for a player. */

@@ -31,7 +31,7 @@ export interface Env {
    */
   OAUTH_PRIVATE_KEY?: string;
   /**
-   * ES256 private JWK (JSON) that signs new-episode alerts. Optional: without it nobody is
+   * ES256 private JWK (JSON) that signs alerts. Optional: without it nobody is
    * offered alerts. Changing it turns off every alert already on. See docs/hosting.md.
    */
   VAPID_PRIVATE_KEY?: string;

@@ -1,5 +1,5 @@
 import type { webcrypto } from "node:crypto";
-import type { PushSubscription } from "@bardcast/domain";
+import type { AlertKind, PushSubscription } from "@bardcast/domain";
 import type { Store } from "../ports/index.js";
 
 /**
@@ -31,6 +31,8 @@ export interface PushMessage {
   body: string;
   /** Where tapping it goes: a path on Bardcast's own origin. */
   url: string;
+  /** What it's about. A second alert with the same tag replaces the first. */
+  tag: string;
 }
 
 export interface WebPushOptions {
@@ -53,9 +55,9 @@ export class WebPushSender {
     return toBase64Url(concat(new Uint8Array([4]), fromBase64Url(x), fromBase64Url(y)));
   }
 
-  /** Send to every device a player turned alerts on for. Never throws for a device that can't be reached. */
-  async send(to: string, message: PushMessage): Promise<void> {
-    const devices = await this.opts.store.listPushSubscriptions(to);
+  /** Send to every device a player turned this kind of alert on for. Never throws for a device that can't be reached. */
+  async send(to: string, kind: AlertKind, message: PushMessage): Promise<void> {
+    const devices = (await this.opts.store.listPushSubscriptions(to)).filter((d) => d.kinds?.includes(kind));
     await Promise.all(
       devices.map(async (device) => {
         try {

@@ -33,7 +33,7 @@ function services(): CoreServices {
     audio: new StubAudioRenderer(),
     identity: new StubIdentityProvider(),
     decisions: new StubDecisionModel(),
-    engagement: new PwaEngagementChannel({ apiBaseUrl: "http://test", sendPush: async () => {}, promptUrl: (r) => r }),
+    engagement: new PwaEngagementChannel({ apiBaseUrl: "http://test", sendPush: async () => {} }),
     clock: () => new Date(T),
   };
 }

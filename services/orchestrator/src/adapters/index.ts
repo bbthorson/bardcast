@@ -186,12 +186,7 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
   const push = config.vapidPrivateKey ? new WebPushSender({ store, privateKey: config.vapidPrivateKey, subject: config.appBaseUrl }) : undefined;
   const engagement = new PwaEngagementChannel({
     apiBaseUrl: config.appBaseUrl,
-    sendPush: async ({ kind, to, title, body, url }) => {
-      // TODO(bardcast): alert players to questions too. They turned on "new episodes", so that needs
-      // its own choice; and publishPrompt must take its audience from the party, not the request.
-      if (kind === "episode") await push?.send(to, { title, body, url });
-    },
-    promptUrl: (promptRef) => `${config.appBaseUrl}/play/${encodeURIComponent(promptRef)}`,
+    sendPush: async ({ kind, to, ...message }) => push?.send(to, kind, message),
   });
 
   const voice = config.elevenLabsApiKey

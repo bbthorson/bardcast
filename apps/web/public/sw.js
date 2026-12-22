@@ -1,5 +1,5 @@
 /* global self */
-// Bardcast's service worker. It shows new-episode alerts and nothing else: no
+// Bardcast's service worker. It shows alerts and nothing else: no
 // caching, so it can never serve an old version of the app.
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -17,8 +17,8 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(message.title ?? "There's something new in Bardcast", {
       body: message.body ?? "",
       icon: "/icon-192.png",
-      // One alert per episode, however many times it's delivered.
-      tag: url,
+      // One alert per thing, however many times it's delivered.
+      tag: message.tag ?? url,
       data: { url },
     }),
   );

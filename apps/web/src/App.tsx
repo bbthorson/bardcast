@@ -148,7 +148,7 @@ function SignedIn({
   const voice = useVoiceClone(player.did, session.simulated);
   const { navigate, back } = router;
   const { tables, loading, failed: tablesFailed, reload: reloadTables } = useTables(player.did, session.simulated);
-  const alerts = useAlerts(player.did, session.simulated);
+  const alerts = useAlerts(player.did, session.simulated, tables.some((t) => t.isDm));
   const youSeal = useMemo(() => seal(player.did, { hue: 35, bars: 36 }), [player.did]);
   // Questions answered since the page loaded, so they're finished at once, whatever the next load says.
   const [sent, setSent] = useState<ReadonlySet<string>>(new Set());

@@ -31,7 +31,7 @@ function services(store: InMemoryStore, opts: { managing?: boolean } = {}): Core
     audio: new StubAudioRenderer(),
     identity: new StubIdentityProvider(),
     decisions: new StubDecisionModel(),
-    engagement: new PwaEngagementChannel({ apiBaseUrl: "http://test", sendPush: async () => {}, promptUrl: (p) => p }),
+    engagement: new PwaEngagementChannel({ apiBaseUrl: "http://test", sendPush: async () => {} }),
     clock: () => new Date(NOW * 1000),
     ...(opts.managing === false
       ? {}

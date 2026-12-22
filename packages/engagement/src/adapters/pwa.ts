@@ -1,12 +1,14 @@
-import type { DeliverablePrompt, EngagementChannel, EpisodeNotice, ReplyNotice } from "../port.js";
+import type { AlertKind } from "@bardcast/domain";
+import type { DeliverablePrompt, EngagementChannel, EpisodeNotice, ReplyNotice, SecretNotice } from "../port.js";
 
 export interface PwaChannelOptions {
   /** Where the orchestrator exposes its engagement webhooks/endpoints. */
   apiBaseUrl: string;
-  /** Sends a Web Push notification to a player's subscribed devices. */
-  sendPush: (input: { kind: "question" | "episode"; to: string; title: string; body: string; url: string }) => Promise<void>;
-  /** Resolves a DID to a deep link into the player PWA for this prompt. */
-  promptUrl: (promptRef: string) => string;
+  /**
+   * Sends a Web Push notification to a player's devices that asked for this kind.
+   * `tag` is what it's about: one alert each, however often it's delivered.
+   */
+  sendPush: (input: { kind: AlertKind; to: string; title: string; body: string; url: string; tag: string }) => Promise<void>;
 }
 
 /**
@@ -23,22 +25,17 @@ export class PwaEngagementChannel implements EngagementChannel {
 
   constructor(private readonly opts: PwaChannelOptions) {}
 
-  async deliverPrompt(prompt: DeliverablePrompt): Promise<void> {
-    await Promise.all(
-      prompt.audience.map((did) =>
-        this.opts.sendPush({
-          kind: "question",
-          to: did,
-          title: "Your turn, adventurer",
-          body: prompt.title,
-          url: this.opts.promptUrl(prompt.promptRef),
-        }),
-      ),
-    );
+  async deliverPrompt({ promptRef, campaignTitle, title, isPrivate, url, audience }: DeliverablePrompt): Promise<void> {
+    const body = isPrivate ? campaignTitle : `${campaignTitle}: ${title}`;
+    await Promise.all(audience.map((to) => this.opts.sendPush({ kind: "question", to, title: "Your DM has a question for you", body, url, tag: promptRef })));
   }
 
   async announceEpisode({ campaignTitle, title, url, audience }: EpisodeNotice): Promise<void> {
-    await Promise.all(audience.map((to) => this.opts.sendPush({ kind: "episode", to, title: "A new episode is out", body: `${campaignTitle}: ${title}`, url })));
+    await Promise.all(audience.map((to) => this.opts.sendPush({ kind: "episode", to, title: "A new episode is out", body: `${campaignTitle}: ${title}`, url, tag: url })));
+  }
+
+  async announceSecret({ secretRef, campaignTitle, url, dm }: SecretNotice): Promise<void> {
+    await this.opts.sendPush({ kind: "secret", to: dm, title: "A player told you a secret", body: campaignTitle, url, tag: secretRef });
   }
 
   onReply(handler: (notice: ReplyNotice) => void): () => void {

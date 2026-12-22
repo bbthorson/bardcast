@@ -63,7 +63,7 @@ beforeEach(async () => {
     audio: new StubAudioRenderer(),
     identity: new StubIdentityProvider(),
     decisions: new StubDecisionModel(),
-    engagement: new PwaEngagementChannel({ apiBaseUrl: "http://test", sendPush: async () => {}, promptUrl: (p) => p }),
+    engagement: new PwaEngagementChannel({ apiBaseUrl: "http://test", sendPush: async () => {} }),
     clock: () => new Date("2026-01-05T00:00:00Z"),
   };
   await store.putCampaign(CAMPAIGN, { title: "Vigil", dm: DM, party: [`at://${WREN}`, `at://${BRAM}`], createdAt: "2026-01-01T00:00:00Z" });
