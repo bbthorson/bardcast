@@ -100,7 +100,7 @@ The player makes and owns their characters; a campaign seats them. Design and de
       background increases), from the You tab.
 - [x] The invite flow's character picker: joining with a character branches a seat from its sheet
       (`use-cases/seats.ts`); make someone new for a table and take the seat when saved.
-- [ ] The seal press from the player's voice. (The table's starting kit on a new seat is now wired
+- [x] The seal press from the player's voice (`packages/domain/src/seal-imprint.ts`). (The table's starting kit on a new seat is now wired
       via `startingKitFor` in `use-cases/seats.ts`.)
 - [x] The web app stops keying a joined character by the player's DID: a table's party shows the
       character each player brought. (Players who joined before choosing are still keyed by DID.)

@@ -1,8 +1,9 @@
-import { color, font, seal, shape, tornEdge, voiceColor, voiceHues } from "@bardcast/brand";
+import { color, font, shape, tornEdge, voiceColor, voiceHues } from "@bardcast/brand";
 import { DEFAULT_THRESHOLDS, type CampaignAction, type PlayedSeat, type Register } from "@bardcast/domain";
 import { SRD_ATTRIBUTION } from "@bardcast/srd/source";
 import { useMemo, useState, useEffect, type CSSProperties, type ReactNode } from "react";
 import type { CharacterView } from "../fixtures/gawain.js";
+import { playerSeal } from "../seal.js";
 import { CrookedCard, Dot, HandNote, LoadFailed, RingStain, SealMark, styles, Waveform } from "../ui.js";
 import { fetchCharacterDetail, type CharacterActionEntry, type CharacterDetailResponse } from "../api.js";
 
@@ -172,7 +173,7 @@ export function CharacterSheet({
 
   const hue = propHue ?? hueForCharacter(characterId);
   const chapterLabel = propChapterLabel ?? "Character sheet";
-  const heroSeal = useMemo(() => seal(c.id, { hue, bars: 72, amp: 15 }), [c.id, hue]);
+  const heroSeal = useMemo(() => playerSeal(c.player.startsWith("did:") ? c.player : c.id, liveData?.imprint, { hue, bars: 72, amp: 15 }), [c.player, c.id, liveData?.imprint, hue]);
   const torn = useMemo(() => tornEdge(`sheet-${c.id}`), [c.id]);
   const inkVoice = voiceColor(hue, "vellum");
   const pronoun = c.pronouns.startsWith("she")

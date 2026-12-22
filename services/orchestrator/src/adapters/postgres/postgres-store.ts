@@ -9,6 +9,7 @@ import type {
   Creation,
   Prompt,
   PushSubscription,
+  SealImprint,
   StrongRef,
   VoiceProfile,
   Whisper,
@@ -282,6 +283,20 @@ export class PostgresStore implements Store {
        VALUES ($1, $2, $3)
        ON CONFLICT (campaign_id, player_did) DO UPDATE SET chapter_index = GREATEST(heard_chapters.chapter_index, $3)`,
       [campaignId, playerDid, chapterIndex],
+    );
+  }
+
+  async getSealImprint(playerDid: string): Promise<SealImprint | null> {
+    const rows = await this.sql.query<{ data: SealImprint }>("SELECT data FROM seal_imprints WHERE player_did = $1", [playerDid]);
+    return rows[0]?.data ?? null;
+  }
+
+  async putSealImprint(playerDid: string, imprint: SealImprint): Promise<void> {
+    await this.sql.query(
+      `INSERT INTO seal_imprints (player_did, data)
+       VALUES ($1, $2::jsonb)
+       ON CONFLICT (player_did) DO UPDATE SET data = $2::jsonb`,
+      [playerDid, JSON.stringify(imprint)],
     );
   }
 

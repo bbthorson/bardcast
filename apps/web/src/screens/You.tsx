@@ -1,8 +1,10 @@
-import { color, font, seal } from "@bardcast/brand";
+import { color, font } from "@bardcast/brand";
 import { SRD_CLASS_INDEXES, type Player, type SrdClass, type VoiceProfile } from "@bardcast/domain";
 import { useMemo, useState } from "react";
 import type { MyCharacter, RpgActorLookupResponse } from "../api.js";
 import type { Alerts } from "../alerts.js";
+import { PressSeal } from "../components/PressSeal.js";
+import { playerSeal, type MySeal } from "../seal.js";
 import { AlertsControl } from "../components/AlertsControl.js";
 import { RpgActorSprite } from "../components/RpgActorSprite.js";
 import type { CreationView } from "../creations.js";
@@ -24,6 +26,7 @@ export function You({
   player,
   tables,
   voice,
+  mySeal,
   alerts,
   simulated,
   characters,
@@ -53,6 +56,7 @@ export function You({
   player: Player;
   tables: Table[];
   voice: VoiceProfile | null;
+  mySeal: MySeal;
   alerts: Alerts;
   simulated: boolean;
   /** Characters made and being made, newest first. Null while loading. */
@@ -82,7 +86,7 @@ export function You({
   onOpenData: () => void;
   onSignOut: () => void;
 }) {
-  const mine = useMemo(() => seal(player.did, { hue: 35, bars: 36 }), [player.did]);
+  const mine = useMemo(() => playerSeal(player.did, mySeal.imprint, { hue: 35, bars: 36 }), [player.did, mySeal.imprint]);
   const playing = tables.filter((t) => !t.isDm);
   const running = tables.filter((t) => t.isDm);
   const status = voice?.status ?? null;
@@ -331,6 +335,16 @@ export function You({
         </span>
         <span style={{ color: color.chalkDim }}>Manage ›</span>
       </button>
+
+      {/* Not until we know whether they have one: pressing would replace it. */}
+      {mySeal.imprint !== undefined && (
+        <>
+          <p style={{ ...styles.label, marginTop: 28 }}>Your seal</p>
+          <div style={styles.card}>
+            <PressSeal did={player.did} mine={mySeal} />
+          </div>
+        </>
+      )}
 
       {alerts.state !== "hidden" && (
         <>
