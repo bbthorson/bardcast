@@ -1,4 +1,5 @@
 import { useAudioRecorder } from "@antiphony/capture-kit";
+import { HearAnswers, ShareButton } from "@bardcast/app-kit";
 import { color, font, shape, trail, voice, voiceColor, voiceHues, type Seal, type SpeakerSegment } from "@bardcast/brand";
 import {
   MAX_AUDIO_DURATION_MS,
@@ -32,7 +33,6 @@ import {
 import { answerCount, answersOf, isAnswered, myQuestions, promptIsFor, toldSince } from "../tables.js";
 import { imprintFrom, playerSeal, type MySeal } from "../seal.js";
 import { PlaceScene, type SceneCharacter } from "../components/place/PlaceScene.js";
-import { ShareButton } from "../components/ShareButton.js";
 import { CrookedCard, Die, EpisodeWave, HandNote, HexKey, LoadFailed, PlayGlyph, SealMark, SplatterStain, Stop, styles } from "../ui.js";
 import {
   fetchAnswers,
@@ -255,8 +255,8 @@ export function CampaignProgress({
         // Theirs may have been pressed since this campaign loaded.
         imprint: p.player === player.did ? (mySeal.imprint ?? p.imprint ?? null) : (p.imprint ?? null),
         hue: defaultFixture?.hue ?? voiceHues[idx % voiceHues.length]!,
-        confidentTraits: r ? Math.round(r.sheet.progress * 5) : defaultFixture?.confidentTraits ?? 0,
-        exemplars: r ? Math.round(r.behavior.progress * 8) : defaultFixture?.exemplars ?? 0,
+        confidentTraits: defaultFixture?.confidentTraits ?? 0,
+        exemplars: defaultFixture?.exemplars ?? 0,
         voice: r ? (r.voice.progress > 0 ? "ivc" : "unlinked") : defaultFixture?.voice ?? "unlinked",
       };
     });
@@ -576,10 +576,10 @@ export function CampaignProgress({
           )}
 
           {!answering && activePrompt.hear && activePrompt.antiphonyPromptUri && (
-            <HearAnswers key={activePrompt.antiphonyPromptUri} label={activePrompt.hear} load={() => fetchAnswers(liveCampaignId, activePrompt.antiphonyPromptUri!)} partyList={partyList} />
+            <HearAnswers key={activePrompt.antiphonyPromptUri} label={activePrompt.hear} load={() => fetchAnswers(liveCampaignId, activePrompt.antiphonyPromptUri!)} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} buttonStyle={styles.compact} />
           )}
 
-          {activePrompt.share && !answering && <ShareButton key={activePrompt.share.path} message={activePrompt.share} />}
+          {activePrompt.share && !answering && <ShareButton key={activePrompt.share.path} message={activePrompt.share} buttonStyle={styles.compact} />}
 
           {/* Said before recording, not after: who will hear this. */}
           {answerAs && activePrompt.heardBy && (answering || !activePrompt.done) && (
@@ -654,7 +654,7 @@ export function CampaignProgress({
                 {p.answers!.answered.map((id) => partyList.find((m) => m.id === id)?.shortName ?? "a new player").join(" and ")} answered
               </span>
               <p style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1.35, margin: 0 }}>{p.title}</p>
-              <HearAnswers label="Hear the answer" load={() => fetchAnswers(liveCampaignId, p.antiphonyPromptUri!)} partyList={partyList} />
+              <HearAnswers label="Hear the answer" load={() => fetchAnswers(liveCampaignId, p.antiphonyPromptUri!)} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} buttonStyle={styles.compact} />
             </div>
           ))}
         </section>
@@ -774,7 +774,7 @@ function Secrets({ campaignId, isDm, partyList, telling, onTelling }: { campaign
         <p style={{ ...styles.muted, margin: 0 }}>
           {names.join(" and ")} told you {told.length === 1 ? "a secret" : "some secrets"}. Use {told.length === 1 ? "it" : "them"} or don't. To put one in the next chapter, open the DM console.
         </p>
-        <HearAnswers label={told.length === 1 ? "Hear the secret" : `Hear ${told.length} secrets`} load={load} partyList={partyList} />
+        <HearAnswers label={told.length === 1 ? "Hear the secret" : `Hear ${told.length} secrets`} load={load} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} buttonStyle={styles.compact} />
       </section>
     );
   }
@@ -808,41 +808,8 @@ function Secrets({ campaignId, isDm, partyList, telling, onTelling }: { campaign
           {told.length > 0 || sentCount > 0 ? "Tell another secret" : "Tell a secret"}
         </button>
       )}
-      {told.length > 0 && !telling && <HearAnswers label={told.length === 1 ? "Hear your secret" : "Hear your secrets"} load={load} partyList={partyList} />}
+      {told.length > 0 && !telling && <HearAnswers label={told.length === 1 ? "Hear your secret" : "Hear your secrets"} load={load} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} buttonStyle={styles.compact} />}
     </section>
-  );
-}
-
-/** Opens the recorded answers. Their links expire within the hour, so they're fetched on each opening. */
-function HearAnswers({ label, load, partyList }: { label: string; load: () => Promise<PromptAnswer[]>; partyList: PartyMember[] }) {
-  const [state, setState] = useState<"closed" | "loading" | "failed" | PromptAnswer[]>("closed");
-  const open = Array.isArray(state);
-
-  async function toggle() {
-    if (open) return setState("closed");
-    setState("loading");
-    setState(await load().catch(() => "failed" as const));
-  }
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12, width: "100%" }}>
-      <button style={styles.compact} aria-expanded={open} disabled={state === "loading"} onClick={() => void toggle()}>
-        {open ? "Close" : state === "loading" ? "Loading…" : label}
-      </button>
-      {state === "failed" && <p role="alert" style={{ color: color.hearthSoft, fontSize: 14, margin: 0 }}>We couldn't load that. Try again.</p>}
-      {open && state.length === 0 && <p style={{ ...styles.muted, margin: 0 }}>Nothing to hear yet. Try again in a moment.</p>}
-      {open &&
-        state.map((a) => {
-          const name = partyList.find((p) => p.id === a.characterId)?.shortName ?? "A new player";
-          return (
-            <figure key={a.replyUri} style={{ margin: 0, width: "100%", display: "flex", flexDirection: "column", gap: 6 }}>
-              <figcaption style={{ fontSize: 14, fontWeight: 600 }}>{name}</figcaption>
-              {a.audioUrl && <audio controls preload="none" src={a.audioUrl} aria-label={`${name}'s answer`} style={{ width: "100%" }} />}
-              {a.transcript && <blockquote style={{ ...styles.muted, fontSize: 14, margin: 0 }}>“{a.transcript}”</blockquote>}
-            </figure>
-          );
-        })}
-    </div>
   );
 }
 
@@ -1119,7 +1086,7 @@ function ToldChapter({ ch, partyList, share, isNew, onStart }: { ch: ChapterView
           </div>
         </details>
       )}
-      {share && <ShareButton message={share} />}
+      {share && <ShareButton message={share} buttonStyle={styles.compact} />}
     </div>
   );
 }

@@ -100,6 +100,12 @@ into the loop. `apps/player` is the live PWA; `packages/engagement/src/adapters/
 ## Conventions
 
 - Shared types live in `@bardcast/domain` and are imported everywhere. Don't redefine them per app.
+- Content that comes in variations is data in `@bardcast/domain`, not code: places (`PLACE_TEMPLATES`),
+  ready-written moments (`MOMENT_LIBRARY`), readiness levels (`READINESS_PRESETS`), alert kinds
+  (`ALERT_KINDS`). Add an entry; the typecheck and tests say if anything else is needed. Make a new
+  template only when a second example is really coming.
+- What the browser apps share (the orchestrator's address, `ShareButton`, `HearAnswers`) lives in
+  `@bardcast/app-kit`.
 - Game-rules data (classes, species, equipment, …) comes from `@bardcast/srd`, the SRD 5.2. Its
   `src/generated` is produced by its importer from a pinned commit: never hand-edit it, and fix
   source errors in the importer's `CORRECTIONS`. Anything that shows SRD material to people also

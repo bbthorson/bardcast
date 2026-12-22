@@ -54,7 +54,7 @@ Everything downstream is fake until state survives a restart.
       (drivers for Neon HTTP, `pg`, and in-process PGlite for tests).
 - [x] Production backing under the Cloudflare-only rule: **D1** (`D1Store`, binding `DB`), deployed;
       see `docs/hosting.md`.
-- [x] Real `Store` adapter (`PostgresStore`) replacing `in-memory-store.ts`, with auto-migration (`schema.sql`)
+- [x] Real `Store` adapter (`PostgresStore`) replacing `in-memory-store.ts`, with auto-migration (`migrate.ts`)
       and bootstrap for the *Sir Gawain and the Green Knight* seed.
 - [x] Persistent AT-Proto sessions: now the shared `@bbthorson/atproto-cf-auth` package with a D1
       store (see `docs/hosting.md`).

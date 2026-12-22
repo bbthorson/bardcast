@@ -1,13 +1,13 @@
 import { color, font, shape } from "@bardcast/brand";
-import { episodeMessage, questionMessage, type GroupMessage } from "@bardcast/domain";
+import { HearAnswers, ShareButton } from "@bardcast/app-kit";
+import { DEFAULT_READINESS, episodeMessage, PromptIntent, questionMessage, READINESS_PRESETS, ReadinessPreset } from "@bardcast/domain";
 import type {
   CharacterReadiness,
+  HeardBy,
   PartyReadiness,
-  Prompt,
   PromptAnswer,
   PromptWithAnswers,
   Chapter,
-  ReadinessThresholds,
   ScriptLine,
 } from "@bardcast/domain";
 import { useEffect, useState, useCallback, useMemo } from "react";
@@ -24,6 +24,7 @@ import {
   syncCampaignApi,
   publishPromptApi,
   draftChapterScriptApi,
+  setReadinessApi,
   updateChapterScriptApi,
   renderChapterAudioApi,
   type DmSession,
@@ -44,7 +45,7 @@ const CHAPTER_STATUS: Record<Chapter["status"], string> = {
   failed: "didn't finish",
 };
 
-const INTENT: Record<Prompt["intent"], string> = {
+const INTENT: Record<PromptIntent, string> = {
   story: "story",
   sheet: "character traits",
   behavior: "how they act",
@@ -53,95 +54,6 @@ const INTENT: Record<Prompt["intent"], string> = {
 
 /** The longest chapter note the server takes. */
 const MAX_NOTE = 2000;
-
-const PLAYTEST_THRESHOLDS: ReadinessThresholds = {
-  minConfidentTraits: 0,
-  minTraitConfidence: 60,
-  minBehaviorExemplars: 1,
-  requireVoice: true,
-};
-
-/** Sends a link to wherever the party already talks: the device's own share sheet, or the clipboard without one. */
-function ShareButton({ message }: { message: GroupMessage }) {
-  const [state, setState] = useState<"idle" | "copied" | "manual">("idle");
-  const url = window.location.origin + message.path;
-  const canShare = typeof navigator.share === "function";
-
-  async function share() {
-    if (canShare) {
-      try {
-        await navigator.share({ text: message.text, url });
-        return;
-      } catch (err) {
-        // They closed the share sheet.
-        if ((err as Error).name === "AbortError") return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(`${message.text}\n${url}`);
-      setState("copied");
-    } catch {
-      setState("manual");
-    }
-  }
-
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 8 }}>
-      <button style={styles.btnSmall} onClick={() => void share()}>
-        {canShare ? "Share to your group" : "Copy for your group chat"}
-      </button>
-      {state !== "idle" && (
-        <span role="status" style={{ ...styles.muted, fontSize: "0.8rem", overflowWrap: "anywhere" }}>
-          {state === "copied" ? "Copied. Paste it in your chat." : `Copy this link into your chat: ${url}`}
-        </span>
-      )}
-    </div>
-  );
-}
-
-/** Opens the recorded answers to a question. Their links expire within the hour, so they're fetched on each opening. */
-function HearAnswers({ label, load, nameById, onUse }: {
-  label: string;
-  load: () => Promise<PromptAnswer[]>;
-  nameById: Record<string, string>;
-  /** Offered on recordings with a transcript: put these words in the chapter note. */
-  onUse?: (name: string, words: string) => void;
-}) {
-  const [state, setState] = useState<"closed" | "loading" | "failed" | PromptAnswer[]>("closed");
-  const open = Array.isArray(state);
-
-  async function toggle() {
-    if (open) return setState("closed");
-    setState("loading");
-    setState(await load().catch(() => "failed" as const));
-  }
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 10, marginTop: 10 }}>
-      <button type="button" style={styles.btnSecondary} aria-expanded={open} disabled={state === "loading"} onClick={() => void toggle()}>
-        {open ? "Close" : state === "loading" ? "Loading…" : label}
-      </button>
-      {state === "failed" && <p role="alert" style={{ color: color.hearthSoft, fontSize: "0.85rem", margin: 0 }}>We couldn't load that. Try again.</p>}
-      {open && state.length === 0 && <p style={{ ...styles.muted, fontSize: "0.85rem", margin: 0 }}>No answers yet.</p>}
-      {open &&
-        state.map((a) => {
-          const name = nameById[a.characterId] ?? "A new player";
-          return (
-            <figure key={a.replyUri} style={{ margin: 0, width: "100%", display: "flex", flexDirection: "column", gap: 4 }}>
-              <figcaption style={{ fontSize: "0.85rem", fontWeight: 600 }}>{name}</figcaption>
-              {a.audioUrl && <audio controls preload="none" src={a.audioUrl} aria-label={`${name}'s answer`} style={{ width: "100%" }} />}
-              {a.transcript && <blockquote style={{ ...styles.muted, fontSize: "0.85rem", margin: 0 }}>“{a.transcript}”</blockquote>}
-              {onUse && a.transcript && (
-                <button type="button" style={{ ...styles.btnSecondary, alignSelf: "flex-start", marginTop: 4 }} onClick={() => onUse(name, a.transcript!)}>
-                  Add to the chapter note
-                </button>
-              )}
-            </figure>
-          );
-        })}
-    </div>
-  );
-}
 
 /**
  * DM console: gives the DM full control over their table:
@@ -178,7 +90,6 @@ export function App() {
   const [editTitle, setEditTitle] = useState("");
   const [editLines, setEditLines] = useState<ScriptLine[]>([]);
   const [isSavingScript, setIsSavingScript] = useState(false);
-  const [playtestMode, setPlaytestMode] = useState(true);
   const [directorNote, setDirectorNote] = useState("");
 
   // Invite panel state
@@ -189,10 +100,10 @@ export function App() {
   // Prompt composer state
   const [promptTitle, setPromptTitle] = useState("");
   const [promptScene, setPromptScene] = useState("");
-  const [promptIntent, setPromptIntent] = useState<"sheet" | "behavior" | "voice" | "story">("story");
+  const [promptIntent, setPromptIntent] = useState<PromptIntent>("story");
   const [promptAudience, setPromptAudience] = useState<string>("all");
   // Until the DM picks: a question to the table is answered at the table, one to a single player stays between them.
-  const [heardByChoice, setHeardByChoice] = useState<"party" | "dm" | null>(null);
+  const [heardByChoice, setHeardByChoice] = useState<HeardBy | null>(null);
   const heardBy = heardByChoice ?? (promptAudience === "all" ? "party" : "dm");
   const [isPublishing, setIsPublishing] = useState(false);
 
@@ -234,15 +145,13 @@ export function App() {
     };
   }, [authChecked, session]);
 
-  const activeThresholds = playtestMode ? PLAYTEST_THRESHOLDS : undefined;
-
   const fetchCampaignState = useCallback(
     async (cId: string) => {
       const [detail, told] = await Promise.all([fetchCampaignDetail(cId), fetchSecrets(cId).catch(() => null)]);
       const charIds = detail?.party.map((p) => p.id) ?? [];
       if (charIds.length > 0) {
         const [r, p, s] = await Promise.all([
-          fetchReadiness(cId, charIds, activeThresholds),
+          fetchReadiness(cId, charIds),
           fetchPrompts(cId),
           fetchSuggestedPrompts(cId, charIds),
         ]);
@@ -251,7 +160,7 @@ export function App() {
       const p = await fetchPrompts(cId);
       return { detail, readiness: null, prompts: p, suggestions: [], secrets: told };
     },
-    [activeThresholds],
+    [],
   );
 
   // Refresh current campaign data
@@ -295,6 +204,7 @@ export function App() {
     () => Object.fromEntries(party.map((p) => [p.id, p.profile?.displayName || p.id])),
     [party],
   );
+  const level = campaignDetail?.campaign.readiness ?? DEFAULT_READINESS;
   const isOwner = !campaignDetail || !session || campaignDetail.campaign.dm === session.did;
 
   async function handleMintInvite() {
@@ -340,6 +250,15 @@ export function App() {
     }
   }
 
+  async function handleReadinessLevel(next: ReadinessPreset) {
+    try {
+      await setReadinessApi(selectedCampaignId, next);
+      await refreshCampaign(selectedCampaignId);
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : String(err));
+    }
+  }
+
   async function handleGenerate() {
     if (!readiness?.ready || characterIds.length === 0) return;
     setIsGenerating(true);
@@ -347,7 +266,6 @@ export function App() {
     try {
       const { chapter, renderPlan } = await draftChapterScriptApi(selectedCampaignId, characterIds, {
         ...(directorNote.trim() ? { directorNote: directorNote.trim() } : {}),
-        ...(activeThresholds ? { thresholds: activeThresholds } : {}),
         visibility: "dm_draft",
         ...(session?.did ? { actingDid: session.did } : {}),
       });
@@ -649,14 +567,25 @@ export function App() {
                   ? "Everyone's ready. You can make the next chapter."
                   : "Waiting on answers from the party."}
               </p>
-              <label style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: "0.8rem", color: color.chalkDim, cursor: "pointer" }}>
-                <input
-                  type="checkbox"
-                  checked={playtestMode}
-                  onChange={(e) => setPlaytestMode(e.target.checked)}
-                />
-                Playtest mode: one answer and a voice each is enough. Turn off to require 5 traits and 8 examples.
+              <label style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 10, fontSize: "0.85rem", color: color.chalkDim }}>
+                How well to know them first
+                <select
+                  value={level}
+                  disabled={!isOwner || !campaignDetail}
+                  aria-describedby="readiness-note"
+                  onChange={(e) => void handleReadinessLevel(e.target.value as ReadinessPreset)}
+                  style={{ ...styles.select, padding: "0.35rem 0.6rem" }}
+                >
+                  {ReadinessPreset.options.map((preset) => (
+                    <option key={preset} value={preset}>
+                      {READINESS_PRESETS[preset].label}
+                    </option>
+                  ))}
+                </select>
               </label>
+              <p id="readiness-note" style={{ ...styles.muted, margin: "6px 0 0", fontSize: "0.8rem" }}>
+                {READINESS_PRESETS[level].about}
+              </p>
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
               <button
@@ -806,13 +735,14 @@ export function App() {
                 <label style={styles.label}>What it's for</label>
                 <select
                   value={promptIntent}
-                  onChange={(e) => setPromptIntent(e.target.value as typeof promptIntent)}
+                  onChange={(e) => setPromptIntent(e.target.value as PromptIntent)}
                   style={styles.select}
                 >
-                  <option value="story">Story</option>
-                  <option value="sheet">Character traits</option>
-                  <option value="behavior">How they act</option>
-                  <option value="voice">Voice sample</option>
+                  {PromptIntent.options.map((intent) => (
+                    <option key={intent} value={intent}>
+                      {INTENT[intent][0]!.toUpperCase() + INTENT[intent].slice(1)}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -835,7 +765,7 @@ export function App() {
                   id="heard-by"
                   aria-describedby="heard-by-note"
                   value={heardBy}
-                  onChange={(e) => setHeardByChoice(e.target.value as "party" | "dm")}
+                  onChange={(e) => setHeardByChoice(e.target.value as HeardBy)}
                   style={styles.select}
                 >
                   <option value="party">The whole party</option>
@@ -892,9 +822,9 @@ export function App() {
                       {p.heardBy === "party" ? " · the party can hear" : " · only you can hear"}
                     </span>
                     {p.antiphonyPromptUri && (!p.answers || p.answers.answered.length > 0) && (
-                      <HearAnswers label="Hear the answers" load={() => fetchAnswers(selectedCampaignId, p.antiphonyPromptUri!)} nameById={nameById} />
+                      <HearAnswers label="Hear the answers" load={() => fetchAnswers(selectedCampaignId, p.antiphonyPromptUri!)} nameOf={(id) => nameById[id]} buttonStyle={styles.btnSecondary} style={{ marginTop: 10 }} />
                     )}
-                    {share && <ShareButton message={share} />}
+                    {share && <ShareButton message={share} buttonStyle={styles.btnSmall} style={{ marginTop: 8 }} />}
                   </div>
                   );
                 })}
@@ -918,8 +848,16 @@ export function App() {
                   key={selectedCampaignId}
                   label={secrets.length === 1 ? "Hear the secret" : `Hear ${secrets.length} secrets`}
                   load={() => fetchSecrets(selectedCampaignId)}
-                  nameById={nameById}
-                  onUse={addSecretToNote}
+                  nameOf={(id) => nameById[id]}
+                  buttonStyle={styles.btnSecondary}
+                  style={{ marginTop: 10 }}
+                  extra={({ transcript }, name) =>
+                    transcript && (
+                      <button type="button" style={{ ...styles.btnSecondary, marginTop: 4 }} onClick={() => addSecretToNote(name, transcript)}>
+                        Add to the chapter note
+                      </button>
+                    )
+                  }
                 />
               </>
             )}
@@ -1050,7 +988,7 @@ export function App() {
                   )}
 
                   {ch.status === "ready" && ch.visibility !== "dm_draft" && campaignDetail && (
-                    <ShareButton message={episodeMessage(selectedCampaignId, campaignDetail.campaign.title, ch)} />
+                    <ShareButton message={episodeMessage(selectedCampaignId, campaignDetail.campaign.title, ch)} buttonStyle={styles.btnSmall} style={{ marginTop: 8 }} />
                   )}
 
                   {/* Inline script editor */}

@@ -1,3 +1,4 @@
+import { ORCHESTRATOR } from "@bardcast/app-kit";
 import type { AbilityScores, BackgroundIncreases, Creation, CreationStep } from "@bardcast/domain";
 
 /**
@@ -5,11 +6,6 @@ import type { AbilityScores, BackgroundIncreases, Creation, CreationStep } from 
  * orchestrator's `/api/creations` routes. Every call acts as the signed-in
  * player; the X-Acting-Did header only counts against the dev stub sign-in.
  */
-
-// In production the orchestrator shares this Worker's origin (root wrangler.jsonc).
-const ORCHESTRATOR =
-  (import.meta.env["VITE_ORCHESTRATOR_URL"] as string | undefined) ??
-  (import.meta.env.DEV ? "http://127.0.0.1:8787" : "");
 
 export interface CreationView {
   id: string;

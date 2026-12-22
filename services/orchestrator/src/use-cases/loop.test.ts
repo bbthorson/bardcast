@@ -445,7 +445,7 @@ describe("Phase 2: script-first two-stage pipeline", () => {
     const svc = services(gateway);
     svc.engagement = {
       ...svc.engagement,
-      async announceEpisode(input) {
+      async notify(input) {
         announced.push(input);
       },
     };

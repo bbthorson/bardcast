@@ -1,3 +1,4 @@
+import { ORCHESTRATOR } from "@bardcast/app-kit";
 import type {
   AlertKind,
   Campaign,
@@ -9,6 +10,7 @@ import type {
   PlayedSeat,
   VoiceProfile,
   PromptAnswer,
+  PromptIntent,
   PromptWithAnswers,
   PartyReadiness,
   PlaceForPlayer,
@@ -18,12 +20,6 @@ import type {
   SealImprint,
   SrdClass,
 } from "@bardcast/domain";
-
-// In production the orchestrator shares this Worker's origin (root wrangler.jsonc),
-// so the default is a relative URL; `vite dev` talks to the local Node service.
-const ORCHESTRATOR =
-  (import.meta.env["VITE_ORCHESTRATOR_URL"] as string | undefined) ??
-  (import.meta.env.DEV ? "http://127.0.0.1:8787" : "");
 
 /**
  * GET JSON. Null means the server says it isn't there, or isn't yours to see
@@ -284,7 +280,7 @@ export async function submitPromptReplyApi(
     campaignId: string;
     characterId: string;
     promptUri: string;
-    intent?: "sheet" | "behavior" | "voice" | "story";
+    intent?: PromptIntent;
     audio: Blob;
     text?: string;
   },

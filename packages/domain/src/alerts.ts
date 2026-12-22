@@ -4,6 +4,16 @@ import { z } from "zod";
 export const AlertKind = z.enum(["episode", "question", "secret"]);
 export type AlertKind = z.infer<typeof AlertKind>;
 
+/** What each kind is called where players switch it on and off. A new kind needs only a row here and its wording in the engagement channel. */
+export const ALERT_KINDS: Record<AlertKind, { label: string; dmOnly?: true }> = {
+  episode: { label: "New episodes" },
+  question: { label: "Questions from your DM" },
+  secret: { label: "Secrets your players tell you", dmOnly: true },
+};
+
+/** The kinds that can reach this player. */
+export const alertKindsFor = (runsCampaign: boolean): AlertKind[] => AlertKind.options.filter((kind) => runsCampaign || !ALERT_KINDS[kind].dmOnly);
+
 /** A device a player turned alerts on for: what its browser hands over when it subscribes. App state. */
 export const PushSubscription = z.object({
   endpoint: z.string().url().max(2000),

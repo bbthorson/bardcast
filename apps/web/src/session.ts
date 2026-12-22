@@ -1,3 +1,4 @@
+import { ORCHESTRATOR } from "@bardcast/app-kit";
 import type { Player } from "@bardcast/domain";
 import {
   AuthError,
@@ -32,12 +33,6 @@ import { useCallback, useEffect, useState } from "react";
  * TODO(bardcast): remove the fallback once the orchestrator is a hard dependency.
  */
 
-// In production the orchestrator shares this Worker's origin (root wrangler.jsonc),
-// so the default is a relative URL; `vite dev` talks to the local Node service.
-const ORCHESTRATOR =
-  (import.meta.env["VITE_ORCHESTRATOR_URL"] as string | undefined) ??
-  // 127.0.0.1, not localhost: Bluesky's development client redirects to the loopback IP.
-  (import.meta.env.DEV ? "http://127.0.0.1:8787" : "");
 const SIM_KEY = "bardcast.web.simulated-session";
 
 export interface SessionState {

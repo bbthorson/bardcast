@@ -62,6 +62,14 @@
                         ],
                         "description": "What characters carry in. starting (the default): the table's starting kit, and their own equipment stays home. bring: their own equipment."
                     },
+                    "readiness": {
+                        "type": "string",
+                        "knownValues": [
+                            "playtest",
+                            "standard"
+                        ],
+                        "description": "How well the party must be known before a chapter is written. playtest (the default): one answer and a voice each. standard: the full gate."
+                    },
                     "groupDid": {
                         "type": "string",
                         "format": "did",
