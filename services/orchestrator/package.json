@@ -12,8 +12,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.20.0",
-    "@atproto-labs/did-resolver": "0.4.0",
+    "@anthropic-ai/sdk": "1.21.0",
+    "@atproto-labs/did-resolver": "0.4.1",
     "@atproto/common-web": "0.5.22",
     "@atproto/crypto": "0.5.9",
     "@atproto/lex-cbor": "0.1.12",
@@ -24,19 +24,19 @@
     "@bardcast/engagement": "*",
     "@bbthorson/atproto-cf-auth": "0.8.0",
     "@bbthorson/pinakes": "2.7.0",
-    "@hono/node-server": "^2.1.11",
+    "@hono/node-server": "^2.1.13",
     "@neondatabase/serverless": "1.2.2",
     "@types/pg": "8.23.1",
-    "hono": "^5.0.1",
+    "hono": "^5.0.3",
     "pg": "8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@atproto/jwk-jose": "0.2.5",
-    "@atproto/oauth-client": "0.10.2",
+    "@atproto/jwk-jose": "0.3.0",
+    "@atproto/oauth-client": "0.11.0",
     "@electric-sql/pglite": "0.6.3",
     "@types/node": "^26.6.12",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   }
