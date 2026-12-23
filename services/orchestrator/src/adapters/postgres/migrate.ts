@@ -121,6 +121,14 @@ CREATE TABLE IF NOT EXISTS seal_imprints (
     data JSONB NOT NULL
 );
 
+-- Each player's own copy of a question the DM asked several of them privately.
+CREATE TABLE IF NOT EXISTS question_copies (
+    prompt_uri VARCHAR(512) NOT NULL,
+    player_did VARCHAR(256) NOT NULL,
+    data JSONB NOT NULL,
+    PRIMARY KEY (prompt_uri, player_did)
+);
+
 -- Characters whose player wants them in their own account, and how far that's got.
 CREATE TABLE IF NOT EXISTS publications (
     character_id VARCHAR(128) PRIMARY KEY,

@@ -1,19 +1,19 @@
 import {
   AnswersResponse,
   AtUri,
-  campaignSpace,
   MAX_AUDIO_UPLOAD_BYTES,
   PromptIntent,
   SecretsResponse,
   SentResponse,
   SyncRepliesResponse,
-  whisperSpace,
 } from "@bardcast/domain";
 import type { Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
 import {
+  asks,
   reportFailure,
+  whereToAnswer,
   listAnswers,
   listSecrets,
   tellSecret,
@@ -169,18 +169,21 @@ export function answersRoutes(app: Hono, svc: CoreServices): void {
     // The reply seals the prompt's CID, and Antiphony refuses a wrong one: take
     // it from the prompt as this campaign published it, never from the client.
     const prompt = (await svc.store.listPrompts(campaignId)).find((p) => p.antiphonyPromptUri === promptUri);
-    // A question whispered to someone else doesn't exist for this player.
-    if (!prompt?.antiphonyPromptCid || (prompt.whisperTo && prompt.whisperTo !== access.player.did)) {
+    const did = access.player.did as `did:${string}`;
+    // A question asked privately of someone else doesn't exist for this player.
+    const mine = prompt && (prompt.heardBy === "party" || asks(prompt, { id: characterId, player: did }));
+    const at = mine ? await whereToAnswer(svc, { campaignId, dm: access.campaign.dm, prompt, did }) : null;
+    if (!at) {
       return c.json({ error: "not_found", message: "No published prompt with that promptUri in this campaign." }, 404);
     }
 
     // Post to Antiphony via gateway
     const replyUri = await svc.antiphony.createReply({
-      promptUri: promptUri,
-      promptCid: prompt.antiphonyPromptCid,
-      space: prompt.whisperTo ? whisperSpace(campaignId, access.player.did as `did:${string}`) : campaignSpace(campaignId),
+      promptUri: at.uri,
+      promptCid: at.cid,
+      space: at.space,
       audioBlob,
-      actingDid: access.player.did as `did:${string}`,
+      actingDid: did,
       // A player's reply is their own record at the table.
       spaceAuthor: "actor",
       ...(text ? { text } : {}),

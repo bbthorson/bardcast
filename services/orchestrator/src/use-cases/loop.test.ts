@@ -380,6 +380,7 @@ describe("publishing into a space", () => {
       title: "A scar you carry",
       dmDid: "did:example:dm",
       audience: [CHAR],
+      heardBy: "party",
     });
     expect(seen).toEqual([{ type: "app.bardcast.space.campaign", skey: CAMPAIGN }]);
   });

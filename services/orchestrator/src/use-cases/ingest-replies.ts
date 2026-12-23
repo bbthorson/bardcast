@@ -2,6 +2,7 @@ import type { AtUri, CampaignSeat, PromptIntent, SyncRepliesResponse } from "@ba
 import type { AntiphonyReply } from "../ports/antiphony-gateway.js";
 import type { CoreServices } from "../ports/index.js";
 import { inferTraits, mergeTraits } from "./infer-traits.js";
+import { repliesFrom } from "./private-questions.js";
 import { partyOf } from "./seats.js";
 import { creationSamples, MAX_VOICE_SAMPLES, resolveCharacterVoice, voiceKeyForCharacter } from "./voice.js";
 import { reportFailure } from "./failures.js";
@@ -25,15 +26,18 @@ export interface IngestRepliesInput {
  * DecisionModel, accumulates behavior exemplars, and advances the voice clone.
  */
 export async function ingestReplies(svc: CoreServices, input: IngestRepliesInput): Promise<void> {
-  const [allReplies, profile] = await Promise.all([
-    svc.antiphony.listReplies(input.antiphonyPromptUri),
+  const [campaign, prompts, profile] = await Promise.all([
+    svc.store.getCampaign(input.campaignId),
+    svc.store.listPrompts(input.campaignId),
     svc.store.getCharacter(input.characterId),
   ]);
+  const prompt = prompts.find((p) => p.antiphonyPromptUri === input.antiphonyPromptUri);
   // Multi-player prompts carry replies from the whole table: only fold this
   // character's own player's replies into their seat, behavior, and voice.
-  const replies = profile?.player
-    ? allReplies.filter((r) => r.authorDid === profile.player)
-    : allReplies;
+  const replies =
+    prompt && campaign && profile?.player
+      ? await repliesFrom(svc, prompt, campaign.dm, [{ player: profile.player as `did:${string}` }])
+      : (await svc.antiphony.listReplies(input.antiphonyPromptUri)).filter((r) => !profile?.player || r.authorDid === profile.player);
   const replyUris = replies.map((r) => r.uri);
   await requestMissingTranscripts(svc, replies);
   const now = svc.clock().toISOString();
@@ -80,7 +84,6 @@ export async function ingestReplies(svc: CoreServices, input: IngestRepliesInput
     const newExemplars = replies.map((r) => r.transcript).filter((t): t is string => Boolean(t));
     behavior.exemplars = dedupe([...behavior.exemplars, ...newExemplars]).slice(0, 256);
     // Read from the stored question, not the caller: what was said only to the DM stays marked.
-    const prompt = (await svc.store.listPrompts(input.campaignId)).find((p) => p.antiphonyPromptUri === input.antiphonyPromptUri);
     if (prompt?.heardBy === "dm" && newExemplars.length > 0) {
       behavior.privateExemplars = dedupe([...(behavior.privateExemplars ?? []), ...newExemplars]).slice(0, 256);
     }

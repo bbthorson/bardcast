@@ -120,13 +120,10 @@ thing to go in one. Don't build anything new that depends on Antiphony hosting i
 | Records Bardcast writes (seats, actions, chapters, episode posts) | Bardcast's database; episode posts at Antiphony | Bardcast. One author's records in a space should come from one server, so the episode posts move with the rest |
 | Records members write | hosted for them at Antiphony | the member's own PDS, once it can hold them |
 
-Two things come first:
-
-1. **Questions the DM asks several players but hears alone** put their answers in the campaign's space,
-   and only Bardcast's own routes hide them (`use-cases/space-access.ts`). Split them into a whisper per
-   player before anyone else can read the space.
-2. **A reader.** It changes nothing for players until another app reads campaigns, or their own
-   providers can hold their replies.
+What comes first is **a reader**. It changes nothing for players until another app reads campaigns, or
+their own providers can hold their replies. Nothing that a member may not hear is in a campaign's space
+any more: since 2026-12-23, a question only the DM hears, and every answer to it, is kept in whisper
+spaces (`use-cases/private-questions.ts`).
 
 ## Open
 

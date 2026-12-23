@@ -181,8 +181,9 @@ export const Prompt = z.object({
    */
   heardBy: HeardBy.optional(),
   /**
-   * Set when the question and its answers live in this player's whisper space
-   * (`whisperSpace`) instead of the campaign's: a question put to them alone.
+   * Set when only the DM hears the answers: whose whisper space (`whisperSpace`)
+   * the question is in, instead of the campaign's. The player's, when it's put to
+   * them alone; otherwise the DM's own, and each player answers a copy in theirs.
    */
   whisperTo: z.string().startsWith("did:").optional(),
   /** Set once published to Antiphony. */

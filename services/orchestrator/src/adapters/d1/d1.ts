@@ -147,6 +147,13 @@ export const D1_SCHEMA: readonly string[] = [
     data TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_push_subscriptions_player_did ON push_subscriptions (player_did)`,
+  // Each player's own copy of a question the DM asked several of them privately (use-cases/private-questions.ts).
+  `CREATE TABLE IF NOT EXISTS question_copies (
+    prompt_uri TEXT NOT NULL,
+    player_did TEXT NOT NULL,
+    data TEXT NOT NULL,
+    PRIMARY KEY (prompt_uri, player_did)
+  )`,
   // Each player's open line to a campaign's DM (use-cases/secrets.ts).
   `CREATE TABLE IF NOT EXISTS whispers (
     campaign_id TEXT NOT NULL,

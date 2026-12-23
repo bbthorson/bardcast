@@ -289,7 +289,7 @@ describe("playtest loop: voice lifecycle, multi-player sync, R2 audio, and worke
     expect(ivcCalls[0]?.characterId).toBe("did:plc:alice");
 
     // Antiphony finishes transcribing asynchronously
-    const storedReplies = repliesByPrompt.get(prompt.antiphonyPromptUri)!;
+    const storedReplies = [...repliesByPrompt.values()].flat();
     storedReplies[0]!.transcript = "I strike flint and hold the doorway.";
     storedReplies[1]!.transcript = "I slip into the rafters and watch.";
 

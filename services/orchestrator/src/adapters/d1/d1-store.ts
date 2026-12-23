@@ -410,6 +410,29 @@ export class D1Store implements Store {
     await this.exec("DELETE FROM push_subscriptions WHERE endpoint = ?1 AND player_did = ?2", endpoint, playerDid);
   }
 
+  async listQuestionCopies(promptUri: string): Promise<Map<string, Whisper>> {
+    const { results } = await this.db
+      .prepare("SELECT player_did AS did, data FROM question_copies WHERE prompt_uri = ?1")
+      .bind(promptUri)
+      .all<{ did: string; data: string }>();
+    return new Map(
+      results.flatMap(({ did, data }) => {
+        const copy = parseJson<Whisper>(data);
+        return copy ? [[did, copy] as const] : [];
+      }),
+    );
+  }
+
+  async claimQuestionCopy(promptUri: string, playerDid: string, copy: Whisper): Promise<Whisper> {
+    await this.exec(
+      "INSERT INTO question_copies (prompt_uri, player_did, data) VALUES (?1, ?2, ?3) ON CONFLICT (prompt_uri, player_did) DO NOTHING",
+      promptUri,
+      playerDid,
+      JSON.stringify(copy),
+    );
+    return (await this.listQuestionCopies(promptUri)).get(playerDid) ?? copy;
+  }
+
   async getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null> {
     return this.one<Whisper>("SELECT data FROM whispers WHERE campaign_id = ?1 AND player_did = ?2", campaignId, playerDid);
   }

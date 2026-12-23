@@ -125,6 +125,10 @@ export interface Store {
   listFailures(): Promise<Failure[]>;
   putFailure(failure: Failure): Promise<void>;
   deleteFailure(kind: FailureKind): Promise<void>;
+  /** Each player's own copy of a question the DM asked several of them privately, by their DID (use-cases/private-questions.ts). */
+  listQuestionCopies(promptUri: string): Promise<Map<string, Whisper>>;
+  /** Keep this copy unless the player already has one. Returns the one that's kept. */
+  claimQuestionCopy(promptUri: string, playerDid: string, copy: Whisper): Promise<Whisper>;
   /** A player's open line to a campaign's DM, once they've used it. Never among `listPrompts`. */
   getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null>;
   /** Keep this line unless the player already has one. Returns the one that's kept. */

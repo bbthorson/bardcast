@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AntiphonyError } from "./ports/antiphony-gateway.js";
-import { campaignSpace, MAX_AUDIO_UPLOAD_BYTES } from "@bardcast/domain";
+import { MAX_AUDIO_UPLOAD_BYTES, whisperSpace } from "@bardcast/domain";
 import { createApp } from "./app.js";
 import { InMemoryStore } from "./adapters/in-memory-store.js";
 import { StubDecisionModel } from "./adapters/stub-decision-model.js";
@@ -249,7 +249,7 @@ describe("Orchestrator HTTP App", () => {
     expect(replyBody.replyUri).toBe("at://dev.antiphony.audio.post/r1");
     // The reply names the CID stored when the prompt was published.
     expect(replies).toHaveLength(1);
-    expect(replies[0]).toMatchObject({ promptUri: "at://dev.antiphony.audio.post/p1", promptCid: "bafyp1", space: campaignSpace(campaignId) });
+    expect(replies[0]).toMatchObject({ promptUri: "at://dev.antiphony.audio.post/p1", promptCid: "bafyp1", space: whisperSpace(campaignId, "did:example:player-sam") });
 
     // A reply to a prompt this campaign never published has no CID to name: 404, nothing sent.
     const strayRes = await app.request(`/api/campaigns/${campaignId}/characters/char.sam/reply`, {

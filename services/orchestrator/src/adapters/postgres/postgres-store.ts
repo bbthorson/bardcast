@@ -384,6 +384,20 @@ export class PostgresStore implements Store {
     await this.sql.query("DELETE FROM push_subscriptions WHERE endpoint = $1 AND player_did = $2", [endpoint, playerDid]);
   }
 
+  async listQuestionCopies(promptUri: string): Promise<Map<string, Whisper>> {
+    const rows = await this.sql.query<{ did: string; data: Whisper }>("SELECT player_did AS did, data FROM question_copies WHERE prompt_uri = $1", [promptUri]);
+    return new Map(rows.map((r) => [r.did, r.data]));
+  }
+
+  async claimQuestionCopy(promptUri: string, playerDid: string, copy: Whisper): Promise<Whisper> {
+    await this.sql.query(
+      `INSERT INTO question_copies (prompt_uri, player_did, data) VALUES ($1, $2, $3::jsonb)
+       ON CONFLICT (prompt_uri, player_did) DO NOTHING`,
+      [promptUri, playerDid, JSON.stringify(copy)],
+    );
+    return (await this.listQuestionCopies(promptUri)).get(playerDid) ?? copy;
+  }
+
   async getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null> {
     const rows = await this.sql.query<{ data: Whisper }>(
       "SELECT data FROM whispers WHERE campaign_id = $1 AND player_did = $2",

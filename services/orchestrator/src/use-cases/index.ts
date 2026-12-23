@@ -1,6 +1,7 @@
 export * from "./prompt-answers.js";
 export * from "./secrets.js";
 export * from "./publish-prompt.js";
+export * from "./private-questions.js";
 export * from "./ingest-replies.js";
 export * from "./check-readiness.js";
 export * from "./generate-chapter.js";

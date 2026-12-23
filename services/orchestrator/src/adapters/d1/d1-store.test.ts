@@ -46,6 +46,15 @@ describe("D1Store (node:sqlite stand-in)", () => {
     expect(await store.listFailures()).toEqual([]);
   });
 
+  it("keeps one copy of a private question per player", async () => {
+    const copy = (n: number) => ({ promptUri: `at://did:plc:dm/x.y.z/${n}`, promptCid: `c${n}`, createdAt: "2026-12-23T10:00:00.000Z" });
+    expect(await store.claimQuestionCopy("at://q", "did:plc:a", copy(1))).toEqual(copy(1));
+    expect(await store.claimQuestionCopy("at://q", "did:plc:a", copy(2))).toEqual(copy(1));
+    await store.claimQuestionCopy("at://q", "did:plc:b", copy(3));
+    expect(await store.listQuestionCopies("at://q")).toEqual(new Map([["did:plc:a", copy(1)], ["did:plc:b", copy(3)]]));
+    expect((await store.listQuestionCopies("at://other")).size).toBe(0);
+  });
+
   it("finds characters due another try at their player's account, longest waiting first", async () => {
     const publication = { player: "did:plc:a", agreedAt: "2026-12-22T10:00:00.000Z", sheets: [], tries: 0 };
     await store.putPublication("char.1", { ...publication, state: "pending", retryAt: "2026-12-22T12:00:00.000Z" });

@@ -40,6 +40,7 @@ export class InMemoryStore implements Store {
   private whispers = new Map<string, Whisper>();
   private imprints = new Map<string, SealImprint>();
   private heard = new Map<string, number>();
+  private questionCopies = new Map<string, Map<string, Whisper>>();
   private publications = new Map<string, Publication>();
   private failures = new Map<FailureKind, Failure>();
   private devices = new Map<string, { playerDid: string; subscription: PushSubscription }>();
@@ -223,6 +224,15 @@ export class InMemoryStore implements Store {
   }
   async deletePushSubscription(playerDid: string, endpoint: string) {
     if (this.devices.get(endpoint)?.playerDid === playerDid) this.devices.delete(endpoint);
+  }
+  async listQuestionCopies(promptUri: string) {
+    return new Map(this.questionCopies.get(promptUri));
+  }
+  async claimQuestionCopy(promptUri: string, playerDid: string, copy: Whisper) {
+    const copies = this.questionCopies.get(promptUri) ?? new Map<string, Whisper>();
+    const kept = copies.get(playerDid) ?? copy;
+    this.questionCopies.set(promptUri, copies.set(playerDid, kept));
+    return kept;
   }
   async getWhisper(campaignId: string, playerDid: string) {
     return this.whispers.get(`${campaignId}/${playerDid}`) ?? null;
