@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { sqliteD1 } from "../adapters/d1/sqlite-d1.js";
 import { testWorld } from "./index.js";
 
 /** `npm run dev:test-users`: the whole app on this machine, with people to sign in as. */
@@ -12,7 +13,7 @@ const port = Number(process.env["PORT"] ?? 8787);
 const baseUrl = `http://localhost:${port}`;
 const appUrl = "http://localhost:5175";
 
-const { app } = await testWorld({ baseUrl, appUrl });
+const { app } = await testWorld({ baseUrl, appUrl, db: sqliteD1() });
 serve({ fetch: app.fetch, port, hostname: "localhost" }, () => {
   console.log(`\n  Choose who to be: ${baseUrl}/atproto/as\n  The app: ${appUrl}\n`);
 });

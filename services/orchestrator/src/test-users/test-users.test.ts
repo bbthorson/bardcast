@@ -1,17 +1,21 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { TEST_USERS, testWorld, type TestWorld } from "./index.js";
+import { sqliteD1 } from "../adapters/d1/sqlite-d1.js";
 import { signInCookie } from "./stand-ins.js";
+import copy from "./worker.js";
 
 const { dana, wren, bram, cara, ilsa, noor } = TEST_USERS;
 let world: TestWorld;
+const at = { baseUrl: "http://localhost:8787", appUrl: "http://localhost:5175" };
+const db = sqliteD1();
 
 const get = async <T>(who: { did: string } | null, path: string): Promise<T> =>
   (await (await world.app.request(path, who ? { headers: { cookie: signInCookie(who.did) } } : {})).json()) as T;
 const login = async (body: object) => world.app.request("/atproto/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 beforeAll(async () => {
-  world = await testWorld({ baseUrl: "http://localhost:8787", appUrl: "http://localhost:5175" });
+  world = await testWorld({ ...at, db });
 });
 
 describe("the test users", () => {
@@ -57,9 +61,62 @@ describe("the test users", () => {
   });
 });
 
-it("nothing deployed can reach the test users", () => {
+describe("starting again", () => {
+  it("carries on from what's kept, new people included", async () => {
+    await login({ handle: "pim.bardcast.test" });
+    const later = await testWorld({ ...at, db });
+    expect([later.campaignId, later.inviteCode]).toEqual([world.campaignId, world.inviteCode]);
+    expect((await later.app.request("/atproto/as?did=did:plc:testpim")).status).toBe(302);
+  });
+
+  it("puts everyone back when asked", async () => {
+    expect((await world.app.request("/test-users/start-over", { method: "POST" })).status).toBe(303);
+    const { campaigns } = await get<{ campaigns: Array<{ id: string }> }>(dana, "/api/campaigns");
+    expect(campaigns).toHaveLength(1);
+    expect(campaigns[0]!.id).not.toBe(world.campaignId);
+    expect((await get<{ characters: Array<{ account?: string }> }>(bram, "/api/characters")).characters[0]!.account).toBe("sign_in");
+  });
+});
+
+describe("the password in front of the test copy", () => {
+  const env = (password?: string) => ({
+    PUBLIC_URL: "https://test.example",
+    ...(password ? { TEST_PASSWORD: password } : {}),
+    ASSETS: { fetch: async () => new Response("the app") },
+    WORLD: { idFromName: () => "id", get: () => ({ fetch: async () => new Response("the world") }) },
+  });
+  const ask = (path: string, init: RequestInit = {}, password: string | undefined = "open sesame") => copy.fetch(new Request(`https://test.example${path}`, init), env(password));
+  const enter = (password: string, next = "/") => ask("/test-pass", { method: "POST", body: new URLSearchParams({ password, next }) });
+
+  it("lets nobody in without it, to anything", async () => {
+    for (const path of ["/", "/dm", "/index.html", "/api/campaigns", "/atproto/as", "/test-users/accounts/x", "/healthz"]) expect([path, (await ask(path)).status]).toEqual([path, 401]);
+    expect((await ask("/", { headers: { cookie: "bardcast_test_pass=00" } })).status).toBe(401);
+    expect((await enter("open sesam")).status).toBe(401);
+    expect((await enter("")).status).toBe(401);
+  });
+
+  it("is closed when no password is set", async () => {
+    expect((await copy.fetch(new Request("https://test.example/"), env())).status).toBe(503);
+  });
+
+  it("lets in whoever has it, back where they were going and nowhere else", async () => {
+    const res = await enter("open sesame", "/join?code=A");
+    expect([res.status, res.headers.get("location")]).toEqual([303, "/join?code=A"]);
+    const headers = { cookie: res.headers.get("set-cookie")!.split(";")[0]! };
+    expect(await (await ask("/dm", { headers })).text()).toBe("the app");
+    expect(await (await ask("/api/campaigns", { headers })).text()).toBe("the world");
+    expect((await ask("/dm", { headers }, "changed")).status).toBe(401);
+    expect((await enter("open sesame", "//evil.example")).headers.get("location")).toBe("/");
+  });
+});
+
+it("the real Bardcast can't reach the test users", () => {
   const src = new URL("../", import.meta.url);
   const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".ts") && !f.startsWith("test-users"));
   expect(files).toContain("worker.ts");
   expect(files.filter((f) => readFileSync(new URL(f.replaceAll("\\", "/"), src), "utf8").includes("test-users"))).toEqual([]);
+  // Nor the test copy the real one's things.
+  const config = (name: string) => readFileSync(new URL(`../../../../${name}`, import.meta.url), "utf8");
+  expect(config("wrangler.jsonc")).not.toContain("test-users");
+  expect(config("wrangler.test-copy.jsonc")).not.toMatch(/d1_databases|r2_buckets|"ai"|bardcast\.app|routes/);
 });

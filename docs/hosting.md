@@ -23,6 +23,9 @@ Audited against the repo and the Cloudflare account on 2026-10-03.
 | Database | **D1 `bardcast`**, binding `DB`. Tables are created on the first API request, including `sheet_versions`, `campaign_seats` and `campaign_actions` (the old `character_sheets` table stays in existing databases, unread) | `services/orchestrator/src/adapters/d1/d1.ts` |
 | Chapter audio | **R2 `bardcast-audio`**, binding `AUDIO_BUCKET` (create once with `npx wrangler r2 bucket create bardcast-audio`). Streamed via `GET /api/campaigns/:campaignId/chapters/:chapterId/audio` | `wrangler.jsonc`, `services/orchestrator/src/adapters/r2-audio-storage.ts` |
 
+**The test copy (2026-12-23).** A second Worker, `bardcast-test`, runs the app with made-up people in it,
+behind a password, sharing nothing with this one. It's deployed by hand. See `docs/test-users.md`.
+
 **CI and deploy (2026-10-11).** `.github/workflows/ci.yml` runs typecheck, tests and the build on
 every PR and every push to `main`. `.github/workflows/deploy.yml` deploys the Worker with
 `wrangler deploy` only after CI is green on `main`, then checks that the new version is up at

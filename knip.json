@@ -6,10 +6,12 @@
     // The other player surface, held open on purpose (CLAUDE.md, "The engagement seam").
     "packages/engagement/src/{index,adapters/bluesky}.ts": ["exports"],
     // The rules data is one dataset: a table nothing reads yet still belongs in it.
-    "packages/srd/src/index.ts": ["exports"]
+    "packages/srd/src/index.ts": ["exports"],
+    // Cloudflare makes the class named in wrangler.test-copy.jsonc.
+    "services/orchestrator/src/test-users/worker.ts": ["exports"]
   },
   "workspaces": {
     "apps/web": { "entry": ["public/sw.js"] },
-    "services/orchestrator": { "entry": ["src/cli/*.ts"] }
+    "services/orchestrator": { "entry": ["src/cli/*.ts", "src/test-users/worker.ts"] }
   }
 }

@@ -1,11 +1,13 @@
-import { UNCLEAR_TRAIT_VALUE, spaceRecordUri, type SpaceKey, type StrongRef } from "@bardcast/domain";
+import { rkeyOfRecordUri, UNCLEAR_TRAIT_VALUE, spaceRecordUri, type SpaceKey, type StrongRef } from "@bardcast/domain";
+import { TID } from "@atproto/common-web";
 import { cidForLex, type LexValue } from "@atproto/lex-cbor";
 import type { AntiphonyGateway, AntiphonyReply, SpaceAuthor } from "../ports/antiphony-gateway.js";
 import type { AudioRenderer, RenderChapterInput } from "../ports/audio-renderer.js";
 import type { DecideInput, DecideResult, DecisionAnswer, DecisionModel, DecisionQuestion } from "../ports/decision-model.js";
 import type { IdentityProvider } from "../ports/identity-provider.js";
 import { PlayerRepoError, type PlayerRepo } from "../ports/player-repo.js";
-import { chapterAudioKey, InMemoryAudioStorage } from "../adapters/r2-audio-storage.js";
+import { chapterAudioKey } from "../adapters/r2-audio-storage.js";
+import type { Shelf } from "./shelf.js";
 
 /**
  * Stand-ins for everything outside Bardcast, for the test users (index.ts).
@@ -15,20 +17,16 @@ import { chapterAudioKey, InMemoryAudioStorage } from "../adapters/r2-audio-stor
 const BARDCAST = "did:web:bardcast.test";
 export const RECORDINGS_PATH = "/test-users/recordings";
 
-/** Recordings, kept in memory and really played back. Nobody hears the words: a spoken answer gets a ready-made transcript. */
+/** Recordings, really kept and played back. Nobody hears the words: a spoken answer gets a ready-made transcript. */
 export class TestAntiphony implements AntiphonyGateway {
-  private count = 0;
-  private readonly audio = new Map<string, Blob>();
-  private readonly replies = new Map<string, AntiphonyReply[]>();
-  private readonly prompts = new Map<string, { title: string; cid: string; space: SpaceKey }>();
-
   constructor(
+    private readonly shelf: Shelf,
     private readonly baseUrl: string,
     private readonly clock: () => Date,
   ) {}
 
   private post(space: SpaceKey, author: string) {
-    const rkey = `test${String(++this.count).padStart(9, "0")}`;
+    const rkey = TID.nextStr();
     return {
       rkey,
       cid: `bafytest${rkey}`,
@@ -36,8 +34,12 @@ export class TestAntiphony implements AntiphonyGateway {
     };
   }
 
-  recording(rkey: string): Blob | undefined {
-    return this.audio.get(rkey);
+  private async keep(rkey: string, audio: Blob): Promise<void> {
+    await this.shelf.put(`recordings/${rkey}`, new Uint8Array(await audio.arrayBuffer()), audio.type || "audio/webm");
+  }
+
+  recording(rkey: string) {
+    return this.shelf.get(`recordings/${rkey}`);
   }
 
   async ensureSpace(): Promise<void> {}
@@ -45,19 +47,18 @@ export class TestAntiphony implements AntiphonyGateway {
 
   async createPrompt(input: { title: string; audio?: Blob; actingDid: string; space: SpaceKey; spaceAuthor: SpaceAuthor }) {
     const { rkey, uri, cid } = this.post(input.space, input.spaceAuthor === "actor" ? input.actingDid : BARDCAST);
-    this.prompts.set(uri, { title: input.title, cid, space: input.space });
-    if (input.audio) this.audio.set(rkey, input.audio);
+    if (input.audio) await this.keep(rkey, input.audio);
+    await this.shelf.set("prompt", uri, { title: input.title, cid, space: input.space });
     return { uri, cid, postId: rkey, title: input.title, createdAt: this.clock().toISOString() };
   }
 
   async createReply(input: { promptUri: string; promptCid: string; space: SpaceKey; audioBlob: Blob; actingDid: string; spaceAuthor: SpaceAuthor; text?: string }) {
-    const prompt = this.prompts.get(input.promptUri);
+    const prompt = await this.shelf.find<{ title: string; cid: string; space: SpaceKey }>("prompt", input.promptUri);
     // The same two things Antiphony refuses.
     if (prompt?.cid !== input.promptCid) throw new Error("REPLY_CID_MISMATCH");
     if (prompt.space.type !== input.space.type || prompt.space.skey !== input.space.skey) throw new Error("AUDIO_PLACEMENT");
     const { rkey, uri, cid } = this.post(input.space, input.spaceAuthor === "actor" ? input.actingDid : BARDCAST);
-    this.audio.set(rkey, input.audioBlob);
-    const answered = this.replies.get(input.promptUri) ?? [];
+    await this.keep(rkey, input.audioBlob);
     const reply: AntiphonyReply = {
       uri,
       cid,
@@ -65,21 +66,21 @@ export class TestAntiphony implements AntiphonyGateway {
       author: input.actingDid,
       authorDid: input.actingDid,
       audioUrl: `${this.baseUrl}${RECORDINGS_PATH}/${rkey}`,
-      transcript: input.text ?? readyMade(prompt.title, this.count),
+      transcript: input.text ?? readyMade(prompt.title),
       transcription: "ready",
       createdAt: this.clock().toISOString(),
     };
-    this.replies.set(input.promptUri, [...answered, reply]);
+    await this.shelf.set(`reply to ${input.promptUri}`, rkey, reply);
     return uri;
   }
 
   async listReplies(promptUri: string) {
-    return this.replies.get(promptUri) ?? [];
+    return this.shelf.all<AntiphonyReply>(`reply to ${promptUri}`);
   }
 
   async playbackUrl(postUri: string) {
-    const rkey = postUri.slice(postUri.lastIndexOf("/") + 1);
-    return this.audio.has(rkey) ? `${this.baseUrl}${RECORDINGS_PATH}/${rkey}` : undefined;
+    const rkey = rkeyOfRecordUri(postUri);
+    return (await this.recording(rkey)) ? `${this.baseUrl}${RECORDINGS_PATH}/${rkey}` : undefined;
   }
 }
 
@@ -90,9 +91,9 @@ const SPOKEN = [
   "I kneel and look at the tracks before anyone treads on them.",
 ];
 
-function readyMade(title: string, n: number): string {
+function readyMade(title: string): string {
   if (/\bname\b/i.test(title)) return "Rowan Thistle";
-  return SPOKEN[n % SPOKEN.length]!;
+  return SPOKEN[Math.floor(Math.random() * SPOKEN.length)]!;
 }
 
 /** Reads by looking for an option's own name in what was said, so typing "an elf ranger" settles both. */
@@ -119,12 +120,13 @@ function answer(question: DecisionQuestion, said: string): DecisionAnswer {
 
 /** A soft hum where the voices would be, so there's something to press play on. */
 export class HummingRenderer implements AudioRenderer {
-  constructor(private readonly storage: InMemoryAudioStorage) {}
+  constructor(private readonly shelf: Shelf) {}
 
   async render(input: RenderChapterInput) {
     const seconds = 12;
-    const audioRef = await this.storage.storeAudio(chapterAudioKey(input.campaignId ?? "campaign", input.chapterId ?? "chapter"), hum(seconds), "audio/wav");
-    return { audioRef, durationSeconds: seconds };
+    const key = chapterAudioKey(input.campaignId ?? "campaign", input.chapterId ?? "chapter");
+    await this.shelf.put(key, hum(seconds), "audio/wav");
+    return { audioRef: this.shelf.urlFor(key), durationSeconds: seconds };
   }
 
   async renderLine() {
@@ -156,15 +158,25 @@ export function hum(seconds: number): Uint8Array<ArrayBuffer> {
 
 /** The players' own accounts, where a saved character is public. */
 export class TestAccounts implements PlayerRepo {
-  readonly records = new Map<string, Map<string, Record<string, unknown>>>();
-  /** Whose sign-in has run out, until they sign in again. */
-  readonly signedOut = new Set<string>();
+  constructor(private readonly shelf: Shelf) {}
+
+  /** Their sign-in runs out, until they sign in again. */
+  async signOut(did: string): Promise<void> {
+    await this.shelf.set("signed out", did, true);
+  }
+  async signIn(did: string): Promise<void> {
+    await this.shelf.remove("signed out", did);
+  }
+
+  /** Everything in someone's account. */
+  async records(did: string) {
+    return this.shelf.all<{ uri: string; record: Record<string, unknown> }>(`account ${did}`);
+  }
 
   async putRecord(input: { did: string; collection: string; rkey: string; record: Record<string, unknown> }): Promise<StrongRef> {
-    if (this.signedOut.has(input.did)) throw new PlayerRepoError("unauthorized", "This test user's sign-in has run out.");
+    if (await this.shelf.find("signed out", input.did)) throw new PlayerRepoError("unauthorized", "This test user's sign-in has run out.");
     const uri = `at://${input.did}/${input.collection}/${input.rkey}`;
-    const mine = this.records.get(input.did) ?? new Map<string, Record<string, unknown>>();
-    this.records.set(input.did, mine.set(uri, input.record));
+    await this.shelf.set(`account ${input.did}`, uri, { uri, record: input.record });
     return { uri, cid: (await cidForLex(input.record as LexValue)).toString() };
   }
 }
@@ -173,15 +185,15 @@ const COOKIE = "bardcast_test_user";
 export const signInCookie = (did: string) => `${COOKIE}=${encodeURIComponent(did)}; Path=/; HttpOnly; SameSite=Lax`;
 export const signOutCookie = `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`;
 
-/** Signed in as whoever the cookie says. There's no proof of anything, which is why this never leaves a local run. */
+/** Signed in as whoever the cookie says. There's no proof of anything, which is why this is only ever local, or behind a password. */
 export class TestIdentity implements IdentityProvider {
-  constructor(private readonly handleOf: (did: string) => string | undefined) {}
+  constructor(private readonly handleOf: (did: string) => Promise<string | undefined>) {}
 
   async resolveSession(headers: Headers) {
     const value = new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(headers.get("cookie") ?? "")?.[1];
     if (!value) return null;
     const did = decodeURIComponent(value);
-    const handle = this.handleOf(did);
+    const handle = await this.handleOf(did);
     return handle ? { did, handle, createdAt: new Date().toISOString() } : null;
   }
 

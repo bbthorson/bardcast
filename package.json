@@ -20,7 +20,8 @@
     "prose:lore": "pinakes prose-check --root content/campaigns/sir-gawain-and-the-green-knight",
     "dev:orchestrator": "npm run dev -w @bardcast/orchestrator",
     "dev:web": "npm run dev -w @bardcast/web",
-    "dev:test-users": "npm run dev:test-users -w @bardcast/orchestrator"
+    "dev:test-users": "npm run dev:test-users -w @bardcast/orchestrator",
+    "deploy:test-copy": "npm run build -w @bardcast/web && wrangler deploy -c wrangler.test-copy.jsonc"
   },
   "devDependencies": {
     "@bbthorson/pinakes": "2.7.0",

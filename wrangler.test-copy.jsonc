@@ -1,0 +1,25 @@
+{
+  // The test copy: the whole app with made-up people in it, behind a password
+  // (docs/test-users.md). A Worker of its own, sharing nothing with the real one
+  // in wrangler.jsonc. Deployed by hand: `npm run deploy:test-copy`.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bardcast-test",
+  "main": "./services/orchestrator/src/test-users/worker.ts",
+  "compatibility_date": "2026-07-11",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./apps/web/dist",
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS",
+    // Everything, the pages too: they're behind the password as well.
+    "run_worker_first": true
+  },
+  // Everything it remembers: one object with its own SQLite.
+  "durable_objects": { "bindings": [{ "name": "WORLD", "class_name": "TestCopy" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TestCopy"] }],
+  "observability": { "logs": { "enabled": true, "invocation_logs": false } },
+  "vars": { "PUBLIC_URL": "https://bardcast-test.bbthorson.workers.dev" }
+  // Secret: TEST_PASSWORD. Until it's set, nobody gets in.
+}
