@@ -1,6 +1,6 @@
 import { Page, shell } from "@bardcast/app-kit";
 import { voiceHues } from "@bardcast/brand";
-import type { Player } from "@bardcast/domain";
+import { OpenerId, type Player } from "@bardcast/domain";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { stopAlertsForSignOut, useAlerts } from "./alerts.js";
 import { fetchMyCharacters, markHeardApi } from "./api.js";
@@ -94,20 +94,21 @@ export function App() {
         {place.at === "data" ? (
           <YourData signedIn={false} onBack={router.back} onOpenLogin={() => openLogin()} />
         ) : place.at === "join" ? (
-          <Gate to="invite" newHere={path.mist(shared.get("code") ?? undefined)} onOpenLogin={() => openLogin()} />
+          <Gate to="invite" newHere={path.mist({ invite: shared.get("code") ?? undefined })} onOpenLogin={() => openLogin()} />
         ) : place.at === "campaign" || place.at === "character" ? (
           <Gate to={shared.has("question") ? "question" : shared.has("episode") ? "episode" : "campaign"} onOpenLogin={() => openLogin()} />
         ) : place.at === "mist" ? (
           <Mist
             invited={invite !== null}
+            asked={OpenerId.safeParse(shared.get("asked")).data}
             onSignIn={(keeping) => openLogin({ goal: invite ? path.joinWith(invite) : path.home, ...(keeping ? { title: "Sign in to keep your answer" } : {}) })}
             onLeave={() => void firstAnswer.drop()}
           />
         ) : (
-          // The landing page brings its own bar: logo, the travelling candle, and Sign in.
+          // The landing page brings its own bar: logo and Sign in.
           <Landing
-            onStart={() => {
-              router.navigate(path.mist());
+            onAnswer={(asked) => {
+              router.navigate(path.mist({ asked }));
               window.scrollTo({ top: 0 });
             }}
             onOpenLogin={() => openLogin()}
@@ -191,7 +192,7 @@ function useArrival({
 
 /** The page to arrive on, or null for home. */
 async function whereTo(did: string, hasCampaign: boolean): Promise<string | null> {
-  const answered = (await firstAnswer.held()) !== null;
+  const answered = (await firstAnswer.held())?.opener;
   // Nothing to look up: the tavern is home to anyone in a campaign.
   if (hasCampaign && !answered) return null;
   const [made, owned] = await Promise.all([creations.list(did), fetchMyCharacters(did)]);

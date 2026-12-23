@@ -27,7 +27,18 @@ export const MAX_TURNS = 3;
 export const MIN_PERSONALITY_TRAITS = 3;
 
 /** The first prompt: a big question, read against every attribute like any other reply. */
-export const OPENER_QUESTION = "Who are you when nobody's watching?";
+export const OPENERS = {
+  nobody: "Who are you when nobody's watching?",
+  /** Mara's, from the chapter on the home page. */
+  road: "What brings you down this road when nobody else will?",
+} as const;
+export const OpenerId = z.enum(["nobody", "road"]);
+export type OpenerId = z.infer<typeof OpenerId>;
+
+/** Which opener a question is. Anything else is the usual one. */
+export function openerOf(question: string | undefined): OpenerId {
+  return OpenerId.options.find((id) => OPENERS[id] === question) ?? "nobody";
+}
 /** Asked straight out; the name is read back to the player, never inferred. */
 export const NAME_QUESTION = "And what do people call you?";
 

@@ -17,7 +17,7 @@ page to a character, and where everyone lands after signing in.
 
 | Beat | They learn |
 |---|---|
-| Campfire | This becomes an episode, with these people in it |
+| The chapter on the home page | Hear what happens, choose, roll, and live with it |
 | First answer | Hear a question, answer out loud (or type) |
 | Coming out of the mist | What I say decides who my character is |
 | The road | It keeps going, at my pace |
@@ -28,17 +28,22 @@ page to a character, and where everyone lands after signing in.
 
 Lines in quotes are spoken. **[Buttons]** say what they do. "You" is a blank grey figure until beat 4.
 
-### 1. The campfire
+### 1. The chapter
 
-The home page as it is now: four friends at a fire, one empty place, "Answer tonight. Wake up in the
-story." Scrolling still walks the party up the trail and tells the story of how a chapter gets made.
+**Built** (`docs/brand.md`, "Home"; the words are in `apps/web/src/screens/landing/demo.ts`). Three people
+leave the fire for the tavern. The mist takes them, and a voice asks you to leave your lantern dark. You
+choose, you roll, and it ends on one of two questions:
 
-**[Start playing]** gets *you* up from the empty place. The others keep talking, and you can still hear
-them as you walk away from the light.
+- Mara: "What brings you down this road when nobody else will?"
+- the voice: "Who are you when nobody's watching?"
+
+**[Answer her out loud]** (or it) goes into the mist, which is already around you, and asks that same
+question. It's then the first question of session zero, so their answer is to what they were asked.
 
 ### 2. The mist
 
-Fog closes from the edges until the fire is a smudge. Two seconds, then stillness.
+Fog closes from the edges until the fire is a smudge. Two seconds, then stillness. (Straight from the
+chapter it's already here. If it was Mara who asked, it's Mara who's out here with you.)
 
 > *Someone is out here with you.*
 >
@@ -177,6 +182,5 @@ Someone still signed in never sees the mist on the way back.
 1. **The tavern as home**, and the new landing order. **Built** (`components/place/HomeRoom.tsx`,
    `arrival.ts`).
 2. **The mist**: beats 1 to 4, with sign-in after the first answer. **Built** (`screens/Mist.tsx`,
-   `components/Fog.tsx`, and the first question in `screens/SessionZero.tsx`). Not built from beat 1: the
-   others still being heard as you walk away.
+   `components/Fog.tsx`, and the first question in `screens/SessionZero.tsx`).
 3. **The Keeper's book and the stranger**: beats 6 and 7, and being recognised on the road.

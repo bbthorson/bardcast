@@ -24,7 +24,8 @@ import {
   isStandardArray,
   NAME_QUESTION,
   nextStep,
-  OPENER_QUESTION,
+  OPENERS,
+  type OpenerId,
   openOptions,
   optionLabel,
   placeStandardArray,
@@ -95,7 +96,7 @@ function conversation(creation: Creation): CreationConversation {
 }
 
 /** Start a character: the first prompt goes into the player's space (made now, if this is their first). */
-export async function startCreation(svc: CoreServices, input: { did: PlayerDid }): Promise<CreationView> {
+export async function startCreation(svc: CoreServices, input: { did: PlayerDid; /** What to ask first. */ opener?: OpenerId | undefined }): Promise<CreationView> {
   const now = svc.clock().toISOString();
   const id = `creation.${TID.nextStr()}`;
   await svc.antiphony.ensureSpace(playerSpace(input.did));
@@ -108,7 +109,7 @@ export async function startCreation(svc: CoreServices, input: { did: PlayerDid }
     createdAt: now,
     updatedAt: now,
   };
-  creation = await save(svc, id, await speak(svc, creation, { kind: "opener" }));
+  creation = await save(svc, id, await speak(svc, creation, { kind: "opener" }, input.opener));
   return view(id, creation);
 }
 
@@ -456,11 +457,12 @@ async function speak(
   svc: CoreServices,
   creation: Creation,
   step: Extract<CreationStep, { kind: "opener" | "name" | "ask" | "choose" }>,
+  opener: OpenerId = "nobody",
 ): Promise<Creation> {
   let question: string;
   switch (step.kind) {
     case "opener":
-      question = OPENER_QUESTION;
+      question = OPENERS[opener];
       break;
     case "name":
       question = NAME_QUESTION;

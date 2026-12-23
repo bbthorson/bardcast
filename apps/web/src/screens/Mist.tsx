@@ -1,6 +1,6 @@
 import { Button, Page, QuestionSheet, Sheet } from "@bardcast/app-kit";
 import { font, on } from "@bardcast/brand";
-import { MAX_AUDIO_DURATION_MS, OPENER_QUESTION, type Creation } from "@bardcast/domain";
+import { MAX_AUDIO_DURATION_MS, OPENERS, type Creation, type OpenerId } from "@bardcast/domain";
 import { useEffect, useState, type ReactNode } from "react";
 import { Fog } from "../components/Fog.js";
 import { firstAnswer } from "../firstAnswer.js";
@@ -18,8 +18,14 @@ export function Said({ children }: { children: ReactNode }) {
   return <p style={{ fontFamily: font.display, fontSize: 21, lineHeight: 1.35, color: on.text, margin: 0, textWrap: "pretty" }}>“{children}”</p>;
 }
 
+/** Who's asking, by what they ask. */
+const ASKERS: Record<OpenerId, { title: string; says: string }> = {
+  nobody: { title: "Someone is out here with you.", says: "I can hear you, but I can't see you." },
+  road: { title: "Mara is out here with you.", says: "I can hear you, stray, but I can't see you." },
+};
+
 /** What the voice says before the first question, and the hint if they're stuck. `children` is the question itself. */
-export function InTheMist({ invited = false, children }: { invited?: boolean; children: ReactNode }) {
+export function InTheMist({ opener, invited = false, children }: { opener: OpenerId; invited?: boolean; children: ReactNode }) {
   const [stuck, setStuck] = useState(false);
   useEffect(() => {
     const timer = window.setTimeout(() => setStuck(true), STUCK_MS);
@@ -27,8 +33,10 @@ export function InTheMist({ invited = false, children }: { invited?: boolean; ch
   }, []);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <h1 style={{ ...styles.h1, fontSize: 30 }}>Someone is out here with you.</h1>
-      <Said>{invited ? "They're waiting for you. Hold on, I can hear you, but I can't see you." : "Hold on. I can hear you, but I can't see you."}</Said>
+      <h1 style={{ ...styles.h1, fontSize: 30 }}>{ASKERS[opener].title}</h1>
+      <Said>
+        {invited && "They're waiting for you. "}Hold on. {ASKERS[opener].says}
+      </Said>
       {children}
       <div role="status">{stuck && <Said>Doesn't have to be true yet. Say the first thing.</Said>}</div>
     </div>
@@ -40,7 +48,8 @@ export function InTheMist({ invited = false, children }: { invited?: boolean; ch
  * the first question, and sign in to keep the answer. SessionZero picks it up
  * from there, on the same stretch of road.
  */
-export function Mist({ invited, onSignIn, onLeave }: { invited: boolean; /** `keeping` an answer, or only coming back. */ onSignIn: (keeping: boolean) => void; onLeave: () => void }) {
+export function Mist({ invited, asked, onSignIn, onLeave }: { invited: boolean; /** What they were just asked, if they played the chapter. */ asked: OpenerId | undefined; /** `keeping` an answer, or only coming back. */ onSignIn: (keeping: boolean) => void; onLeave: () => void }) {
+  const opener = asked ?? "nobody";
   // Unknown until we've looked: they may have come back from the sign-in page without signing in.
   const [answered, setAnswered] = useState<boolean | null>(null);
   useEffect(() => {
@@ -55,11 +64,11 @@ export function Mist({ invited, onSignIn, onLeave }: { invited: boolean; /** `ke
   return (
     <>
       <CreationWalk id="nobody" creation={NOBODY} hue={0} entering={false} />
-      <Fog thickness={answered ? "thin" : "thick"} closing />
+      <Fog thickness={answered ? "thin" : "thick"} closing={!asked} />
       <LogoBar />
       {answered !== null && (
         <Page style={{ paddingBottom: 150 }}>
-          <div className="bc-in-the-mist" key={String(answered)}>
+          <div className={asked ? undefined : "bc-in-the-mist"} key={String(answered)}>
             {answered ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                 <h1 style={{ ...styles.h1, fontSize: 30 }}>Ha. All right.</h1>
@@ -78,14 +87,14 @@ export function Mist({ invited, onSignIn, onLeave }: { invited: boolean; /** `ke
                 </Sheet>
               </div>
             ) : (
-              <InTheMist invited={invited}>
+              <InTheMist opener={opener} invited={invited}>
                 <QuestionSheet
-                  asked={{ text: OPENER_QUESTION }}
+                  asked={{ text: OPENERS[opener] }}
                   answer={{
                     sendLabel: "That's my answer",
                     typing: {},
                     onSend: async (answer) => {
-                      await firstAnswer.hold(answer);
+                      await firstAnswer.hold(answer, opener);
                       setAnswered(true);
                       window.scrollTo({ top: 0 });
                     },

@@ -126,6 +126,12 @@ function services(): CoreServices & { antiphony: FakeAntiphony; decisions: Scrip
 const lastPrompt = (svc: { antiphony: FakeAntiphony }) => svc.antiphony.prompts.at(-1)!;
 
 describe("session zero", () => {
+  it("can start with the question they were already asked", async () => {
+    const svc = services();
+    const { creation } = await startCreation(svc, { did: ALICE, opener: "road" });
+    expect(creation.turns).toMatchObject([{ kind: "opener", question: "What brings you down this road when nobody else will?" }]);
+  });
+
   it("takes back what they say isn't them, and never reads it into them again", async () => {
     const svc = services();
     const { id } = await startCreation(svc, { did: ALICE });

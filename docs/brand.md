@@ -91,27 +91,25 @@ presses in bone.
   the lowercase wordmark set in Young Serif. `assets/seal-mark.svg` and `assets/app-icon.svg` are
   generated from that call.
 
-## Home: the walk up
+## Home: a chapter you can play
 
 The signed-out home page (`apps/web/src/screens/Landing.tsx`, with its parts in `screens/landing/`)
-is a night at the table that you walk through. You land at the fire on Thursday at 8pm. Scrolling
-walks the party up the trail, away from you and towards the top of the screen, and they stop three
-times for somebody's choice. Each stop has three beats: the DM asks, you hear the answer in that
-player's own voice, and the world does something about it. Then comes the episode made from the same
-three answers, and at the top there's a place in the party with nobody in it yet.
+gives you a turn before it asks you for anything. Three people leave the fire for the tavern, the mist
+takes them, a voice speaks to you, and you choose what to do. A real d20 decides how it goes. However it
+goes, it ends on a question about you, and answering that out loud is how your character begins
+(`docs/arrival.md`).
 
-- **The stops are data** (`screens/landing/story.ts`): the question, the answer, the recording, the
-  roll and what happened. `docs/home-recordings.md` says how to record one.
-- **Sound only plays when pressed**, and every word is on the page. Scrolling alone tells the whole
-  story. A stop with no recording shows the words and never offers a play button.
-- **The smoke is made of the voices you've heard.** Each player's strand starts where they spoke and
-  joins the others up the trail. The plain strand from the fire is the DM's.
-- **Words over the smoke can always be read.** A line comes to full strength quickly as it scrolls in, and
-  words that sit where the voices join get a `wash.scrim` behind them.
-- **The DM's way in** is "Host a campaign", in vellum under the last candle, with a line saying what a DM does.
-- The candle still lights once: "Start playing" sits in the hero and at the top, and rides in the
-  bottom bar only while neither is on screen.
-- With reduced motion, the fire, the smoke and the walking hold still.
+- **The chapter is data** (`screens/landing/demo.ts`): lines, choices, rolls and endings. Every ending
+  finishes on one of the `OPENERS` in `@bardcast/domain`, and the mist asks that same question.
+- **It asks no server for anything.** Nothing is generated and nothing is sent or kept.
+- **It works without sound.** Every word is on the page. With no recording the words go by at reading
+  pace, and nothing offers to play. `docs/home-recordings.md` says what to record.
+- **The dice are real.** Setbacks happen, nobody dies of one, and "Try another choice" is always there.
+- **There's no box to type in.** We'd have to ignore what people wrote. Their own words come next, where
+  they count.
+- **The DM's way in** is "Host a campaign", in its own part under the chapter.
+- The candle lights once: play, skip to my turn, then answer. While you're choosing, nothing is lit.
+- With reduced motion nothing runs by itself: the turn is there as soon as you start.
 
 ### Signing in through the smoke
 

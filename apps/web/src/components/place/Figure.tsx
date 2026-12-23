@@ -1,4 +1,4 @@
-import { placeScene as paint, walkScene } from "@bardcast/brand";
+import { placeScene as paint } from "@bardcast/brand";
 import { useEffect, useState } from "react";
 
 /**
@@ -58,7 +58,7 @@ interface Looks {
 }
 
 /** Drawn around its foot at (0, 0), like every other piece. Walks on the spot while `walking`. */
-export function Figure({ walking = false, ...looks }: Looks & { walking?: boolean }) {
+export function Figure({ walking = false, ...looks }: Looks & { walking?: boolean; back?: boolean }) {
   const [step, setStep] = useState(0);
   useEffect(() => {
     if (!walking) return;
@@ -94,40 +94,4 @@ function colorsOf(look: Looks["look"], cloak: string | undefined, made?: Looks["
   const there = (letter: string) =>
     letter === "o" ? whole : letter === "a" ? made.cloak : "hse".includes(letter) ? made.face : made.clothes;
   return (letter) => (there(letter) ? fill[letter] : ghost(letter));
-}
-
-const HEADLESS = pathsOf([
-  ".....onnnno.....",
-  "..ooooccccoooo..",
-  ...Array<string>(6).fill(".oacccccccccoao."),
-  ".oaskkkttkkksao.",
-  ".oaoccccccccoao.",
-  "..oocccccccoo...",
-  "...ollloolllo...",
-  ...STAND.slice(1),
-]);
-const HEAD = pathsOf([...BODY.slice(1, 9), "....oossssoo....", "......oooo......"]);
-
-/** The green stranger, with his head under his arm. `bowing` is his answer to good manners. */
-export function Stranger({ bowing }: { bowing: boolean }) {
-  const s = walkScene.stranger;
-  const fig = paint.figure;
-  const fill: Record<string, string> = { o: fig.outline, e: fig.outline, h: s.hair, s: s.skin, c: s.shirt, a: s.cloak, l: s.cloak, t: s.belt, k: s.belt, n: s.neck, f: fig.boots };
-  const part = ({ all, by }: ReturnType<typeof pathsOf>) => (
-    <>
-      <path d={all} fill="none" stroke={paint.cutout.me} strokeWidth={1.8} strokeLinejoin="round" />
-      {by.map(([c, d]) => (
-        <path key={c} d={d} fill={fill[c]} />
-      ))}
-    </>
-  );
-  return (
-    <g transform={`scale(${SIZE * 1.1})`}>
-      <ellipse rx={8} ry={2} fill={paint.soot} fillOpacity={0.4} />
-      <g style={{ transform: bowing ? "rotate(9deg)" : "none", transition: "transform 500ms ease" }}>
-        <g transform="translate(-8 -14)">{part(HEADLESS)}</g>
-        <g transform={`translate(2.500 ${bowing ? -8 : -10}) scale(0.72)`}>{part(HEAD)}</g>
-      </g>
-    </g>
-  );
 }

@@ -1,4 +1,4 @@
-import type { CreationView } from "@bardcast/domain";
+import { OPENERS, type CreationView, type OpenerId } from "@bardcast/domain";
 
 /**
  * Where the smoke clears after signing in (docs/arrival.md, "Where you land"). A link
@@ -16,19 +16,19 @@ export function arrivalFor({
   creations,
   hasCharacter,
   hasCampaign,
-  answered = false,
+  answered,
 }: {
   creations: CreationView[];
   /** A finished character, made here or brought in. */
   hasCharacter: boolean;
   hasCampaign: boolean;
-  /** They answered the first question in the mist, and signed in to keep it. */
-  answered?: boolean;
+  /** The question they answered in the mist, if they signed in to keep an answer. */
+  answered?: OpenerId | undefined;
 }): Arrival {
   const newest = creations.filter((c) => c.creation.status !== "confirmed").sort((a, b) => b.creation.updatedAt.localeCompare(a.creation.updatedAt));
   // The answer goes to someone who hasn't given one, whoever else they already are.
   if (answered) {
-    const blank = newest.find((c) => !c.creation.turns.some((t) => t.reply));
+    const blank = newest.find((c) => c.creation.turns.length === 1 && !c.creation.turns[0]!.reply && c.creation.turns[0]!.question === OPENERS[answered]);
     return blank ? { to: "creation", id: blank.id } : { to: "new-character" };
   }
   // The tavern shows what's waiting, and has a corner for a half-made character.

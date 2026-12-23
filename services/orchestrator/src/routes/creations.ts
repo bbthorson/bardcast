@@ -7,6 +7,7 @@ import {
   CreationView,
   DiscardedResponse,
   MAX_AUDIO_UPLOAD_BYTES,
+  OpenerId,
   QuestionAudioResponse,
 } from "@bardcast/domain";
 import { Hono, type Context } from "hono";
@@ -32,6 +33,9 @@ import {
 } from "../use-cases/index.js";
 import { respond } from "./respond.js";
 import { afterAnswering, audioBodyLimit, validateAudioBlob, resolvePlayer } from "./shared.js";
+
+/** Nothing has to be sent. */
+const StartCreationSchema = z.object({ opener: OpenerId.optional() }).nullable();
 
 const PickAttributeSchema = z.object({ attribute: z.string().min(1).max(40), value: z.string().min(1).max(60) });
 
@@ -74,7 +78,14 @@ export function creationsRoutes(app: Hono, svc: CoreServices): void {
 
   app.get("/api/creations", asPlayer(async (c, did) => respond(c, CreationsResponse, { creations: await listCreations(svc, { did }) })));
 
-  app.post("/api/creations", asPlayer(async (c, did) => respond(c, CreationView, await startCreation(svc, { did }), 201)));
+  app.post(
+    "/api/creations",
+    asPlayer(async (c, did) => {
+      const parsed = await parseBody(c, StartCreationSchema);
+      if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+      return respond(c, CreationView, await startCreation(svc, { did, opener: parsed.data?.opener }), 201);
+    }),
+  );
 
   app.get("/api/creations/:id", asPlayer(async (c, did) => respond(c, CreationView, await getCreation(svc, { id: c.req.param("id")!, did }))));
 

@@ -9,6 +9,7 @@ import {
   type BackgroundIncreases,
   type CardLine,
 } from "@bardcast/domain";
+import { firstAnswer } from "./firstAnswer.js";
 import { request } from "./request.js";
 
 /** The web side of session zero (docs/character-creation.md): the orchestrator's `/api/creations` routes. */
@@ -17,7 +18,11 @@ const at = (id: string) => `/api/creations/${encodeURIComponent(id)}`;
 
 export const creations = {
   list: (did: string) => request("/api/creations", CreationsResponse, { did }).then((r) => r.creations),
-  start: (did: string) => request("/api/creations", CreationView, { did, method: "POST" }),
+  /** Someone with an answer waiting from the mist (firstAnswer.ts) starts with the question it answers. */
+  async start(did: string) {
+    const held = await firstAnswer.held();
+    return request("/api/creations", CreationView, { did, method: "POST", json: held ? { opener: held.opener } : {} });
+  },
   get: (did: string, id: string) => request(at(id), CreationView, { did }),
   answer(did: string, id: string, answer: Answer) {
     if (answer.audio) {

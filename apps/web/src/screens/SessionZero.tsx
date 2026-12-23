@@ -1,6 +1,6 @@
 import { Button, Field, Notice, Page, QuestionSheet, Section, Sheet } from "@bardcast/app-kit";
 import { color, font, on, voice as lines, voiceColor } from "@bardcast/brand";
-import { askedByNarrator, firstImpression, isPersonality, optionLabel, placeTemplate, playOwnSheet, type CharacterSheet, type Creation, type CreationAttribute, type CreationView, type FirstImpression } from "@bardcast/domain";
+import { askedByNarrator, firstImpression, openerOf, isPersonality, optionLabel, placeTemplate, playOwnSheet, type CharacterSheet, type Creation, type CreationAttribute, type CreationView, type FirstImpression } from "@bardcast/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchMyCharacters, joinCampaignApi } from "../api.js";
 import { Backdrop } from "../components/Backdrop.js";
@@ -114,7 +114,7 @@ export function SessionZero({
     if (!held) return setBringing("nothing");
     setBringing("sending");
     try {
-      setView(await creations.answer(did, id, held));
+      setView(await creations.answer(did, id, held.answer));
       await firstAnswer.drop();
     } catch {
       // It may have arrived even though a later step failed.
@@ -244,7 +244,7 @@ export function SessionZero({
             </div>
           </Sheet>
         ) : (
-          <InTheMist invited={Boolean(inviteCode)}>
+          <InTheMist opener={openerOf(last?.question)} invited={Boolean(inviteCode)}>
             {last && (
               <QuestionSheet
                 key={last.reply?.at ?? ""}
