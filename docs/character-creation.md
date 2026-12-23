@@ -331,7 +331,7 @@ into a space whose only member is the player is an open protocol question there.
 
 Steps 1, 2 and 4 are built. Step 1 still lacks two things: the profile-key change in the web app
 (the lexicon says `tid`, but the app still keys a joined character by the player's DID), and the
-NSID swap, which waits on a domain. Antiphony's spec records the model (D2, D6). `ROADMAP.md` (M3b) tracks
+NSID swap, which waits on a domain. Antiphony's spec records the model (D2, D6). `docs/build-log.md` (M3b) tracks
 what's left.
 
 1. **Model.** *Built.* Lexicons: profile keyed by `tid` with a `sheet` ref to the current version;
@@ -387,7 +387,7 @@ what's left.
      (`adapters/anthropic/narrative-writer.ts`). It writes the questions and the card with
      structured outputs, in the narrator's voice from `docs/brand.md`. The player's words are
      marked as theirs, never instructions. A quote that isn't word for word theirs is still replaced
-     by `proposeCharacter`. Chapters stay on the stub until the story engine lands (ROADMAP M5).
+     by `proposeCharacter`. Chapters are written by the same adapter since 2026-12-22 (`docs/build-log.md`, M5).
    - **Starting equipment and the origin feat.** Class and background starting kits come from
      `@bardcast/srd` but aren't put on the first sheet yet.
    - **Who a narrator prompt is attributed to.** It's posted with the player's DID as the acting

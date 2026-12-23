@@ -96,14 +96,14 @@ Design decisions live in [`docs/`](./docs):
 ## Status
 
 **Backend first, front door live.** Real and tested: the domain model, the **readiness gate**, the
-**dice/resolution engine** (deterministic, SRD 5.2, not yet wired into chapter generation), the
+**dice/resolution engine** (deterministic, SRD 5.2), the
 **character model** (player-owned sheet versions, campaign seats, the action log, gear), the
 **SRD 5.2 data** (`packages/srd`), persistence (**D1** deployed, Postgres, in-memory), ElevenLabs
 voice adapters, trait inference on Workers AI, Bardcast's own **AT-Proto identity**, and the first
 **campaign canon** seed (Gawain, OKF). The **`apps/web` front door** runs on Cloudflare: the home page,
 the `/your-data` page, sign-in, campaigns, invites and voice consent. Still stubbed (marked `TODO(bardcast)`):
-chapter writing, character-creation screens, writing records to players' repos, the Bluesky
-channel. The milestone-by-milestone path to the MVP is tracked in [`ROADMAP.md`](./ROADMAP.md). See
+the Bluesky channel. The whole loop is built but hasn't been run with real players: what's left before going
+live is in [`ROADMAP.md`](./ROADMAP.md), and what was built in [`docs/build-log.md`](./docs/build-log.md). See
 [`CLAUDE.md`](./CLAUDE.md) for contributor orientation.
 
 ## Getting started

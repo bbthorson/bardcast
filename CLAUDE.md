@@ -61,7 +61,7 @@ kit, not the private repo.
   replies and creation recordings are authored under the player's DID; chapters, seats and the action
   log belong to the table. Every Antiphony post names its author with `spaceAuthor` (`actor` for a
   member's own record, `authority` for Bardcast's). The authority is still Bardcast's DID until
-  group-account OAuth is wired (`ROADMAP.md`).
+  group-account OAuth is wired (`docs/build-log.md`, M3b).
 - **Fantasy time vs. real time.** In-world dates (fantasy calendars) are a plain **string** field. Each
   record's `createdAt` carries a real ISO timestamp for ordering, so a timeline can be scrubbed. Never
   put a 5-digit fantasy year in `createdAt`.
