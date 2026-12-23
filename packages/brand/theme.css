@@ -1,0 +1,140 @@
+/*
+ * Felt & Vellum for Tailwind (docs/brand.md). Import it after `tailwindcss`.
+ *
+ * Tailwind's own colours, faces, sizes, corners and shadows are cleared first, so
+ * a class can only name something of ours: `bg-felt` works, `bg-red-500` is nothing.
+ *
+ * src/index.ts holds the same values for what's drawn in code (scenes, seals,
+ * stains). apps/web/src/theme.test.ts fails if the two ever differ.
+ */
+@theme static {
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+  --container-*: initial;
+
+  --color-room: #0b110e;
+  --color-felt: #111a16;
+  --color-felt-raised: #18231e;
+  --color-felt-line: #26352e;
+  --color-felt-worn: #4a5c53;
+  --color-chalk: #ece7db;
+  --color-chalk-dim: #a2aa9e;
+
+  --color-vellum: #efe8d8;
+  --color-vellum-raised: #f4eee1;
+  --color-vellum-line: #d9d0bc;
+  --color-ink: #1e1a15;
+  --color-ink-dim: #605849;
+  --color-pencil: #5a554c;
+  --color-learning: #a89e8a;
+
+  --color-candle: #ebaa4c; /* reserved for the single next action on any screen */
+  --color-hearth: #c4543f;
+  --color-hearth-soft: #e4826e;
+  --color-hearth-ink: #a8432f;
+  --color-moss: #8dbe7a;
+  --color-moss-ink: #46683a;
+
+  --color-ale: #c9a56a;
+  --color-tea: #7a5a32;
+  --color-blood: #9e3a2a;
+
+  --color-wash-room: rgba(11, 17, 14, 0.8);
+  --color-wash-hearth: rgba(196, 84, 63, 0.06);
+  --color-wash-glint: rgba(255, 255, 255, 0.3);
+
+  --font-display: "Young Serif", "Iowan Old Style", Georgia, serif;
+  --font-ui: Figtree, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "DM Mono", "SF Mono", Menlo, Consolas, monospace;
+  --font-hand: Kalam, "Bradley Hand", cursive;
+  --default-font-family: var(--font-ui);
+  --default-mono-font-family: var(--font-mono);
+
+  /* Named for what they're for, as in app-kit's `text`. */
+  --text-h1: 36px;
+  --text-h1--line-height: 1.08;
+  --text-h2: 22px;
+  --text-h2--line-height: 1.2;
+  --text-h3: 19px;
+  --text-h3--line-height: 1.25;
+  --text-lede: 17px;
+  --text-lede--line-height: 1.5;
+  --text-body: 15px;
+  --text-body--line-height: 1.45;
+  --text-small: 14px;
+  --text-small--line-height: 1.45;
+  --text-meta: 12px;
+
+  --radius-card: 6px;
+  --radius-well: 4px;
+  --radius-chip: 3px;
+
+  --shadow-mark: 0 2px 2px rgba(0, 0, 0, 0.45);
+  --shadow-scrap: 0 3px 8px rgba(60, 45, 25, 0.18);
+  --shadow-card: 0 10px 24px rgba(0, 0, 0, 0.35);
+  --shadow-sheet: 0 16px 36px rgba(0, 0, 0, 0.36);
+  /* Keeps chalk readable over an illustration. */
+  --text-shadow-woods: 0 1px 12px rgba(11, 17, 14, 0.9);
+
+  /* `p-4` is 16px whatever size of type the browser is set to, as it always was here. */
+  --spacing: 4px;
+
+  /* How wide a page's column is (app-kit's `pageWidth`): `max-w-phone`. */
+  --container-phone: 520px;
+  --container-reading: 640px;
+  --container-console: 960px;
+}
+
+/* Words, lines and fields in whatever reads on the surface they're on. Felt, unless something set them. */
+@theme inline {
+  --color-on: var(--bc-on-text, var(--color-chalk));
+  --color-on-dim: var(--bc-on-dim, var(--color-chalk-dim));
+  --color-on-line: var(--bc-on-line, var(--color-felt-line));
+  --color-on-well: var(--bc-on-well, var(--color-felt));
+  --color-on-good: var(--bc-on-good, var(--color-moss));
+  --color-on-bad: var(--bc-on-bad, var(--color-hearth-soft));
+}
+
+/* Too short for the stage to stay put: a phone on its side, a small laptop. */
+@custom-variant short (@media (max-height: 580px));
+
+/* Felt: a two-layer dot weave at 9px. */
+@utility surface-felt {
+  background-color: var(--color-felt);
+  background-image: radial-gradient(rgba(236, 231, 219, 0.06) 1px, transparent 1.3px), radial-gradient(rgba(0, 0, 0, 0.3) 1px, transparent 1.3px);
+  background-size: 9px 9px, 9px 9px;
+  background-position: 0 0, 4.5px 4.5px;
+}
+
+/* Vellum: a fine 5px grain, and everything on it drawn for paper. */
+@utility surface-vellum {
+  --bc-on-text: var(--color-ink);
+  --bc-on-dim: var(--color-ink-dim);
+  --bc-on-line: var(--color-vellum-line);
+  --bc-on-well: var(--color-vellum-raised);
+  --bc-on-good: var(--color-moss-ink);
+  --bc-on-bad: var(--color-hearth-ink);
+  background-color: var(--color-vellum);
+  background-image: radial-gradient(rgba(96, 88, 73, 0.12) 0.8px, transparent 1px);
+  background-size: 5px 5px;
+  color: var(--color-ink);
+  color-scheme: light;
+  text-shadow: none;
+}
+
+/* The side of a d6. `bevel-16` for a button 56px tall, `bevel-13` for 44px. */
+@utility bevel-* {
+  --bevel: calc(--value(integer) * 1px);
+  clip-path: polygon(var(--bevel) 0, calc(100% - var(--bevel)) 0, 100% 50%, calc(100% - var(--bevel)) 100%, var(--bevel) 100%, 0 50%);
+}
+
+/* A flat-sided hexagon for square keys and dice. */
+@utility hex {
+  clip-path: polygon(25% 6%, 75% 6%, 100% 50%, 75% 94%, 25% 94%, 0 50%);
+}

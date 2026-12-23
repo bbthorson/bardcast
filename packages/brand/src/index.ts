@@ -6,9 +6,9 @@
  * prompt card) is vellum laid on top. Every player gets a voice colour and a
  * wax seal pressed from their own recording.
  *
- * These constants mirror tokens.css; keep the two in sync the same way the Zod
- * schemas mirror the lexicons. TS constants exist because the app shells use
- * inline styles; tokens.css exists for stylesheet-based UI.
+ * theme.css holds the same values for Tailwind, which is what new UI is written
+ * in. These are for what's drawn in code (scenes, seals, stains) and for screens
+ * still using inline styles. A test in apps/web holds the two together.
  */
 
 export * from "./marks.js";

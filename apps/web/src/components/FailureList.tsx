@@ -50,7 +50,7 @@ export function FailureList() {
           <p style={{ ...styles.muted, fontSize: 14, overflowWrap: "anywhere" }}>{f.detail}</p>
           <details style={{ fontSize: 13, color: on.dim, maxWidth: "100%" }}>
             <summary style={{ cursor: "pointer" }}>What it happened to</summary>
-            <ul style={{ margin: "6px 0 0", paddingLeft: 18, overflowWrap: "anywhere" }}>
+            <ul style={{ listStyle: "disc", margin: "6px 0 0", paddingLeft: 18, overflowWrap: "anywhere" }}>
               {f.refs.map((ref) => (
                 <li key={ref}>{ref}</li>
               ))}

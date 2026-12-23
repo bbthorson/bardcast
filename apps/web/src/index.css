@@ -1,207 +1,213 @@
-/* What every app shares is in @bardcast/app-kit/base.css. */
+@import "tailwindcss";
+@import "@bardcast/brand/theme.css";
+@import "@bardcast/app-kit/base.css";
 
-/* The home page's hearth (screens/landing/Fire.tsx): flame flicker and rising
-   embers. The page only applies these when motion is allowed. */
-@keyframes bcFlick {
-  0% { transform: scaleY(0.58); }
-  100% { transform: scaleY(1.04); }
-}
-@keyframes bcEmber {
-  0% { transform: translate(0, 0); opacity: 0; }
-  15% { opacity: 1; }
-  100% { transform: translate(var(--dx), -130px); opacity: 0; }
-}
+/* What a class can't say: keyframes, the stage and the mist. */
+@layer components {
+  /* The home page's hearth (screens/landing/Fire.tsx): flame flicker and rising
+     embers. The page only applies these when motion is allowed. */
+  @keyframes bcFlick {
+    0% { transform: scaleY(0.58); }
+    100% { transform: scaleY(1.04); }
+  }
+  @keyframes bcEmber {
+    0% { transform: translate(0, 0); opacity: 0; }
+    15% { opacity: 1; }
+    100% { transform: translate(var(--dx), -130px); opacity: 0; }
+  }
 
-/* The voices' smoke: fades in when someone speaks, and sways as a whole so a
-   phone only has a few layers to move. */
-.bc-drift {
-  transition: opacity 1.4s ease;
-}
-@keyframes bcSway {
-  from { transform: translate3d(-7px, 6px, 0); }
-  to { transform: translate3d(8px, -8px, 0); }
-}
+  /* The voices' smoke: fades in when someone speaks, and sways as a whole so a
+     phone only has a few layers to move. */
+  .bc-drift {
+    transition: opacity 1.4s ease;
+  }
+  @keyframes bcSway {
+    from { transform: translate3d(-7px, 6px, 0); }
+    to { transform: translate3d(8px, -8px, 0); }
+  }
 
-/* A choice on the home page. */
-.bc-choice:hover {
-  filter: brightness(1.35);
-}
+  /* A choice on the home page. */
+  .bc-choice:hover {
+    filter: brightness(1.35);
+  }
 
-/* The stage (components/Stage.tsx). It's one screen, and what's said scrolls in
-   the middle of it, unless the screen is too short to share. The bottom is kept
-   clear of a phone's home bar, and the top of its notch. */
-.bc-stage {
-  height: 100svh;
-  height: 100dvh;
-  /* It all fits, so nothing scrolls. If a dock ever doesn't, reach it rather than cut it off. */
-  overflow: hidden auto;
-  overscroll-behavior: none;
-  padding-top: env(safe-area-inset-top);
-}
-.bc-dock {
-  padding: 0 20px max(16px, env(safe-area-inset-bottom));
-  gap: 10px;
-}
-.bc-story {
-  flex: 1 0 0;
-  padding: 16px 20px 32px;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: none;
-  mask-image: linear-gradient(to bottom, transparent 0, black 20px, black calc(100% - 32px), transparent 100%);
-}
-@media (max-height: 580px) {
+  /* The stage (components/Stage.tsx). It's one screen, and what's said scrolls in
+     the middle of it, unless the screen is too short to share. The bottom is kept
+     clear of a phone's home bar, and the top of its notch. */
   .bc-stage {
-    height: auto;
-    min-height: 100svh;
-    min-height: 100dvh;
-    overflow: visible;
+    height: 100svh;
+    height: 100dvh;
+    /* It all fits, so nothing scrolls. If a dock ever doesn't, reach it rather than cut it off. */
+    overflow: hidden auto;
+    overscroll-behavior: none;
+    padding-top: env(safe-area-inset-top);
   }
   .bc-dock {
-    gap: 8px;
+    padding: 0 20px max(16px, env(safe-area-inset-bottom));
+    gap: 10px;
   }
   .bc-story {
-    /* As tall as what's said, or it would lie over the dock. */
-    flex-basis: auto;
-    padding: 4px 20px 16px;
-    overflow-y: visible;
-    mask-image: none;
+    flex: 1 0 0;
+    padding: 16px 20px 32px;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to bottom, transparent 0, black 20px, black calc(100% - 32px), transparent 100%);
   }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .bc-from-above {
-    animation: bcFromAbove 600ms ease-out both;
+  @variant short {
+    .bc-stage {
+      height: auto;
+      min-height: 100svh;
+      min-height: 100dvh;
+      overflow: visible;
+    }
+    .bc-dock {
+      gap: 8px;
+    }
+    .bc-story {
+      /* As tall as what's said, or it would lie over the dock. */
+      flex-basis: auto;
+      padding: 4px 20px 16px;
+      overflow-y: visible;
+      mask-image: none;
+    }
   }
-  .bc-from-left {
-    animation: bcFromLeft 320ms ease-out both;
+  @media (prefers-reduced-motion: no-preference) {
+    .bc-from-above {
+      animation: bcFromAbove 600ms ease-out both;
+    }
+    .bc-from-left {
+      animation: bcFromLeft 320ms ease-out both;
+    }
+    .bc-from-right {
+      animation: bcFromRight 320ms ease-out both;
+    }
+    @keyframes bcFromAbove {
+      from { opacity: 0; transform: translateY(-28px); }
+    }
+    @keyframes bcFromLeft {
+      from { opacity: 0; transform: translateX(-20px); }
+    }
+    @keyframes bcFromRight {
+      from { opacity: 0; transform: translateX(20px); }
+    }
   }
-  .bc-from-right {
-    animation: bcFromRight 320ms ease-out both;
+
+  /* Signing in (SmokeVeil.tsx, timed in smoke.ts). */
+  .bc-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    overflow: hidden;
   }
-  @keyframes bcFromAbove {
-    from { opacity: 0; transform: translateY(-28px); }
+  .bc-veil[data-smoke="rising"] > * {
+    animation: bcVeilIn 400ms ease both;
   }
-  @keyframes bcFromLeft {
-    from { opacity: 0; transform: translateX(-20px); }
+  .bc-veil[data-smoke="clearing"] {
+    pointer-events: none;
   }
-  @keyframes bcFromRight {
-    from { opacity: 0; transform: translateX(20px); }
+  .bc-veil[data-smoke="clearing"] > * {
+    animation: bcVeilIn 400ms ease reverse both;
+  }
+  @keyframes bcVeilIn {
+    from { opacity: 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .bc-drift {
+      animation: bcSway 7s ease-in-out infinite alternate;
+    }
+    .bc-veil[data-smoke="rising"] > .bc-veil-ground {
+      animation-duration: 1000ms;
+    }
+    .bc-veil[data-smoke="rising"] > .bc-veil-bank {
+      animation: bcBankIn 900ms cubic-bezier(0.3, 0.6, 0.3, 1) var(--late) both;
+    }
+    .bc-veil[data-smoke="clearing"] > .bc-veil-ground {
+      animation: bcVeilOut 700ms ease both;
+    }
+    .bc-veil[data-smoke="clearing"] > .bc-veil-bank {
+      animation: bcBankOut 850ms ease-in calc(var(--late) / 2) both;
+    }
+    @keyframes bcVeilOut {
+      to { opacity: 0; }
+    }
+    @keyframes bcBankIn {
+      from { transform: translateY(260px) scale(0.5); opacity: 0; }
+    }
+    @keyframes bcBankOut {
+      to { transform: translateY(-160px) scale(1.5); opacity: 0; }
+    }
+  }
+
+  /* The mist (components/Fog.tsx): it lifts as they're heard, and closes in on somebody new. */
+  .bc-fog-lift {
+    transition: opacity 200ms ease;
+  }
+  /* How much of the middle the mist has yet to reach (Fog's `rolling`). A browser
+     that can't count down to it fades the mist in all over instead. */
+  .bc-fog[data-rolling] .bc-fog-banks {
+    --bc-hole: 100%;
+    mask-image: radial-gradient(farthest-corner at 50% 62%, transparent var(--bc-hole), black calc(var(--bc-hole) + 40%));
+  }
+  .bc-fog[data-rolling="true"] .bc-fog-banks {
+    --bc-hole: -40%;
+  }
+
+  /* The day over the road (components/Daylight.tsx), until the mist has covered it. */
+  .bc-daylight {
+    transition: opacity 200ms ease;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .bc-fog-lift {
+      transition-duration: 1800ms;
+    }
+    .bc-fog-closing {
+      animation: bcVeilIn 2000ms ease both;
+    }
+    .bc-fog[data-rolling] .bc-fog-banks {
+      transition: opacity 1200ms ease, --bc-hole 3800ms ease-in-out;
+    }
+    .bc-daylight {
+      transition: opacity 900ms ease;
+    }
+    .bc-daylight[data-gone="true"] {
+      transition-delay: 1100ms;
+    }
+  }
+
+  /* Places (components/place): your character crossing the room, and the fire. */
+  @media (prefers-reduced-motion: no-preference) {
+    .bc-walker {
+      transition: left 700ms linear, top 700ms linear;
+    }
+    .bc-flame {
+      animation: bcFlick 700ms ease-in-out infinite alternate;
+    }
+  }
+
+  /* The menu (components/SideMenu.tsx). */
+  @media (prefers-reduced-motion: no-preference) {
+    .bc-menu[open] {
+      animation: bcMenuIn 220ms ease-out;
+    }
+    .bc-menu[open]::backdrop {
+      animation: bcVeilIn 220ms ease-out;
+    }
+    @keyframes bcMenuIn {
+      from { transform: translateX(var(--bc-menu-from)); }
+    }
   }
 }
 
-/* Signing in (SmokeVeil.tsx, timed in smoke.ts). */
-.bc-veil {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  border: none;
-  background: none;
-  overflow: hidden;
-}
-.bc-veil[data-smoke="rising"] > * {
-  animation: bcVeilIn 400ms ease both;
-}
-.bc-veil[data-smoke="clearing"] {
-  pointer-events: none;
-}
-.bc-veil[data-smoke="clearing"] > * {
-  animation: bcVeilIn 400ms ease reverse both;
-}
-@keyframes bcVeilIn {
-  from { opacity: 0; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .bc-drift {
-    animation: bcSway 7s ease-in-out infinite alternate;
-  }
-  .bc-veil[data-smoke="rising"] > .bc-veil-ground {
-    animation-duration: 1000ms;
-  }
-  .bc-veil[data-smoke="rising"] > .bc-veil-bank {
-    animation: bcBankIn 900ms cubic-bezier(0.3, 0.6, 0.3, 1) var(--late) both;
-  }
-  .bc-veil[data-smoke="clearing"] > .bc-veil-ground {
-    animation: bcVeilOut 700ms ease both;
-  }
-  .bc-veil[data-smoke="clearing"] > .bc-veil-bank {
-    animation: bcBankOut 850ms ease-in calc(var(--late) / 2) both;
-  }
-  @keyframes bcVeilOut {
-    to { opacity: 0; }
-  }
-  @keyframes bcBankIn {
-    from { transform: translateY(260px) scale(0.5); opacity: 0; }
-  }
-  @keyframes bcBankOut {
-    to { transform: translateY(-160px) scale(1.5); opacity: 0; }
-  }
-}
-
-/* The mist (components/Fog.tsx): it lifts as they're heard, and closes in on somebody new. */
-.bc-fog-lift {
-  transition: opacity 200ms ease;
-}
-/* How much of the middle the mist has yet to reach (Fog's `rolling`). A browser
-   that can't count down to it fades the mist in all over instead. */
 @property --bc-hole {
   syntax: "<percentage>";
   inherits: false;
   initial-value: 100%;
-}
-.bc-fog[data-rolling] .bc-fog-banks {
-  --bc-hole: 100%;
-  mask-image: radial-gradient(farthest-corner at 50% 62%, transparent var(--bc-hole), black calc(var(--bc-hole) + 40%));
-}
-.bc-fog[data-rolling="true"] .bc-fog-banks {
-  --bc-hole: -40%;
-}
-
-/* The day over the road (components/Daylight.tsx), until the mist has covered it. */
-.bc-daylight {
-  transition: opacity 200ms ease;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .bc-fog-lift {
-    transition-duration: 1800ms;
-  }
-  .bc-fog-closing {
-    animation: bcVeilIn 2000ms ease both;
-  }
-  .bc-fog[data-rolling] .bc-fog-banks {
-    transition: opacity 1200ms ease, --bc-hole 3800ms ease-in-out;
-  }
-  .bc-daylight {
-    transition: opacity 900ms ease;
-  }
-  .bc-daylight[data-gone="true"] {
-    transition-delay: 1100ms;
-  }
-}
-
-/* Places (components/place): your character crossing the room, and the fire. */
-@media (prefers-reduced-motion: no-preference) {
-  .bc-walker {
-    transition: left 700ms linear, top 700ms linear;
-  }
-  .bc-flame {
-    animation: bcFlick 700ms ease-in-out infinite alternate;
-  }
-}
-
-/* The menu (components/SideMenu.tsx). */
-@media (prefers-reduced-motion: no-preference) {
-  .bc-menu[open] {
-    animation: bcMenuIn 220ms ease-out;
-  }
-  .bc-menu[open]::backdrop {
-    animation: bcVeilIn 220ms ease-out;
-  }
-  @keyframes bcMenuIn {
-    from { transform: translateX(var(--bc-menu-from)); }
-  }
 }

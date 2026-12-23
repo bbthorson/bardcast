@@ -1,5 +1,3 @@
-import "@bardcast/brand/tokens.css";
-import "@bardcast/app-kit/base.css";
 import "./index.css";
 import { CrashScreen, watchForCrashes } from "@bardcast/app-kit";
 import React from "react";

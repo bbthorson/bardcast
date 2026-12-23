@@ -116,7 +116,7 @@ export function Landing({ onAnswer, onOpenLogin, onHost }: { /** Into the mist, 
         ) : (
           <>
             <div style={{ display: "flex", justifyContent: "center", alignItems: "center", flexWrap: "wrap", columnGap: 14 }}>
-              <h1 style={{ ...styles.meta, color: color.chalk }}>Chapter 2 · {CHAPTERS[1].title}</h1>
+              <h1 style={{ ...styles.meta, fontWeight: 700, color: color.chalk }}>Chapter 2 · {CHAPTERS[1].title}</h1>
               {at !== "open" && (
                 <Button look="link" aria-haspopup="dialog" style={{ fontSize: 13, padding: "12px 0", margin: "-12px 0" }} onClick={() => setReading(true)}>
                   the story so far

@@ -14,14 +14,14 @@ export function FrontBar({ onOpenLogin, onHost, onHome, children }: { onOpenLogi
     go();
   };
   return (
-    <header style={{ flex: "none", display: "flex", alignItems: "center", gap: 6, padding: "8px 14px" }}>
+    <header className="flex flex-none items-center gap-1.5 px-3.5 py-2">
       <Button look="icon" aria-label="Menu" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <MenuIcon />
       </Button>
       <Button look="bare" href={path.home} aria-label="Home" onClick={onHome}>
         <Logo />
       </Button>
-      {children && <div style={{ marginLeft: "auto" }}>{children}</div>}
+      {children && <div className="ml-auto">{children}</div>}
       {open && (
         <SidePanel side="left" label="Menu" heading={<Logo />} onClose={() => setOpen(false)}>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12, padding: "8px 12px" }}>

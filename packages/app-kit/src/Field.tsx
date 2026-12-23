@@ -18,7 +18,7 @@ export function Field({
 }) {
   const id = useId();
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0, ...style }}>
+    <div className="flex min-w-0 flex-col gap-1.5" style={style}>
       <label htmlFor={id} style={text.label}>
         {label}
         {optional && " (optional)"}
