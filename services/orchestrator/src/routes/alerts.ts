@@ -4,21 +4,18 @@ import {
   DeviceResponse,
   FailureKind,
   FailuresResponse,
-  type Player,
   PushSubscription,
 } from "@bardcast/domain";
 import type { Hono } from "hono";
 import type { CoreServices } from "../ports/index.js";
-import { reportFailure } from "../use-cases/index.js";
+import { isOperator, reportFailure } from "../use-cases/index.js";
 import { respond } from "./respond.js";
 import { resolvePlayer } from "./shared.js";
 
 /** Alerts on people's own devices, and what went wrong for whoever runs Bardcast. */
 export function alertsRoutes(app: Hono, svc: CoreServices): void {
-  const isOperator = (player: Player | null) => Boolean(player && svc.operators?.some((did) => did === player.did));
-
   app.get("/api/alerts", async (c) =>
-    respond(c, AlertsSetup, { publicKey: svc.alerts?.publicKey() ?? null, operator: Boolean(svc.operators?.length) && isOperator(await resolvePlayer(c, svc)) }),
+    respond(c, AlertsSetup, { publicKey: svc.alerts?.publicKey() ?? null, operator: isOperator(svc, (await resolvePlayer(c, svc))?.did) }),
   );
 
   app.post("/api/failures", async (c) => {
@@ -32,12 +29,12 @@ export function alertsRoutes(app: Hono, svc: CoreServices): void {
   });
 
   app.get("/api/failures", async (c) => {
-    if (!isOperator(await resolvePlayer(c, svc))) return c.json({ error: "not_found", message: "Not found." }, 404);
+    if (!isOperator(svc, (await resolvePlayer(c, svc))?.did)) return c.json({ error: "not_found", message: "Not found." }, 404);
     return respond(c, FailuresResponse, { failures: await svc.store.listFailures() });
   });
 
   app.delete("/api/failures/:kind", async (c) => {
-    if (!isOperator(await resolvePlayer(c, svc))) return c.json({ error: "not_found", message: "Not found." }, 404);
+    if (!isOperator(svc, (await resolvePlayer(c, svc))?.did)) return c.json({ error: "not_found", message: "Not found." }, 404);
     const kind = FailureKind.safeParse(c.req.param("kind"));
     if (!kind.success) return c.json({ error: "not_found", message: "Not found." }, 404);
     await svc.store.deleteFailure(kind.data);

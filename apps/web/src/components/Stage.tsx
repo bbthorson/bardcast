@@ -1,5 +1,5 @@
-import { color, font, on, shadow, shape, texture, ground, voiceColor } from "@bardcast/brand";
-import { useCallback, useState, type ReactNode, type Ref } from "react";
+import { color, font, on, shadow, shape, texture, ground, voiceColor, wash } from "@bardcast/brand";
+import { useCallback, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { pageWidth } from "@bardcast/app-kit";
 import { styles } from "../ui.js";
 
@@ -34,10 +34,13 @@ export function useDock(): [(el: HTMLDivElement | null) => (() => void) | undefi
   return [ref, height];
 }
 
-/** The world talking: down the middle, straight on the woods, and it comes down from above. */
+/** Under what's said by nobody in particular: dark enough to lift it off the woods, and not a card. */
+export const smoked: CSSProperties = { background: wash.room, borderRadius: shape.radius.card, padding: "12px 16px" };
+
+/** The world talking: down the middle, on smoked glass, and it comes down from above. */
 export function Narration({ children }: { children: ReactNode }) {
   return (
-    <p className="bc-from-above" style={{ fontFamily: font.display, fontSize: 19, lineHeight: 1.4, margin: 0, padding: "0 8px", textAlign: "center", color: on.text, textWrap: "pretty" }}>
+    <p className="bc-from-above" style={{ fontFamily: font.display, fontSize: 19, lineHeight: 1.4, margin: 0, ...smoked, textAlign: "center", color: on.text, textWrap: "pretty" }}>
       {children}
     </p>
   );

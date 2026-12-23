@@ -13,6 +13,10 @@ export class StubIdentityProvider implements IdentityProvider {
     return { did, handle: "dev.local", displayName: "Dev Player", createdAt: new Date().toISOString() };
   }
 
+  async findAccount(handle: string) {
+    return { did: `did:example:${handle}`, handle };
+  }
+
   async tokenForPlayer(did: string): Promise<string> {
     return `stub-token:${did}`;
   }

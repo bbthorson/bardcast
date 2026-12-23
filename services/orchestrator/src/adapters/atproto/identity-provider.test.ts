@@ -1,5 +1,5 @@
 import { OAuthClient } from "@atproto/oauth-client";
-import { d1Store } from "@bbthorson/atproto-cf-auth/server";
+import { d1Store, memoryStore } from "@bbthorson/atproto-cf-auth/server";
 import { PwaEngagementChannel } from "@bardcast/engagement";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../app.js";
@@ -203,5 +203,26 @@ describe("what sign-in asks for", () => {
 
   it("restores a session by DID outside a request, with no session stored yet", async () => {
     expect(await provider().auth.restore("did:plc:alice")).toBeNull();
+  });
+});
+
+describe("finding whose handle it is", () => {
+  const find = (handle: string, answer: () => Response) => {
+    const fetched = vi.fn(async () => answer());
+    vi.stubGlobal("fetch", fetched);
+    const identity = new AtprotoIdentityProvider({ appName: "Bardcast", store: memoryStore(), secret: "s".repeat(64) });
+    return { fetched, found: identity.findAccount(handle).finally(() => vi.unstubAllGlobals()) };
+  };
+
+  it("gives their DID, however the handle was typed", async () => {
+    await expect(find(" @Wren.bsky.social", () => Response.json({ did: "did:plc:wren" })).found).resolves.toEqual({ did: "did:plc:wren", handle: "wren.bsky.social" });
+  });
+
+  it("tells nobody's handle from a lookup that failed", async () => {
+    await expect(find("nobody.bsky.social", () => Response.json({ error: "InvalidRequest" }, { status: 400 })).found).resolves.toBeNull();
+    await expect(find("wren.bsky.social", () => new Response("", { status: 502 })).found).rejects.toThrow("502");
+    const nonsense = find("not a handle", () => Response.json({}));
+    await expect(nonsense.found).resolves.toBeNull();
+    expect(nonsense.fetched).not.toHaveBeenCalled();
   });
 });

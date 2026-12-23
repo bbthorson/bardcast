@@ -1,6 +1,6 @@
 import { Button, QuestionSheet, type Answer } from "@bardcast/app-kit";
 import { color } from "@bardcast/brand";
-import { MAX_AUDIO_DURATION_MS, OPENERS, type OpenerId } from "@bardcast/domain";
+import { OPENERS, type OpenerId } from "@bardcast/domain";
 import { useEffect, useState, type ReactNode } from "react";
 import { FrontBar } from "../components/FrontBar.js";
 import { Aside, Speech, Stage, useDock } from "../components/Stage.js";
@@ -90,6 +90,7 @@ export function Mist({ invited, asked, onSignIn, onHost, onLeave }: { invited: b
           ) : (
             <>
               <QuestionSheet
+                apart
                 asked={{ text: OPENERS[opener] }}
                 answer={{
                   sendLabel: "That's my answer",
@@ -101,7 +102,7 @@ export function Mist({ invited, asked, onSignIn, onHost, onLeave }: { invited: b
                 }}
               />
               <Aside>
-                Up to {MAX_AUDIO_DURATION_MS / 1000} seconds. It stays on this device until you{" "}
+                It stays on this device until you{" "}
                 <Button look="link" style={{ color: color.chalk, display: "inline" }} onClick={() => onSignIn(false)}>
                   sign in
                 </Button>

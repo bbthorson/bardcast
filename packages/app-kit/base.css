@@ -56,13 +56,16 @@ button:disabled {
 }
 
 
-/* The seal of whoever the microphone is listening to (AnswerRecorder.tsx). */
+/* The wax you speak into (WaxKey.tsx), pushed down while it's listening. */
+.bc-wax {
+  display: flex;
+}
+.bc-wax[data-pressed="true"] {
+  transform: scale(0.92);
+}
 @media (prefers-reduced-motion: no-preference) {
-  .bc-speaking {
-    animation: bcSpeaking 900ms ease-in-out infinite alternate;
-  }
-  @keyframes bcSpeaking {
-    to { transform: scale(1.1); }
+  .bc-wax {
+    transition: transform 140ms ease-out;
   }
 }
 

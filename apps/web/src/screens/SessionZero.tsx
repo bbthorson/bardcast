@@ -9,6 +9,7 @@ import { SheetNumbers } from "../components/SheetNumbers.js";
 import { PlaceScene } from "../components/place/PlaceScene.js";
 import { creations } from "../creations.js";
 import { firstAnswer } from "../firstAnswer.js";
+import { useMayHost } from "../hosting.js";
 import { path } from "../routes.js";
 import { Dot, LoadFailed, styles } from "../ui.js";
 import type { useVoiceClone } from "../voice.js";
@@ -252,7 +253,7 @@ export function SessionZero({
                 note={unheard ? "We couldn't make out that recording. Try again, or type it." : (error ?? undefined)}
                 hear={() => creations.questionAudio(did, id, 0)}
                 busy={busy !== null}
-                answer={{ typing: { ink }, onSend: (answer) => run("answer", () => creations.answer(did, id, answer)) }}
+                answer={{ typing: { ink, ready: unheard }, onSend: (answer) => run("answer", () => creations.answer(did, id, answer)) }}
               />
             )}
           </InTheMist>
@@ -345,7 +346,7 @@ export function SessionZero({
                 busy={busy !== null}
                 onPick={(value) => void run("pick", () => creations.pick(did, id, last.attribute!, value))}
                 answer={{
-                  typing: { ink, hint: voiceStep === "growing" ? "Typed answers count for who they are, but not for your voice." : undefined },
+                  typing: { ink, ready: unheard, hint: voiceStep === "growing" ? "Typed answers count for who they are, but not for your voice." : undefined },
                   onSend: (answer) => run("answer", () => creations.answer(did, id, answer)),
                 }}
               />
@@ -554,6 +555,7 @@ function InTheTavern({
 }) {
   const name = creation.name.confirmed ?? "They";
   const [asking, setAsking] = useState(false);
+  const mayHost = useMayHost();
   const consented = Boolean(voice.profile?.consent);
   const voiceUnknown = voice.loading || voice.loadFailed;
   return (
@@ -575,12 +577,20 @@ function InTheTavern({
               Set up my voice
             </Button>
           )}
-          <Button look={consented || voiceUnknown ? "candle" : "secondary"} href={path.create}>
-            {lines.host}
-          </Button>
-          <Button look="quiet" href={path.home}>
-            Not now
-          </Button>
+          {mayHost ? (
+            <>
+              <Button look={consented || voiceUnknown ? "candle" : "secondary"} href={path.create}>
+                {lines.host}
+              </Button>
+              <Button look="quiet" href={path.home}>
+                Not now
+              </Button>
+            </>
+          ) : (
+            <Button look={consented || voiceUnknown ? "candle" : "secondary"} href={path.home}>
+              Look around
+            </Button>
+          )}
         </div>
       )}
       <VoiceNews name={name} voice={voice} step={voiceStep} />

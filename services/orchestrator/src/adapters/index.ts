@@ -290,6 +290,7 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
     ...(groupHost ? { groupHost } : {}),
     ...(playerRepo ? { playerRepo } : {}),
     operators: (config.operators ?? "").split(",").map((did) => did.trim()).filter((did): did is `did:${string}` => did.startsWith("did:")),
+    hostsByInvitation: identity instanceof AtprotoIdentityProvider,
     clock: () => new Date(),
     ...(managingApp ? { managingApp } : {}),
   };

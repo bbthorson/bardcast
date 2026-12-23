@@ -12,7 +12,7 @@ That starts the app at `http://localhost:5175` and a page to choose who to be at
 
 | Handle | Where they are |
 |---|---|
-| `dana.bardcast.test` | Runs The Thornwood Vigil. Has heard one secret, and is told when something breaks |
+| `dana.bardcast.test` | Runs The Thornwood Vigil. Has heard one secret, is told when something breaks, and says who else can host |
 | `wren.bardcast.test` | Plays in it. Two questions waiting, and a character saved in their own account |
 | `bram.bardcast.test` | Plays in it. Has answered, but their account needs them to sign in again (doing so finishes the save) |
 | `cara.bardcast.test` | Partway through making a first character |

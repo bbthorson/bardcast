@@ -1,12 +1,14 @@
 import { useAudioRecorder } from "@antiphony/capture-kit";
+import { on, pressInto } from "@bardcast/brand";
 import { MAX_AUDIO_DURATION_MS } from "@bardcast/domain";
 import { useContext, useState, type CSSProperties } from "react";
 import { Button } from "./Button.js";
 import { useReportMicrophone } from "./failures.js";
 import { Notice } from "./Notice.js";
 import { SealMark, SpeakingAs } from "./Seal.js";
-import { input } from "./surfaces.js";
+import { input, Sheet } from "./surfaces.js";
 import { text as type } from "./text.js";
+import { finishedCut, useLevels, WaxKey } from "./WaxKey.js";
 
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
@@ -20,8 +22,12 @@ export interface AnswerRecorderProps {
   /** What starts it. */
   label?: string;
   sendLabel?: string;
-  /** They may type instead. `hint` says what typing doesn't do; `ink` is the colour their words are in. */
-  typing?: { hint?: string | undefined; ink?: string } | undefined;
+  /**
+   * They may type if they really can't talk: a character is only as good as the voice we've heard, so it's a
+   * question away unless the microphone won't open or `ready` says a recording has already let them down.
+   * `hint` says what typing doesn't do; `ink` is the colour their words are in.
+   */
+  typing?: { hint?: string | undefined; ink?: string; ready?: boolean } | undefined;
   /** Offer a line of text to go with the recording. */
   withNote?: boolean;
   /**
@@ -30,13 +36,17 @@ export interface AnswerRecorderProps {
    */
   onSend: (answer: Answer) => Promise<void>;
   onCancel?: (() => void) | undefined;
+  /** Straight on the woods, in the middle, with the question on a card of its own above (`QuestionSheet`'s `apart`). */
+  apart?: boolean;
 }
 
 /** Answering, wherever a player is asked something: record, listen back, send. */
-export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send answer", typing, withNote = false, onSend, onCancel }: AnswerRecorderProps) {
-  const recorder = useAudioRecorder({ maxDurationMs: MAX_AUDIO_DURATION_MS });
+export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send answer", typing, withNote = false, onSend, onCancel, apart = false }: AnswerRecorderProps) {
+  const recorder = useAudioRecorder({ maxDurationMs: MAX_AUDIO_DURATION_MS, analyser: true, fftSize: 4096 });
   useReportMicrophone(recorder);
+  const levels = useLevels(recorder.analyser);
   const [byHand, setByHand] = useState(false);
+  const [quiet, setQuiet] = useState(false);
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
@@ -56,14 +66,12 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
   }
 
   const speaking = useContext(SpeakingAs);
-  // Beside the button that opens the microphone, and for as long as it's open.
-  const mine = speaking && (
-    <span className={recorder.status === "recording" ? "bc-speaking" : undefined} style={{ display: "flex", flex: "none" }}>
-      <SealMark seal={speaking} size={56} rotate={-7} label="Your seal" />
-    </span>
-  );
 
-  const problem = failed && <Notice tone="bad">{failed}</Notice>;
+  const problem = failed && (
+    <Notice tone="bad" sheet={apart && !byHand}>
+      {failed}
+    </Notice>
+  );
   const cancel = onCancel && (
     <Button look="quiet" disabled={sending} onClick={onCancel}>
       Cancel
@@ -71,7 +79,7 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
   );
 
   if (byHand && typing) {
-    return (
+    const words = (
       <div style={stack}>
         <textarea
           aria-label="Your answer"
@@ -93,33 +101,28 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
         </div>
       </div>
     );
-  }
-
-  if (recorder.status === "recording") {
-    return (
-      <div style={row}>
-        {mine}
-        <Button look="recording" onClick={recorder.stop}>
-          <span aria-hidden>■</span> Stop · {clock(recorder.elapsedMs)} of {clock(MAX_AUDIO_DURATION_MS)}
-        </Button>
-      </div>
-    );
+    return apart ? <Sheet>{words}</Sheet> : words;
   }
 
   if (recorder.status === "recorded" && recorder.recording) {
     const { blob, previewUrl } = recorder.recording;
+    // Only ever on this screen: what's said to the DM alone makes one too (docs/brand.md, "Voice seals").
+    const shape = finishedCut(levels);
     return (
       <div style={stack}>
-        <audio src={previewUrl} controls aria-label="Your answer" style={{ width: "100%" }} />
+        <div style={{ display: "flex", flexDirection: apart ? "column" : "row", alignItems: "center", gap: 12 }}>
+          {speaking && shape && <SealMark seal={pressInto(speaking, shape)} size={apart ? 92 : 64} rotate={-7} label="The seal this answer made" />}
+          <audio src={previewUrl} controls aria-label="Your answer" style={apart ? { width: "100%" } : { flex: "1 1 0", minWidth: 0 }} />
+        </div>
         {withNote && (
           <input type="text" aria-label="Note to go with your answer (optional)" placeholder="Add a note (optional)" value={note} onChange={(e) => setNote(e.target.value)} disabled={sending} style={input} />
         )}
         {problem}
-        <div style={row}>
+        <div style={apart ? stack : row}>
           <Button look="candle" disabled={sending} onClick={() => void send({ audio: blob, ...(note.trim() ? { text: note.trim() } : {}) })}>
             {sending ? "Sending…" : sendLabel}
           </Button>
-          <Button look="quiet" disabled={sending} onClick={recorder.reset}>
+          <Button look="quiet" style={apart ? { color: on.text } : undefined} disabled={sending} onClick={recorder.reset}>
             Record again
           </Button>
           {cancel}
@@ -128,29 +131,54 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
     );
   }
 
-  const or = typing ? "type instead" : "try on your phone";
+  const recording = recorder.status === "recording";
+  const broken = recorder.status === "error";
+  const or = typing ? "type this one" : "try on your phone";
+  const typeThis = (
+    <Button look={apart ? "paper" : "compact"} style={{ alignSelf: apart ? "center" : "flex-start" }} onClick={() => setByHand(true)}>
+      Type this one
+    </Button>
+  );
   return (
     <div style={stack}>
-      <div style={row}>
-        {mine}
-        {typing && (
-          <Button look="quiet" style={{ padding: "0 4px", height: 56 }} onClick={() => setByHand(true)}>
-            Type instead
-          </Button>
-        )}
-        <Button look="candle" onClick={() => void recorder.start()}>
-          <span aria-hidden>●</span> {label}
-        </Button>
-        {cancel}
-      </div>
-      {recorder.status === "error" && (
-        <Notice tone="bad">
+      {/* The same element throughout, or letting go of it would never be heard. */}
+      <WaxKey
+        wax={speaking}
+        levels={levels}
+        recording={recording}
+        elapsedMs={recorder.elapsedMs}
+        maxMs={MAX_AUDIO_DURATION_MS}
+        label={label}
+        time={`${clock(recorder.elapsedMs)} of ${clock(MAX_AUDIO_DURATION_MS)}`}
+        onStart={recorder.start}
+        onStop={recorder.stop}
+        apart={apart}
+      />
+      {broken && (
+        <Notice tone="bad" sheet={apart}>
           {recorder.errorKind === "permission-denied"
             ? `Your browser said no to the microphone. Allow it in your settings, or ${or}.`
             : recorder.errorKind === "no-device"
               ? `There's no microphone here. Plug one in, or ${or}.`
               : `The microphone wouldn't open. Try again, or ${or}.`}
         </Notice>
+      )}
+      {quiet && !broken && !typing?.ready && !recording && (
+        <p style={{ ...type.small, ...(apart ? { color: on.text, textAlign: "center" } : {}) }}>
+          Out loud is best: it's how your character gets your voice. If you can't right now, type this one.
+        </p>
+      )}
+      {typing && (broken || typing.ready || quiet) && !recording && typeThis}
+      {((typing && !broken && !typing.ready && !quiet) || cancel) && (
+        // Holds its place while they talk, so nothing moves under their thumb.
+        <div style={{ ...row, justifyContent: apart ? "center" : undefined, margin: "-6px 0 -10px", visibility: recording ? "hidden" : undefined }}>
+          {typing && !broken && !typing.ready && !quiet && (
+            <Button look="quiet" style={{ padding: "0 4px", fontSize: 14, ...(apart ? { color: on.text } : {}) }} onClick={() => setQuiet(true)}>
+              Can't talk right now?
+            </Button>
+          )}
+          {cancel}
+        </div>
       )}
     </div>
   );

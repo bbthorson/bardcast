@@ -37,8 +37,6 @@ export const looks = {
   /** Words only: cancel, not now. */
   quiet: { ...small, background: "transparent", color: on.dim, textShadow: "inherit" },
   danger: { ...small, background: wash.hearth, color: on.bad },
-  /** Stops a recording. */
-  recording: { ...big, background: color.hearthInk, color: color.chalk, fontWeight: 600 },
   /** One of several beside a thing in a list; `tinyQuiet` for all but the first. */
   tiny: { ...tiny, background: color.feltLine, color: color.chalk, fontWeight: 500 },
   tinyQuiet: { ...tiny, padding: "0 10px", clipPath: "none", background: "transparent", color: on.dim, textShadow: "inherit" },
@@ -52,7 +50,7 @@ export const looks = {
 
 export type ButtonLook = keyof typeof looks;
 
-const filled: ReadonlySet<ButtonLook> = new Set(["candle", "candleSmall", "secondary", "compact", "paper", "tiny", "recording"]);
+const filled: ReadonlySet<ButtonLook> = new Set(["candle", "candleSmall", "secondary", "compact", "paper", "tiny"]);
 const cantPress = (look: ButtonLook): CSSProperties => ({
   cursor: "not-allowed",
   ...(filled.has(look) ? { background: color.feltLine, color: color.chalkDim } : look === "bare" ? {} : { opacity: 0.6 }),

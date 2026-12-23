@@ -187,7 +187,10 @@ export const signOutCookie = `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=
 
 /** Signed in as whoever the cookie says. There's no proof of anything, which is why this is only ever local, or behind a password. */
 export class TestIdentity implements IdentityProvider {
-  constructor(private readonly handleOf: (did: string) => Promise<string | undefined>) {}
+  constructor(
+    private readonly handleOf: (did: string) => Promise<string | undefined>,
+    readonly findAccount: IdentityProvider["findAccount"],
+  ) {}
 
   async resolveSession(headers: Headers) {
     const value = new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(headers.get("cookie") ?? "")?.[1];

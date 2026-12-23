@@ -4,6 +4,7 @@ import type { Player } from "@bardcast/domain";
 import { useMemo } from "react";
 import type { Alerts } from "../alerts.js";
 import { AlertsControl } from "../components/AlertsControl.js";
+import { HostList } from "../components/HostList.js";
 import { FailureList } from "../components/FailureList.js";
 import { PressSeal } from "../components/PressSeal.js";
 import { path } from "../routes.js";
@@ -82,11 +83,18 @@ export function You({
         )}
 
         {alerts.operator && (
-          <Section title="What went wrong">
-            <Sheet>
-              <FailureList />
-            </Sheet>
-          </Section>
+          <>
+            <Section title="Who can host">
+              <Sheet>
+                <HostList />
+              </Sheet>
+            </Section>
+            <Section title="What went wrong">
+              <Sheet>
+                <FailureList />
+              </Sheet>
+            </Section>
+          </>
         )}
 
         <Section title="Account">

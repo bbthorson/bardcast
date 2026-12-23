@@ -32,20 +32,20 @@ export interface Table extends CampaignSummary {
  * load; a single table that didn't is marked `partial`. In a demo session there
  * is no orchestrator to ask, so nothing loading is expected.
  */
-export function useTables(did: string, simulated: boolean): { tables: Table[]; loading: boolean; failed: boolean; reload: () => void } {
+export function useTables(did: string, simulated: boolean): { tables: Table[]; /** Undefined until we know. */ mayHost: boolean | undefined; loading: boolean; failed: boolean; reload: () => void } {
   const [attempt, setAttempt] = useState(0);
   const key = `${did}#${attempt}`;
-  const [loaded, setLoaded] = useState<{ key: string; tables: Table[]; failed: boolean }>({ key: "", tables: [], failed: false });
+  const [loaded, setLoaded] = useState<{ key: string; tables: Table[]; mayHost?: boolean; failed: boolean }>({ key: "", tables: [], failed: false });
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const list = await fetchUserCampaigns(did);
-      return Promise.all(list.map((t) => loadTable(t, did)));
+      const { campaigns, mayHost } = await fetchUserCampaigns(did);
+      return { mayHost, tables: await Promise.all(campaigns.map((t) => loadTable(t, did))) };
     })().then(
-      (tables) => {
-        if (!cancelled) setLoaded({ key, tables, failed: false });
+      (found) => {
+        if (!cancelled) setLoaded({ key, ...found, failed: false });
       },
       () => {
         if (!cancelled) setLoaded({ key, tables: [], failed: !simulated });
@@ -56,7 +56,7 @@ export function useTables(did: string, simulated: boolean): { tables: Table[]; l
     };
   }, [did, key, simulated]);
 
-  return { tables: loaded.tables, loading: loaded.key !== key, failed: loaded.failed, reload };
+  return { tables: loaded.tables, mayHost: loaded.mayHost, loading: loaded.key !== key, failed: loaded.failed, reload };
 }
 
 async function loadTable(t: CampaignSummary, did: string): Promise<Table> {

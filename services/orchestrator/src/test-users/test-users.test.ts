@@ -68,6 +68,39 @@ describe("the test users", () => {
   });
 });
 
+describe("hosting", () => {
+  const call = async (who: { did: string }, method: string, path: string, body?: object) =>
+    world.app.request(path, { method, headers: { cookie: signInCookie(who.did), "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const may = async (who: { did: string }) => (await get<{ mayHost: boolean }>(who, "/api/campaigns")).mayHost;
+
+  it("is for whoever runs Bardcast, and whoever they add, until they're taken off", async () => {
+    expect([await may(dana), await may(noor)]).toEqual([true, false]);
+    expect((await call(noor, "POST", "/api/campaigns", { title: "Mine" })).status).toBe(403);
+
+    expect((await call(dana, "POST", "/api/hosts", { handle: "nobody.example" })).status).toBe(404);
+    expect((await call(dana, "POST", "/api/hosts", { handle: "@Noor.bardcast.test" })).status).toBe(201);
+    expect(await may(noor)).toBe(true);
+    const made = await call(noor, "POST", "/api/campaigns", { title: "Mine" });
+    expect(made.status).toBe(201);
+    const { id } = (await made.json()) as { id: string };
+
+    expect((await call(dana, "DELETE", `/api/hosts/${encodeURIComponent(noor.did)}`)).status).toBe(204);
+    expect((await call(noor, "POST", "/api/campaigns", { title: "Another" })).status).toBe(403);
+    // They keep the one they have, but nothing more is written for it.
+    expect((await call(noor, "GET", `/api/campaigns/${id}`)).status).toBe(200);
+    for (const path of ["", "/ch.1/render"]) expect((await call(noor, "POST", `/api/campaigns/${id}/chapters${path}`, {})).status).toBe(403);
+  });
+
+  it("can't be seen or handed out by anyone else, a host included", async () => {
+    await call(dana, "POST", "/api/hosts", { handle: "wren.bardcast.test" });
+    expect((await call(wren, "GET", "/api/hosts")).status).toBe(404);
+    expect((await call(wren, "POST", "/api/hosts", { handle: "noor.bardcast.test" })).status).toBe(404);
+    expect((await call(wren, "DELETE", `/api/hosts/${encodeURIComponent(wren.did)}`)).status).toBe(404);
+    expect((await world.app.request("/api/hosts")).status).toBe(404);
+    expect(await may(noor)).toBe(false);
+  });
+});
+
 describe("starting again", () => {
   it("carries on from what's kept, new people included", async () => {
     await login({ handle: "pim.bardcast.test" });

@@ -23,7 +23,7 @@ import {
   updateChapterScript,
 } from "../use-cases/index.js";
 import { respond } from "./respond.js";
-import { requireCampaignMember, SEAT_ERROR_STATUS } from "./shared.js";
+import { refuseNonHost, requireCampaignMember, SEAT_ERROR_STATUS } from "./shared.js";
 
 const GenerateChapterSchema = z.object({
   characterIds: z.array(z.string()).min(1),
@@ -69,6 +69,8 @@ export function chaptersRoutes(app: Hono, svc: CoreServices): void {
     const campaignId = c.req.param("campaignId");
     const access = await requireCampaignMember(c, svc, campaignId, { dmOnly: true });
     if (access instanceof Response) return access;
+    const refused = await refuseNonHost(c, svc, access.player);
+    if (refused) return refused;
 
     const raw = await c.req.json().catch(() => null);
     const parsed = GenerateChapterSchema.safeParse(raw);
@@ -150,6 +152,8 @@ export function chaptersRoutes(app: Hono, svc: CoreServices): void {
     const chapterId = c.req.param("chapterId");
     const access = await requireCampaignMember(c, svc, campaignId, { dmOnly: true });
     if (access instanceof Response) return access;
+    const refused = await refuseNonHost(c, svc, access.player);
+    if (refused) return refused;
 
     const raw = await c.req.json().catch(() => ({}));
     const parsed = RenderChapterSchema.safeParse(raw ?? {});

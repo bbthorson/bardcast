@@ -46,6 +46,16 @@ describe("D1Store (node:sqlite stand-in)", () => {
     expect(await store.listFailures()).toEqual([]);
   });
 
+  it("keeps who may host", async () => {
+    const host = { did: "did:plc:b", handle: "b.example", addedAt: "2026-12-23T10:00:00Z" };
+    await store.putHost(host);
+    await store.putHost({ ...host, did: "did:plc:a", addedAt: "2026-12-22T10:00:00Z" });
+    await store.putHost({ ...host, handle: "new.example" });
+    expect((await store.listHosts()).map((h) => [h.did, h.handle])).toEqual([["did:plc:a", "b.example"], ["did:plc:b", "new.example"]]);
+    await store.deleteHost("did:plc:a");
+    expect([await store.isHost("did:plc:a"), await store.isHost("did:plc:b")]).toEqual([false, true]);
+  });
+
   it("keeps the handle from the latest sign-in", async () => {
     expect(await store.keepHandle("did:plc:a", "a.example", "2026-12-02T00:00:00.000Z")).toBe("a.example");
     expect(await store.keepHandle("did:plc:a", "old.example", "2026-12-01T00:00:00.000Z")).toBe("a.example");

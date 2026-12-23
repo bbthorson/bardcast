@@ -133,6 +133,11 @@ export const D1_SCHEMA: readonly string[] = [
     player_did TEXT PRIMARY KEY,
     data TEXT NOT NULL
   )`,
+  // Who may host campaigns (use-cases/hosts.ts).
+  `CREATE TABLE IF NOT EXISTS hosts (
+    did TEXT PRIMARY KEY,
+    data TEXT NOT NULL
+  )`,
   // What has gone wrong lately, one row per kind (use-cases/failures.ts).
   `CREATE TABLE IF NOT EXISTS failures (
     kind TEXT PRIMARY KEY,

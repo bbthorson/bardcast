@@ -2,18 +2,20 @@ import { Button, Page, RowLink, Sheet } from "@bardcast/app-kit";
 import { voice } from "@bardcast/brand";
 import { Lantern } from "../components/Lantern.js";
 import { campaign } from "../fixtures/gawain.js";
+import { useMayHost } from "../hosting.js";
 import { path } from "../routes.js";
 import { whereYouAre, type Table } from "../tables.js";
 import { LoadFailed, styles } from "../ui.js";
 
 /** Out of the tavern door: a lantern on the road for each campaign you're in, lit where something's waiting. */
 export function Campaigns({ tables, waiting, loading, failed, onRetry }: { tables: Table[]; waiting: ReadonlySet<string>; loading: boolean; failed: boolean; onRetry: () => void }) {
+  const mayHost = useMayHost();
   const none = !loading && !failed && tables.length === 0;
   return (
     <Page
       eyebrow="Out the door"
       title={none ? "Nobody's come for you yet" : "Your campaigns"}
-      lede={none ? "When a DM sends you an invite, open it and you're in. Or host a campaign and be the DM yourself." : undefined}
+      lede={none ? `When a DM sends you an invite, open it and you're in.${mayHost ? " Or host a campaign and be the DM yourself." : ""}` : undefined}
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {loading && <p style={styles.muted}>Loading your campaigns…</p>}
@@ -28,9 +30,11 @@ export function Campaigns({ tables, waiting, loading, failed, onRetry }: { table
           <Button look={none ? "candle" : "paper"} href={path.join}>
             Join with a code
           </Button>
-          <Button look="paper" href={path.create}>
-            {voice.host}
-          </Button>
+          {mayHost && (
+            <Button look="paper" href={path.create}>
+              {voice.host}
+            </Button>
+          )}
         </div>
         {none && (
           <p style={{ ...styles.muted, marginTop: 8 }}>

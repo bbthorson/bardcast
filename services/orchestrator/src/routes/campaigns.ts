@@ -14,9 +14,9 @@ import {
 import type { Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
-import { partyOf, SeatError, takeSeat } from "../use-cases/index.js";
+import { mayHost, partyOf, SeatError, takeSeat } from "../use-cases/index.js";
 import { respond } from "./respond.js";
-import { requireCampaignMember, SEAT_ERROR_STATUS, resolvePlayer } from "./shared.js";
+import { refuseNonHost, requireCampaignMember, SEAT_ERROR_STATUS, resolvePlayer } from "./shared.js";
 
 const CreateCampaignSchema = z.object({
   title: z.string().min(1).max(200),
@@ -61,8 +61,8 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     if (!player) {
       return c.json({ error: "unauthorized", message: "Sign-in required to list campaigns." }, 401);
     }
-    const campaigns = await svc.store.listCampaigns({ did: player.did });
-    return respond(c, CampaignsResponse, { campaigns });
+    const [campaigns, hosting] = await Promise.all([svc.store.listCampaigns({ did: player.did }), mayHost(svc, player.did)]);
+    return respond(c, CampaignsResponse, { campaigns, mayHost: hosting });
   });
 
   // Create a new campaign (creator becomes DM) and provision its AT-Protocol space.
@@ -71,6 +71,8 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     if (!player) {
       return c.json({ error: "unauthorized", message: "Sign-in required to create a campaign." }, 401);
     }
+    const refused = await refuseNonHost(c, svc, player);
+    if (refused) return refused;
 
     const raw = await c.req.json().catch(() => null);
     const parsed = CreateCampaignSchema.safeParse(raw);

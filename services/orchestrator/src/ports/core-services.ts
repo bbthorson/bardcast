@@ -51,6 +51,8 @@ export interface CoreServices {
   alerts?: { publicKey(): string; accepts(endpoint: string): boolean };
   /** DIDs of whoever runs Bardcast: told when something fails, and nobody else is. */
   operators?: Array<`did:${string}`>;
+  /** Only operators, and whoever they've added, may host (use-cases/hosts.ts). Wherever sign-in is real. */
+  hostsByInvitation?: boolean;
   clock: () => Date;
   managingApp?: ManagingApp;
 }

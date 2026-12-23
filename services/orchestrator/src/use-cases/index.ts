@@ -17,3 +17,4 @@ export * from "./voice.js";
 export * from "./rpg-actor.js";
 export * from "./groups.js";
 export * from "./failures.js";
+export * from "./hosts.js";
