@@ -1,5 +1,5 @@
-import { Sheet } from "@bardcast/app-kit";
-import { color, font, shadow, shape } from "@bardcast/brand";
+import { Button, Section, Sheet } from "@bardcast/app-kit";
+import { color, font, on, shadow, shape } from "@bardcast/brand";
 import {
   ABILITY_SCORES,
   playOwnSheet,
@@ -9,12 +9,13 @@ import {
   type AbilityScore,
   type AbilityScores,
   type BackgroundIncreases,
+  type CardLine,
+  type CreationView,
   type SrdClass,
 } from "@bardcast/domain";
 import { getBackground } from "@bardcast/srd";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { SheetNumbers } from "../components/SheetNumbers.js";
-import type { CardLine, CreationView } from "../creations.js";
 import { styles } from "../ui.js";
 
 /**
@@ -50,27 +51,27 @@ export function RevealCard({
   }
 
   const notQuite = (line: CardLine) => (
-    <button
-      style={{ background: "none", border: "none", padding: 0, fontFamily: font.ui, fontSize: 13, color: color.inkDim, cursor: "pointer", textDecoration: "underline", flex: "none" }}
+    <Button
+      look="link"
+      style={{ fontSize: 13, color: on.dim, flex: "none" }}
       disabled={busy === "revise"}
       onClick={() => onRevise(line)}
     >
       not quite
-    </button>
+    </Button>
   );
 
   return (
     <div ref={top} style={{ display: "flex", flexDirection: "column", gap: 16, scrollMarginTop: 12 }}>
-      <p style={{ ...styles.meta, color: color.chalk, textShadow: shadow.text, margin: 0 }}>{side === "front" ? "1 of 2 · Who they are" : "2 of 2 · Their character sheet"}</p>
+      <p style={{ ...styles.meta, color: on.text, textShadow: shadow.text }}>{side === "front" ? "1 of 2 · Who they are" : "2 of 2 · Their character sheet"}</p>
       <Sheet style={{ padding: "28px 22px", gap: 18 }}>
         {side === "front" ? (
           <>
-            <div>
-              <p style={styles.vellumEyebrow}>{name}</p>
+            <Section title={name}>
               <Line action={notQuite({ field: "concept" })}>
                 <span style={{ fontFamily: font.display, fontSize: 24, lineHeight: 1.25 }}>{card.concept}</span>
               </Line>
-            </div>
+            </Section>
             <Section title="Quirks">
               {card.quirks.map((q, i) => (
                 <Line key={i} action={notQuite({ field: "quirk", index: i })}>
@@ -89,7 +90,7 @@ export function RevealCard({
               <Line action={notQuite({ field: "quote" })}>
                 <blockquote style={{ margin: 0, fontFamily: font.display, fontSize: 18, fontStyle: "italic" }}>“{card.quote}”</blockquote>
               </Line>
-              <figcaption style={{ ...styles.vellumEyebrow, marginTop: 6 }}>in your own words</figcaption>
+              <figcaption style={{ ...styles.eyebrow, marginTop: 6 }}>in your own words</figcaption>
             </figure>
           </>
         ) : (
@@ -98,26 +99,17 @@ export function RevealCard({
       </Sheet>
       <div style={styles.row}>
         {side === "front" ? (
-          <button style={styles.candle} onClick={() => turnTo("back")}>
+          <Button look="candle" onClick={() => turnTo("back")}>
             Their character sheet
-          </button>
+          </Button>
         ) : (
-          <button style={{ ...styles.quiet, color: color.chalk, textShadow: shadow.text }} onClick={() => turnTo("front")}>
+          <Button look="quiet" style={{ color: on.text, textShadow: shadow.text }} onClick={() => turnTo("front")}>
             ‹ Back to their story
-          </button>
+          </Button>
         )}
       </div>
-      {busy === "revise" && <p style={{ ...styles.meta, margin: 0 }}>Trying another way to put it…</p>}
+      {busy === "revise" && <p style={styles.meta}>Trying another way to put it…</p>}
     </div>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <p style={{ ...styles.vellumEyebrow, margin: 0 }}>{title}</p>
-      {children}
-    </section>
   );
 }
 
@@ -243,9 +235,12 @@ function Back({
       </SheetNumbers>
 
       <p style={{ margin: 0, fontSize: 15, lineHeight: 1.45 }}>These are set once {name} is kept, so change anything that's off now.</p>
-      <button style={{ ...styles.candle, alignSelf: "flex-start" }} disabled={busy || !ready} onClick={() => onConfirm(abilities, increases)}>
+      <p style={{ margin: 0, fontSize: 15, lineHeight: 1.45 }}>
+        Keeping {name} saves them to your own account, where anyone can see who they are and this sheet. Your recordings stay private.
+      </p>
+      <Button look="candle" style={{ alignSelf: "flex-start" }} disabled={busy || !ready} onClick={() => onConfirm(abilities, increases)}>
         {busy ? "Saving…" : keep}
-      </button>
+      </Button>
     </>
   );
 }

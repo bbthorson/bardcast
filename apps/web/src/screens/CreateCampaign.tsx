@@ -1,6 +1,8 @@
-import { font, on } from "@bardcast/brand";
+import { Button, Field, Notice, Page, Sheet } from "@bardcast/app-kit";
+import { font, voice } from "@bardcast/brand";
 import type { Campaign, Player } from "@bardcast/domain";
 import { useState } from "react";
+import { path } from "../routes.js";
 import { styles } from "../ui.js";
 import { createCampaignApi, createInviteApi } from "../api.js";
 
@@ -12,12 +14,10 @@ export function CreateCampaign({
   player,
   onBack,
   onCreated,
-  onOpenCampaign,
 }: {
   player: Player;
   onBack: () => void;
   onCreated: () => void;
-  onOpenCampaign?: (campaignId: string) => void;
 }) {
   const [title, setTitle] = useState("");
   const [premise, setPremise] = useState("");
@@ -44,8 +44,8 @@ export function CreateCampaign({
         player.did,
       );
 
-      const inv = await createInviteApi(res.id, player.did);
-      setCreated({ id: res.id, campaign: res.campaign, inviteCode: inv.code });
+      const inviteCode = await createInviteApi(res.id, player.did);
+      setCreated({ id: res.id, campaign: res.campaign, inviteCode });
       onCreated();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create campaign. Make sure you're signed in and try again.");
@@ -55,91 +55,54 @@ export function CreateCampaign({
   }
 
   if (created) {
-    const shareUrl = `${window.location.origin}/join?code=${encodeURIComponent(created.inviteCode)}`;
+    const shareUrl = window.location.origin + path.joinWith(created.inviteCode);
     return (
-      <div style={styles.page}>
-        <button style={{ ...styles.back, marginLeft: -10 }} onClick={onBack}>‹ Back</button>
-        <p style={{ ...styles.eyebrow, marginTop: "1rem" }}>Campaign created</p>
-        <h1 style={styles.h1}>{created.campaign.title}</h1>
-        <p style={styles.muted}>
-          Send your players this link or code. They'll sign in, pick a character and join.
-        </p>
-        <div style={{ ...styles.card, marginTop: "1rem" }}>
+      <Page back={onBack} eyebrow="Campaign created" title={created.campaign.title} lede="Send your players this link or code. They'll sign in, pick a character and join.">
+        <Sheet style={{ gap: 6 }}>
           <p style={styles.label}>Invite code</p>
-          <p style={{ fontFamily: font.mono, fontSize: "1.6rem", letterSpacing: "0.12em", margin: 0 }}>
-            {created.inviteCode}
-          </p>
-          <p style={{ ...styles.muted, fontSize: "0.8rem", marginTop: "0.5rem", marginBottom: 0, overflowWrap: "anywhere" }}>
-            Link: <span style={{ fontFamily: font.mono }}>{shareUrl}</span>
-          </p>
-        </div>
-        <div style={{ ...styles.row, marginTop: "1rem", flexWrap: "wrap" }}>
-          <a
-            href={`/dm?campaign=${encodeURIComponent(created.id)}`}
-            style={{ ...styles.candle, textDecoration: "none", display: "inline-flex", alignItems: "center" }}
-          >
+          <p style={{ fontFamily: font.mono, fontSize: 24, letterSpacing: "0.12em", margin: 0, overflowWrap: "anywhere" }}>{created.inviteCode}</p>
+          <p style={{ ...styles.meta, overflowWrap: "anywhere" }}>{shareUrl}</p>
+        </Sheet>
+        <div style={{ ...styles.row, alignItems: "center", marginTop: 16 }}>
+          <Button look="candle" href={path.dm(created.id)}>
             Open the DM console
-          </a>
-          {onOpenCampaign && (
-            <button style={styles.secondary} onClick={() => onOpenCampaign(created.id)}>
-              View campaign
-            </button>
-          )}
+          </Button>
+          <Button look="paper" href={path.campaign(created.id)}>
+            View campaign
+          </Button>
         </div>
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div style={styles.page}>
-      <button style={{ ...styles.back, marginLeft: -10 }} onClick={onBack}>‹ Back</button>
-      <h1 style={{ ...styles.h1, marginTop: "0.75rem" }}>Start a campaign</h1>
-      <p style={styles.muted}>You'll be the DM. All you need is a title.</p>
-
-      {error && <p style={{ ...styles.card, padding: "10px 14px", color: on.bad, fontSize: 15 }}>{error}</p>}
-
-      <form onSubmit={submit} style={{ ...styles.card, display: "flex", flexDirection: "column", gap: "1rem", marginTop: "1.25rem" }}>
-        <div>
-          <label htmlFor="title" style={styles.label}>Campaign title</label>
-          <input
-            id="title"
-            style={styles.input}
-            placeholder="The Thornwood Vigil"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            disabled={loading}
-          />
-        </div>
-        <div>
-          <label htmlFor="premise" style={styles.label}>Premise <span style={{ color: on.dim }}>(optional)</span></label>
-          <textarea
-            id="premise"
-            style={{ ...styles.input, height: "auto", minHeight: 110, padding: "12px 16px", resize: "vertical", fontFamily: font.ui }}
-            placeholder="A hush has fallen over the northern woods, and the last patrol never came home…"
-            value={premise}
-            onChange={(e) => setPremise(e.target.value)}
-            disabled={loading}
-          />
-        </div>
-        <div>
-          <label htmlFor="calendar" style={styles.label}>Calendar name <span style={{ color: on.dim }}>(optional)</span></label>
-          <input
-            id="calendar"
-            style={styles.input}
-            placeholder="Reckoning of Ash"
-            value={calendar}
-            onChange={(e) => setCalendar(e.target.value)}
-            disabled={loading}
-          />
-        </div>
-        <button
-          type="submit"
-          style={{ ...styles.candle, ...(canSubmit ? null : styles.disabled) }}
-          disabled={!canSubmit}
-        >
-          {loading ? "Creating…" : "Create campaign"}
-        </button>
+    <Page back={onBack} title={voice.host} lede="You'll be the DM. All you need is a title.">
+      <form onSubmit={submit}>
+        <Sheet>
+          <Field label="Campaign title">
+            {(control) => <input {...control} style={styles.input} placeholder="The Thornwood Vigil" value={title} onChange={(e) => setTitle(e.target.value)} disabled={loading} />}
+          </Field>
+          <Field label="Premise" optional>
+            {(control) => (
+              <textarea
+                {...control}
+                style={{ ...styles.input, height: "auto", minHeight: 110, padding: "12px 16px", resize: "vertical" }}
+                placeholder="A hush has fallen over the northern woods, and the last patrol never came home…"
+                value={premise}
+                onChange={(e) => setPremise(e.target.value)}
+                disabled={loading}
+              />
+            )}
+          </Field>
+          <Field label="Calendar name" optional>
+            {(control) => <input {...control} style={styles.input} placeholder="Reckoning of Ash" value={calendar} onChange={(e) => setCalendar(e.target.value)} disabled={loading} />}
+          </Field>
+          {error && <Notice tone="bad">{error}</Notice>}
+          <Button type="submit" look="candle" disabled={!canSubmit}>
+            {loading ? "Creating…" : "Create campaign"}
+          </Button>
+        </Sheet>
       </form>
-    </div>
+    </Page>
   );
 }

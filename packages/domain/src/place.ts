@@ -172,11 +172,12 @@ export const Place = z.object({
 export type Place = z.infer<typeof Place>;
 
 /** What a player is told about an open place: only the moments that ask them something. */
-export interface PlaceForPlayer {
-  template: PlaceTemplateId;
-  name: string;
-  moments: Array<{ spot: string; promptUri: string }>;
-}
+export const PlaceForPlayer = z.object({
+  template: PlaceTemplateId,
+  name: z.string(),
+  moments: z.array(z.object({ spot: z.string(), promptUri: z.string() })),
+});
+export type PlaceForPlayer = z.infer<typeof PlaceForPlayer>;
 
 /** The party has moved on: a chapter written since the place opened has been told to them. */
 export function placeIsOver(place: Pick<Place, "openedAt">, chapters: readonly Pick<Chapter, "status" | "visibility" | "createdAt">[]): boolean {

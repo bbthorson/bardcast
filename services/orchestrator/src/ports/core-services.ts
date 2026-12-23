@@ -11,6 +11,7 @@ import type { ServiceAuthVerifier } from "./service-auth.js";
 import type { RpgActorReader } from "./rpg-actor-reader.js";
 import type { RpgActorWriter } from "./rpg-actor-writer.js";
 import type { GroupHostGateway } from "./group-host.js";
+import type { PlayerRepo } from "./player-repo.js";
 
 /**
  * Bardcast as the managing app of its spaces: the DID it manages them under,
@@ -44,6 +45,8 @@ export interface CoreServices {
   rpgActor?: RpgActorReader;
   rpgActorWriter?: RpgActorWriter;
   groupHost?: GroupHostGateway;
+  /** Players' own accounts. Absent without real sign-in, and then characters stay with Bardcast. */
+  playerRepo?: PlayerRepo;
   /** Alerts on players' devices. Absent without a `VAPID_PRIVATE_KEY`, and then nobody is offered them. */
   alerts?: { publicKey(): string; accepts(endpoint: string): boolean };
   /** DIDs of whoever runs Bardcast: told when something fails, and nobody else is. */

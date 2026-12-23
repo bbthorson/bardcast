@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { SeatState } from "./action.js";
 import { Trait } from "./character.js";
-import { armorClassOf, attacksOf, type WeaponAttack } from "./combat.js";
+import { armorClassOf, attacksOf, WeaponAttack } from "./combat.js";
 import { AtUri, IsoDateTime, StrongRef } from "./ids.js";
 import { equipmentAfter, Item, sameItems, type GearPolicy } from "./items.js";
 import {
@@ -14,7 +14,7 @@ import {
   sameAdvancement,
   sameBase,
   sheetAtLevel,
-  type PlayedSheet,
+  PlayedSheet,
 } from "./sheet.js";
 
 /**
@@ -107,18 +107,19 @@ export function seatSheet(seat: CampaignSeat): CharacterSheet | null {
   return parsed.data;
 }
 
-export interface PlayedSeat extends PlayedSheet {
+export const PlayedSeat = PlayedSheet.extend({
   /** Advancements still owed to reach the table's starting level. */
-  pendingLevels: number;
+  pendingLevels: z.number().int(),
   /** Current hit points (never above the maximum). */
-  hitPoints: number;
+  hitPoints: z.number().int(),
   /** Armor Class from equipped SRD armor/shield (or unarmored / Unarmored Defense). */
-  armorClass: number;
+  armorClass: z.number().int(),
   /** Attacks from equipped SRD weapons. */
-  attacks: WeaponAttack[];
-  conditions: string[];
-  items: Item[];
-}
+  attacks: z.array(WeaponAttack),
+  conditions: z.array(z.string()),
+  items: z.array(Item),
+});
+export type PlayedSeat = z.infer<typeof PlayedSeat>;
 
 /** A character's own sheet as it plays away from any table: rested, with the gear they own. */
 export function playOwnSheet(sheet: Pick<CharacterSheet, "class" | "abilities" | "features" | "advancements" | "equipment">): PlayedSeat {

@@ -122,6 +122,12 @@ export const D1_SCHEMA: readonly string[] = [
     chapter_index INTEGER NOT NULL,
     PRIMARY KEY (campaign_id, player_did)
   )`,
+  // The handle each person last signed in with. The DID is who they are; this is only for showing.
+  `CREATE TABLE IF NOT EXISTS handles (
+    did TEXT PRIMARY KEY,
+    handle TEXT NOT NULL,
+    signed_in_at TEXT NOT NULL
+  )`,
   // What each player's voice pressed into their seal.
   `CREATE TABLE IF NOT EXISTS seal_imprints (
     player_did TEXT PRIMARY KEY,
@@ -132,6 +138,14 @@ export const D1_SCHEMA: readonly string[] = [
     kind TEXT PRIMARY KEY,
     data TEXT NOT NULL
   )`,
+  // Characters whose player wants them in their own account, and how far that's got.
+  `CREATE TABLE IF NOT EXISTS publications (
+    character_id TEXT PRIMARY KEY,
+    state TEXT NOT NULL,
+    retry_at TEXT NOT NULL,
+    data TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_publications_due ON publications (state, retry_at)`,
   // Devices players turned alerts on for.
   `CREATE TABLE IF NOT EXISTS push_subscriptions (
     endpoint TEXT PRIMARY KEY,
@@ -139,6 +153,13 @@ export const D1_SCHEMA: readonly string[] = [
     data TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_push_subscriptions_player_did ON push_subscriptions (player_did)`,
+  // Each player's own copy of a question the DM asked several of them privately (use-cases/private-questions.ts).
+  `CREATE TABLE IF NOT EXISTS question_copies (
+    prompt_uri TEXT NOT NULL,
+    player_did TEXT NOT NULL,
+    data TEXT NOT NULL,
+    PRIMARY KEY (prompt_uri, player_did)
+  )`,
   // Each player's open line to a campaign's DM (use-cases/secrets.ts).
   `CREATE TABLE IF NOT EXISTS whispers (
     campaign_id TEXT NOT NULL,

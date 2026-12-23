@@ -5,20 +5,15 @@ import { isRecordUri } from "./space-uri.js";
  * Identity model. Mirrors supper_club_secrets/protocol/ARCHITECTURE.md §7:
  * stable local IDs are the durable internal key; each graduates to a DID.
  *
- * - LocalId  — a human-readable stable key (`char.elara`, `campaign.thornwood`).
+ * - local id — a human-readable stable key (`char.elara`, `campaign.thornwood`).
  *              Never changes even if a display name or file does.
- * - Did      — the AT-Protocol decentralized identifier the LocalId maps to.
+ * - Did      — the AT-Protocol decentralized identifier the local id maps to.
  *
  * Characters, behavior models, and voice profiles hang off the player's Did so
  * a character can follow its player across campaigns ("portable canon"). So
  * does the character sheet; a campaign holds a seat branched from it. See
  * docs/character-creation.md.
  */
-
-export const LocalId = z
-  .string()
-  .regex(/^[a-z]+\.[a-z0-9-]+$/, "LocalId must look like 'kind.slug', e.g. 'char.elara'");
-export type LocalId = z.infer<typeof LocalId>;
 
 export const Did = z
   .string()
@@ -52,13 +47,3 @@ export type StrongRef = z.infer<typeof StrongRef>;
  */
 export const StoryDate = z.string().max(80);
 export type StoryDate = z.infer<typeof StoryDate>;
-
-/**
- * The bridge between the three views of one identity (file ↔ record ↔ DID).
- * The in-app registry of LocalId → Did, analogous to entities.yaml.
- */
-export const EntityBinding = z.object({
-  localId: LocalId,
-  did: Did.optional(),
-});
-export type EntityBinding = z.infer<typeof EntityBinding>;

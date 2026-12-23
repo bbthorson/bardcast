@@ -1,4 +1,14 @@
-import { AbilityScores, BackgroundIncreases, MAX_AUDIO_UPLOAD_BYTES } from "@bardcast/domain";
+import {
+  AbilityScores,
+  BackgroundIncreases,
+  CardLine,
+  ConfirmedCreation,
+  CreationsResponse,
+  CreationView,
+  DiscardedResponse,
+  MAX_AUDIO_UPLOAD_BYTES,
+  QuestionAudioResponse,
+} from "@bardcast/domain";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
@@ -13,29 +23,26 @@ import {
   listCreations,
   pickAttribute,
   proposeCharacter,
+  publishCharacter,
   questionAudio,
   reviseLine,
   reportFailure,
   startCreation,
 } from "../use-cases/index.js";
-import { audioBodyLimit, validateAudioBlob, resolvePlayer } from "./shared.js";
+import { respond } from "./respond.js";
+import { afterAnswering, audioBodyLimit, validateAudioBlob, resolvePlayer } from "./shared.js";
 
 const PickAttributeSchema = z.object({ attribute: z.string().min(1).max(40), value: z.string().min(1).max(60) });
 
 const ConfirmNameSchema = z.object({ name: z.string().min(1).max(120) });
 
-const ReviseLineSchema = z.object({
-  line: z.discriminatedUnion("field", [
-    z.object({ field: z.literal("concept") }),
-    z.object({ field: z.literal("quote") }),
-    z.object({ field: z.literal("quirk"), index: z.number().int().min(0) }),
-    z.object({ field: z.literal("drive"), index: z.number().int().min(0) }),
-  ]),
-});
+const ReviseLineSchema = z.object({ line: CardLine });
 
 const ConfirmCharacterSchema = z.object({
   abilities: AbilityScores,
   backgroundIncreases: BackgroundIncreases,
+  // An app from before this was asked doesn't send it, and that isn't a yes.
+  toAccount: z.literal(true).optional(),
 });
 
 const CREATION_ERROR_STATUS = { not_found: 404, forbidden: 403, conflict: 409, invalid: 400 } as const;
@@ -62,17 +69,17 @@ export function creationsRoutes(app: Hono, svc: CoreServices): void {
 
   const parseBody = async <T>(c: Context, schema: z.ZodType<T>) => schema.safeParse(await c.req.json().catch(() => null));
 
-  app.get("/api/creations", asPlayer(async (c, did) => c.json({ creations: await listCreations(svc, { did }) })));
+  app.get("/api/creations", asPlayer(async (c, did) => respond(c, CreationsResponse, { creations: await listCreations(svc, { did }) })));
 
-  app.post("/api/creations", asPlayer(async (c, did) => c.json(await startCreation(svc, { did }), 201)));
+  app.post("/api/creations", asPlayer(async (c, did) => respond(c, CreationView, await startCreation(svc, { did }), 201)));
 
-  app.get("/api/creations/:id", asPlayer(async (c, did) => c.json(await getCreation(svc, { id: c.req.param("id")!, did }))));
+  app.get("/api/creations/:id", asPlayer(async (c, did) => respond(c, CreationView, await getCreation(svc, { id: c.req.param("id")!, did }))));
 
   app.delete(
     "/api/creations/:id",
     asPlayer(async (c, did) => {
       await discardCreation(svc, { id: c.req.param("id")!, did });
-      return c.json({ ok: true });
+      return respond(c, DiscardedResponse, { ok: true });
     }),
   );
 
@@ -103,7 +110,7 @@ export function creationsRoutes(app: Hono, svc: CoreServices): void {
           return c.json({ error: status === 413 ? "payload_too_large" : "validation_failed", message: audioErr }, status);
         }
       }
-      return c.json(await answerCreation(svc, { id: c.req.param("id")!, did, ...(audio ? { audio } : {}), ...(text ? { text } : {}) }));
+      return respond(c, CreationView, await answerCreation(svc, { id: c.req.param("id")!, did, ...(audio ? { audio } : {}), ...(text ? { text } : {}) }));
     }),
   );
 
@@ -114,19 +121,19 @@ export function creationsRoutes(app: Hono, svc: CoreServices): void {
       const turn = Number(c.req.param("turn"));
       if (!Number.isInteger(turn) || turn < 0) return c.json({ error: "validation_failed", message: "turn must be an index" }, 400);
       const url = await questionAudio(svc, { id: c.req.param("id")!, did, turn });
-      return url ? c.json({ url }) : c.json({ error: "not_found", message: "that question has no audio" }, 404);
+      return url ? respond(c, QuestionAudioResponse, { url }) : c.json({ error: "not_found", message: "that question has no audio" }, 404);
     }),
   );
 
   // Move on without the player: picks up a transcript Antiphony finished, or retries a failed step.
-  app.post("/api/creations/:id/advance", asPlayer(async (c, did) => c.json(await advanceCreation(svc, { id: c.req.param("id")!, did }))));
+  app.post("/api/creations/:id/advance", asPlayer(async (c, did) => respond(c, CreationView, await advanceCreation(svc, { id: c.req.param("id")!, did }))));
 
   app.post(
     "/api/creations/:id/pick",
     asPlayer(async (c, did) => {
       const parsed = await parseBody(c, PickAttributeSchema);
       if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
-      return c.json(await pickAttribute(svc, { id: c.req.param("id")!, did, ...parsed.data }));
+      return respond(c, CreationView, await pickAttribute(svc, { id: c.req.param("id")!, did, ...parsed.data }));
     }),
   );
 
@@ -135,18 +142,18 @@ export function creationsRoutes(app: Hono, svc: CoreServices): void {
     asPlayer(async (c, did) => {
       const parsed = await parseBody(c, ConfirmNameSchema);
       if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
-      return c.json(await confirmName(svc, { id: c.req.param("id")!, did, name: parsed.data.name }));
+      return respond(c, CreationView, await confirmName(svc, { id: c.req.param("id")!, did, name: parsed.data.name }));
     }),
   );
 
-  app.post("/api/creations/:id/propose", asPlayer(async (c, did) => c.json(await proposeCharacter(svc, { id: c.req.param("id")!, did }))));
+  app.post("/api/creations/:id/propose", asPlayer(async (c, did) => respond(c, CreationView, await proposeCharacter(svc, { id: c.req.param("id")!, did }))));
 
   app.post(
     "/api/creations/:id/revise",
     asPlayer(async (c, did) => {
       const parsed = await parseBody(c, ReviseLineSchema);
       if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
-      return c.json(await reviseLine(svc, { id: c.req.param("id")!, did, line: parsed.data.line }));
+      return respond(c, CreationView, await reviseLine(svc, { id: c.req.param("id")!, did, line: parsed.data.line }));
     }),
   );
 
@@ -155,7 +162,10 @@ export function creationsRoutes(app: Hono, svc: CoreServices): void {
     asPlayer(async (c, did) => {
       const parsed = await parseBody(c, ConfirmCharacterSchema);
       if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
-      return c.json(await confirmCharacter(svc, { id: c.req.param("id")!, did, ...parsed.data }), 201);
+      const { toAccount, ...placed } = parsed.data;
+      const saved = await confirmCharacter(svc, { id: c.req.param("id")!, did, ...placed, ...(toAccount ? { toAccount } : {}) });
+      afterAnswering(c, publishCharacter(svc, saved.characterId));
+      return respond(c, ConfirmedCreation, saved, 201);
     }),
   );
 }

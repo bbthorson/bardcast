@@ -53,12 +53,8 @@ const hostsCampaign = (campaign: Campaign, authority: string, appDid: string) =>
  * member uses may read what the member may read. TODO(bardcast): decide whether
  * campaign audio is readable only through Bardcast's own client.
  *
- * TODO(bardcast): a question the DM asks several players at once but hears alone
- * (`Prompt.heardBy: "dm"`) sits in the campaign's space with the rest; only one
- * put to a single player goes in their whisper space. Bardcast's own routes
- * keep those answers from the party, and every read goes through them today,
- * but this rule would let a member's own client read them. Before a PDS hosts
- * campaign spaces, split such a question into a whisper per player.
+ * What only the DM may hear is never in the campaign's space
+ * (`private-questions.ts`), so this rule can't let a member's own client read it.
  */
 export async function checkSpaceAccess(
   svc: CoreServices,

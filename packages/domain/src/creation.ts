@@ -237,16 +237,37 @@ export const Creation = z.object({
 export type Creation = z.infer<typeof Creation>;
 
 /** What the narrator does next. */
-export type CreationStep =
-  | { kind: "opener" }
-  | { kind: "name" }
-  | { kind: "ask"; attribute: CreationAttribute; candidates: [string, string] }
-  | { kind: "choose"; attribute: CreationAttribute; candidates: [string, string] }
+const about = { attribute: CreationAttribute, candidates: z.tuple([z.string(), z.string()]) };
+export const CreationStep = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("opener") }),
+  z.object({ kind: z.literal("name") }),
+  z.object({ kind: z.literal("ask"), ...about }),
+  z.object({ kind: z.literal("choose"), ...about }),
   /** The last prompt hasn't been answered, or the answer isn't transcribed or read yet. */
-  | { kind: "wait" }
+  z.object({ kind: z.literal("wait") }),
   /** Asked to pick and didn't say clearly; waiting on the player's pick. */
-  | { kind: "pick"; attribute: CreationAttribute; candidates: [string, string] }
-  | { kind: "done" };
+  z.object({ kind: z.literal("pick"), ...about }),
+  z.object({ kind: z.literal("done") }),
+]);
+export type CreationStep = z.infer<typeof CreationStep>;
+
+/** A creation as its player sees it. */
+export const CreationView = z.object({
+  id: z.string(),
+  creation: Creation,
+  /** What happens next: who's waiting on whom. */
+  next: CreationStep,
+});
+export type CreationView = z.infer<typeof CreationView>;
+
+/** One line of the reveal card, for the player to say isn't quite right. */
+export const CardLine = z.discriminatedUnion("field", [
+  z.object({ field: z.literal("concept") }),
+  z.object({ field: z.literal("quote") }),
+  z.object({ field: z.literal("quirk"), index: z.number().int().min(0) }),
+  z.object({ field: z.literal("drive"), index: z.number().int().min(0) }),
+]);
+export type CardLine = z.infer<typeof CardLine>;
 
 /** Personality traits settled so far. */
 export function settledPersonality(creation: Pick<Creation, "settled">): number {

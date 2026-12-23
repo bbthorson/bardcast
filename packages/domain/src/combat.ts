@@ -1,8 +1,9 @@
 import { getArmor, getClass, getWeapon, type Weapon } from "@bardcast/srd";
+import { z } from "zod";
 import type { Item } from "./items.js";
 import { abilityScoreModifier } from "./resolution.js";
 import type { PlayedSheet, SrdClass } from "./sheet.js";
-import type { AbilityScore } from "./traits.js";
+import { ABILITY_SCORES, type AbilityScore } from "./traits.js";
 
 /**
  * Combat arithmetic over equipped SRD 5.2 gear (CC-BY-4.0): Armor Class and
@@ -102,33 +103,34 @@ export function armorClassOf(
   };
 }
 
-export interface WeaponAttack {
+export const WeaponAttack = z.object({
   /** Stable id of the equipped Item on the sheet/seat. */
-  itemId: string;
+  itemId: z.string(),
   /** Display name of the weapon (e.g. "Longsword"). */
-  name: string;
+  name: z.string(),
   /** SRD equipment index (e.g. "longsword"). */
-  srd: string;
+  srd: z.string(),
   /** Ability supplying the attack & damage modifier ("strength" or "dexterity"). */
-  ability: AbilityScore;
+  ability: z.enum(ABILITY_SCORES),
   /** Whether the character's class is proficient with this weapon. */
-  proficient: boolean;
+  proficient: z.boolean(),
   /** Total to-hit bonus: abilityMod + (proficient ? proficiencyBonus : 0) + item.bonus. */
-  attackBonus: number;
+  attackBonus: z.number(),
   /** Base damage dice (e.g. "1d8"). */
-  damageDice: string;
+  damageDice: z.string(),
   /** Flat damage bonus: abilityMod + item.bonus. */
-  damageBonus: number;
+  damageBonus: z.number(),
   /** Damage type (e.g. "slashing", "piercing"). */
-  damageType: string;
+  damageType: z.string(),
   /** Versatile two-handed damage dice, if applicable (e.g. "1d10"). */
-  twoHandedDamageDice?: string;
-  properties: string[];
-  mastery?: string;
-  range: "melee" | "ranged";
-  normalRange?: number;
-  longRange?: number;
-}
+  twoHandedDamageDice: z.string().optional(),
+  properties: z.array(z.string()),
+  mastery: z.string().optional(),
+  range: z.enum(["melee", "ranged"]),
+  normalRange: z.number().optional(),
+  longRange: z.number().optional(),
+});
+export type WeaponAttack = z.infer<typeof WeaponAttack>;
 
 /** Whether `cls` has weapon proficiency with `weapon` per @bardcast/srd. */
 export function isProficientWithWeapon(cls: SrdClass, weapon: Weapon): boolean {

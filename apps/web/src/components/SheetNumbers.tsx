@@ -1,9 +1,10 @@
+import { Section } from "@bardcast/app-kit";
 import { color, font, shape } from "@bardcast/brand";
 import { ABILITY_SCORES, optionLabel, type AbilityScore, type PlayedSeat } from "@bardcast/domain";
 import { getFeat } from "@bardcast/srd";
-import { SRD_ATTRIBUTION } from "@bardcast/srd/source";
 import type { ReactNode } from "react";
 import { styles } from "../ui.js";
+import { SrdCredit } from "./SrdCredit.js";
 import { AttacksAndGear } from "./AttacksAndGear.js";
 
 const SHORT: Record<AbilityScore, string> = {
@@ -45,7 +46,7 @@ export function SheetNumbers({
   return (
     <>
       <div>
-        <p style={{ ...styles.vellumEyebrow, margin: 0 }}>Level {played.level}</p>
+        <p style={styles.eyebrow}>Level {played.level}</p>
         <p style={{ fontFamily: font.display, fontSize: 22, margin: "4px 0 0" }}>
           {[species && optionLabel("species", species), optionLabel("class", played.class)].filter(Boolean).join(" ")}
         </p>
@@ -58,9 +59,8 @@ export function SheetNumbers({
         <Figure label="Proficiency" value={`+${played.proficiencyBonus}`} />
       </dl>
 
-      <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <p style={{ ...styles.vellumEyebrow, margin: 0 }}>Abilities</p>
-        {abilitiesNote && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: color.inkDim }}>{abilitiesNote}</p>}
+      <Section title="Abilities">
+        {abilitiesNote && <p style={styles.small}>{abilitiesNote}</p>}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
           {ABILITY_SCORES.map((a) => (
             <div key={a} style={{ border: `1px solid ${color.vellumLine}`, borderRadius: shape.radius.well, padding: "8px 8px 10px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
@@ -70,18 +70,17 @@ export function SheetNumbers({
             </div>
           ))}
         </div>
-      </section>
+      </Section>
 
       {children}
       <AttacksAndGear played={played} />
 
       {played.features.length > 0 && (
-        <section style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <p style={{ ...styles.vellumEyebrow, margin: 0 }}>What they can do</p>
+        <Section title="What they can do">
           <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5 }}>{played.features.map((f) => getFeat(f)?.name ?? f).join(" · ")}</p>
-        </section>
+        </Section>
       )}
-      <p style={{ margin: 0, fontSize: 11, lineHeight: 1.4, color: color.inkDim }}>{SRD_ATTRIBUTION}</p>
+      <SrdCredit />
     </>
   );
 }

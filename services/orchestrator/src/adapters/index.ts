@@ -27,6 +27,7 @@ import { ClaudeNarrativeWriter } from "./anthropic/narrative-writer.js";
 import { AtprotoServiceAuthVerifier } from "./atproto/service-auth.js";
 import { AtprotoRpgActorReader } from "./atproto/rpg-actor-reader.js";
 import { AtprotoRpgActorWriter } from "./atproto/rpg-actor-writer.js";
+import { AtprotoPlayerRepo } from "./atproto/player-repo.js";
 import { AtprotoGroupHostGateway } from "./atproto/group-host.js";
 import { buildDidDocument } from "./atproto/did-document.js";
 import { R2AudioStorage, type R2Bucket } from "./r2-audio-storage.js";
@@ -243,6 +244,8 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
       ? new AtprotoGroupHostGateway({ restoreSession: (did) => identity.auth.restore(did) })
       : undefined);
 
+  const playerRepo = identity instanceof AtprotoIdentityProvider ? new AtprotoPlayerRepo({ restoreSession: (did) => identity.auth.restore(did) }) : undefined;
+
   let cachedDidDoc: Promise<Record<string, unknown>> | undefined;
   const managingApp = config.appDid
     ? {
@@ -285,6 +288,7 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
     ...(rpgActor ? { rpgActor } : {}),
     ...(rpgActorWriter ? { rpgActorWriter } : {}),
     ...(groupHost ? { groupHost } : {}),
+    ...(playerRepo ? { playerRepo } : {}),
     operators: (config.operators ?? "").split(",").map((did) => did.trim()).filter((did): did is `did:${string}` => did.startsWith("did:")),
     clock: () => new Date(),
     ...(managingApp ? { managingApp } : {}),

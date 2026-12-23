@@ -1,4 +1,4 @@
-import type { CreationView } from "./creations.js";
+import type { CreationView } from "@bardcast/domain";
 
 /**
  * Where the smoke clears after signing in (docs/brand.md, "Home"). A link

@@ -181,8 +181,9 @@ export const Prompt = z.object({
    */
   heardBy: HeardBy.optional(),
   /**
-   * Set when the question and its answers live in this player's whisper space
-   * (`whisperSpace`) instead of the campaign's: a question put to them alone.
+   * Set when only the DM hears the answers: whose whisper space (`whisperSpace`)
+   * the question is in, instead of the campaign's. The player's, when it's put to
+   * them alone; otherwise the DM's own, and each player answers a copy in theirs.
    */
   whisperTo: z.string().startsWith("did:").optional(),
   /** Set once published to Antiphony. */
@@ -197,19 +198,21 @@ export const Prompt = z.object({
 export type Prompt = z.infer<typeof Prompt>;
 
 /** Who has answered a question, by the character ids of the players it asks. Read from Antiphony, never stored. */
-export interface PromptAnswers {
-  answered: string[];
-  waiting: string[];
-}
+export const PromptAnswers = z.object({
+  answered: z.array(z.string()),
+  waiting: z.array(z.string()),
+});
+export type PromptAnswers = z.infer<typeof PromptAnswers>;
 
 /** One recorded answer. `audioUrl` is a signed link that expires within the hour: play it, never store it. */
-export interface PromptAnswer {
-  characterId: string;
-  replyUri: string;
-  audioUrl?: string;
-  transcript?: string;
-  createdAt: string;
-}
+export const PromptAnswer = z.object({
+  characterId: z.string(),
+  replyUri: z.string(),
+  audioUrl: z.string().optional(),
+  transcript: z.string().optional(),
+  createdAt: z.string(),
+});
+export type PromptAnswer = z.infer<typeof PromptAnswer>;
 
 /**
  * A player's open line to the DM of one campaign: the standing prompt, in their
@@ -222,4 +225,5 @@ export interface Whisper {
 }
 
 /** A question as clients read it. No `answers` means unknown or no longer in play, never "nobody". */
-export type PromptWithAnswers = Prompt & { answers?: PromptAnswers };
+export const PromptWithAnswers = Prompt.safeExtend({ answers: PromptAnswers.optional() });
+export type PromptWithAnswers = z.infer<typeof PromptWithAnswers>;

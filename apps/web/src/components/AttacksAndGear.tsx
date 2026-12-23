@@ -1,9 +1,8 @@
 import { color, font, shape } from "@bardcast/brand";
 import type { Item, PlayedSeat } from "@bardcast/domain";
-import type { CSSProperties } from "react";
+import { styles } from "../ui.js";
 
 const signed = (n: number) => (n >= 0 ? `+${n}` : String(n));
-const heading: CSSProperties = { fontFamily: font.mono, fontSize: 11, color: color.inkDim };
 
 /** Ten sheets of parchment are one line, not ten. */
 function counted(items: readonly Item[]): Array<{ item: Item; count: number }> {
@@ -24,7 +23,7 @@ export function AttacksAndGear({ played }: { played: Pick<PlayedSeat, "attacks" 
     <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 6, borderTop: `1px solid ${color.vellumLine}` }}>
       {played.attacks.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={heading}>attacks</span>
+          <span style={styles.meta}>attacks</span>
           {played.attacks.map((atk) => (
             <div key={atk.itemId} style={{ display: "flex", justifyContent: "space-between", fontSize: 14, gap: 8 }}>
               <span style={{ fontWeight: 500 }}>{atk.name}</span>
@@ -38,7 +37,7 @@ export function AttacksAndGear({ played }: { played: Pick<PlayedSeat, "attacks" 
       )}
       {played.items.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={heading}>gear</span>
+          <span style={styles.meta}>gear</span>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
             {counted(played.items).map(({ item, count }) => (
               <span

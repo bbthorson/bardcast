@@ -1,9 +1,19 @@
-import { AtUri, campaignSpace, whisperSpace, MAX_AUDIO_UPLOAD_BYTES, PromptIntent } from "@bardcast/domain";
+import {
+  AnswersResponse,
+  AtUri,
+  MAX_AUDIO_UPLOAD_BYTES,
+  PromptIntent,
+  SecretsResponse,
+  SentResponse,
+  SyncRepliesResponse,
+} from "@bardcast/domain";
 import type { Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
 import {
+  asks,
   reportFailure,
+  whereToAnswer,
   listAnswers,
   listSecrets,
   tellSecret,
@@ -11,6 +21,7 @@ import {
   ingestReplies,
   tableCharacterIds,
 } from "../use-cases/index.js";
+import { respond } from "./respond.js";
 import { audioBodyLimit, validateAudioBlob, requireCampaignMember } from "./shared.js";
 
 const ReplyFieldsSchema = z.object({
@@ -45,7 +56,7 @@ export function answersRoutes(app: Hono, svc: CoreServices): void {
     if (!answers) return c.json({ error: "not_found", message: "No such question in this campaign." }, 404);
     // Signed, short-lived links to private recordings.
     c.header("cache-control", "no-store");
-    return c.json({ answers });
+    return respond(c, AnswersResponse, { answers });
   });
 
   app.post("/api/campaigns/:campaignId/sync", async (c) => {
@@ -54,7 +65,7 @@ export function answersRoutes(app: Hono, svc: CoreServices): void {
     if (access instanceof Response) return access;
 
     const result = await syncCampaignReplies(svc, { campaignId });
-    return c.json(result);
+    return respond(c, SyncRepliesResponse, result);
   });
 
   app.post("/api/campaigns/:campaignId/characters/:characterId/ingest", async (c) => {
@@ -158,18 +169,21 @@ export function answersRoutes(app: Hono, svc: CoreServices): void {
     // The reply seals the prompt's CID, and Antiphony refuses a wrong one: take
     // it from the prompt as this campaign published it, never from the client.
     const prompt = (await svc.store.listPrompts(campaignId)).find((p) => p.antiphonyPromptUri === promptUri);
-    // A question whispered to someone else doesn't exist for this player.
-    if (!prompt?.antiphonyPromptCid || (prompt.whisperTo && prompt.whisperTo !== access.player.did)) {
+    const did = access.player.did as `did:${string}`;
+    // A question asked privately of someone else doesn't exist for this player.
+    const mine = prompt && (prompt.heardBy === "party" || asks(prompt, { id: characterId, player: did }));
+    const at = mine ? await whereToAnswer(svc, { campaignId, dm: access.campaign.dm, prompt, did }) : null;
+    if (!at) {
       return c.json({ error: "not_found", message: "No published prompt with that promptUri in this campaign." }, 404);
     }
 
     // Post to Antiphony via gateway
     const replyUri = await svc.antiphony.createReply({
-      promptUri: promptUri,
-      promptCid: prompt.antiphonyPromptCid,
-      space: prompt.whisperTo ? whisperSpace(campaignId, access.player.did as `did:${string}`) : campaignSpace(campaignId),
+      promptUri: at.uri,
+      promptCid: at.cid,
+      space: at.space,
       audioBlob,
-      actingDid: access.player.did as `did:${string}`,
+      actingDid: did,
       // A player's reply is their own record at the table.
       spaceAuthor: "actor",
       ...(text ? { text } : {}),
@@ -189,7 +203,7 @@ export function answersRoutes(app: Hono, svc: CoreServices): void {
       await reportFailure(svc, "reading", replyUri, err);
     }
 
-    return c.json({ success: true, replyUri }, 201);
+    return respond(c, SentResponse, { replyUri }, 201);
   });
 
   app.get("/api/campaigns/:campaignId/secrets", async (c) => {
@@ -200,7 +214,7 @@ export function answersRoutes(app: Hono, svc: CoreServices): void {
     const secrets = await listSecrets(svc, { campaignId, reader: { did: access.player.did, isDm: access.role === "dm" } });
     // Signed, short-lived links to private recordings.
     c.header("cache-control", "no-store");
-    return c.json({ secrets });
+    return respond(c, SecretsResponse, { secrets });
   });
 
   app.post("/api/campaigns/:campaignId/secrets", audioBodyLimit, async (c) => {
@@ -221,6 +235,6 @@ export function answersRoutes(app: Hono, svc: CoreServices): void {
       return c.json({ error: status === 413 ? "payload_too_large" : "validation_failed", message: audioErr }, status);
     }
     const replyUri = await tellSecret(svc, { campaignId, did: access.player.did as `did:${string}`, audio });
-    return c.json({ replyUri }, 201);
+    return respond(c, SentResponse, { replyUri }, 201);
   });
 }

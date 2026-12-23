@@ -26,8 +26,6 @@ export const Collections = {
   voiceProfile: nsid("voice.profile"),
 } as const;
 
-export type CollectionId = (typeof Collections)[keyof typeof Collections];
-
 /**
  * The atproto space types Bardcast creates on Antiphony (antiphony
  * specs/spaces.md). A space type is sealed into every URI in the space, so

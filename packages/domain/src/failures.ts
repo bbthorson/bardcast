@@ -10,6 +10,7 @@ export const FAILURE_KINDS = {
   transcript: { label: "Getting the words of a recording" },
   creation: { label: "Making a character" },
   reading: { label: "Learning from an answer" },
+  publishing: { label: "Saving a character to someone's account" },
   ideas: { label: "Suggesting questions" },
   chapter: { label: "Writing a chapter" },
   voicing: { label: "Voicing a chapter or a question" },
@@ -18,6 +19,7 @@ export const FAILURE_KINDS = {
   server: { label: "Something else on the server" },
   microphone: { label: "Recording on someone's device", fromApp: true },
   app: { label: "A page crashed", fromApp: true },
+  response: { label: "A page couldn't read what the server sent", fromApp: true },
 } as const satisfies Record<string, { label: string; fromApp?: true }>;
 
 export type FailureKind = keyof typeof FAILURE_KINDS;
@@ -33,16 +35,17 @@ export const AppFailureReport = z.object({
 export type AppFailureReport = z.infer<typeof AppFailureReport>;
 
 /** Everything of one kind that has gone wrong since it was last cleared. App state, one row per kind. */
-export interface Failure {
-  kind: FailureKind;
+export const Failure = z.object({
+  kind: FailureKind,
   /** How many different things it happened to. The same one failing again doesn't count twice. */
-  count: number;
+  count: z.number().int(),
   /** The latest of them: a chapter, a recording, a page. */
-  refs: string[];
+  refs: z.array(z.string()),
   /** What the latest one said. */
-  detail: string;
-  firstAt: string;
-  lastAt: string;
+  detail: z.string(),
+  firstAt: z.string(),
+  lastAt: z.string(),
   /** When an alert last went out about this kind. */
-  alertedAt?: string;
-}
+  alertedAt: z.string().optional(),
+});
+export type Failure = z.infer<typeof Failure>;

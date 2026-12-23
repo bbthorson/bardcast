@@ -1,4 +1,4 @@
-import type { VoiceProfile } from "@bardcast/domain";
+import type { TrainVoiceResponse, VoiceProfile } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
 import { reportFailure } from "./failures.js";
 
@@ -117,13 +117,6 @@ export async function linkVoicePvc(
   return next;
 }
 
-export interface TrainVoiceIvcResult {
-  profile: VoiceProfile;
-  /** True when samples were available and an IVC now exists; false when waiting for the first audio recording. */
-  trained: boolean;
-  sampleCount: number;
-}
-
 /**
  * Train an Instant Voice Clone from the player's own Session Zero recordings
  * (if any exist in Antiphony). If the player hasn't recorded audio yet, leaves
@@ -133,7 +126,7 @@ export interface TrainVoiceIvcResult {
 export async function trainVoiceIvc(
   svc: CoreServices,
   input: { did: PlayerDid; force?: boolean },
-): Promise<TrainVoiceIvcResult> {
+): Promise<TrainVoiceResponse> {
   const existing = await svc.store.getVoice(input.did);
   if (!existing?.consent) {
     throw new VoiceError("Consent is required before training a voice clone.", "conflict");

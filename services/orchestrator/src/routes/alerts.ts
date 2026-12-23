@@ -1,7 +1,16 @@
-import { AppFailureReport, FailureKind, PushSubscription, type Player } from "@bardcast/domain";
+import {
+  AlertsSetup,
+  AppFailureReport,
+  DeviceResponse,
+  FailureKind,
+  FailuresResponse,
+  type Player,
+  PushSubscription,
+} from "@bardcast/domain";
 import type { Hono } from "hono";
 import type { CoreServices } from "../ports/index.js";
 import { reportFailure } from "../use-cases/index.js";
+import { respond } from "./respond.js";
 import { resolvePlayer } from "./shared.js";
 
 /** Alerts on people's own devices, and what went wrong for whoever runs Bardcast. */
@@ -9,7 +18,7 @@ export function alertsRoutes(app: Hono, svc: CoreServices): void {
   const isOperator = (player: Player | null) => Boolean(player && svc.operators?.some((did) => did === player.did));
 
   app.get("/api/alerts", async (c) =>
-    c.json({ publicKey: svc.alerts?.publicKey() ?? null, operator: Boolean(svc.operators?.length) && isOperator(await resolvePlayer(c, svc)) }),
+    respond(c, AlertsSetup, { publicKey: svc.alerts?.publicKey() ?? null, operator: Boolean(svc.operators?.length) && isOperator(await resolvePlayer(c, svc)) }),
   );
 
   app.post("/api/failures", async (c) => {
@@ -24,7 +33,7 @@ export function alertsRoutes(app: Hono, svc: CoreServices): void {
 
   app.get("/api/failures", async (c) => {
     if (!isOperator(await resolvePlayer(c, svc))) return c.json({ error: "not_found", message: "Not found." }, 404);
-    return c.json({ failures: await svc.store.listFailures() });
+    return respond(c, FailuresResponse, { failures: await svc.store.listFailures() });
   });
 
   app.delete("/api/failures/:kind", async (c) => {
@@ -48,7 +57,7 @@ export function alertsRoutes(app: Hono, svc: CoreServices): void {
     const known = (await svc.store.listPushSubscriptions(player.did)).find((d) => d.endpoint === parsed.data.endpoint);
     const kinds = parsed.data.kinds ?? known?.kinds ?? ["episode"];
     await svc.store.putPushSubscription(player.did, { ...parsed.data, kinds });
-    return c.json({ kinds });
+    return respond(c, DeviceResponse, { kinds });
   });
 
   app.delete("/api/alerts/devices", async (c) => {

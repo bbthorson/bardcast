@@ -1,8 +1,21 @@
-import { campaignSpace, Did, ReadinessPreset, type Campaign } from "@bardcast/domain";
+import {
+  type Campaign,
+  CampaignDetail,
+  campaignSpace,
+  CampaignsResponse,
+  CampaignSummary,
+  Did,
+  InvitePreview,
+  InviteResponse,
+  JoinResponse,
+  ReadinessPreset,
+  RulesResponse,
+} from "@bardcast/domain";
 import type { Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
 import { partyOf, SeatError, takeSeat } from "../use-cases/index.js";
+import { respond } from "./respond.js";
 import { requireCampaignMember, SEAT_ERROR_STATUS, resolvePlayer } from "./shared.js";
 
 const CreateCampaignSchema = z.object({
@@ -49,7 +62,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
       return c.json({ error: "unauthorized", message: "Sign-in required to list campaigns." }, 401);
     }
     const campaigns = await svc.store.listCampaigns({ did: player.did });
-    return c.json({ campaigns });
+    return respond(c, CampaignsResponse, { campaigns });
   });
 
   // Create a new campaign (creator becomes DM) and provision its AT-Protocol space.
@@ -80,7 +93,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
 
     await svc.antiphony.ensureSpace(campaignSpace(id));
     await svc.store.putCampaign(id, campaign);
-    return c.json({ id, campaign }, 201);
+    return respond(c, CampaignSummary, { id, campaign }, 201);
   });
 
   // The DM's choices about how the campaign runs. A field left out stays as it was.
@@ -92,7 +105,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
     const campaign: Campaign = { ...access.campaign, ...(parsed.data.readiness ? { readiness: parsed.data.readiness } : {}) };
     await svc.store.putCampaign(campaignId, campaign);
-    return c.json({ campaign });
+    return respond(c, RulesResponse, { campaign });
   });
 
   // Get campaign details, party, and chapters (space members only)
@@ -111,16 +124,24 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
         ? allChapters
         : allChapters.filter((ch) => ch.visibility !== "dm_draft" && ch.status !== "script_ready");
     // Each player and the character they brought (found through their seat).
+    const members = await partyOf(svc, campaignId);
+    const { dm } = access.campaign;
+    const handles = await svc.store.getHandles([dm, ...members.map((m) => m.player)]);
+    // Signing in is the only time a handle is known, and only its owner's: keep it here for the rest to see.
+    const me = access.player;
+    if (me.handle && handles.get(me.did) !== me.handle) handles.set(me.did, await svc.store.keepHandle(me.did, me.handle, me.createdAt));
+    const shown = (did: string) => handles.get(did);
     const party = await Promise.all(
-      (await partyOf(svc, campaignId)).map(async ({ player, id, profile }) => ({
+      members.map(async ({ player, id, profile }) => ({
         player,
+        handle: shown(player),
         id,
         profile,
         imprint: await svc.store.getSealImprint(player),
       })),
     );
 
-    return c.json({ id: campaignId, campaign: access.campaign, chapters, party, dmImprint, heardThrough });
+    return respond(c, CampaignDetail, { id: campaignId, campaign: access.campaign, chapters, party, dmHandle: shown(dm), dmImprint, heardThrough });
   });
 
   // This player has started a chapter: it isn't a new episode to them any more.
@@ -153,7 +174,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
 
     const code = mintInviteCode();
     await svc.store.createInvite(code, campaignId, access.player.did, svc.clock().toISOString());
-    return c.json({ code, campaignId }, 201);
+    return respond(c, InviteResponse, { code, campaignId }, 201);
   });
 
   // Join a campaign via invite code
@@ -186,7 +207,11 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
           did: player.did as `did:${string}`,
           characterId: parsed.data.characterId,
         });
-        return c.json({ campaignId: invite.campaignId, campaign: await svc.store.getCampaign(invite.campaignId), ...seated });
+        return respond(c, JoinResponse, {
+          campaignId: invite.campaignId,
+          campaign: (await svc.store.getCampaign(invite.campaignId)) ?? campaign,
+          characterId: seated.characterId,
+        });
       } catch (err) {
         if (err instanceof SeatError) return c.json({ error: err.code, message: err.message }, SEAT_ERROR_STATUS[err.code]);
         throw err;
@@ -199,7 +224,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
       await svc.store.putCampaign(invite.campaignId, campaign);
     }
 
-    return c.json({ campaignId: invite.campaignId, campaign });
+    return respond(c, JoinResponse, { campaignId: invite.campaignId, campaign });
   });
 
   // What an invite leads to, so a player can choose who to bring before joining.
@@ -209,7 +234,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     const invite = await svc.store.getInvite(c.req.param("code").trim().toUpperCase());
     const campaign = invite && !isInviteExpired(invite, svc.clock().getTime()) ? await svc.store.getCampaign(invite.campaignId) : null;
     if (!invite || !campaign) return c.json({ error: "invalid_invite", message: "Invite code not found or expired." }, 404);
-    return c.json({
+    return respond(c, InvitePreview, {
       campaignId: invite.campaignId,
       title: campaign.title,
       startingLevel: campaign.startingLevel ?? 1,

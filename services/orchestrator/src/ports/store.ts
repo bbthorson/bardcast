@@ -11,6 +11,7 @@ import type {
   Prompt,
   Failure,
   FailureKind,
+  Publication,
   PushSubscription,
   SealImprint,
   StrongRef,
@@ -84,6 +85,12 @@ export interface Store {
   getVoice(characterId: string): Promise<VoiceProfile | null>;
   putVoice(characterId: string, voice: VoiceProfile): Promise<void>;
 
+  /** What a player agreed to about a character's copy in their own account, and how far it's got. */
+  getPublication(characterId: string): Promise<Publication | null>;
+  putPublication(characterId: string, publication: Publication): Promise<void>;
+  /** Characters not in their account yet and due another try by `now`, longest waiting first. */
+  listDuePublications(now: string, limit: number): Promise<string[]>;
+
   // character creation (session zero). App state, never projected to records.
   getCreation(id: string): Promise<Creation | null>;
   putCreation(id: string, creation: Creation): Promise<void>;
@@ -106,6 +113,10 @@ export interface Store {
   getHeard(campaignId: string, playerDid: string): Promise<number>;
   /** Only ever moves forward: replaying an old episode doesn't make newer ones new again. */
   putHeard(campaignId: string, playerDid: string, chapterIndex: number): Promise<void>;
+  /** The handles these people last signed in with, by DID. Whoever isn't known is left out. */
+  getHandles(dids: string[]): Promise<Map<string, string>>;
+  /** Keep a handle from a sign-in, unless a later sign-in gave another. Returns the one that's kept. */
+  keepHandle(did: string, handle: string, signedInAt: string): Promise<string>;
   /** What a player's voice pressed into their seal, or null until they've pressed one. */
   getSealImprint(playerDid: string): Promise<SealImprint | null>;
   putSealImprint(playerDid: string, imprint: SealImprint): Promise<void>;
@@ -118,6 +129,10 @@ export interface Store {
   listFailures(): Promise<Failure[]>;
   putFailure(failure: Failure): Promise<void>;
   deleteFailure(kind: FailureKind): Promise<void>;
+  /** Each player's own copy of a question the DM asked several of them privately, by their DID (use-cases/private-questions.ts). */
+  listQuestionCopies(promptUri: string): Promise<Map<string, Whisper>>;
+  /** Keep this copy unless the player already has one. Returns the one that's kept. */
+  claimQuestionCopy(promptUri: string, playerDid: string, copy: Whisper): Promise<Whisper>;
   /** A player's open line to a campaign's DM, once they've used it. Never among `listPrompts`. */
   getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null>;
   /** Keep this line unless the player already has one. Returns the one that's kept. */

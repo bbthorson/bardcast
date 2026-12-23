@@ -1,4 +1,4 @@
-import { HeardBy, Moment, Place } from "@bardcast/domain";
+import { HeardBy, Moment, Place, PlaceResponse, PlayerPlaceResponse } from "@bardcast/domain";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
@@ -14,6 +14,7 @@ import {
   removeMoment,
   swapMoment,
 } from "../use-cases/index.js";
+import { respond } from "./respond.js";
 import { requireCampaignMember } from "./shared.js";
 
 const DescribePlaceSchema = Place.pick({ name: true, aim: true }).partial();
@@ -41,8 +42,8 @@ export function placesRoutes(app: Hono, svc: CoreServices): void {
     const campaignId = c.req.param("campaignId");
     const access = await requireCampaignMember(c, svc, campaignId);
     if (access instanceof Response) return access;
-    if (access.role === "dm") return c.json({ place: await currentPlace(svc, campaignId) });
-    return c.json({ place: await placeForPlayer(svc, { campaignId, did: access.player.did }) });
+    if (access.role === "dm") return respond(c, PlaceResponse, { place: await currentPlace(svc, campaignId) });
+    return respond(c, PlayerPlaceResponse, { place: await placeForPlayer(svc, { campaignId, did: access.player.did }) });
   });
 
   /** A change to the place, by its DM. Every one answers with the place as it now stands. */
@@ -61,7 +62,7 @@ export function placesRoutes(app: Hono, svc: CoreServices): void {
           momentId: c.req.param("momentId") ?? "",
           body: parsed?.data as T,
         });
-        return c.json({ place });
+        return respond(c, PlaceResponse, { place });
       } catch (err) {
         if (err instanceof PlaceError) return c.json({ error: err.code, message: err.message }, PLACE_ERROR_STATUS[err.code]);
         throw err;

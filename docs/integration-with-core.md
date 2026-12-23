@@ -106,6 +106,25 @@ Bardcast content never appears in another app's surfaces: posts are isolated by 
    playback URLs since Antiphony 0.12.2; `ANTIPHONY_PLAYBACK_SECRET` was retired in 0.12.3), or
    creating a space fails and so does publishing a prompt (see `docs/hosting.md`).
 
+## Who should host what
+
+Decided 2026-12-23, not built. **Antiphony should hold the audio, not the space.** Today Bardcast owns
+each campaign's space and decides who gets in, but Antiphony hosts it, because recordings were the first
+thing to go in one. Don't build anything new that depends on Antiphony hosting it.
+
+| | Today | Where it's going |
+| :--- | :--- | :--- |
+| Owning the space, deciding who gets in | Bardcast | Bardcast |
+| Hosting it | Antiphony | Bardcast |
+| Recordings and episode audio | Antiphony | Antiphony |
+| Records Bardcast writes (seats, actions, chapters, episode posts) | Bardcast's database; episode posts at Antiphony | Bardcast. One author's records in a space should come from one server, so the episode posts move with the rest |
+| Records members write | hosted for them at Antiphony | the member's own PDS, once it can hold them |
+
+What comes first is **a reader**. It changes nothing for players until another app reads campaigns, or
+their own providers can hold their replies. Nothing that a member may not hear is in a campaign's space
+any more: since 2026-12-23, a question only the DM hears, and every answer to it, is kept in whisper
+spaces (`use-cases/private-questions.ts`).
+
 ## Open
 
 - **Hosting Bardcast's own campaign records** for third-party readers. Today they live in

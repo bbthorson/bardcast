@@ -126,9 +126,11 @@ campaign audio. See [`spaces-beta-readiness.md`](spaces-beta-readiness.md).
 
 **Built so far: `Prompt.heardBy`.** The DM picks, per question, whether the whole party can hear the
 answers or only the DM. Players are told before they record, and it can't change afterwards. Bardcast
-enforces it on every read. A question put to one player alone also lives in the whisper space with its
-answer; one the DM asks several players but hears alone still sits in the campaign space, which is safe
-only while every read goes through Bardcast (`TODO` in `use-cases/publish-prompt.ts`). DM-only answers are played to the DM and their own player, their
+enforces it on every read, and what only the DM hears never sits in the campaign space
+(`use-cases/private-questions.ts`, 2026-12-23). A question put to one player alone lives in their
+whisper space with its answer. One the DM asks several players is kept in the DM's own whisper space,
+and each player answers a copy of it in theirs, made when they first answer (so someone who joins
+later can too). It's still one question to everyone: the app only ever sees the original. DM-only answers are played to the DM and their own player, their
 quotes are hidden from everyone else (`openBehavior`), and until there are reveals (§5.3) and a leak
 gate (§5.4) they never reach the chapter writer. They do still shape traits. The DM can put a
 secret in play through the chapter note.
@@ -182,7 +184,7 @@ rendered.
 
 1. `Prompt.register`, and per-reply observations with full distributions
    (§2–3). Small, and useful even without the rest.
-2. ~~The whisper space (§5.1).~~ Built, apart from private questions put to several players.
+2. ~~The whisper space (§5.1).~~ Built.
 3. Projection of seats, observations and secrets into a Pinakes universe, on the
    Pinakes version that ships the behavior model.
 4. M5 on `sceneRun`, with the leak gate (§5.4).

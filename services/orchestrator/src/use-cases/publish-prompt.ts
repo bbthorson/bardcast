@@ -23,8 +23,8 @@ export interface PublishPromptInput {
 /**
  * Step 1 of the loop: the DM publishes a prompt. We create the backing audio
  * prompt in Antiphony, in the campaign's private space (so the players' replies
- * land there too) or, when the DM asks one player alone, in the whisper space
- * only the two of them can read. Then we persist the Bardcast Prompt with the link, then hand it to
+ * land there too) or, when only the DM will hear the answers, in a whisper space
+ * (private-questions.ts). Then we persist the Bardcast Prompt with the link, then hand it to
  * the engagement channel for delivery to the players.
  */
 export async function publishPrompt(svc: CoreServices, input: PublishPromptInput): Promise<Prompt> {
@@ -32,10 +32,8 @@ export async function publishPrompt(svc: CoreServices, input: PublishPromptInput
   const heardBy = input.heardBy ?? "dm";
   const [campaign, party] = await Promise.all([svc.store.getCampaign(input.campaignId), partyOf(svc, input.campaignId)]);
   const asked = party.filter((m) => asks({ audience }, m));
-  // TODO(bardcast): a question the DM asks several players privately still sits in the
-  // campaign's space, because a reply must live where its question does. It needs a
-  // prompt per player before a PDS hosts campaign spaces (use-cases/space-access.ts).
-  const whisperTo = heardBy === "dm" && audience.length === 1 && asked.length === 1 ? asked[0]!.player : undefined;
+  // What only the DM hears never goes in the campaign's space (private-questions.ts).
+  const whisperTo = heardBy === "party" ? undefined : audience.length === 1 && asked.length === 1 ? asked[0]!.player : input.dmDid;
 
   const vp = await svc.antiphony.createPrompt({
     title: input.title,

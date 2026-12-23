@@ -1,10 +1,6 @@
 import { RpgActorCollections } from "@bardcast/domain";
 import { RpgActorWriteError, type RpgActorWriteResult, type RpgActorWriter } from "../../ports/rpg-actor-writer.js";
-
-/** Minimal subset of `@atproto/oauth-client`'s `OAuthSession` needed for XRPC writes. */
-export interface OAuthSessionLike {
-  fetchHandler(pathname: string, init?: RequestInit): Promise<Response>;
-}
+import { putRecord, PutRecordError, type OAuthSessionLike } from "./put-record.js";
 
 export interface AtprotoRpgActorWriterConfig {
   /** Restore the player's authenticated AT Protocol OAuth session for PDS writes. */
@@ -62,39 +58,19 @@ export class AtprotoRpgActorWriter implements RpgActorWriter {
       updatedAt: input.now,
     };
 
-    const res = await session.fetchHandler("/xrpc/com.atproto.repo.putRecord", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({
-        repo: input.did,
-        collection: RpgActorCollections.stats,
-        rkey: input.system,
-        record,
-      }),
-    });
-
-    if (!res.ok) {
-      const errBody = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
-      if (res.status === 401) {
-        throw new RpgActorWriteError("unauthorized", "Your AT Protocol session expired; sign in again.");
-      }
-      if (res.status === 403 || errBody.error === "InvalidScope" || errBody.error === "InsufficientScope") {
-        throw new RpgActorWriteError(
-          "scope_missing",
-          "Sign out and back in to grant permission to write actor.rpg.stats on your PDS.",
-        );
-      }
+    try {
+      const { uri, cid } = await putRecord(session, { repo: input.did, collection: RpgActorCollections.stats, rkey: input.system, record });
+      return { uri, cid, system: input.system };
+    } catch (err) {
+      if (!(err instanceof PutRecordError)) throw err;
       throw new RpgActorWriteError(
-        "upstream",
-        errBody.message || errBody.error || `PDS putRecord failed (${res.status})`,
+        err.code,
+        err.code === "unauthorized"
+          ? "Your AT Protocol session expired; sign in again."
+          : err.code === "scope_missing"
+            ? "Sign out and back in to grant permission to write actor.rpg.stats on your PDS."
+            : err.message,
       );
     }
-
-    const written = (await res.json()) as { uri: string; cid: string };
-    return {
-      uri: written.uri,
-      cid: written.cid,
-      system: input.system,
-    };
   }
 }

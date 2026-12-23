@@ -258,6 +258,6 @@ Play between chapters. Decisions, data and build order in [`docs/places.md`](doc
 - Publishing the `app.bardcast.*` lexicons (`_lexicon` DNS TXT records on `bardcast.app`) — required
   before adding `app.bardcast.space.*` OAuth scopes. (The placeholder `game.bardcast` root has been
   swapped to `app.bardcast`.)
-- Writing records to players' repos (profile, sheet versions) and the campaign space: needs OAuth
-  repo scopes (the Durable Object refresh lock is in, `docs/hosting.md`). State lives in the `Store`
-  until then, per the state-drives-records rule.
+- Writing campaign records (seats, actions, chapters) to the campaign's space, hosted by Bardcast
+  (`docs/integration-with-core.md`, "Who should host what"). Characters already go to players' own
+  accounts (`docs/character-creation.md`).

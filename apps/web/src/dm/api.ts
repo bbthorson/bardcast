@@ -1,218 +1,103 @@
-import { ORCHESTRATOR } from "@bardcast/app-kit";
-import type { Chapter, HeardBy, PromptIntent, ReadinessPreset, Moment, Place, Prompt, ScriptLine, ChapterVisibility } from "@bardcast/domain";
-
-export interface PromptSuggestion {
-  title: string;
-  scene: string;
-  characterId: string;
-  intent: PromptIntent;
-  rationale: string;
-}
-
-export interface RenderPlanSummary {
-  spokenCount: number;
-  totalCharacters: number;
-  bySpeaker: Record<string, { segments: number; characters: number; voiceId?: string | undefined; modelId?: string | undefined }>;
-}
-
-export interface PublishPromptParams {
-  campaignId: string;
-  title: string;
-  scene?: string | undefined;
-  audience?: string[] | undefined;
-  intent?: PromptIntent | undefined;
-  /** Who may hear the answers: everyone in the party, or only the DM. */
-  heardBy: HeardBy;
-  dmDid?: string | undefined;
-}
+import {
+  ChapterScriptResponse,
+  PlaceResponse,
+  Prompt,
+  RenderedChapterResponse,
+  RulesResponse,
+  SuggestionsResponse,
+  SyncRepliesResponse,
+  type ChapterVisibility,
+  type HeardBy,
+  type Moment,
+  type Place,
+  type PromptIntent,
+  type PromptSuggestion,
+  type ReadinessPreset,
+  type ScriptLine,
+} from "@bardcast/domain";
+import { campaignPath, request } from "../request.js";
 
 /** How well Bardcast must know the party before a chapter, for everyone in the campaign. */
 export async function setReadinessApi(campaignId: string, readiness: ReadinessPreset): Promise<void> {
-  const res = await fetch(`${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/rules`, {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    credentials: "include",
-    body: JSON.stringify({ readiness }),
-  });
-  if (!res.ok) throw new Error("We couldn't save that. Try again.");
+  await request(campaignPath(campaignId, "/rules"), RulesResponse, { method: "PUT", json: { readiness }, failed: "We couldn't save that. Try again." });
 }
 
-export async function fetchSuggestedPrompts(
-  campaignId: string,
-  characterIds: string[],
-  options?: { story?: boolean },
-): Promise<PromptSuggestion[]> {
+/** None, if we couldn't get any: they're only ideas. */
+export async function fetchSuggestedPrompts(campaignId: string, characterIds: string[], options?: { story?: boolean }): Promise<PromptSuggestion[]> {
   const params = new URLSearchParams();
   for (const c of characterIds) params.append("character", c);
   if (options?.story) params.set("story", "true");
-  try {
-    const res = await fetch(
-      `${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/suggested-prompts?${params.toString()}`,
-      { credentials: "include" },
-    );
-    if (!res.ok) return [];
-    const data = (await res.json()) as { suggestions: PromptSuggestion[] };
-    return data.suggestions ?? [];
-  } catch {
-    return [];
-  }
-}
-
-export async function createInviteApi(
-  campaignId: string,
-  actingDid?: string,
-): Promise<{ code: string; campaignId: string }> {
-  const headers: Record<string, string> = {};
-  if (actingDid) headers["X-Acting-Did"] = actingDid;
-  const res = await fetch(`${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/invites`, {
-    method: "POST",
-    headers,
-    credentials: "include",
-  });
-  if (!res.ok) {
-    const err = ((await res.json().catch(() => ({}))) as { message?: string }) || {};
-    throw new Error(err.message || "Failed to generate invite code");
-  }
-  return (await res.json()) as { code: string; campaignId: string };
-}
-
-export async function syncCampaignApi(
-  campaignId: string,
-  actingDid?: string,
-): Promise<{ promptsChecked: number; charactersSynced: number }> {
-  const headers: Record<string, string> = {};
-  if (actingDid) headers["X-Acting-Did"] = actingDid;
-  const res = await fetch(`${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/sync`, {
-    method: "POST",
-    headers,
-    credentials: "include",
-  });
-  if (!res.ok) {
-    const err = ((await res.json().catch(() => ({}))) as { message?: string }) || {};
-    throw new Error(err.message || "Failed to sync replies");
-  }
-  return (await res.json()) as { promptsChecked: number; charactersSynced: number };
-}
-
-export async function publishPromptApi(
-  params: PublishPromptParams,
-  actingDid?: string,
-): Promise<Prompt> {
-  const headers: Record<string, string> = { "content-type": "application/json" };
-  if (actingDid) headers["X-Acting-Did"] = actingDid;
-  const res = await fetch(
-    `${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(params.campaignId)}/prompts`,
-    {
-      method: "POST",
-      headers,
-      credentials: "include",
-      body: JSON.stringify({
-        title: params.title,
-        ...(params.scene ? { scene: params.scene } : {}),
-        audience: params.audience ?? [],
-        intent: params.intent ?? "story",
-        heardBy: params.heardBy,
-        ...(params.dmDid ? { dmDid: params.dmDid } : {}),
-      }),
-    },
+  return request(campaignPath(campaignId, `/suggested-prompts?${params.toString()}`), SuggestionsResponse).then(
+    (r) => r.suggestions,
+    () => [],
   );
-  if (!res.ok) {
-    const err = ((await res.json().catch(() => ({}))) as { message?: string }) || {};
-    throw new Error(err.message || "Failed to publish prompt");
-  }
-  return (await res.json()) as Prompt;
 }
 
-export async function draftChapterScriptApi(
+export function syncCampaignApi(campaignId: string, did?: string): Promise<SyncRepliesResponse> {
+  return request(campaignPath(campaignId, "/sync"), SyncRepliesResponse, { method: "POST", did });
+}
+
+export function publishPromptApi(
+  params: {
+    campaignId: string;
+    title: string;
+    scene?: string | undefined;
+    audience?: string[] | undefined;
+    intent?: PromptIntent | undefined;
+    /** Who may hear the answers: everyone in the party, or only the DM. */
+    heardBy: HeardBy;
+  },
+  did?: string,
+): Promise<Prompt> {
+  return request(campaignPath(params.campaignId, "/prompts"), Prompt, {
+    method: "POST",
+    json: {
+      title: params.title,
+      ...(params.scene ? { scene: params.scene } : {}),
+      audience: params.audience ?? [],
+      intent: params.intent ?? "story",
+      heardBy: params.heardBy,
+    },
+    did,
+  });
+}
+
+const chapterPath = (campaignId: string, chapterId: string, rest: string) =>
+  campaignPath(campaignId, `/chapters/${encodeURIComponent(chapterId)}${rest}`);
+
+export function draftChapterScriptApi(
   campaignId: string,
   characterIds: string[],
-  options?: {
-    directorNote?: string;
-    visibility?: ChapterVisibility;
-    actingDid?: string;
-  },
-): Promise<{ chapter: Chapter; chapterId: string; renderPlan: RenderPlanSummary }> {
-  const headers: Record<string, string> = { "content-type": "application/json" };
-  if (options?.actingDid) headers["X-Acting-Did"] = options.actingDid;
-  const res = await fetch(
-    `${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/chapters`,
-    {
-      method: "POST",
-      headers,
-      credentials: "include",
-      body: JSON.stringify({
-        characterIds,
-        mode: "script_only",
-        visibility: options?.visibility ?? "dm_draft",
-        ...(options?.directorNote ? { directorNote: options.directorNote } : {}),
-      }),
+  options?: { directorNote?: string; visibility?: ChapterVisibility; actingDid?: string },
+) {
+  return request(campaignPath(campaignId, "/chapters"), ChapterScriptResponse, {
+    method: "POST",
+    json: {
+      characterIds,
+      mode: "script_only",
+      visibility: options?.visibility ?? "dm_draft",
+      ...(options?.directorNote ? { directorNote: options.directorNote } : {}),
     },
-  );
-  if (res.status === 409) {
-    const err = ((await res.json().catch(() => ({}))) as { error?: string }) || {};
-    throw new Error(err.error === "not_ready" ? "The party is not ready yet" : "Readiness conflict");
-  }
-  if (!res.ok) {
-    const err = ((await res.json().catch(() => ({}))) as { message?: string }) || {};
-    throw new Error(err.message || "Failed to write chapter script");
-  }
-  return (await res.json()) as { chapter: Chapter; chapterId: string; renderPlan: RenderPlanSummary };
+    did: options?.actingDid,
+  });
 }
 
-export async function updateChapterScriptApi(
+export function updateChapterScriptApi(
   campaignId: string,
   chapterId: string,
-  payload: { title?: string; script?: ScriptLine[]; visibility?: ChapterVisibility },
-  actingDid?: string,
-): Promise<{ chapter: Chapter; chapterId: string; renderPlan: RenderPlanSummary }> {
-  const headers: Record<string, string> = { "content-type": "application/json" };
-  if (actingDid) headers["X-Acting-Did"] = actingDid;
-  const res = await fetch(
-    `${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/chapters/${encodeURIComponent(chapterId)}/script`,
-    {
-      method: "PUT",
-      headers,
-      credentials: "include",
-      body: JSON.stringify(payload),
-    },
-  );
-  if (!res.ok) {
-    const err = ((await res.json().catch(() => ({}))) as { message?: string }) || {};
-    throw new Error(err.message || "Failed to save chapter script");
-  }
-  return (await res.json()) as { chapter: Chapter; chapterId: string; renderPlan: RenderPlanSummary };
+  json: { title?: string; script?: ScriptLine[]; visibility?: ChapterVisibility },
+  did?: string,
+) {
+  return request(chapterPath(campaignId, chapterId, "/script"), ChapterScriptResponse, { method: "PUT", json, did });
 }
 
-export async function renderChapterAudioApi(
+export function renderChapterAudioApi(
   campaignId: string,
   chapterId: string,
-  options?: {
-    characterIds?: string[];
-    visibility?: ChapterVisibility;
-    publishToAntiphony?: boolean;
-    actingDid?: string;
-  },
-): Promise<{ chapter: Chapter; chapterId: string }> {
-  const headers: Record<string, string> = { "content-type": "application/json" };
-  if (options?.actingDid) headers["X-Acting-Did"] = options.actingDid;
-  const res = await fetch(
-    `${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/chapters/${encodeURIComponent(chapterId)}/render`,
-    {
-      method: "POST",
-      headers,
-      credentials: "include",
-      body: JSON.stringify({
-        ...(options?.characterIds ? { characterIds: options.characterIds } : {}),
-        ...(options?.visibility ? { visibility: options.visibility } : {}),
-        ...(options?.publishToAntiphony !== undefined ? { publishToAntiphony: options.publishToAntiphony } : {}),
-      }),
-    },
-  );
-  if (!res.ok) {
-    const err = ((await res.json().catch(() => ({}))) as { message?: string }) || {};
-    throw new Error(err.message || "Failed to render chapter audio");
-  }
-  return (await res.json()) as { chapter: Chapter; chapterId: string };
+  options: { characterIds?: string[]; visibility?: ChapterVisibility; publishToAntiphony?: boolean; actingDid?: string } = {},
+) {
+  const { actingDid, ...json } = options;
+  return request(chapterPath(campaignId, chapterId, "/render"), RenderedChapterResponse, { method: "POST", json, did: actingDid });
 }
 
 // --- Places: the tavern and the camp -----------------------------------------
@@ -220,16 +105,9 @@ export async function renderChapterAudioApi(
 /** What the DM can write or change about a moment. */
 export type MomentDraft = Pick<Moment, "title" | "scene" | "audience" | "heardBy" | "spot">;
 
-/** Every change answers with the place as it now stands. The error message is written for people. */
-async function placeRequest(campaignId: string, method: "GET" | "POST" | "PUT" | "DELETE", path = "", body?: unknown): Promise<Place> {
-  const res = await fetch(`${ORCHESTRATOR}/api/campaigns/${encodeURIComponent(campaignId)}/place${path}`, {
-    method,
-    credentials: "include",
-    ...(body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}),
-  });
-  const data = (await res.json().catch(() => ({}))) as { place?: Place; message?: string };
-  if (!res.ok || !data.place) throw new Error(data.message ?? "That didn't go through. Try again.");
-  return data.place;
+/** Every change answers with the place as it now stands. */
+async function placeRequest(campaignId: string, method: "GET" | "POST" | "PUT" | "DELETE", path = "", json?: unknown): Promise<Place> {
+  return (await request(campaignPath(campaignId, `/place${path}`), PlaceResponse, { method, json })).place;
 }
 
 export const placeApi = {

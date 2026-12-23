@@ -11,6 +11,7 @@ import type {
   Prompt,
   Failure,
   FailureKind,
+  Publication,
   PushSubscription,
   SealImprint,
   StrongRef,
@@ -38,7 +39,10 @@ export class InMemoryStore implements Store {
   private places = new Map<string, Place>();
   private whispers = new Map<string, Whisper>();
   private imprints = new Map<string, SealImprint>();
+  private handles = new Map<string, { handle: string; signedInAt: string }>();
   private heard = new Map<string, number>();
+  private questionCopies = new Map<string, Map<string, Whisper>>();
+  private publications = new Map<string, Publication>();
   private failures = new Map<FailureKind, Failure>();
   private devices = new Map<string, { playerDid: string; subscription: PushSubscription }>();
   private invites = new Map<string, CampaignInvite>();
@@ -182,6 +186,20 @@ export class InMemoryStore implements Store {
   async putHeard(campaignId: string, playerDid: string, chapterIndex: number) {
     this.heard.set(`${campaignId}/${playerDid}`, Math.max(chapterIndex, await this.getHeard(campaignId, playerDid)));
   }
+  async getHandles(dids: string[]) {
+    return new Map(
+      dids.flatMap((did) => {
+        const known = this.handles.get(did);
+        return known ? [[did, known.handle] as const] : [];
+      }),
+    );
+  }
+  async keepHandle(did: string, handle: string, signedInAt: string) {
+    const known = this.handles.get(did);
+    if (known && known.signedInAt > signedInAt) return known.handle;
+    this.handles.set(did, { handle, signedInAt });
+    return handle;
+  }
   async getSealImprint(playerDid: string) {
     return this.imprints.get(playerDid) ?? null;
   }
@@ -190,6 +208,19 @@ export class InMemoryStore implements Store {
   }
   async listWorkingChapters() {
     return [...this.chapters].filter(([, c]) => PROCESSING_STATUSES.has(c.status)).map(([id, chapter]) => ({ id, chapter }));
+  }
+  async getPublication(characterId: string) {
+    return this.publications.get(characterId) ?? null;
+  }
+  async putPublication(characterId: string, publication: Publication) {
+    this.publications.set(characterId, publication);
+  }
+  async listDuePublications(now: string, limit: number) {
+    return [...this.publications]
+      .filter(([, p]) => p.state !== "done" && p.retryAt <= now)
+      .sort(([, a], [, b]) => a.retryAt.localeCompare(b.retryAt))
+      .slice(0, limit)
+      .map(([id]) => id);
   }
   async listFailures() {
     return [...this.failures.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt));
@@ -208,6 +239,15 @@ export class InMemoryStore implements Store {
   }
   async deletePushSubscription(playerDid: string, endpoint: string) {
     if (this.devices.get(endpoint)?.playerDid === playerDid) this.devices.delete(endpoint);
+  }
+  async listQuestionCopies(promptUri: string) {
+    return new Map(this.questionCopies.get(promptUri));
+  }
+  async claimQuestionCopy(promptUri: string, playerDid: string, copy: Whisper) {
+    const copies = this.questionCopies.get(promptUri) ?? new Map<string, Whisper>();
+    const kept = copies.get(playerDid) ?? copy;
+    this.questionCopies.set(promptUri, copies.set(playerDid, kept));
+    return kept;
   }
   async getWhisper(campaignId: string, playerDid: string) {
     return this.whispers.get(`${campaignId}/${playerDid}`) ?? null;

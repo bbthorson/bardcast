@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type MouseEvent } from "react";
 
 /**
  * A tiny history-based router — enough to give each view a real URL so the
@@ -44,5 +44,18 @@ export function useRouter() {
     else navigate("/");
   }, [navigate]);
 
-  return { path, navigate, back };
+  /** Put on the page's `onClick`: a plain link to somewhere in Bardcast changes the page without loading the app again. */
+  const follow = useCallback(
+    (e: MouseEvent) => {
+      const link = e.target instanceof Element ? e.target.closest("a") : null;
+      if (!link || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (link.target || link.hasAttribute("download") || link.origin !== window.location.origin || /^\/(api|atproto)\//.test(link.pathname) || link.hash) return;
+      e.preventDefault();
+      navigate(link.pathname + link.search);
+      window.scrollTo({ top: 0 });
+    },
+    [navigate],
+  );
+
+  return { path, navigate, back, follow };
 }

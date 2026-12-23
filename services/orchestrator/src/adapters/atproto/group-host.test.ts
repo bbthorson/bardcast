@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AtgrpCollections, AtgrpMethods, AtgrpSpaces, spaceRefUri } from "@bardcast/domain";
 import { AtprotoGroupHostGateway } from "./group-host.js";
 import { GroupHostError } from "../../ports/group-host.js";
-import type { OAuthSessionLike } from "./rpg-actor-writer.js";
+import type { OAuthSessionLike } from "./put-record.js";
 
 const GROUP = "did:plc:tablegroup" as const;
 const ALICE = "did:plc:alice" as const;

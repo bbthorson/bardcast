@@ -1,3 +1,4 @@
+import { Button, Notice } from "@bardcast/app-kit";
 import { on } from "@bardcast/brand";
 import { ALERT_KINDS, alertKindsFor } from "@bardcast/domain";
 import type { Alerts } from "../alerts.js";
@@ -8,7 +9,7 @@ export function AlertsControl({ alerts }: { alerts: Alerts }) {
   const { state, busy, error, kinds, runsCampaign, operator, turnOn, setKind, turnOff } = alerts;
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 10 }}>
-      <p style={{ ...styles.muted, margin: 0 }}>
+      <p style={styles.muted}>
         {state === "on"
           ? "On for this device. Tell me about:"
           : state === "install"
@@ -29,14 +30,12 @@ export function AlertsControl({ alerts }: { alerts: Alerts }) {
           </label>
         ))}
       {(state === "off" || state === "on") && (
-        <button style={styles.compact} disabled={busy} onClick={() => void (state === "on" ? turnOff() : turnOn())}>
+        <Button disabled={busy} onClick={() => void (state === "on" ? turnOff() : turnOn())}>
           {busy ? "One moment…" : state === "on" ? "Turn off alerts" : "Turn on alerts"}
-        </button>
+        </Button>
       )}
       {error && (
-        <p role="alert" style={{ color: on.bad, fontSize: 14, margin: 0 }}>
-          {error}
-        </p>
+        <Notice tone="bad">{error}</Notice>
       )}
     </div>
   );

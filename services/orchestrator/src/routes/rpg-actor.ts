@@ -1,9 +1,10 @@
-import { AbilityScores, Did, SrdClass } from "@bardcast/domain";
+import { AbilityScores, Did, RpgActorImportResponse, RpgActorLookup, RpgActorSyncResponse, SrdClass } from "@bardcast/domain";
 import type { Hono } from "hono";
 import { z } from "zod";
 import { type CoreServices, RpgActorWriteError } from "../ports/index.js";
-import { lookupRpgActor, importRpgActorCharacter, RpgActorImportError, syncCharacterToRpgActor } from "../use-cases/index.js";
-import { resolvePlayer } from "./shared.js";
+import { agreeToPublish, lookupRpgActor, importRpgActorCharacter, publishCharacter, RpgActorImportError, syncCharacterToRpgActor } from "../use-cases/index.js";
+import { respond } from "./respond.js";
+import { afterAnswering, resolvePlayer } from "./shared.js";
 
 const ImportRpgActorSchema = z.object({
   displayName: z.string().min(1).max(120),
@@ -15,6 +16,8 @@ const ImportRpgActorSchema = z.object({
   pronouns: z.string().max(40).optional(),
   drives: z.array(z.string().max(200)).max(32).optional(),
   quirks: z.array(z.string().max(200)).max(8).optional(),
+  /** They were told it'll be public in their own account. */
+  toAccount: z.literal(true).optional(),
 });
 
 const SyncRpgActorSchema = z.object({
@@ -34,7 +37,7 @@ export function rpgActorRoutes(app: Hono, svc: CoreServices): void {
     const result = await lookupRpgActor(svc, player.did as `did:${string}`, {
       ...(player.handle ? { displayName: player.handle } : {}),
     });
-    return c.json(result);
+    return respond(c, RpgActorLookup, result);
   });
 
   app.get("/api/rpg-actor/:did", async (c) => {
@@ -43,7 +46,7 @@ export function rpgActorRoutes(app: Hono, svc: CoreServices): void {
       return c.json({ error: "validation_failed", message: "Must be a valid DID." }, 400);
     }
     const result = await lookupRpgActor(svc, parsed.data as `did:${string}`);
-    return c.json(result);
+    return respond(c, RpgActorLookup, result);
   });
 
   app.post("/api/rpg-actor/import", async (c) => {
@@ -67,7 +70,11 @@ export function rpgActorRoutes(app: Hono, svc: CoreServices): void {
         ...(parsed.data.drives !== undefined ? { drives: parsed.data.drives } : {}),
         ...(parsed.data.quirks !== undefined ? { quirks: parsed.data.quirks } : {}),
       });
-      return c.json(imported, 201);
+      if (parsed.data.toAccount) {
+        await agreeToPublish(svc, { characterId: imported.characterId, did: player.did });
+        afterAnswering(c, publishCharacter(svc, imported.characterId));
+      }
+      return respond(c, RpgActorImportResponse, imported, 201);
     } catch (err) {
       if (err instanceof RpgActorImportError) {
         return c.json({ error: err.code, message: err.message }, RPG_ACTOR_ERROR_STATUS[err.code]);
@@ -90,7 +97,7 @@ export function rpgActorRoutes(app: Hono, svc: CoreServices): void {
         characterId: parsed.data.characterId,
         ...(parsed.data.targets !== undefined ? { targets: parsed.data.targets } : {}),
       });
-      return c.json(result);
+      return respond(c, RpgActorSyncResponse, result);
     } catch (err) {
       if (err instanceof RpgActorImportError) {
         return c.json({ error: err.code, message: err.message }, RPG_ACTOR_ERROR_STATUS[err.code]);

@@ -1,5 +1,12 @@
-import { joinCampaign, startingKitFor, type CampaignSeat, type CharacterProfile, type CharacterSheet } from "@bardcast/domain";
+import {
+  type CampaignSeat,
+  type CharacterProfile,
+  joinCampaign,
+  type OwnCharacter,
+  startingKitFor,
+} from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
+import { accountCopyOf } from "./publish-character.js";
 import { currentSheet } from "./sheets.js";
 
 /**
@@ -107,13 +114,6 @@ export async function takeSeat(
   return { characterId: input.characterId, seat };
 }
 
-export interface OwnCharacter {
-  id: string;
-  profile: CharacterProfile;
-  level: number;
-  sheet: CharacterSheet;
-}
-
 /** The player's own characters that can take a seat: saved, with a sheet. */
 export async function charactersOf(
   svc: CoreServices,
@@ -123,7 +123,10 @@ export async function charactersOf(
   const out: OwnCharacter[] = [];
   for (const id of made) {
     const [profile, sheet] = await Promise.all([svc.store.getCharacter(id), currentSheet(svc, id)]);
-    if (profile?.player === did && sheet) out.push({ id, profile, level: 1 + sheet.sheet.advancements.length, sheet: sheet.sheet });
+    if (profile?.player === did && sheet) {
+      const account = await accountCopyOf(svc, id);
+      out.push({ id, profile, level: 1 + sheet.sheet.advancements.length, sheet: sheet.sheet, ...(account ? { account } : {}) });
+    }
   }
   return out;
 }

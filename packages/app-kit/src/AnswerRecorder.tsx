@@ -1,16 +1,16 @@
 import { useAudioRecorder } from "@antiphony/capture-kit";
-import { color, on } from "@bardcast/brand";
 import { MAX_AUDIO_DURATION_MS } from "@bardcast/domain";
 import { useState, type CSSProperties } from "react";
-import { buttons } from "./buttons.js";
+import { Button } from "./Button.js";
 import { useReportMicrophone } from "./failures.js";
+import { Notice } from "./Notice.js";
 import { input } from "./surfaces.js";
+import { text as type } from "./text.js";
 
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
 const row: CSSProperties = { display: "flex", gap: 12, flexWrap: "wrap" };
 const stack: CSSProperties = { display: "flex", flexDirection: "column", gap: 10 };
-const small: CSSProperties = { color: on.dim, fontSize: 14, lineHeight: 1.45, margin: 0 };
 
 /** What a player gives back: a recording (perhaps with a line of text), or words they typed. */
 export type Answer = { audio: Blob; text?: string } | { audio?: undefined; text: string };
@@ -54,15 +54,11 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
     }
   }
 
-  const problem = failed && (
-    <p role="alert" style={{ ...small, color: on.bad }}>
-      {failed}
-    </p>
-  );
+  const problem = failed && <Notice tone="bad">{failed}</Notice>;
   const cancel = onCancel && (
-    <button type="button" style={buttons.quiet} disabled={sending} onClick={onCancel}>
+    <Button look="quiet" disabled={sending} onClick={onCancel}>
       Cancel
-    </button>
+    </Button>
   );
 
   if (byHand && typing) {
@@ -76,15 +72,15 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
           placeholder="Say it how they'd say it."
           style={{ ...input, height: "auto", padding: 12, resize: "vertical", ...(typing.ink ? { color: typing.ink } : {}) }}
         />
-        {typing.hint && <p style={small}>{typing.hint}</p>}
+        {typing.hint && <p style={type.small}>{typing.hint}</p>}
         {problem}
         <div style={row}>
-          <button type="button" style={buttons.candle} disabled={sending || !text.trim()} onClick={() => void send({ text: text.trim() })}>
+          <Button look="candle" disabled={sending || !text.trim()} onClick={() => void send({ text: text.trim() })}>
             {sending ? "Sending…" : sendLabel}
-          </button>
-          <button type="button" style={buttons.quiet} disabled={sending} onClick={() => setByHand(false)}>
+          </Button>
+          <Button look="quiet" disabled={sending} onClick={() => setByHand(false)}>
             Speak instead
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -93,9 +89,9 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
   if (recorder.status === "recording") {
     return (
       <div style={row}>
-        <button type="button" style={{ ...buttons.candle, background: color.hearth, color: color.chalk }} onClick={recorder.stop}>
+        <Button look="recording" onClick={recorder.stop}>
           <span aria-hidden>■</span> Stop · {clock(recorder.elapsedMs)} of {clock(MAX_AUDIO_DURATION_MS)}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -110,12 +106,12 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
         )}
         {problem}
         <div style={row}>
-          <button type="button" style={buttons.candle} disabled={sending} onClick={() => void send({ audio: blob, ...(note.trim() ? { text: note.trim() } : {}) })}>
+          <Button look="candle" disabled={sending} onClick={() => void send({ audio: blob, ...(note.trim() ? { text: note.trim() } : {}) })}>
             {sending ? "Sending…" : sendLabel}
-          </button>
-          <button type="button" style={buttons.quiet} disabled={sending} onClick={recorder.reset}>
+          </Button>
+          <Button look="quiet" disabled={sending} onClick={recorder.reset}>
             Record again
-          </button>
+          </Button>
           {cancel}
         </div>
       </div>
@@ -126,24 +122,24 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
   return (
     <div style={stack}>
       <div style={row}>
-        <button type="button" style={buttons.candle} onClick={() => void recorder.start()}>
+        <Button look="candle" onClick={() => void recorder.start()}>
           <span aria-hidden>●</span> {label}
-        </button>
+        </Button>
         {typing && (
-          <button type="button" style={buttons.quiet} onClick={() => setByHand(true)}>
+          <Button look="quiet" onClick={() => setByHand(true)}>
             Type instead
-          </button>
+          </Button>
         )}
         {cancel}
       </div>
       {recorder.status === "error" && (
-        <p role="alert" style={{ ...small, color: on.bad }}>
+        <Notice tone="bad">
           {recorder.errorKind === "permission-denied"
             ? `Your browser said no to the microphone. Allow it in your settings, or ${or}.`
             : recorder.errorKind === "no-device"
               ? `There's no microphone here. Plug one in, or ${or}.`
               : `The microphone wouldn't open. Try again, or ${or}.`}
-        </p>
+        </Notice>
       )}
     </div>
   );

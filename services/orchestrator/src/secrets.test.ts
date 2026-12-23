@@ -114,11 +114,79 @@ describe("a question put to one player alone", () => {
     const alone = await ask({ audience: [WREN], heardBy: "dm" });
     await ask({ audience: [WREN], heardBy: "party" });
     await ask({ audience: [], heardBy: "dm" });
-    expect(prompts.map((p) => p.space)).toEqual([whisperSpace(CAMPAIGN, WREN), campaignSpace(CAMPAIGN), campaignSpace(CAMPAIGN)]);
+    expect(prompts.map((p) => p.space)).toEqual([whisperSpace(CAMPAIGN, WREN), campaignSpace(CAMPAIGN), whisperSpace(CAMPAIGN, DM)]);
 
     const reply = (did: string) => as(did, `/characters/${did}/reply`, recording({ promptUri: alone.antiphonyPromptUri }));
     expect((await reply(BRAM)).status).toBe(404);
     expect((await reply(WREN)).status).toBe(201);
     expect(replies.map((r) => r.space)).toEqual([whisperSpace(CAMPAIGN, WREN)]);
+  });
+});
+
+describe("a question put to several, for the DM's ears only", () => {
+  const reply = (did: string, promptUri: string) => as(did, `/characters/${did}/reply`, recording({ promptUri }));
+  const answers = async (did: string, promptUri: string) => {
+    const res = await as(did, `/answers?promptUri=${encodeURIComponent(promptUri)}`);
+    return res.ok ? ((await res.json()) as { answers: Array<{ characterId: string }> }).answers.map((a) => a.characterId) : res.status;
+  };
+  const listed = async (did: string) =>
+    ((await (await as(did, "/prompts")).json()) as { prompts: Array<{ antiphonyPromptUri: string; answers?: { answered: string[]; waiting: string[] } }> }).prompts;
+
+  it("keeps every answer out of the campaign's space, and each in its own player's", async () => {
+    const { antiphonyPromptUri: uri } = await ask({ audience: [], heardBy: "dm" });
+    expect((await reply(WREN, uri)).status).toBe(201);
+    expect((await reply(BRAM, uri)).status).toBe(201);
+    expect((await reply(WREN, uri)).status).toBe(201);
+    expect(replies.map((r) => r.space)).toEqual([WREN, BRAM, WREN].map((did) => whisperSpace(CAMPAIGN, did as `did:${string}`)));
+    // One copy each, however often they answer, and it's still one question.
+    expect(prompts.map((p) => p.space)).toEqual([DM, WREN, BRAM].map((did) => whisperSpace(CAMPAIGN, did as `did:${string}`)));
+    expect(await listed(DM)).toMatchObject([{ antiphonyPromptUri: uri, answers: { answered: [WREN, BRAM], waiting: [] } }]);
+  });
+
+  it("lets the DM hear them all, and each player only their own", async () => {
+    const { antiphonyPromptUri: uri } = await ask({ audience: [], heardBy: "dm" });
+    await reply(WREN, uri);
+    expect(await answers(BRAM, uri)).toEqual([]);
+    expect((await listed(BRAM))[0]!.answers).toEqual({ answered: [WREN], waiting: [BRAM] });
+    await reply(BRAM, uri);
+    expect(await answers(DM, uri)).toEqual([WREN, BRAM]);
+    expect(await answers(WREN, uri)).toEqual([WREN]);
+    expect(await answers(BRAM, uri)).toEqual([BRAM]);
+  });
+
+  it("uses one copy when the same player sends twice at once", async () => {
+    const { antiphonyPromptUri: uri } = await ask({ audience: [], heardBy: "dm" });
+    await Promise.all([reply(WREN, uri), reply(WREN, uri)]);
+    expect(await answers(DM, uri)).toEqual([WREN, WREN]);
+  });
+
+  it("can be answered by someone who joined after it was asked", async () => {
+    const { antiphonyPromptUri: uri } = await ask({ audience: [], heardBy: "dm" });
+    const LATE = "did:plc:late";
+    const campaign = (await store.getCampaign(CAMPAIGN))!;
+    await store.putCampaign(CAMPAIGN, { ...campaign, party: [...campaign.party, `at://${LATE}`] });
+    expect((await reply(LATE, uri)).status).toBe(201);
+    expect(replies[0]!.space).toEqual(whisperSpace(CAMPAIGN, LATE));
+    expect(await answers(DM, uri)).toEqual([LATE]);
+  });
+
+  it("doesn't exist for a player who wasn't asked", async () => {
+    const OTHER = "did:plc:other";
+    const campaign = (await store.getCampaign(CAMPAIGN))!;
+    await store.putCampaign(CAMPAIGN, { ...campaign, party: [...campaign.party, `at://${OTHER}`] });
+    const { antiphonyPromptUri: uri } = await ask({ audience: [WREN, BRAM], heardBy: "dm" });
+    expect((await reply(OTHER, uri)).status).toBe(404);
+    expect(await answers(OTHER, uri)).toBe(404);
+    expect(await listed(OTHER)).toEqual([]);
+    expect(prompts).toHaveLength(1);
+  });
+
+  it("is learned from, and marked as said only to the DM", async () => {
+    await store.putCharacter(WREN, { player: WREN, displayName: "Wren", drives: [], createdAt: "2026-01-01T00:00:00Z" });
+    const { antiphonyPromptUri: uri } = await ask({ audience: [], heardBy: "dm" });
+    await reply(WREN, uri);
+    await reply(BRAM, uri);
+    await syncCampaignReplies(svc, { campaignId: CAMPAIGN });
+    expect(await store.getBehavior(WREN)).toMatchObject({ exemplars: ["I sold the map."], privateExemplars: ["I sold the map."], sourceReplies: [replies[0]!.uri] });
   });
 });

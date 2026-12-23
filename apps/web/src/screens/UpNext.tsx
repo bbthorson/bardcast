@@ -1,9 +1,11 @@
-import { Sheet } from "@bardcast/app-kit";
+import { Button, Page, Sheet } from "@bardcast/app-kit";
+import { voice as lines } from "@bardcast/brand";
 import { answersOf, myQuestions, type Player, type VoiceProfile } from "@bardcast/domain";
 import { newEpisodes, waitingOn, type Table } from "../tables.js";
 import type { Alerts } from "../alerts.js";
 import { AlertsControl } from "../components/AlertsControl.js";
 import { CAMP_HEIGHT } from "../components/Backdrop.js";
+import { path } from "../routes.js";
 import { LoadFailed, styles } from "../ui.js";
 
 export interface UpNextAction {
@@ -15,7 +17,7 @@ export interface UpNextAction {
   title: string;
   body?: string;
   cta: string;
-  go: () => void;
+  href: string;
 }
 
 /**
@@ -33,7 +35,6 @@ export function upNextActions(
   heard: ReadonlyMap<string, number>,
   /** "unknown" while it loads, or if it didn't: don't tell someone to set up a voice they may have. */
   voice: VoiceProfile | null | "unknown",
-  nav: { openCampaign: (id: string, episode?: number) => void; voice: () => void },
 ): UpNextAction[] {
   const actions: UpNextAction[] = [];
 
@@ -47,7 +48,7 @@ export function upNextActions(
       title: episode.title,
       ...(later.length > 0 ? { body: `Then ${later.length} more to catch up on.` } : {}),
       cta: episode.audioRef ? "Listen" : "Read it",
-      go: () => nav.openCampaign(t.id, episode.index),
+      href: path.campaign(t.id, episode.index),
     });
   }
 
@@ -63,7 +64,7 @@ export function upNextActions(
         title: prompt.title,
         ...(prompt.scene ? { body: prompt.scene } : {}),
         cta: "Answer out loud",
-        go: () => nav.openCampaign(t.id),
+        href: path.campaign(t.id),
       });
     }
   }
@@ -78,7 +79,7 @@ export function upNextActions(
         title: "Invite your players",
         body: "No one has joined yet. You can make an invite link in the DM console.",
         cta: "Open the campaign",
-        go: () => nav.openCampaign(t.id),
+        href: path.campaign(t.id),
       });
     } else if (t.prompts.length === 0) {
       actions.push({
@@ -88,7 +89,7 @@ export function upNextActions(
         title: "Ask the party their first question",
         body: `${t.campaign.party.length} ${t.campaign.party.length === 1 ? "player is" : "players are"} ready when you are.`,
         cta: "Open the campaign",
-        go: () => nav.openCampaign(t.id),
+        href: path.campaign(t.id),
       });
     }
   }
@@ -100,7 +101,7 @@ export function upNextActions(
       title: "Set up your voice",
       body: "Chapters are told in the party's own voices. Yours isn't ready yet.",
       cta: "Set up my voice",
-      go: nav.voice,
+      href: path.voice,
     });
   }
 
@@ -139,8 +140,6 @@ export function UpNext({
   failed,
   onRetry,
   hasTables,
-  onCreate,
-  onJoin,
 }: {
   player: Player;
   actions: UpNextAction[];
@@ -151,32 +150,27 @@ export function UpNext({
   failed: boolean;
   onRetry: () => void;
   hasTables: boolean;
-  onCreate: () => void;
-  onJoin: () => void;
 }) {
   const name = player.handle ?? player.did;
 
   return (
-    <div style={{ ...styles.page, paddingTop: 12, paddingBottom: CAMP_HEIGHT + 24 }}>
-      <p style={styles.eyebrow}>Up next</p>
-      <h1 style={{ ...styles.h1, overflowWrap: "anywhere" }}>
-        {loading ? `Welcome back, ${name}` : actions[0]?.key.startsWith("episode:") ? "A new episode is out" : actions.length > 0 ? "Your turn" : failed ? "Something didn't load" : "You're all caught up"}
-      </h1>
-
+    <Page
+      eyebrow="Up next"
+      title={loading ? `Welcome back, ${name}` : actions[0]?.key.startsWith("episode:") ? "A new episode is out" : actions.length > 0 ? "Your turn" : failed ? "Something didn't load" : "You're all caught up"}
+      style={{ paddingBottom: CAMP_HEIGHT + 24 }}
+    >
       {loading ? (
         <p style={styles.muted}>Checking for anything new…</p>
       ) : (
-        <section style={{ display: "flex", flexDirection: "column", gap: 20, marginTop: 16 }}>
+        <section style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           {actions.map((a, i) => (
             <Sheet key={a.key} style={{ gap: 6 }}>
               <span style={styles.meta}>{a.context}</span>
-              <h2 style={{ ...styles.h2, margin: "2px 0 0" }}>{a.title}</h2>
-              {a.body && <p style={{ ...styles.muted, margin: 0 }}>{a.body}</p>}
-              <div style={{ marginTop: 10 }}>
-                <button style={i === 0 ? styles.candle : styles.compact} onClick={a.go}>
-                  {a.cta}
-                </button>
-              </div>
+              <h2 style={styles.h2}>{a.title}</h2>
+              {a.body && <p style={styles.muted}>{a.body}</p>}
+              <Button look={i === 0 ? "candle" : "compact"} href={a.href} style={{ alignSelf: "flex-start", marginTop: 10 }}>
+                {a.cta}
+              </Button>
             </Sheet>
           ))}
 
@@ -185,7 +179,7 @@ export function UpNext({
               {answered.map((a) => (
                 <div key={a.id} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                   <span style={styles.meta}>{a.title}</span>
-                  <p style={{ ...styles.muted, margin: 0 }}>{a.note}</p>
+                  <p style={styles.muted}>{a.note}</p>
                 </div>
               ))}
 
@@ -198,17 +192,17 @@ export function UpNext({
 
           {!hasTables && !failed && (
             <Sheet style={{ gap: 6 }}>
-              <h2 style={styles.h2}>Join or start a campaign</h2>
-              <p style={{ ...styles.muted, margin: 0 }}>
-                Got a code from your DM? Use it to join. Or start a campaign and run it yourself.
+              <h2 style={styles.h2}>Join a campaign, or host one</h2>
+              <p style={styles.muted}>
+                Got a code from your DM? Use it to join. Or host a campaign and be the DM yourself.
               </p>
               <div style={{ ...styles.row, marginTop: 10 }}>
-                <button style={actions.length === 0 ? styles.candle : styles.secondary} onClick={onCreate}>
-                  Start a campaign
-                </button>
-                <button style={styles.secondary} onClick={onJoin}>
+                <Button look={actions.length === 0 ? "candle" : "secondary"} href={path.create}>
+                  {lines.host}
+                </Button>
+                <Button look="secondary" href={path.join}>
                   Join with a code
-                </button>
+                </Button>
               </div>
             </Sheet>
           )}
@@ -218,6 +212,6 @@ export function UpNext({
           )}
         </section>
       )}
-    </div>
+    </Page>
   );
 }

@@ -1,8 +1,9 @@
-import { HeardBy, PromptIntent } from "@bardcast/domain";
+import { HeardBy, Prompt, PromptIntent, PromptsResponse, SuggestionsResponse } from "@bardcast/domain";
 import type { Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
 import { listPromptsWithAnswers, SeatError, publishPrompt, suggestPrompts } from "../use-cases/index.js";
+import { respond } from "./respond.js";
 import { requireCampaignMember, SEAT_ERROR_STATUS } from "./shared.js";
 
 const PublishPromptSchema = z.object({
@@ -20,7 +21,7 @@ export function promptsRoutes(app: Hono, svc: CoreServices): void {
     const access = await requireCampaignMember(c, svc, campaignId);
     if (access instanceof Response) return access;
 
-    return c.json({ prompts: await listPromptsWithAnswers(svc, campaignId, { did: access.player.did, isDm: access.role === "dm" }) });
+    return respond(c, PromptsResponse, { prompts: await listPromptsWithAnswers(svc, campaignId, { did: access.player.did, isDm: access.role === "dm" }) });
   });
 
   app.post("/api/campaigns/:campaignId/prompts", async (c) => {
@@ -46,7 +47,7 @@ export function promptsRoutes(app: Hono, svc: CoreServices): void {
       intent: parsed.data.intent,
       heardBy: parsed.data.heardBy,
     });
-    return c.json(prompt, 201);
+    return respond(c, Prompt, prompt, 201);
   });
 
   app.get("/api/campaigns/:campaignId/suggested-prompts", async (c) => {
@@ -59,7 +60,7 @@ export function promptsRoutes(app: Hono, svc: CoreServices): void {
     const includeStory = access.role === "dm" && (storyParam === "true" || storyParam === "1");
     try {
       const suggestions = await suggestPrompts(svc, { campaignId, characterIds, includeStory });
-      return c.json({ suggestions });
+      return respond(c, SuggestionsResponse, { suggestions });
     } catch (err) {
       if (err instanceof SeatError) return c.json({ error: err.code, message: err.message }, SEAT_ERROR_STATUS[err.code]);
       throw err;

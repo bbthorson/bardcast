@@ -23,6 +23,16 @@ export async function resolvePlayer(c: Context, svc: CoreServices): Promise<Play
   return null;
 }
 
+/** Finish something after answering, so nobody waits for it. */
+export function afterAnswering(c: Context, work: Promise<void>): void {
+  const done = work.catch((err: unknown) => console.error("[after answering]", err));
+  try {
+    c.executionCtx.waitUntil(done);
+  } catch {
+    // Not on Workers: Node sees it through by itself.
+  }
+}
+
 /** Validate an uploaded audio blob against the 90-second / 5 MiB bound and MIME allowlist. */
 export function validateAudioBlob(blob: Blob): string | null {
   if (blob.size <= 0) return "audio file must not be empty";

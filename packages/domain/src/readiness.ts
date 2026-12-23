@@ -52,24 +52,27 @@ export const thresholdsOf = (campaign: { readiness?: ReadinessPreset | undefined
   READINESS_PRESETS[campaign?.readiness ?? DEFAULT_READINESS].thresholds;
 
 /** What Bardcast learns about a character. Also what a prompt can be meant to draw out. */
-export type ReadinessAxis = "sheet" | "behavior" | "voice";
+export const ReadinessAxis = z.enum(["sheet", "behavior", "voice"]);
+export type ReadinessAxis = z.infer<typeof ReadinessAxis>;
 
 /** Per-axis result, so a UI can show exactly what's still missing. */
-export interface AxisStatus {
-  ready: boolean;
+const AxisStatus = z.object({
+  ready: z.boolean(),
   /** 0..1 progress toward this axis being ready. */
-  progress: number;
-  detail: string;
-}
+  progress: z.number(),
+  detail: z.string(),
+});
+type AxisStatus = z.infer<typeof AxisStatus>;
 
-export interface CharacterReadiness {
-  ready: boolean;
-  sheet: AxisStatus;
-  behavior: AxisStatus;
-  voice: AxisStatus;
+const CharacterReadiness = z.object({
+  ready: z.boolean(),
+  sheet: AxisStatus,
+  behavior: AxisStatus,
+  voice: AxisStatus,
   /** What to prompt for next to close the biggest gap. */
-  nextFocus: ReadinessAxis | null;
-}
+  nextFocus: ReadinessAxis.nullable(),
+});
+export type CharacterReadiness = z.infer<typeof CharacterReadiness>;
 
 export interface CharacterSignal {
   /** This campaign's seat: its reply-inferred traits are the sheet axis. */
@@ -141,13 +144,14 @@ export function evaluateCharacter(
   };
 }
 
-export interface PartyReadiness {
+export const PartyReadiness = z.object({
   /** True when the campaign can generate its next chapter. */
-  ready: boolean;
-  perCharacter: Record<string, CharacterReadiness>;
+  ready: z.boolean(),
+  perCharacter: z.record(z.string(), CharacterReadiness),
   /** Characters not yet ready, with the axis to push on next. */
-  blocking: Array<{ characterId: string; nextFocus: CharacterReadiness["nextFocus"] }>;
-}
+  blocking: z.array(z.object({ characterId: z.string(), nextFocus: ReadinessAxis.nullable() })),
+});
+export type PartyReadiness = z.infer<typeof PartyReadiness>;
 
 /**
  * Whole-party gate. The default policy: every character in the party must be

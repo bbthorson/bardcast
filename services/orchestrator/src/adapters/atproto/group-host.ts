@@ -13,7 +13,7 @@ import {
   type GroupHostGateway,
   type JoinGroupResult,
 } from "../../ports/group-host.js";
-import type { OAuthSessionLike } from "./rpg-actor-writer.js";
+import type { OAuthSessionLike } from "./put-record.js";
 
 export interface AtprotoGroupHostGatewayConfig {
   /** Restore a signed-in player's AT Protocol OAuth session for PDS/proxy calls. */

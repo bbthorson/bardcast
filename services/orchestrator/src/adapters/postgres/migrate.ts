@@ -115,11 +115,36 @@ CREATE TABLE IF NOT EXISTS heard_chapters (
     PRIMARY KEY (campaign_id, player_did)
 );
 
+-- The handle each person last signed in with. The DID is who they are. This is only for showing.
+CREATE TABLE IF NOT EXISTS handles (
+    did VARCHAR(256) PRIMARY KEY,
+    handle VARCHAR(253) NOT NULL,
+    signed_in_at TIMESTAMPTZ NOT NULL
+);
+
 -- What each player's voice pressed into their seal.
 CREATE TABLE IF NOT EXISTS seal_imprints (
     player_did VARCHAR(256) PRIMARY KEY,
     data JSONB NOT NULL
 );
+
+-- Each player's own copy of a question the DM asked several of them privately.
+CREATE TABLE IF NOT EXISTS question_copies (
+    prompt_uri VARCHAR(512) NOT NULL,
+    player_did VARCHAR(256) NOT NULL,
+    data JSONB NOT NULL,
+    PRIMARY KEY (prompt_uri, player_did)
+);
+
+-- Characters whose player wants them in their own account, and how far that's got.
+CREATE TABLE IF NOT EXISTS publications (
+    character_id VARCHAR(128) PRIMARY KEY,
+    state TEXT NOT NULL,
+    retry_at TIMESTAMPTZ NOT NULL,
+    data JSONB NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_publications_due ON publications (state, retry_at);
 
 -- Devices players turned alerts on for.
 CREATE TABLE IF NOT EXISTS failures (

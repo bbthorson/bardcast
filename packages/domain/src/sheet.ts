@@ -167,14 +167,15 @@ export function sheetAtLevel(sheet: CharacterSheet, level: number): CharacterShe
 }
 
 /** What the arithmetic says about a sheet: the numbers a table plays with. */
-export interface PlayedSheet {
-  level: number;
-  class: SrdClass;
-  abilities: AbilityScores;
-  maxHitPoints: number;
-  proficiencyBonus: number;
-  features: string[];
-}
+export const PlayedSheet = z.object({
+  level: z.number().int(),
+  class: SrdClass,
+  abilities: AbilityScores,
+  maxHitPoints: z.number().int(),
+  proficiencyBonus: z.number().int(),
+  features: z.array(z.string()),
+});
+export type PlayedSheet = z.infer<typeof PlayedSheet>;
 
 const modifier = (score: number) => Math.floor((score - 10) / 2);
 

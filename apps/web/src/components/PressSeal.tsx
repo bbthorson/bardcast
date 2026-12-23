@@ -1,6 +1,5 @@
-import { useReportMicrophone, SealMark } from "@bardcast/app-kit";
+import { Button, Notice, SealMark, useReportMicrophone } from "@bardcast/app-kit";
 import { useAudioRecorder } from "@antiphony/capture-kit";
-import { on } from "@bardcast/brand";
 import type { SealImprint } from "@bardcast/domain";
 import { useEffect, useMemo, useState } from "react";
 import { imprintFrom, playerSeal, PRESS_MS, type MySeal } from "../seal.js";
@@ -70,7 +69,7 @@ export function PressSeal({ did, mine }: { did: string; mine: MySeal }) {
     <div style={{ display: "flex", gap: 18, alignItems: "center", flexWrap: "wrap" }}>
       <SealMark seal={shown} size={112} label={draft ? "The seal you just made" : "Your seal"} />
       <div style={{ flex: "1 1 180px", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 10 }}>
-        <p role="status" style={{ ...styles.muted, margin: 0 }}>
+        <p role="status" style={styles.muted}>
           {status === "recording"
             ? "Say your name, a line, anything."
             : draft
@@ -83,33 +82,31 @@ export function PressSeal({ did, mine }: { did: string; mine: MySeal }) {
         </p>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {status === "recording" ? (
-            <button style={styles.compact} onClick={stop}>
+            <Button onClick={stop}>
               Stop
-            </button>
+            </Button>
           ) : draft ? (
             <>
-              <button style={styles.compact} disabled={saving} onClick={() => void keep()}>
+              <Button disabled={saving} onClick={() => void keep()}>
                 {saving ? "Saving…" : "Keep this seal"}
-              </button>
-              <button style={styles.quiet} disabled={saving} onClick={record}>
+              </Button>
+              <Button look="quiet" disabled={saving} onClick={record}>
                 Try again
-              </button>
+              </Button>
               {mine.imprint && (
-                <button style={styles.quiet} disabled={saving} onClick={reset}>
+                <Button look="quiet" disabled={saving} onClick={reset}>
                   Keep my old one
-                </button>
+                </Button>
               )}
             </>
           ) : (
-            <button style={styles.compact} onClick={record}>
+            <Button onClick={record}>
               {mine.imprint ? "Press a new one" : "Press your seal"}
-            </button>
+            </Button>
           )}
         </div>
         {problem && (
-          <p role="alert" style={{ color: on.bad, fontSize: 14, margin: 0 }}>
-            {problem}
-          </p>
+          <Notice tone="bad">{problem}</Notice>
         )}
       </div>
     </div>

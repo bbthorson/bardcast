@@ -1,6 +1,6 @@
-import { ORCHESTRATOR } from "@bardcast/app-kit";
-import type { VoiceProfile } from "@bardcast/domain";
+import { TrainVoiceResponse, VoiceResponse, type VoiceProfile } from "@bardcast/domain";
 import { useCallback, useEffect, useState } from "react";
+import { request } from "./request.js";
 
 /**
  * Orchestrator-backed voice-clone lifecycle (docs/hosting.md, docs/character-creation.md).
@@ -11,18 +11,6 @@ import { useCallback, useEffect, useState } from "react";
  * reply), linking a PVC imports a private ElevenLabs share link, and revoking
  * deletes the model at ElevenLabs.
  */
-
-function headersFor(did: string, json = false): Record<string, string> {
-  const headers: Record<string, string> = {};
-  if (json) headers["content-type"] = "application/json";
-  if (did) headers["X-Acting-Did"] = did;
-  return headers;
-}
-
-async function readError(res: Response, fallback: string): Promise<string> {
-  const body = ((await res.json().catch(() => ({}))) as { message?: string; error?: string }) || {};
-  return body.message || body.error || fallback;
-}
 
 export function useVoiceClone(did: string, simulated: boolean) {
   const [attempt, setAttempt] = useState(0);
@@ -38,15 +26,8 @@ export function useVoiceClone(did: string, simulated: boolean) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`${ORCHESTRATOR}/api/voice`, {
-      headers: headersFor(did),
-      credentials: "include",
-    })
-      .then(async (res) => {
-        if (!res.ok) throw new Error("voice profile didn't load");
-        const data = (await res.json()) as { profile: VoiceProfile | null };
-        return { profile: data.profile ?? null, failed: false };
-      })
+    request("/api/voice", VoiceResponse, { did })
+      .then(({ profile }) => ({ profile, failed: false }))
       // A demo session has no orchestrator to ask: no voice, and no error.
       .catch(() => ({ profile: null, failed: !simulated }))
       .then((loaded) => {
@@ -63,105 +44,55 @@ export function useVoiceClone(did: string, simulated: boolean) {
     };
   }, [did, key, simulated]);
 
-  /** Give consent and mark as unlinked (ready for IVC or PVC). */
-  const startClone = useCallback(async () => {
+  /** Make one change: hold the buttons, say what went wrong. */
+  const run = useCallback(async (change: () => Promise<{ profile: VoiceProfile | null }>) => {
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${ORCHESTRATOR}/api/voice/consent`, {
-        method: "POST",
-        headers: headersFor(did),
-        credentials: "include",
-      });
-      if (!res.ok) throw new Error(await readError(res, "Could not save voice consent."));
-      const data = (await res.json()) as { profile: VoiceProfile };
-      setProfile(data.profile);
+      setProfile((await change()).profile);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save voice consent.");
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
-  }, [did]);
+  }, []);
+
+  /** Give consent and mark as unlinked (ready for IVC or PVC). */
+  const startClone = useCallback(
+    () => run(() => request("/api/voice/consent", VoiceResponse, { method: "POST", did, failed: "We couldn't save your permission. Try again." })),
+    [did, run],
+  );
 
   /** Train an Instant Voice Clone from the player's session-zero recordings (or arm auto-clone). */
-  const trainIvc = useCallback(async () => {
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const res = await fetch(`${ORCHESTRATOR}/api/voice/ivc`, {
-        method: "POST",
-        headers: headersFor(did, true),
-        credentials: "include",
-        body: JSON.stringify({}),
-      });
-      if (!res.ok) throw new Error(await readError(res, "Could not build voice clone."));
-      const data = (await res.json()) as { profile: VoiceProfile; trained: boolean; sampleCount: number };
-      setProfile(data.profile);
-      if (data.trained) {
+  const trainIvc = useCallback(
+    () =>
+      run(async () => {
+        const res = await request("/api/voice/ivc", TrainVoiceResponse, { method: "POST", json: {}, did, failed: "We couldn't build your voice. Try again." });
         setNotice(
-          data.sampleCount > 0
-            ? `Built your voice from ${data.sampleCount} ${data.sampleCount === 1 ? "recording" : "recordings"}.`
-            : "Your voice is ready.",
+          !res.trained
+            ? "No recordings yet. We'll build your voice from your first recorded answer."
+            : res.sampleCount > 0
+              ? `Built your voice from ${res.sampleCount} ${res.sampleCount === 1 ? "recording" : "recordings"}.`
+              : "Your voice is ready.",
         );
-      } else {
-        setNotice(
-          "No recordings yet. We'll build your voice from your first recorded answer.",
-        );
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not build voice clone.");
-    } finally {
-      setBusy(false);
-    }
-  }, [did]);
+        return res;
+      }),
+    [did, run],
+  );
 
   /** Link a user-owned ElevenLabs shared Professional Voice Clone link. */
   const linkPvc = useCallback(
-    async (sharingLink: string) => {
-      setBusy(true);
-      setError(null);
-      setNotice(null);
-      try {
-        const res = await fetch(`${ORCHESTRATOR}/api/voice/pvc`, {
-          method: "POST",
-          headers: headersFor(did, true),
-          credentials: "include",
-          body: JSON.stringify({ sharingLink }),
-        });
-        if (!res.ok) throw new Error(await readError(res, "Could not link ElevenLabs voice."));
-        const data = (await res.json()) as { profile: VoiceProfile };
-        setProfile(data.profile);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not link ElevenLabs voice.");
-      } finally {
-        setBusy(false);
-      }
-    },
-    [did],
+    (sharingLink: string) =>
+      run(() => request("/api/voice/pvc", VoiceResponse, { method: "POST", json: { sharingLink }, did, failed: "We couldn't link that ElevenLabs voice. Try again." })),
+    [did, run],
   );
 
   /** Honour a consent revocation: delete the provider clone and unlink. */
-  const revoke = useCallback(async () => {
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const res = await fetch(`${ORCHESTRATOR}/api/voice`, {
-        method: "DELETE",
-        headers: headersFor(did),
-        credentials: "include",
-      });
-      if (!res.ok) throw new Error(await readError(res, "Could not revoke voice clone."));
-      const data = (await res.json()) as { profile: VoiceProfile };
-      setProfile(data.profile);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not revoke voice clone.");
-    } finally {
-      setBusy(false);
-    }
-  }, [did]);
+  const revoke = useCallback(
+    () => run(() => request("/api/voice", VoiceResponse, { method: "DELETE", did, failed: "We couldn't delete your voice. Try again." })),
+    [did, run],
+  );
 
   return { profile, loading, loadFailed, reload, busy, error, notice, startClone, trainIvc, linkPvc, revoke };
 }

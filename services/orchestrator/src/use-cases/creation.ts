@@ -1,14 +1,24 @@
 import { TID } from "@atproto/common-web";
 import {
   ABILITY_SCORES,
+  type AbilityScore,
+  type AbilityScores,
   applyBackgroundIncreases,
   attributeOptions,
   attributeQuestion,
+  type BackgroundIncreases,
+  type CardLine,
+  CharacterCard,
+  type CharacterProfile,
+  type CharacterSheet,
   chooseQuestion,
   Collections,
-  CREATION_ATTRIBUTES,
-  CharacterCard,
   Creation,
+  CREATION_ATTRIBUTES,
+  type CreationAttribute,
+  type CreationStep,
+  type CreationTurn,
+  type CreationView,
   isPersonality,
   isPlayerQuote,
   isStandardArray,
@@ -16,31 +26,24 @@ import {
   nextStep,
   OPENER_QUESTION,
   optionLabel,
-  startingFeatures,
   placeStandardArray,
   playerQuoteFrom,
   playerSpace,
   playerWords,
   settles,
-  startingKitFor,
-  unsettledAttributes,
-  UNCLEAR_TRAIT_VALUE,
-  type AbilityScore,
-  type AbilityScores,
-  type BackgroundIncreases,
-  type CharacterProfile,
-  type CharacterSheet,
-  type CreationAttribute,
-  type CreationStep,
-  type CreationTurn,
   type SrdClass,
+  startingFeatures,
+  startingKitFor,
   type StrongRef,
+  UNCLEAR_TRAIT_VALUE,
+  unsettledAttributes,
 } from "@bardcast/domain";
 import { AntiphonyError } from "../ports/antiphony-gateway.js";
 import { getClass } from "@bardcast/srd";
 import type { CoreServices } from "../ports/index.js";
 import type { ChoiceQuestion, ScoreQuestion } from "../ports/decision-model.js";
-import type { CardLine, CreationConversation } from "../ports/narrative-writer.js";
+import type { CreationConversation } from "../ports/narrative-writer.js";
+import { agreeToPublish } from "./publish-character.js";
 import { writeSheetVersion } from "./sheets.js";
 import { reportFailure } from "./failures.js";
 
@@ -67,13 +70,6 @@ export class CreationError extends Error {
 }
 
 type PlayerDid = `did:${string}`;
-
-export interface CreationView {
-  id: string;
-  creation: Creation;
-  /** What happens next: who's waiting on whom. */
-  next: CreationStep;
-}
 
 const view = (id: string, creation: Creation): CreationView => ({ id, creation, next: nextStep(creation) });
 
@@ -341,6 +337,8 @@ export interface ConfirmCharacterInput {
   abilities: AbilityScores;
   /** The background's +2/+1 or +1/+1/+1, as the player chose. */
   backgroundIncreases: BackgroundIncreases;
+  /** They were told it'll be public in their own account. */
+  toAccount?: boolean;
 }
 
 /**
@@ -399,6 +397,7 @@ export async function confirmCharacter(
   };
   const ref = await writeSheetVersion(svc, characterId, sheet);
   creation = await save(svc, input.id, { ...creation, status: "confirmed", character: characterId });
+  if (input.toAccount) await agreeToPublish(svc, { characterId, did: input.did });
   return { ...view(input.id, creation), characterId, sheet: ref };
 }
 

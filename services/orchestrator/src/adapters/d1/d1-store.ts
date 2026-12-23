@@ -11,6 +11,7 @@ import type {
   Prompt,
   Failure,
   FailureKind,
+  Publication,
   PushSubscription,
   SealImprint,
   StrongRef,
@@ -328,6 +329,26 @@ export class D1Store implements Store {
     );
   }
 
+  async getHandles(dids: string[]): Promise<Map<string, string>> {
+    // One parameter however many there are: D1 allows 100.
+    const { results } = await this.db
+      .prepare("SELECT did, handle FROM handles WHERE did IN (SELECT value FROM json_each(?1))")
+      .bind(JSON.stringify(dids))
+      .all<{ did: string; handle: string }>();
+    return new Map(results.map((r) => [r.did, r.handle]));
+  }
+
+  async keepHandle(did: string, handle: string, signedInAt: string): Promise<string> {
+    await this.exec(
+      `INSERT INTO handles (did, handle, signed_in_at) VALUES (?1, ?2, ?3)
+       ON CONFLICT (did) DO UPDATE SET handle = ?2, signed_in_at = ?3 WHERE handles.signed_in_at <= ?3`,
+      did,
+      handle,
+      signedInAt,
+    );
+    return (await this.getHandles([did])).get(did) ?? handle;
+  }
+
   async getSealImprint(playerDid: string): Promise<SealImprint | null> {
     return this.one<SealImprint>("SELECT data FROM seal_imprints WHERE player_did = ?1", playerDid);
   }
@@ -350,6 +371,29 @@ export class D1Store implements Store {
       const chapter = parseJson<Chapter>(data);
       return chapter ? [{ id, chapter }] : [];
     });
+  }
+
+  async getPublication(characterId: string): Promise<Publication | null> {
+    return this.one<Publication>("SELECT data FROM publications WHERE character_id = ?1", characterId);
+  }
+
+  async putPublication(characterId: string, publication: Publication): Promise<void> {
+    await this.exec(
+      `INSERT INTO publications (character_id, state, retry_at, data) VALUES (?1, ?2, ?3, ?4)
+       ON CONFLICT (character_id) DO UPDATE SET state = ?2, retry_at = ?3, data = ?4`,
+      characterId,
+      publication.state,
+      publication.retryAt,
+      JSON.stringify(publication),
+    );
+  }
+
+  async listDuePublications(now: string, limit: number): Promise<string[]> {
+    const { results } = await this.db
+      .prepare("SELECT character_id AS id FROM publications WHERE state != 'done' AND retry_at <= ?1 ORDER BY retry_at LIMIT ?2")
+      .bind(now, limit)
+      .all<{ id: string }>();
+    return results.map((r) => r.id);
   }
 
   async listFailures(): Promise<Failure[]> {
@@ -384,6 +428,29 @@ export class D1Store implements Store {
 
   async deletePushSubscription(playerDid: string, endpoint: string): Promise<void> {
     await this.exec("DELETE FROM push_subscriptions WHERE endpoint = ?1 AND player_did = ?2", endpoint, playerDid);
+  }
+
+  async listQuestionCopies(promptUri: string): Promise<Map<string, Whisper>> {
+    const { results } = await this.db
+      .prepare("SELECT player_did AS did, data FROM question_copies WHERE prompt_uri = ?1")
+      .bind(promptUri)
+      .all<{ did: string; data: string }>();
+    return new Map(
+      results.flatMap(({ did, data }) => {
+        const copy = parseJson<Whisper>(data);
+        return copy ? [[did, copy] as const] : [];
+      }),
+    );
+  }
+
+  async claimQuestionCopy(promptUri: string, playerDid: string, copy: Whisper): Promise<Whisper> {
+    await this.exec(
+      "INSERT INTO question_copies (prompt_uri, player_did, data) VALUES (?1, ?2, ?3) ON CONFLICT (prompt_uri, player_did) DO NOTHING",
+      promptUri,
+      playerDid,
+      JSON.stringify(copy),
+    );
+    return (await this.listQuestionCopies(promptUri)).get(playerDid) ?? copy;
   }
 
   async getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null> {

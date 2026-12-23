@@ -1,17 +1,16 @@
 import { TID } from "@atproto/common-web";
 import {
+  type AbilityScores,
   CharacterProfile,
+  type CharacterSheet,
   Collections,
   Creation,
   fromRpgActorDndStats,
-  toRpgActorBardcastStats,
-  toRpgActorDndStats,
-  type AbilityScores,
-  type CharacterSheet,
-  type RpgActorImportDraft,
-  type RpgActorProfile,
+  type RpgActorLookup,
   type SrdClass,
   type StrongRef,
+  toRpgActorBardcastStats,
+  toRpgActorDndStats,
 } from "@bardcast/domain";
 import type { CoreServices, RpgActorWriteResult } from "../ports/index.js";
 import { currentSheet, writeSheetVersion } from "./sheets.js";
@@ -28,11 +27,6 @@ export class RpgActorImportError extends Error {
   }
 }
 
-export interface RpgActorLookupResult {
-  actor: RpgActorProfile | null;
-  importDraft: RpgActorImportDraft | null;
-}
-
 /**
  * Look up a DID's public `rpg.actor` presence (D&D stats, sprite + emotes,
  * verified equipment) and derive a Bardcast import draft if D&D stats exist.
@@ -41,7 +35,7 @@ export async function lookupRpgActor(
   svc: CoreServices,
   did: `did:${string}`,
   opts: { displayName?: string } = {},
-): Promise<RpgActorLookupResult> {
+): Promise<RpgActorLookup> {
   if (!svc.rpgActor) return { actor: null, importDraft: null };
   const actor = await svc.rpgActor.readActor(did);
   if (!actor) return { actor: null, importDraft: null };

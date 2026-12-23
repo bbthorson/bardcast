@@ -1,70 +1,41 @@
-import { buttons, card, input, Logo, shell } from "@bardcast/app-kit";
+import { Button, card, input, Logo, pageWidth, text } from "@bardcast/app-kit";
 import {
   color,
   episodeWaveform,
   font,
-  ground,
   on,
   ringStain,
-  shadow as shadows,
   shape,
   splatter,
-  texture,
   waveform,
   type SpeakerSegment,
 } from "@bardcast/brand";
 import { useMemo, type CSSProperties, type ReactNode } from "react";
 
 /**
- * Shared brand furniture for the web front door — Felt & Vellum. Every app in
- * the repo styles inline off @bardcast/brand (see docs/brand.md — the tokens are
- * the source of truth; never hard-code a hex). This module keeps the common
- * shells in one place so each screen stays about its content.
- *
- * The candle rule: `styles.candle` marks the single next action on a screen.
- * If a screen shows two candle elements, one is wrong. Semantic states
- * (moss / hearth) are not accents and don't count against it.
+ * What the web app draws with, on top of `@bardcast/app-kit` (buttons, pages,
+ * fields, dialogs: docs/ui.md): waveforms, dice, stains, and the styles screens
+ * reach for most.
  *
  * Loose, not tidy: seals and dice sit a little off, but cards, text and
  * buttons are always straight.
  */
 
 export const styles = {
-  main: shell,
-  /** The mobile column: a 24px gutter, capped so it reads as a phone on desktop. */
-  page: { width: "100%", maxWidth: 520, margin: "0 auto", padding: "24px 24px 48px", boxSizing: "border-box", position: "relative", textShadow: shadows.text } as CSSProperties,
-
-  eyebrow: { fontFamily: font.mono, fontSize: 12, letterSpacing: "0.1em", textTransform: "uppercase", color: on.dim, margin: 0 } as CSSProperties,
-  h1: { fontFamily: font.display, fontWeight: 400, fontSize: 36, lineHeight: 1.08, margin: "8px 0", textWrap: "pretty" } as CSSProperties,
-  h2: { fontFamily: font.display, fontWeight: 400, fontSize: 22, lineHeight: 1.2, margin: "0 0 8px" } as CSSProperties,
-  lede: { fontSize: 17, lineHeight: 1.5, color: on.dim, margin: 0, textWrap: "pretty" } as CSSProperties,
-  muted: { fontSize: 15, lineHeight: 1.45, color: on.dim } as CSSProperties,
-  meta: { fontFamily: font.mono, fontSize: 12, color: on.dim } as CSSProperties,
-
+  ...text,
   /** A sheet of vellum set down on the page. `Sheet` is the same, for a stack of things. */
   card,
-  row: { display: "flex", gap: 12, flexWrap: "wrap" } as CSSProperties,
-
-  ...buttons,
-  /** A text-only back link in the header row. */
-  back: { height: 44, padding: "0 10px", background: "transparent", border: "none", color: on.dim, textShadow: "inherit", fontFamily: font.ui, fontSize: 15, cursor: "pointer" } as CSSProperties,
-
   input,
-  label: { display: "block", fontSize: 14, color: on.dim, margin: "0 0 6px" } as CSSProperties,
+  row: { display: "flex", gap: 12, flexWrap: "wrap" } as CSSProperties,
   chip: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, padding: "6px 12px", borderRadius: shape.radius.chip, background: color.feltRaised, color: color.chalk, textShadow: "none" } as CSSProperties,
-  /** A sheet of vellum laid on the felt. */
-  vellum: { ...texture.vellum, ...ground.vellum, position: "relative", overflow: "hidden", borderRadius: shape.radius.card } as CSSProperties,
-  vellumEyebrow: { fontFamily: font.mono, fontSize: 12, letterSpacing: "0.1em", textTransform: "uppercase", color: color.inkDim } as CSSProperties,
 } as const;
 
 /** Something didn't load. Never shown as an empty state: say so, and offer another go. */
 export function LoadFailed({ what, onRetry }: { what: string; onRetry: () => void }) {
   return (
-    <div role="alert" style={{ ...styles.card, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12, marginTop: 12 }}>
-      <p style={{ ...styles.muted, color: on.text, margin: 0 }}>We couldn't load {what}. Check your connection and try again.</p>
-      <button style={styles.compact} onClick={onRetry}>
-        Try again
-      </button>
+    <div role="alert" style={{ ...styles.card, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12 }}>
+      <p style={{ ...styles.muted, color: on.text }}>We couldn't load {what}. Check your connection and try again.</p>
+      <Button onClick={onRetry}>Try again</Button>
     </div>
   );
 }
@@ -72,7 +43,7 @@ export function LoadFailed({ what, onRetry }: { what: string; onRetry: () => voi
 /** Signed out, the header is just the logo. Signed in, it's components/TopBar.tsx. */
 export function LogoBar() {
   return (
-    <header style={{ padding: "12px 20px", width: "100%", maxWidth: 520, margin: "0 auto", boxSizing: "border-box" }}>
+    <header style={{ padding: "12px 20px", width: "100%", maxWidth: pageWidth.phone, margin: "0 auto", boxSizing: "border-box" }}>
       <Logo />
     </header>
   );
@@ -170,7 +141,7 @@ export function Die({
   ground?: "felt" | "vellum";
 }) {
   const onVellum = ground === "vellum";
-  const bg = tone === "fail" ? color.hearth : tone === "crit" ? color.moss : onVellum ? color.feltLine : color.chalk;
+  const bg = tone === "fail" ? color.hearthInk : tone === "crit" ? color.moss : onVellum ? color.feltLine : color.chalk;
   const fg = tone === "fail" || (onVellum && tone === "success") ? color.chalk : color.felt;
   return (
     <span style={{ flex: "none", marginLeft: onVellum ? 0 : "auto", display: "flex", alignItems: "center", gap: 6, transform: `rotate(${rotate}deg)` }} title={detail ?? `${label} ${value}`}>

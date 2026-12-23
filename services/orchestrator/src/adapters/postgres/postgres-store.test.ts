@@ -274,4 +274,11 @@ describe("PostgresStore & AT-Proto Stores (PGlite in-process)", () => {
     expect(prompts).toHaveLength(1);
     expect(prompts[0]?.title).toBe("Where did your scar come from?");
   });
+
+  it("keeps the handle from the latest sign-in", async () => {
+    expect(await store.keepHandle("did:plc:a", "a.example", "2026-12-02T00:00:00.000Z")).toBe("a.example");
+    expect(await store.keepHandle("did:plc:a", "old.example", "2026-12-01T00:00:00.000Z")).toBe("a.example");
+    expect(await store.keepHandle("did:plc:a", "new.example", "2026-12-03T00:00:00.000Z")).toBe("new.example");
+    expect(await store.getHandles(["did:plc:a", "did:plc:nobody"])).toEqual(new Map([["did:plc:a", "new.example"]]));
+  });
 });

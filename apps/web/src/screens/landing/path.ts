@@ -16,7 +16,7 @@ const LEG = 420;
 const FIRST_LEG = 680;
 const LAST_LEG = 460;
 /** How long a card takes to come and go, either side of its hold. */
-const FADE = 70;
+const FADE = 40;
 
 export const ease = (k: number) => k * k * (3 - 2 * k);
 

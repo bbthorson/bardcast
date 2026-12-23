@@ -1,6 +1,6 @@
-import { HearAnswers, ShareButton, SealMark, Sheet } from "@bardcast/app-kit";
-import { color, font, on, shadow, voice, voiceHues, type SpeakerSegment } from "@bardcast/brand";
-import { answersOf, HEARD_BY_LINE, isAnswered, myQuestions, promptIsFor, toldSince, PROCESSING_STATUSES, episodeMessage, questionKey, questionMessage, placeTemplate, type PartyReadiness, type PlaceForPlayer, type Player, type PromptWithAnswers, type RollLogEntry, type RpgActorSpriteView, type ScriptLine } from "@bardcast/domain";
+import { Button, HearAnswers, Page, SealMark, ShareButton, Sheet } from "@bardcast/app-kit";
+import { color, font, on, voice, voiceHues, type SpeakerSegment } from "@bardcast/brand";
+import { answersOf, HEARD_BY_LINE, isAnswered, myQuestions, promptIsFor, toldSince, PROCESSING_STATUSES, episodeMessage, questionKey, questionMessage, placeTemplate, type CampaignDetail, type PartyReadiness, type PlaceForPlayer, type Player, type PromptWithAnswers, type RollLogEntry, type RpgActorSpriteView, type ScriptLine } from "@bardcast/domain";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchAnswers,
@@ -10,7 +10,6 @@ import {
   fetchMyRpgActor,
   fetchPlace,
   submitPromptReplyApi,
-  type CampaignDetail,
 } from "../api.js";
 import { AnswerStatus, Secrets } from "../components/campaign/Answers.js";
 import { InlineRecorder } from "../components/campaign/InlineRecorder.js";
@@ -18,7 +17,9 @@ import { ToldChapter, GatheringChapter, SealedChapter } from "../components/camp
 import { PlaceScene, type SceneCharacter } from "../components/place/PlaceScene.js";
 import { campaign, dm, party, type Beat, type ChapterView, type PartyMember, type Roll } from "../fixtures/gawain.js";
 import { imprintFrom, playerSeal, type MySeal } from "../seal.js";
+import { path } from "../routes.js";
 import { LoadFailed, Stop, styles } from "../ui.js";
+import { memberName, memberShortName } from "../names.js";
 
 const ABILITY_SHORT: Record<string, string> = {
   strength: "str",
@@ -105,7 +106,6 @@ export function CampaignProgress({
   onHeard,
   episode,
   question,
-  onOpenCharacter,
 }: {
   campaignId?: string;
   player: Player;
@@ -120,7 +120,6 @@ export function CampaignProgress({
   episode: number | undefined;
   /** Came for this question (`questionKey`): ask it before any newer one. */
   question: string | undefined;
-  onOpenCharacter: (id: string) => void;
 }) {
   const cId = campaignId || campaign.id;
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
@@ -219,11 +218,8 @@ export function CampaignProgress({
       const r = readiness?.perCharacter[p.id];
       return {
         id: p.id,
-        name: p.profile?.displayName || defaultFixture?.name || p.id,
-        shortName: (p.profile?.displayName || defaultFixture?.shortName || p.id).split(" ")[0]!,
-        handle: p.profile?.player
-          ? `@${p.profile.player.replace(/^did:[^:]+:/, "").slice(0, 10)}`
-          : defaultFixture?.handle || `@${p.id}`,
+        name: memberName(p),
+        shortName: memberShortName(p),
         player: p.player,
         // Theirs may have been pressed since this campaign loaded.
         imprint: p.player === player.did ? (mySeal.imprint ?? p.imprint ?? null) : (p.imprint ?? null),
@@ -262,14 +258,16 @@ export function CampaignProgress({
     if (p) {
       const nameOf = (id: string) => partyList.find((m) => m.id === id)?.shortName;
       const asked = p.audience.map((uri) => nameOf(uri.replace(/^at:\/\//, ""))).filter(Boolean);
-      const me = forMe && mySeat ? { id: mySeat.id, name: nameOf(mySeat.id) ?? "you" } : null;
+      // Until they bring a character, they answer as themselves.
+      const character = mySeat?.profile ? nameOf(mySeat.id) : undefined;
+      const me = forMe && mySeat ? { id: mySeat.id, name: character ?? "yourself" } : null;
       const done = Boolean(me && (finished || !ask.length || (p === wentTo && isAnswered(p, me.id, sent))));
       const answers = toldSince(p, campaignData?.chapters ?? []) ? undefined : answersOf(p, mySeat?.id ?? null, sent);
       return {
         done,
         more: done ? ask.length : 0,
         answers,
-        heading: me && done ? `You answered as ${me.name}.` : me ? voice.promptNotification(me.name) : `You asked ${asked.length > 0 ? asked.join(" and ") : "the party"}`,
+        heading: me && done ? `You answered as ${me.name}.` : me ? voice.promptNotification(character ?? "you") : `You asked ${asked.length > 0 ? asked.join(" and ") : "the party"}`,
         asked: `asked ${new Date(p.createdAt).toLocaleDateString()}`,
         text: p.title,
         scene: p.scene,
@@ -384,9 +382,7 @@ export function CampaignProgress({
 
   const title = campaignData?.campaign.title || (isSample ? campaign.title : "");
   const eyebrow = campaignData?.campaign.premise || (isSample ? campaign.eyebrow : "");
-  const dmHandle = campaignData?.campaign.dm
-    ? `@${campaignData.campaign.dm.replace(/^did:[^:]+:/, "").slice(0, 10)}`
-    : dm.handle;
+  const dmHandle = campaignData ? campaignData.dmHandle && `@${campaignData.dmHandle}` : dm.handle;
 
   const seals = useMemo(
     () => Object.fromEntries(partyList.map((p) => [p.id, playerSeal(p.player ?? p.id, p.imprint, { hue: p.hue, bars: 29 })])),
@@ -443,7 +439,7 @@ export function CampaignProgress({
 
   if (!isSample && load !== "ready") {
     return (
-      <div style={styles.page}>
+      <Page>
         {load === "failed" ? (
           <LoadFailed
             what="this campaign"
@@ -455,15 +451,15 @@ export function CampaignProgress({
         ) : (
           <p style={styles.muted}>{load === "loading" ? "Loading campaign…" : "We couldn't find that campaign, or you're not in it. If you should be, ask your DM for an invite link."}</p>
         )}
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div style={{ width: "100%", maxWidth: 520, margin: "0 auto" }}>
-      <div style={{ textShadow: shadow.text, padding: "8px 24px 0", display: "flex", flexDirection: "column", gap: 10 }}>
+    <Page style={{ padding: 0 }}>
+      <div style={{ padding: "8px 24px 0", display: "flex", flexDirection: "column", gap: 10 }}>
         <span style={styles.eyebrow}>{eyebrow}</span>
-        <h1 style={{ ...styles.h1, fontSize: 32, margin: 0 }}>{title}</h1>
+        <h1 style={{ ...styles.h1, fontSize: 32 }}>{title}</h1>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 4, flexWrap: "wrap" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <div style={{ display: "flex" }}>
@@ -472,16 +468,19 @@ export function CampaignProgress({
               ))}
             </div>
             <span style={{ fontSize: 14, color: on.dim, marginLeft: 8 }}>
-              {partyList.length} {partyList.length === 1 ? "player" : "players"} · DM <span style={{ fontFamily: font.mono }}>{dmHandle}</span>
+              {partyList.length} {partyList.length === 1 ? "player" : "players"}
+              {dmHandle && (
+                <>
+                  {" "}
+                  · DM <span style={{ fontFamily: font.mono, overflowWrap: "anywhere" }}>{dmHandle}</span>
+                </>
+              )}
             </span>
           </div>
           {isDm && (
-            <a
-              href={`/dm?campaign=${encodeURIComponent(liveCampaignId)}`}
-              style={{ ...styles.compact, textDecoration: "none", display: "inline-flex", alignItems: "center" }}
-            >
+            <Button look="paper" href={path.dm(liveCampaignId)}>
               DM console ›
-            </a>
+            </Button>
           )}
         </div>
       </div>
@@ -495,17 +494,16 @@ export function CampaignProgress({
       {room && (
         <section aria-label={room.name} style={{ marginTop: 18 }}>
           <PlaceScene template={room.template} characters={room.characters} markers={room.markers} onPick={goTo} disabled={answering || telling} />
-          <div style={{ textShadow: shadow.text, padding: "12px 24px 0", display: "flex", flexDirection: "column", gap: 2 }}>
-            <h2 style={{ ...styles.h2, margin: 0 }}>{room.name}</h2>
-            <p style={{ ...styles.muted, margin: 0 }}>{room.line}</p>
+          <div style={{ padding: "12px 24px 0", display: "flex", flexDirection: "column", gap: 2 }}>
+            <h2 style={styles.h2}>{room.name}</h2>
+            <p style={styles.muted}>{room.line}</p>
           </div>
         </section>
       )}
 
       {/* The DM's question, on paper. */}
       {activePrompt && (
-        <div style={{ margin: "22px 16px 0" }}>
-        <Sheet style={{ gap: 14 }}>
+        <Sheet style={{ gap: 14, margin: "22px 16px 0" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <SealMark seal={dmSeal} size={36} />
             <div style={{ display: "flex", flexDirection: "column" }}>
@@ -514,11 +512,11 @@ export function CampaignProgress({
             </div>
           </div>
           {/* In a place, you find something before you're asked about it. */}
-          {whereAsked && activePrompt.scene && <p style={{ ...styles.muted, margin: 0 }}>{activePrompt.scene}</p>}
+          {whereAsked && activePrompt.scene && <p style={styles.muted}>{activePrompt.scene}</p>}
           <p style={{ fontFamily: font.display, fontSize: 20, lineHeight: 1.35, margin: 0, textWrap: "pretty" }}>
             {activePrompt.text}
           </p>
-          {!whereAsked && activePrompt.scene && <p style={{ ...styles.muted, margin: 0 }}>{activePrompt.scene}</p>}
+          {!whereAsked && activePrompt.scene && <p style={styles.muted}>{activePrompt.scene}</p>}
 
           {(activePrompt.done || !answerAs) && !answering && (
             <AnswerStatus answers={activePrompt.answers} mine={activePrompt.done} seals={seals} partyList={partyList} />
@@ -527,21 +525,21 @@ export function CampaignProgress({
           {sealPressed && activePrompt.done && !answering && mySeat && seals[mySeat.id] && (
             <div role="status" style={{ display: "flex", alignItems: "center", gap: 14 }}>
               <SealMark seal={seals[mySeat.id]!} size={64} />
-              <p style={{ ...styles.muted, fontSize: 14, margin: 0 }}>
+              <p style={styles.small}>
                 That answer pressed your seal: the shape of your voice, and nothing you said. You can make a new one under You.
               </p>
             </div>
           )}
 
           {!answering && activePrompt.hear && activePrompt.antiphonyPromptUri && (
-            <HearAnswers key={activePrompt.antiphonyPromptUri} label={activePrompt.hear} load={() => fetchAnswers(liveCampaignId, activePrompt.antiphonyPromptUri!)} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} buttonStyle={styles.compact} />
+            <HearAnswers key={activePrompt.antiphonyPromptUri} label={activePrompt.hear} load={() => fetchAnswers(liveCampaignId, activePrompt.antiphonyPromptUri!)} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} />
           )}
 
-          {activePrompt.share && !answering && <ShareButton key={activePrompt.share.path} message={activePrompt.share} buttonStyle={styles.compact} />}
+          {activePrompt.share && !answering && <ShareButton key={activePrompt.share.path} message={activePrompt.share} />}
 
           {/* Said before recording, not after: who will hear this. */}
           {answerAs && activePrompt.heardBy && (answering || !activePrompt.done) && (
-            <p style={{ ...styles.muted, fontSize: 14, margin: 0 }}>
+            <p style={styles.small}>
               {HEARD_BY_LINE[activePrompt.heardBy]}
             </p>
           )}
@@ -582,41 +580,40 @@ export function CampaignProgress({
           ) : activePrompt.done ? (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
               {activePrompt.more > 0 && (
-                <button style={telling ? styles.secondary : styles.candle} onClick={() => { setJustSent(null); setPicked(null); }}>
+                <Button look={telling ? "secondary" : "candle"} onClick={() => { setJustSent(null); setPicked(null); }}>
                   {activePrompt.more === 1 ? "One more question" : `${activePrompt.more} more questions`}
-                </button>
+                </Button>
               )}
-              <button style={{ ...styles.quiet, marginLeft: activePrompt.more > 0 ? 0 : -10 }} onClick={() => { setTelling(false); setAnswering(true); }}>
+              <Button look="quiet" style={{ marginLeft: activePrompt.more > 0 ? 0 : -10 }} onClick={() => { setTelling(false); setAnswering(true); }}>
                 Record another answer
-              </button>
+              </Button>
             </div>
           ) : (
             /* The one candle on this screen. */
-            <button
-              style={telling ? styles.secondary : styles.candle}
+            <Button
+              look={telling ? "secondary" : "candle"}
               onClick={() => { setTelling(false); setAnswering(true); }}
             >
               <span style={{ width: 12, height: 12, borderRadius: 999, background: telling ? color.chalk : color.felt }} />
               {voice.answerAs(answerAs.name)}
-            </button>
+            </Button>
           )}
         </Sheet>
-        </div>
       )}
 
       {overheard.length > 0 && (
-        <section style={{ ...styles.card, margin: "26px 16px 0", display: "flex", flexDirection: "column", gap: 16 }}>
-          <h2 style={{ ...styles.h2, margin: 0 }}>Said in front of everyone</h2>
+        <Sheet style={{ margin: "26px 16px 0", gap: 16 }}>
+          <h2 style={styles.h2}>Said in front of everyone</h2>
           {overheard.map((p) => (
             <div key={p.antiphonyPromptUri} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
               <span style={styles.meta}>
                 {p.answers!.answered.map((id) => partyList.find((m) => m.id === id)?.shortName ?? "a new player").join(" and ")} answered
               </span>
               <p style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1.35, margin: 0 }}>{p.title}</p>
-              <HearAnswers label="Hear the answer" load={() => fetchAnswers(liveCampaignId, p.antiphonyPromptUri!)} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} buttonStyle={styles.compact} />
+              <HearAnswers label="Hear the answer" load={() => fetchAnswers(liveCampaignId, p.antiphonyPromptUri!)} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} />
             </div>
           ))}
-        </section>
+        </Sheet>
       )}
 
       {(isDm || mySeat) && (
@@ -650,7 +647,7 @@ export function CampaignProgress({
                   }}
                 />
               ) : ch.state === "gathering" ? (
-                <GatheringChapter ch={ch} seals={seals} partyList={partyList} readiness={readiness} onOpenCharacter={onOpenCharacter} />
+                <GatheringChapter ch={ch} seals={seals} partyList={partyList} readiness={readiness} hrefOf={(id) => path.character(liveCampaignId, id)} />
               ) : (
                 <SealedChapter ch={ch} />
               )}
@@ -658,6 +655,6 @@ export function CampaignProgress({
           </li>
         ))}
       </ol>
-    </div>
+    </Page>
   );
 }

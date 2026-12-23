@@ -2,6 +2,7 @@ import { MAX_MOMENTS, type Prompt, type PromptAnswer, type PromptAnswers, type P
 import type { AntiphonyReply } from "../ports/antiphony-gateway.js";
 import type { CoreServices } from "../ports/index.js";
 import { partyOf, type PartyMember } from "./seats.js";
+import { repliesFrom } from "./private-questions.js";
 import { reportFailure } from "./failures.js";
 
 /** At most this many questions are looked up per read, newest first: a full place, and a few asked outside it. */
@@ -39,19 +40,15 @@ function maySee(prompt: Prompt, reader: Reader, party: PartyMember[]): boolean {
  */
 export async function listAnswers(svc: CoreServices, input: { campaignId: string; promptUri: string; reader: Reader }): Promise<PromptAnswer[] | null> {
   const { campaignId, promptUri, reader } = input;
-  const [prompts, party] = await Promise.all([svc.store.listPrompts(campaignId), partyOf(svc, campaignId)]);
+  const [campaign, prompts, party] = await Promise.all([svc.store.getCampaign(campaignId), svc.store.listPrompts(campaignId), partyOf(svc, campaignId)]);
   const prompt = prompts.find((p) => p.antiphonyPromptUri === promptUri);
-  if (!prompt?.antiphonyPromptUri || !maySee(prompt, reader, party)) return null;
+  if (!campaign || !prompt?.antiphonyPromptUri || !maySee(prompt, reader, party)) return null;
 
   const hearsAll = reader.isDm || prompt.heardBy === "party";
-  const replies = await svc.antiphony.listReplies(prompt.antiphonyPromptUri);
+  const heard = party.filter((m) => asks(prompt, m) && (hearsAll || m.player === reader.did));
+  const replies = await repliesFrom(svc, prompt, campaign.dm, heard);
   return replies
-    .flatMap((r) => {
-      const author = r.authorDid ?? r.author;
-      const member = party.find((m) => m.player === author && asks(prompt, m));
-      if (!member || !(hearsAll || author === reader.did)) return [];
-      return [toAnswer(member.id, r)];
-    })
+    .map((r) => toAnswer(heard.find((m) => m.player === (r.authorDid ?? r.author))!.id, r))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
@@ -64,7 +61,8 @@ export async function listAnswers(svc: CoreServices, input: { campaignId: string
  * back without `answers`, which means "unknown", never "nobody".
  */
 export async function listPromptsWithAnswers(svc: CoreServices, campaignId: string, reader: Reader): Promise<PromptWithAnswers[]> {
-  const [all, chapters, party] = await Promise.all([
+  const [campaign, all, chapters, party] = await Promise.all([
+    svc.store.getCampaign(campaignId),
     svc.store.listPrompts(campaignId),
     svc.store.listChapters(campaignId),
     partyOf(svc, campaignId),
@@ -90,9 +88,9 @@ export async function listPromptsWithAnswers(svc: CoreServices, campaignId: stri
   await Promise.all(
     lookups.map(async (prompt) => {
       try {
-        const replies = await withTimeout(svc.antiphony.listReplies(prompt.antiphonyPromptUri!));
-        const authors = new Set(replies.map((r) => r.authorDid ?? r.author));
         const asked = party.filter((m) => asks(prompt, m));
+        const replies = await withTimeout(repliesFrom(svc, prompt, campaign?.dm ?? "", asked));
+        const authors = new Set(replies.map((r) => r.authorDid ?? r.author));
         answers.set(prompt, {
           answered: asked.filter((m) => authors.has(m.player)).map((m) => m.id),
           waiting: asked.filter((m) => !authors.has(m.player)).map((m) => m.id),

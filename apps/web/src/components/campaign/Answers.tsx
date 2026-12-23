@@ -1,4 +1,4 @@
-import { HearAnswers, SealMark } from "@bardcast/app-kit";
+import { Button, HearAnswers, Notice, SealMark } from "@bardcast/app-kit";
 import { on, type Seal } from "@bardcast/brand";
 import type { PromptAnswer, PromptAnswers } from "@bardcast/domain";
 import { useEffect, useState } from "react";
@@ -12,7 +12,7 @@ import { InlineRecorder } from "./InlineRecorder.js";
 export function AnswerStatus({ answers, mine, seals, partyList }: { answers: PromptAnswers | undefined; mine: boolean; seals: Record<string, Seal>; partyList: PartyMember[] }) {
   const nameOf = (id: string) => partyList.find((p) => p.id === id)?.shortName ?? "a new player";
   const ids = answers ? [...answers.answered, ...answers.waiting] : [];
-  if (ids.length === 0) return mine ? <p role="status" style={{ ...styles.muted, margin: 0 }}>Your answer is with your DM.</p> : null;
+  if (ids.length === 0) return mine ? <p role="status" style={styles.muted}>Your answer is with your DM.</p> : null;
   const everyone = answers!.waiting.length === 0;
   return (
     <div role="status" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -66,25 +66,23 @@ export function Secrets({ campaignId, isDm, partyList, telling, onTelling }: { c
     const names = [...new Set(told.map((t) => partyList.find((p) => p.id === t.characterId)?.shortName ?? "A new player"))];
     return (
       <section style={shell}>
-        <h2 style={{ ...styles.h2, margin: 0 }}>Told only to you</h2>
-        <p style={{ ...styles.muted, margin: 0 }}>
+        <h2 style={styles.h2}>Told only to you</h2>
+        <p style={styles.muted}>
           {names.join(" and ")} told you {told.length === 1 ? "a secret" : "some secrets"}. Use {told.length === 1 ? "it" : "them"} or don't. To put one in the next chapter, open the DM console.
         </p>
-        <HearAnswers label={told.length === 1 ? "Hear the secret" : `Hear ${told.length} secrets`} load={load} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} buttonStyle={styles.compact} />
+        <HearAnswers label={told.length === 1 ? "Hear the secret" : `Hear ${told.length} secrets`} load={load} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} />
       </section>
     );
   }
 
   return (
     <section style={shell}>
-      <h2 style={{ ...styles.h2, margin: 0 }}>Tell your DM a secret</h2>
-      <p style={{ ...styles.muted, margin: 0 }}>
+      <h2 style={styles.h2}>Tell your DM a secret</h2>
+      <p style={styles.muted}>
         Something your character knows, wants or did. Only your DM will hear this recording. They may work it into the story, where everyone will hear it, or leave it.
       </p>
       {sentCount > 0 && !telling && (
-        <p role="status" style={{ fontSize: 14, margin: 0, color: on.good }}>
-          Your DM has your secret.
-        </p>
+        <Notice tone="good">Your DM has your secret.</Notice>
       )}
       {telling ? (
         <div style={{ width: "100%" }}>
@@ -100,11 +98,11 @@ export function Secrets({ campaignId, isDm, partyList, telling, onTelling }: { c
           />
         </div>
       ) : (
-        <button style={styles.compact} onClick={() => onTelling(true)}>
+        <Button onClick={() => onTelling(true)}>
           {told.length > 0 || sentCount > 0 ? "Tell another secret" : "Tell a secret"}
-        </button>
+        </Button>
       )}
-      {told.length > 0 && !telling && <HearAnswers label={told.length === 1 ? "Hear your secret" : "Hear your secrets"} load={load} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} buttonStyle={styles.compact} />}
+      {told.length > 0 && !telling && <HearAnswers label={told.length === 1 ? "Hear your secret" : "Hear your secrets"} load={load} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} />}
     </section>
   );
 }

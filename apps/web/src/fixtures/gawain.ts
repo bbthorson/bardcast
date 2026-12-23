@@ -17,7 +17,6 @@ export interface PartyMember {
   name: string;
   /** Short name used in copy ("Answer as Gawain"). */
   shortName: string;
-  handle: string;
   hue: number;
   /** Whose seal it is, and what their voice pressed into it. Neither, for the sample party. */
   player?: string;
@@ -54,10 +53,10 @@ export function readinessOf(p: PartyMember): ReadinessView {
 }
 
 export const party: PartyMember[] = [
-  { id: "gawain", name: "Gawain", shortName: "Gawain", handle: "@theo", hue: 35, confidentTraits: 5, exemplars: 8, voice: "pvc" },
-  { id: "ysolde", name: "Ysolde the herald", shortName: "Ysolde", handle: "@priya", hue: 250, confidentTraits: 5, exemplars: 6, voice: "ivc" },
-  { id: "cadoc", name: "Brother Cadoc", shortName: "Cadoc", handle: "@sam", hue: 180, confidentTraits: 3, exemplars: 8, voice: "ivc" },
-  { id: "morwen", name: "Morwen", shortName: "Morwen", handle: "@jules", hue: 320, confidentTraits: 5, exemplars: 8, voice: "unlinked" },
+  { id: "gawain", name: "Gawain", shortName: "Gawain", hue: 35, confidentTraits: 5, exemplars: 8, voice: "pvc" },
+  { id: "ysolde", name: "Ysolde the herald", shortName: "Ysolde", hue: 250, confidentTraits: 5, exemplars: 6, voice: "ivc" },
+  { id: "cadoc", name: "Brother Cadoc", shortName: "Cadoc", hue: 180, confidentTraits: 3, exemplars: 8, voice: "ivc" },
+  { id: "morwen", name: "Morwen", shortName: "Morwen", hue: 320, confidentTraits: 5, exemplars: 8, voice: "unlinked" },
 ];
 
 export const dm = { handle: "@wren", seed: "dm-wren" };

@@ -23,6 +23,9 @@ Audited against the repo and the Cloudflare account on 2026-10-03.
 | Database | **D1 `bardcast`**, binding `DB`. Tables are created on the first API request, including `sheet_versions`, `campaign_seats` and `campaign_actions` (the old `character_sheets` table stays in existing databases, unread) | `services/orchestrator/src/adapters/d1/d1.ts` |
 | Chapter audio | **R2 `bardcast-audio`**, binding `AUDIO_BUCKET` (create once with `npx wrangler r2 bucket create bardcast-audio`). Streamed via `GET /api/campaigns/:campaignId/chapters/:chapterId/audio` | `wrangler.jsonc`, `services/orchestrator/src/adapters/r2-audio-storage.ts` |
 
+**The test copy (2026-12-23).** A second Worker, `bardcast-test`, runs the app with made-up people in it,
+behind a password, sharing nothing with this one. It's deployed by hand. See `docs/test-users.md`.
+
 **CI and deploy (2026-10-11).** `.github/workflows/ci.yml` runs typecheck, tests and the build on
 every PR and every push to `main`. `.github/workflows/deploy.yml` deploys the Worker with
 `wrangler deploy` only after CI is green on `main`, then checks that the new version is up at
@@ -45,8 +48,8 @@ the package Brad's Bluesky apps share. Its README covers how it works. In Bardca
   Everything stored is sealed under the `SESSION_SECRET` Worker secret. Without that
   secret, the API answers `503 server_not_configured`. Changing it signs everyone out.
 - **What it asks for** (`services/orchestrator/src/adapters/atproto/scopes.ts`):
-  - **At every sign-in:** `atproto`, plus `repo:` scopes for the character's profile, sheet
-    versions and voice profile, which live in the player's own repo.
+  - **At every sign-in:** `atproto`, plus `repo:` scopes for the character's profile and sheet versions,
+    which are written to the player's own repo once they agree, and the voice profile, which isn't yet.
   - **Only on a PDS that serves spaces:** the Atmosphere Groups (`org.atgrp.*`) scopes, i.e. personal
     member calls to a group host (`rpc:org.atgrp.{requestJoin,cancelJoinRequest,leaveGroup}?aud=*`),
     reading `org.atgrp.meta/self`, and the player's `org.atgrp.confirmation` in `org.atgrp.members/self`.
@@ -157,12 +160,20 @@ are the same text every time. `AI_GATEWAY_TOKEN` is only for an authenticated ga
   whose recordings are otherwise kept private in their space. Turn logging off on the gateway, or
   set a short retention, before real players use it.
 
+## The support address
+
+"Your data" tells people to write to `support@bardcast.app` to ask about their data or have it
+deleted (`apps/web/src/operator.ts`), so it has to reach someone. In Cloudflare, open the
+`bardcast.app` zone's Email Routing, turn it on, verify the inbox it should forward to, and add a
+rule for `support`. Send it a message from another account to check.
+
 ## When something breaks
 
 Failures a person would notice go through `reportFailure` (`use-cases/failures.ts`): logged, kept
 in the `failures` table (one row per kind, `FAILURE_KINDS` in `@bardcast/domain`), and sent as an
-alert to whoever runs Bardcast, at most once an hour per kind. The apps report crashes and
-microphones that don't work, for people who are signed in.
+alert to whoever runs Bardcast, at most once an hour per kind. The app reports crashes,
+microphones that don't work, and answers from the server that don't match their schema (which
+field and what's wrong with it, never the value), for people who are signed in.
 
 - **Set it up.** `npx wrangler secret put BARDCAST_OPERATORS` with your DID (commas between
   several). Then "What went wrong" appears on your You page, and "When something breaks in

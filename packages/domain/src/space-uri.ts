@@ -112,3 +112,10 @@ export function spaceRefUri(p: SpaceRefParts): string {
 export function rkeyOfRecordUri(uri: string): string {
   return parse(uri)?.rkey ?? "";
 }
+
+/** A record in an account's own public repo, or null for one in a space, a placeholder, or no record. */
+export function parseRepoRecordUri(uri: string): { repo: string; collection: string; rkey: string } | null {
+  const u = parse(uri);
+  if (!u || u.isSpace || !u.host.startsWith("did:") || !u.collection || !u.rkey) return null;
+  return { repo: u.host, collection: u.collection, rkey: u.rkey };
+}

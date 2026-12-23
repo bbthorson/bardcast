@@ -4,6 +4,7 @@
  * Zod schemas mirror the lexicons in /lexicons. Runtime code validates against
  * the Zod schemas; the lexicons are the published-record contract.
  */
+export * from "./api.js";
 export * from "./nsid.js";
 export * from "./spaces.js";
 export * from "./groups.js";
@@ -21,6 +22,7 @@ export * from "./moments.js";
 export * from "./place.js";
 export * from "./audio.js";
 export * from "./voice.js";
+export * from "./publication.js";
 export * from "./readiness.js";
 export * from "./dice.js";
 export * from "./resolution.js";

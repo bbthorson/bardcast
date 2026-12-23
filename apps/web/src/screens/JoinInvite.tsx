@@ -1,7 +1,8 @@
-import { color, font, on } from "@bardcast/brand";
-import type { Player } from "@bardcast/domain";
+import { Button, Field, Notice, Page, RowText, Sheet } from "@bardcast/app-kit";
+import { color, font } from "@bardcast/brand";
+import type { InvitePreview, OwnCharacter, Player } from "@bardcast/domain";
 import { useEffect, useState } from "react";
-import { fetchInvite, fetchMyCharacters, joinCampaignApi, type InvitePreview, type MyCharacter } from "../api.js";
+import { fetchInvite, fetchMyCharacters, joinCampaignApi } from "../api.js";
 import { HandNote, styles } from "../ui.js";
 
 /**
@@ -15,7 +16,7 @@ export function JoinInvite({
   initialCode,
   onBack,
   onMakeNew,
-  onOpenCampaign,
+  onJoined,
 }: {
   player: Player;
   /** Arriving from a link, or back from making a character for this table. */
@@ -23,11 +24,11 @@ export function JoinInvite({
   onBack: () => void;
   /** Start session zero for this table; the invite code comes along. */
   onMakeNew: (code: string) => Promise<void>;
-  onOpenCampaign: (campaignId: string) => void;
+  onJoined: (campaignId: string) => void;
 }) {
   const [code, setCode] = useState(initialCode ?? "");
   const [invite, setInvite] = useState<(InvitePreview & { code: string }) | null>(null);
-  const [mine, setMine] = useState<MyCharacter[] | null>(null);
+  const [mine, setMine] = useState<OwnCharacter[] | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [loading, setLoading] = useState<"invite" | "join" | "make" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -87,7 +88,7 @@ export function JoinInvite({
     setError(null);
     try {
       const res = await joinCampaignApi(invite.code, player.did, chosen);
-      onOpenCampaign(res.campaignId);
+      onJoined(res.campaignId);
     } catch (err) {
       setError((err as Error).message);
       setLoading(null);
@@ -109,102 +110,81 @@ export function JoinInvite({
   if (invite && mine) {
     const name = mine.find((c) => c.id === chosen)?.profile.displayName;
     return (
-      <div style={styles.page}>
-        <button style={{ ...styles.back, marginLeft: -10 }} onClick={onBack}>
-          ‹ Back
-        </button>
-        <p style={{ ...styles.eyebrow, marginTop: "1rem" }}>You're invited to</p>
-        <h1 style={styles.h1}>{invite.title}</h1>
-        <p style={styles.muted}>
-          Everyone starts at level {invite.startingLevel}. The campaign plays from its own copy of your character, so your sheet stays as it is.
-          Chapters told in your voice stay with the campaign, even if you leave.
-        </p>
-        {invite.characterGuidance && (
-          <div style={{ margin: "16px 0 4px" }}>
-            <HandNote ground="felt">“{invite.characterGuidance}” — your DM</HandNote>
+      <Page
+        back={onBack}
+        eyebrow="You're invited to"
+        title={invite.title}
+        lede={`Everyone starts at level ${invite.startingLevel}. The campaign plays from its own copy of your character, so your sheet stays as it is. Chapters told in your voice stay with the campaign, even if you leave.`}
+      >
+        {invite.characterGuidance && <HandNote ground="felt">“{invite.characterGuidance}” — your DM</HandNote>}
+
+        {mine.length > 0 && (
+          <div role="radiogroup" aria-label="Who are you bringing?" style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 20 }}>
+            <p style={styles.label}>Who are you bringing?</p>
+            {mine.map((c) => (
+              <Button
+                key={c.id}
+                look="bare"
+                role="radio"
+                aria-checked={c.id === chosen}
+                onClick={() => setChosen(c.id)}
+                style={{ ...styles.card, display: "flex", textAlign: "left", border: `2px solid ${c.id === chosen ? color.ink : "transparent"}` }}
+              >
+                <RowText title={c.profile.displayName} note={`level ${c.level}${c.profile.concept ? ` · ${c.profile.concept}` : ""}`} />
+              </Button>
+            ))}
           </div>
         )}
 
-        <p style={{ ...styles.label, marginTop: 24 }}>Who are you bringing?</p>
-        <div role="radiogroup" aria-label="Who are you bringing?" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {mine.map((c) => {
-            const picked = c.id === chosen;
-            return (
-              <button
-                key={c.id}
-                role="radio"
-                aria-checked={picked}
-                onClick={() => setChosen(c.id)}
-                style={{ ...styles.card, textAlign: "left", cursor: "pointer", border: `2px solid ${picked ? color.ink : "transparent"}`, font: "inherit" }}
-              >
-                <span style={{ display: "block", fontFamily: font.display, fontSize: 18 }}>{c.profile.displayName}</span>
-                <span style={styles.meta}>
-                  level {c.level}
-                  {c.profile.concept ? ` · ${c.profile.concept}` : ""}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div style={{ ...styles.row, marginTop: 18 }}>
-          {mine.length > 0 ? (
-            <>
-              <button style={styles.candle} disabled={!chosen || loading !== null} onClick={join}>
-                {loading === "join" ? "Joining…" : `Join as ${name ?? "them"}`}
-              </button>
-              <button style={styles.quiet} disabled={loading !== null} onClick={makeNew}>
-                {loading === "make" ? "Getting started…" : "Make a new character"}
-              </button>
-            </>
-          ) : (
-            <button style={styles.candle} disabled={loading !== null} onClick={makeNew}>
-              {loading === "make" ? "Getting started…" : "Make a character"}
-            </button>
+        <div style={{ ...styles.row, alignItems: "center", marginTop: 18 }}>
+          {mine.length > 0 && (
+            <Button look="candle" disabled={!chosen || loading !== null} onClick={join}>
+              {loading === "join" ? "Joining…" : `Join as ${name ?? "them"}`}
+            </Button>
           )}
+          <Button look={mine.length > 0 ? "quiet" : "candle"} disabled={loading !== null} onClick={makeNew}>
+            {loading === "make" ? "Getting started…" : mine.length > 0 ? "Make a new character" : "Make a character"}
+          </Button>
         </div>
-        {error && <p style={{ ...styles.card, padding: "10px 14px", color: on.bad }}>{error}</p>}
-      </div>
+        {error && (
+          <Notice tone="bad" sheet style={{ marginTop: 16 }}>
+            {error}
+          </Notice>
+        )}
+      </Page>
     );
   }
 
   return (
-    <div style={styles.page}>
-      <button style={{ ...styles.back, marginLeft: -10 }} onClick={onBack}>
-        ‹ Back
-      </button>
-      <h1 style={{ ...styles.h1, marginTop: "0.75rem" }}>Join a campaign</h1>
-      <p style={styles.muted}>Enter the code your DM sent you.</p>
-
-      {error && <p style={{ ...styles.card, padding: "10px 14px", color: on.bad, fontSize: 15 }}>{error}</p>}
-
+    <Page back={onBack} title="Join a campaign" lede="Enter the code your DM sent you.">
       <form
         onSubmit={(e) => {
           e.preventDefault();
           void look(code);
         }}
-        style={{ ...styles.card, display: "flex", flexDirection: "column", gap: "1rem", marginTop: "1.25rem" }}
       >
-        <div>
-          <label htmlFor="code" style={styles.label}>
-            Invite code
-          </label>
-          <input
-            id="code"
-            style={{ ...styles.input, fontFamily: font.mono, letterSpacing: "0.14em", textTransform: "uppercase" }}
-            placeholder="A1B2C3"
-            autoCapitalize="characters"
-            autoCorrect="off"
-            spellCheck={false}
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            disabled={loading !== null}
-          />
-        </div>
-        <button type="submit" style={{ ...styles.candle, ...(code.trim() && !loading ? null : styles.disabled) }} disabled={!code.trim() || loading !== null}>
-          {loading === "invite" ? "Looking…" : "Find campaign"}
-        </button>
+        <Sheet>
+          <Field label="Invite code">
+            {(control) => (
+              <input
+                {...control}
+                style={{ ...styles.input, fontFamily: font.mono, letterSpacing: "0.14em", textTransform: "uppercase" }}
+                placeholder="A1B2C3"
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                disabled={loading !== null}
+              />
+            )}
+          </Field>
+          {error && <Notice tone="bad">{error}</Notice>}
+          <Button type="submit" look="candle" disabled={!code.trim() || loading !== null}>
+            {loading === "invite" ? "Looking…" : "Find campaign"}
+          </Button>
+        </Sheet>
       </form>
-    </div>
+    </Page>
   );
 }

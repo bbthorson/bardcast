@@ -27,6 +27,8 @@ describe("a player's seal", () => {
     await as(DM, "/api/seal", press(0.9));
     expect(await (await as(WREN, "/api/seal")).json()).toEqual({ imprint: press(0.6) });
     expect(await (await as(DM, "/api/campaigns/campaign.x")).json()).toMatchObject({ party: [{ player: WREN, imprint: press(0.6) }], dmImprint: press(0.9) });
+    // Nobody here signed in with a handle, so none is made up.
+    expect(await (await as(WREN, "/api/campaigns/campaign.x")).json()).not.toHaveProperty("dmHandle");
   });
 
   it("only takes the shape of a voice", async () => {
