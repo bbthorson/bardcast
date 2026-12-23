@@ -11,6 +11,9 @@ const STORE = "answer";
 const KEY = "it";
 const KEEP_MS = 60 * 60 * 1000;
 
+/** Whether they spoke or typed: nobody in the story should say they heard somebody who typed. */
+export const answeredVia = (answer: Answer): "voice" | "text" => (answer.audio ? "voice" : "text");
+
 /** Bytes, not a Blob: some browsers won't store one. */
 type Held = { at: number; /** Which question it answers. */ opener?: OpenerId; text?: string; audio?: { bytes: ArrayBuffer; type: string } };
 

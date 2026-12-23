@@ -1,12 +1,12 @@
 import { Button, Logo } from "@bardcast/app-kit";
 import { voice } from "@bardcast/brand";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { path } from "../routes.js";
 import { styles } from "../ui.js";
 import { MenuIcon, SidePanel } from "./SidePanel.js";
 
 /** The bar before anyone's signed in, and the menu behind it: everything that isn't playing. */
-export function FrontBar({ onOpenLogin, onHost, onHome }: { onOpenLogin: () => void; /** Sign in, then start a campaign. */ onHost: () => void; onHome?: () => void }) {
+export function FrontBar({ onOpenLogin, onHost, onHome, children }: { onOpenLogin: () => void; /** Sign in, then start a campaign. */ onHost: () => void; onHome?: () => void; /** At its right-hand end. */ children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   // One dialog at a time.
   const then = (go: () => void) => () => {
@@ -21,6 +21,7 @@ export function FrontBar({ onOpenLogin, onHost, onHome }: { onOpenLogin: () => v
       <Button look="bare" href={path.home} aria-label="Home" onClick={onHome}>
         <Logo />
       </Button>
+      {children && <div style={{ marginLeft: "auto" }}>{children}</div>}
       {open && (
         <SidePanel side="left" label="Menu" heading={<Logo />} onClose={() => setOpen(false)}>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12, padding: "8px 12px" }}>

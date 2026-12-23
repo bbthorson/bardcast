@@ -28,8 +28,9 @@ export const MIN_PERSONALITY_TRAITS = 3;
 
 /** The first prompt: a big question, read against every attribute like any other reply. */
 export const OPENERS = {
+  /** The voice's, and what anyone gets who hasn't been asked another. */
   nobody: "Who are you when nobody's watching?",
-  /** Mara's, from the chapter on the home page. */
+  /** Mara's, only for someone who called out to her in the chapter on the home page. */
   road: "What brings you down this road when nobody else will?",
 } as const;
 export const OpenerId = z.enum(["nobody", "road"]);

@@ -30,12 +30,21 @@ Lines in quotes are spoken. **[Buttons]** say what they do. "You" is a blank gre
 
 ### 1. The chapter
 
-**Built** (`docs/brand.md`, "Home"; the words are in `apps/web/src/screens/landing/demo.ts`). Three people
-leave the fire for the tavern. The mist takes them, and a voice asks you to leave your lantern dark. You
-choose, you roll, and it ends on one of two questions:
+**Built** (`docs/brand.md`, "Home"; the words are in `apps/web/src/screens/landing/demo.ts`). You see three
+people resting by a fire and hide behind some rocks. They wake and head north, and you follow. The mist takes
+them, and a voice asks you to leave your lantern dark. You choose, you roll, and it ends on one of two questions:
 
-- Mara: "What brings you down this road when nobody else will?"
 - the voice: "Who are you when nobody's watching?"
+- Mara, only if you called out to the party: "What brings you down this road when nobody else will?"
+
+| `Moment` (`demo.ts`) | What's happening | It moves on when |
+|---|---|---|
+| `idle_camp` | The fire, the three of them, and you | [Hide behind some rocks] |
+| `break_camp`, `follow_party` | They wake; they walk and you follow | The lines run out, or [Skip] |
+| `mist_roll` | Mist closes in from the edges | The voice has spoken, or [Skip] |
+| `mist_turn` | Three choices | You choose |
+| `roll_result` | The die, and how it went | [Answer it out loud] |
+| `mist_voice`, `mist_held` | The question; your answer, kept here until you sign in (`Mist.tsx`) | You sign in |
 
 **[Answer her out loud]** (or it) goes into the mist, which is already around you, and asks that same
 question. It's then the first question of session zero, so their answer is to what they were asked.
@@ -64,6 +73,8 @@ chapter it's already here. If it was Mara who asked, it's Mara who's out here wi
 They've answered. The fog thins just enough to show a lantern.
 
 > "Ha. All right. Come closer, so I know who to give this to."
+
+If they typed it, nobody heard anything, so it's "Got it. Come closer, so I know who to give this to."
 
 The sign-in sheet: **[Continue]** with a handle, or [Create one on Bluesky]. In plain words: "Sign in to
 keep your answer, and the character it turns into."

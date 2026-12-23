@@ -1,20 +1,27 @@
 import { Button, Dialog, useReducedMotion } from "@bardcast/app-kit";
-import { color, font, shape, voice } from "@bardcast/brand";
+import { color, font, shadow, shape } from "@bardcast/brand";
 import type { OpenerId } from "@bardcast/domain";
 import { useEffect, useRef, useState, type Ref } from "react";
 import { FrontBar } from "../components/FrontBar.js";
 import { Aside, Narration, smoked, Speech, Stage, useDock } from "../components/Stage.js";
 import { Die, styles } from "../ui.js";
-import { beatOf, BONUS, CAST, CHAPTERS, CHOICES, COLD_OPEN, DC, MIST_FROM, resultOf, throwDie, type Choice, type Ending, type Line } from "./landing/demo.js";
+import { beatOf, BONUS, CAMP, CAST, CHAPTERS, CHOICES, COLD_OPEN, DC, openingMoment, resultOf, SKIP_FROM, throwDie, type Choice, type Ending, type Line, type Moment } from "./landing/demo.js";
 import { Road } from "./landing/Road.js";
 import { useScene } from "./landing/useScene.js";
 
 /**
  * The public home page: a chapter you can play (docs/brand.md, "Home"). It
- * opens on the road, stops for your turn, rolls for it, and ends on a question
- * the mist goes on to ask (screens/Mist.tsx). Nothing here needs a server.
+ * opens on a campfire up the road, follows the people round it into the mist,
+ * stops for your turn, rolls for it, and ends on a question the mist goes on to
+ * ask (screens/Mist.tsx). Nothing here needs a server.
  */
 type Part = { at: "camp" } | { at: "open" } | { at: "turn" } | { at: "after"; choice: Choice; die: number };
+
+function momentOf(at: Part["at"], now: number): Moment {
+  if (at === "camp") return "idle_camp";
+  if (at === "open") return openingMoment(now);
+  return at === "turn" ? "mist_turn" : "roll_result";
+}
 
 export function Landing({ onAnswer, onOpenLogin, onHost }: { /** Into the mist, to answer what the chapter ended on. */ onAnswer: (opener: OpenerId) => void; onOpenLogin: () => void; /** Sign in, then start a campaign. */ onHost: () => void }) {
   const still = useReducedMotion();
@@ -37,7 +44,7 @@ export function Landing({ onAnswer, onOpenLogin, onHost }: { /** Into the mist, 
   }, [at, count, scene.over, still]);
 
   // The button that was pressed has gone, so the keyboard goes to what replaced it.
-  const turn = useRef<HTMLHeadingElement>(null);
+  const turn = useRef<HTMLButtonElement>(null);
   const was = useRef(at);
   useEffect(() => {
     if (was.current === at) return;
@@ -47,7 +54,9 @@ export function Landing({ onAnswer, onOpenLogin, onHost }: { /** Into the mist, 
 
   const start = () => {
     setPart({ at: "open" });
-    scene.play(COLD_OPEN);
+    // With less motion there's no walk to watch: straight to the mist. The rest is in the story so far.
+    if (still) scene.skip();
+    else scene.play(COLD_OPEN);
   };
   const choose = (choice: Choice) => {
     const die = throwDie();
@@ -57,32 +66,31 @@ export function Landing({ onAnswer, onOpenLogin, onHost }: { /** Into the mist, 
 
   return (
     <>
-      <Road leg={at === "camp" ? "camp" : at === "after" ? "after" : at === "turn" || scene.now >= MIST_FROM ? "mist" : "road"} sight={ending?.sight ?? []} speaking={speaking} lift={dock} />
+      <Road moment={momentOf(at, scene.now)} sight={ending?.sight ?? []} speaking={speaking} lift={dock} />
       <Stage
-        bar={<FrontBar onOpenLogin={onOpenLogin} onHost={onHost} />}
+        bar={
+          <FrontBar onOpenLogin={onOpenLogin} onHost={onHost}>
+            {at === "camp" && (
+              <Button look="quiet" style={{ height: 48, padding: "0 10px", color: color.chalk, textShadow: shadow.text }} onClick={onOpenLogin}>
+                Sign in
+              </Button>
+            )}
+          </FrontBar>
+        }
         storyRef={story}
         dockRef={dockRef}
         dock={
           at === "camp" ? (
-            <>
-              <Aside>
-                Chapter 2: {CHAPTERS[1].title}. Your turn in {COLD_OPEN.seconds} seconds, no account needed.{COLD_OPEN.audio && " Turn your sound on."}
-              </Aside>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <Button look="paper" style={{ height: 56 }} onClick={onOpenLogin}>
-                  Sign in
-                </Button>
-                <Button look="candle" style={{ flex: 1, padding: "0 20px" }} onClick={start}>
-                  {COLD_OPEN.audio ? `Play (${COLD_OPEN.seconds}s)` : voice.cta}
-                </Button>
-              </div>
-            </>
+            <Button look="candle" onClick={start}>
+              {CAMP.action}
+            </Button>
           ) : at === "open" ? (
-            <Button look="candle" onClick={scene.skip}>
-              Skip to my turn
+            // Holds its place until then, so nobody on the road moves when it comes.
+            <Button look="quiet" style={{ alignSelf: "center", height: 48, color: color.chalk, textShadow: shadow.text, visibility: scene.now < SKIP_FROM ? "hidden" : undefined }} onClick={scene.skip}>
+              Skip
             </Button>
           ) : at === "turn" ? (
-            <Choices heading={turn} onChoose={choose} />
+            <Choices first={turn} onChoose={choose} />
           ) : (
             ending && (
               <>
@@ -104,17 +112,7 @@ export function Landing({ onAnswer, onOpenLogin, onHost }: { /** Into the mist, 
         }
       >
         {at === "camp" ? (
-          <header style={{ display: "flex", flexDirection: "column", gap: 12, textAlign: "center" }}>
-            <h1 style={{ ...styles.h1, fontSize: "clamp(32px,8.6vw,44px)", lineHeight: 1.08, textWrap: "balance" }}>
-              {/* "three-hour" stays on one line. */}
-              {voice.headline.split(" ").map((word, i) => (
-                <span key={i}>
-                  <span style={{ whiteSpace: "nowrap" }}>{word}</span>{" "}
-                </span>
-              ))}
-            </h1>
-            <p style={{ ...styles.lede, color: color.chalk, textWrap: "pretty" }}>Take a two-minute turn on your own time. Bardcast rolls the dice, writes the chapter, and voices the episode for the road.</p>
-          </header>
+          <h1 style={{ ...styles.h1, fontSize: "clamp(26px,7.2vw,36px)", lineHeight: 1.16, textAlign: "center", textWrap: "balance" }}>{CAMP.line}</h1>
         ) : (
           <>
             <div style={{ display: "flex", justifyContent: "center", alignItems: "center", flexWrap: "wrap", columnGap: 14 }}>
@@ -135,7 +133,12 @@ export function Landing({ onAnswer, onOpenLogin, onHost }: { /** Into the mist, 
               {lines.map((l) => (
                 <Told key={`${part.at === "after" ? `${part.choice.id}-${part.die}` : "open"}-${l.at}`} line={l} />
               ))}
-              {ending && scene.over && <Aside>{ending.plainly}</Aside>}
+              {ending && scene.over && (
+                <>
+                  <Aside>{ending.plainly}</Aside>
+                  <Aside>A real turn takes two minutes, on your own time. Bardcast makes the episode.</Aside>
+                </>
+              )}
             </div>
           </>
         )}
@@ -173,15 +176,16 @@ function Told({ line: { who, line } }: { line: Line }) {
 }
 
 /** Things you could do, on your side. Only here: in a campaign you say what you like. */
-function Choices({ heading, onChoose }: { heading: Ref<HTMLHeadingElement>; onChoose: (choice: Choice) => void }) {
+function Choices({ first, onChoose }: { first: Ref<HTMLButtonElement>; onChoose: (choice: Choice) => void }) {
   return (
-    <>
-      <h2 ref={heading} tabIndex={-1} style={{ ...styles.h2, textAlign: "right", outline: "none" }}>
+    <div role="group" aria-labelledby="your-turn" style={{ display: "flex", flexDirection: "column", gap: "inherit" }}>
+      <h2 id="your-turn" style={{ ...styles.h2, textAlign: "right" }}>
         What do you do?
       </h2>
-      {CHOICES.map((c) => (
+      {CHOICES.map((c, i) => (
         <Button
           key={c.id}
+          ref={i === 0 ? first : undefined}
           look="bare"
           className="bc-choice"
           onClick={() => onChoose(c)}
@@ -193,7 +197,7 @@ function Choices({ heading, onChoose }: { heading: Ref<HTMLHeadingElement>; onCh
           </span>
         </Button>
       ))}
-    </>
+    </div>
   );
 }
 

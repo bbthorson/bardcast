@@ -183,9 +183,9 @@ export function voiceColor(hue: number, ground: "felt" | "vellum" = "felt"): str
 /** Canonical voice lines — the tone reference for any copy an adapter emits. */
 export const voice = {
   tagline: "Answer tonight. Wake up in the story.",
-  /** The home page's first words. */
-  headline: "Tabletop night, without the three-hour calendar block.",
   cta: "Start playing",
+  /** What keeping a character makes public, word for word wherever we say it. */
+  savingIsPublic: "Saving a character to your Bluesky account makes who they are and this sheet public. Your recordings stay private.",
   /** The DM's way in, wherever it's offered. */
   host: "Host a campaign",
   promptNotification: (characterName: string) => `The DM has a question for ${characterName}.`,

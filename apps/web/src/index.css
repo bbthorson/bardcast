@@ -28,22 +28,42 @@
 }
 
 /* The stage (components/Stage.tsx). It's one screen, and what's said scrolls in
-   the middle of it, unless the screen is too short to share. */
+   the middle of it, unless the screen is too short to share. The bottom is kept
+   clear of a phone's home bar, and the top of its notch. */
 .bc-stage {
+  height: 100svh;
   height: 100dvh;
+  /* It all fits, so nothing scrolls. If a dock ever doesn't, reach it rather than cut it off. */
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  padding-top: env(safe-area-inset-top);
+}
+.bc-dock {
+  padding: 0 20px max(16px, env(safe-area-inset-bottom));
+  gap: 10px;
 }
 .bc-story {
+  flex: 1 0 0;
+  padding: 16px 20px 32px;
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: none;
   mask-image: linear-gradient(to bottom, transparent 0, black 20px, black calc(100% - 32px), transparent 100%);
 }
-@media (max-height: 520px) {
+@media (max-height: 580px) {
   .bc-stage {
     height: auto;
+    min-height: 100svh;
     min-height: 100dvh;
+    overflow: visible;
+  }
+  .bc-dock {
+    gap: 8px;
   }
   .bc-story {
+    /* As tall as what's said, or it would lie over the dock. */
+    flex-basis: auto;
+    padding: 4px 20px 16px;
     overflow-y: visible;
     mask-image: none;
   }
@@ -124,7 +144,26 @@
 
 /* The mist (components/Fog.tsx): it lifts as they're heard, and closes in on somebody new. */
 .bc-fog-lift {
-  transition: opacity 400ms ease;
+  transition: opacity 200ms ease;
+}
+/* How much of the middle the mist has yet to reach (Fog's `rolling`). A browser
+   that can't count down to it fades the mist in all over instead. */
+@property --bc-hole {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+.bc-fog[data-rolling] .bc-fog-banks {
+  --bc-hole: 100%;
+  mask-image: radial-gradient(farthest-corner at 50% 62%, transparent var(--bc-hole), black calc(var(--bc-hole) + 40%));
+}
+.bc-fog[data-rolling="true"] .bc-fog-banks {
+  --bc-hole: -40%;
+}
+
+/* The day over the road (components/Daylight.tsx), until the mist has covered it. */
+.bc-daylight {
+  transition: opacity 200ms ease;
 }
 @media (prefers-reduced-motion: no-preference) {
   .bc-fog-lift {
@@ -132,6 +171,15 @@
   }
   .bc-fog-closing {
     animation: bcVeilIn 2000ms ease both;
+  }
+  .bc-fog[data-rolling] .bc-fog-banks {
+    transition: opacity 1200ms ease, --bc-hole 3800ms ease-in-out;
+  }
+  .bc-daylight {
+    transition: opacity 900ms ease;
+  }
+  .bc-daylight[data-gone="true"] {
+    transition-delay: 1100ms;
   }
 }
 

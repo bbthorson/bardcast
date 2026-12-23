@@ -41,7 +41,8 @@ In `apps/web`: `LoadFailed` for something that didn't load, `SrdCredit` wherever
 `Stage` (`apps/web/src/components/Stage.tsx`) is for a screen the story plays out on: one screen, not a page.
 The home page and the mist use it. Making a character and campaigns still use `Page`.
 
-- **The bar at the top is see-through**, and opens the menu. Signed out, that's `FrontBar`.
+- **The bar at the top is see-through**, and opens the menu. Signed out, that's `FrontBar`, with a quiet "Sign in" at its
+  right-hand end on the home page.
 - **What you can do is at the very bottom** (`dock`), with the candle lowest or furthest right.
 - **You're on the right, everyone else is on the left** (`Speech`), each with their name in their voice's
   colour. The world is in the middle: `Narration`, and the dice.
@@ -55,7 +56,8 @@ The home page and the mist use it. Making a character and campaigns still use `P
   dock). On a scrolling page the wax stays on the card. Typing is for when they can't talk (`typing`), never
   offered beside the wax. Suggested things to do
   belong only to the chapter on the home page, which teaches the game.
-- On a screen too short to share, it's an ordinary page that scrolls.
+- It fills the screen and stays put, clear of a phone's notch and home bar. On a screen too short to share (580px or
+  less), it's an ordinary page that scrolls.
 
 ## The two menus
 

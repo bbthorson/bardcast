@@ -121,8 +121,9 @@ const HERE: Walk = { stops: [], length: 0 };
  * The woods behind every signed-in page, in every app. They stay put while the
  * page moves over them. `clearing` is where a fire is, down from the top of the
  * screen: the trees stand back from it. `children` go in front of the trees.
+ * `walked` slides the trees down by up to `ABOVE`, as `transition` says, for somebody walking up the trail.
  */
-export const WoodsBackdrop = memo(function WoodsBackdrop({ clearing, children }: { clearing?: number | undefined; children?: ReactNode }) {
+export const WoodsBackdrop = memo(function WoodsBackdrop({ clearing, walked = 0, transition, children }: { clearing?: number | undefined; walked?: number; transition?: string; children?: ReactNode }) {
   const { vw, vh } = useViewport();
   const ground = useMemo<Ground>(
     () => ({ walk: HERE, half: Math.ceil(vw / 2) + 30, height: vh, lead: vh, fireY: clearing ?? vh * 2 }),
@@ -130,7 +131,9 @@ export const WoodsBackdrop = memo(function WoodsBackdrop({ clearing, children }:
   );
   return (
     <div aria-hidden style={{ position: "fixed", inset: 0, zIndex: -1, overflow: "hidden", background: walkScene.ground }}>
-      <Woods ground={ground} />
+      <div style={{ position: "absolute", inset: 0, transform: `translateY(${Math.min(walked, ABOVE)}px)`, transition }}>
+        <Woods ground={ground} />
+      </div>
       {children}
     </div>
   );
