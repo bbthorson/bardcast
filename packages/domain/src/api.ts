@@ -6,6 +6,7 @@ import { BehaviorModel, CharacterProfile } from "./character.js";
 import { CreationView } from "./creation.js";
 import { Failure } from "./failures.js";
 import { Place, PlaceForPlayer } from "./place.js";
+import { AccountCopy } from "./publication.js";
 import { RpgActorImportDraft, RpgActorProfile } from "./rpg-actor.js";
 import { SealImprint } from "./seal-imprint.js";
 import { CampaignSeat, PlayedSeat } from "./seat.js";
@@ -74,8 +75,12 @@ export const OwnCharacter = z.object({
   profile: CharacterProfile,
   level: z.number().int(),
   sheet: CharacterSheet,
+  /** Absent when it can't be put there at all. */
+  account: AccountCopy.optional(),
 });
 export type OwnCharacter = z.infer<typeof OwnCharacter>;
+
+export const AccountCopyResponse = z.object({ account: AccountCopy });
 
 export const OwnCharactersResponse = z.object({ characters: z.array(OwnCharacter) });
 

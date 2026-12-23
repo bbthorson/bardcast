@@ -43,6 +43,7 @@ import { getClass } from "@bardcast/srd";
 import type { CoreServices } from "../ports/index.js";
 import type { ChoiceQuestion, ScoreQuestion } from "../ports/decision-model.js";
 import type { CreationConversation } from "../ports/narrative-writer.js";
+import { agreeToPublish } from "./publish-character.js";
 import { writeSheetVersion } from "./sheets.js";
 import { reportFailure } from "./failures.js";
 
@@ -336,6 +337,8 @@ export interface ConfirmCharacterInput {
   abilities: AbilityScores;
   /** The background's +2/+1 or +1/+1/+1, as the player chose. */
   backgroundIncreases: BackgroundIncreases;
+  /** They were told it'll be public in their own account. */
+  toAccount?: boolean;
 }
 
 /**
@@ -394,6 +397,7 @@ export async function confirmCharacter(
   };
   const ref = await writeSheetVersion(svc, characterId, sheet);
   creation = await save(svc, input.id, { ...creation, status: "confirmed", character: characterId });
+  if (input.toAccount) await agreeToPublish(svc, { characterId, did: input.did });
   return { ...view(input.id, creation), characterId, sheet: ref };
 }
 

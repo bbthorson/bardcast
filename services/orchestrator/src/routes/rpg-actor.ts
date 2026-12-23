@@ -2,9 +2,9 @@ import { AbilityScores, Did, RpgActorImportResponse, RpgActorLookup, RpgActorSyn
 import type { Hono } from "hono";
 import { z } from "zod";
 import { type CoreServices, RpgActorWriteError } from "../ports/index.js";
-import { lookupRpgActor, importRpgActorCharacter, RpgActorImportError, syncCharacterToRpgActor } from "../use-cases/index.js";
+import { agreeToPublish, lookupRpgActor, importRpgActorCharacter, publishCharacter, RpgActorImportError, syncCharacterToRpgActor } from "../use-cases/index.js";
 import { respond } from "./respond.js";
-import { resolvePlayer } from "./shared.js";
+import { afterAnswering, resolvePlayer } from "./shared.js";
 
 const ImportRpgActorSchema = z.object({
   displayName: z.string().min(1).max(120),
@@ -16,6 +16,8 @@ const ImportRpgActorSchema = z.object({
   pronouns: z.string().max(40).optional(),
   drives: z.array(z.string().max(200)).max(32).optional(),
   quirks: z.array(z.string().max(200)).max(8).optional(),
+  /** They were told it'll be public in their own account. */
+  toAccount: z.literal(true).optional(),
 });
 
 const SyncRpgActorSchema = z.object({
@@ -68,6 +70,10 @@ export function rpgActorRoutes(app: Hono, svc: CoreServices): void {
         ...(parsed.data.drives !== undefined ? { drives: parsed.data.drives } : {}),
         ...(parsed.data.quirks !== undefined ? { quirks: parsed.data.quirks } : {}),
       });
+      if (parsed.data.toAccount) {
+        await agreeToPublish(svc, { characterId: imported.characterId, did: player.did });
+        afterAnswering(c, publishCharacter(svc, imported.characterId));
+      }
       return respond(c, RpgActorImportResponse, imported, 201);
     } catch (err) {
       if (err instanceof RpgActorImportError) {

@@ -10,6 +10,7 @@ import {
   InvitePreview,
   InviteResponse,
   JoinResponse,
+  AccountCopyResponse,
   OwnCharactersResponse,
   PartyReadiness,
   PlayerPlaceResponse,
@@ -23,6 +24,7 @@ import {
   type AlertKind,
   type Failure,
   type FailureKind,
+  type AccountCopy,
   type OwnCharacter,
   type PlaceForPlayer,
   type PromptAnswer,
@@ -159,6 +161,16 @@ export async function submitPromptReplyApi(
   });
 }
 
+/** They've agreed to this character being public in their own account. */
+export async function putInAccount(characterId: string, did?: string): Promise<AccountCopy> {
+  const { account } = await request(`/api/characters/${encodeURIComponent(characterId)}/account`, AccountCopyResponse, {
+    method: "POST",
+    did,
+    failed: "We couldn't save that character to your account. Try again.",
+  });
+  return account;
+}
+
 /** Nothing there, if we couldn't find out: rpg.actor is an extra. */
 export function fetchMyRpgActor(did?: string): Promise<RpgActorLookup> {
   return request("/api/rpg-actor/me", RpgActorLookup, { did }).catch(() => ({ actor: null, importDraft: null }));
@@ -167,7 +179,8 @@ export function fetchMyRpgActor(did?: string): Promise<RpgActorLookup> {
 export async function importRpgActorApi(params: { displayName: string; class?: SrdClass }, did?: string): Promise<void> {
   await request("/api/rpg-actor/import", RpgActorImportResponse, {
     method: "POST",
-    json: params,
+    // You.tsx says so beside the button.
+    json: { ...params, toAccount: true },
     did,
     failed: "We couldn't bring in your rpg.actor character. Try again.",
   });

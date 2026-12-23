@@ -23,13 +23,14 @@ import {
   listCreations,
   pickAttribute,
   proposeCharacter,
+  publishCharacter,
   questionAudio,
   reviseLine,
   reportFailure,
   startCreation,
 } from "../use-cases/index.js";
 import { respond } from "./respond.js";
-import { audioBodyLimit, validateAudioBlob, resolvePlayer } from "./shared.js";
+import { afterAnswering, audioBodyLimit, validateAudioBlob, resolvePlayer } from "./shared.js";
 
 const PickAttributeSchema = z.object({ attribute: z.string().min(1).max(40), value: z.string().min(1).max(60) });
 
@@ -40,6 +41,8 @@ const ReviseLineSchema = z.object({ line: CardLine });
 const ConfirmCharacterSchema = z.object({
   abilities: AbilityScores,
   backgroundIncreases: BackgroundIncreases,
+  // An app from before this was asked doesn't send it, and that isn't a yes.
+  toAccount: z.literal(true).optional(),
 });
 
 const CREATION_ERROR_STATUS = { not_found: 404, forbidden: 403, conflict: 409, invalid: 400 } as const;
@@ -159,7 +162,10 @@ export function creationsRoutes(app: Hono, svc: CoreServices): void {
     asPlayer(async (c, did) => {
       const parsed = await parseBody(c, ConfirmCharacterSchema);
       if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
-      return respond(c, ConfirmedCreation, await confirmCharacter(svc, { id: c.req.param("id")!, did, ...parsed.data }), 201);
+      const { toAccount, ...placed } = parsed.data;
+      const saved = await confirmCharacter(svc, { id: c.req.param("id")!, did, ...placed, ...(toAccount ? { toAccount } : {}) });
+      afterAnswering(c, publishCharacter(svc, saved.characterId));
+      return respond(c, ConfirmedCreation, saved, 201);
     }),
   );
 }

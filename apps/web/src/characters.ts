@@ -1,6 +1,6 @@
-import type { CreationView, OwnCharacter, RpgActorLookup, SrdClass } from "@bardcast/domain";
+import type { AccountCopy, CreationView, OwnCharacter, RpgActorLookup, SrdClass } from "@bardcast/domain";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { fetchMyCharacters, fetchMyRpgActor, importRpgActorApi, syncToRpgActorApi } from "./api.js";
+import { fetchMyCharacters, fetchMyRpgActor, importRpgActorApi, putInAccount, syncToRpgActorApi } from "./api.js";
 import { creations } from "./creations.js";
 
 const said = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -10,6 +10,10 @@ export interface MyCharacters {
   made: CreationView[] | null;
   /** Saved characters that didn't come from session zero. */
   imported: OwnCharacter[];
+  /** Where each saved character stands with their own account, by character id. */
+  account: ReadonlyMap<string, AccountCopy | undefined>;
+  /** They said yes to one being public there. Rejects with why it couldn't be. */
+  agree: (characterId: string) => Promise<void>;
   failed: boolean;
   retry: () => void;
   /** Their public rpg.actor presence, if any. */
@@ -57,6 +61,15 @@ export function useMyCharacters(did: string, simulated: boolean): MyCharacters {
     return owned.filter((c) => !fromSessionZero.has(c.id));
   }, [made, owned]);
 
+  const account = useMemo(() => new Map(owned.map((c) => [c.id, c.account])), [owned]);
+  const agree = useCallback(
+    async (characterId: string) => {
+      const now = await putInAccount(characterId, did);
+      setOwned((all) => all.map((c) => (c.id === characterId ? { ...c, account: now } : c)));
+    },
+    [did],
+  );
+
   const [importState, setImportState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
   const runImport = useCallback(
     async (params: { displayName: string; class?: SrdClass }) => {
@@ -87,5 +100,5 @@ export function useMyCharacters(did: string, simulated: boolean): MyCharacters {
     [did, simulated],
   );
 
-  return { made, imported, failed, retry, rpgActor, importing: { ...importState, run: runImport }, syncing: { ...syncState, run: runSync } };
+  return { made, imported, account, agree, failed, retry, rpgActor, importing: { ...importState, run: runImport }, syncing: { ...syncState, run: runSync } };
 }

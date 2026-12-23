@@ -33,15 +33,12 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
 
       <Topic title="Yours, wherever you go">
         <Item name="Your characters">
-          Every one you make: name, concept, pronouns, and what drives them. Written to your own AT Protocol account, not ours. If you leave Bardcast, they
-          leave with you.
+          Every one you keep: name, concept, pronouns, and what drives them. Saved to your own AT Protocol account, so if you leave Bardcast, they leave with
+          you. We keep a copy to play from. One you made before we did this stays with us until you say yes, under your seal.
         </Item>
         <Item name="Their character sheets">
           Quirks and personality up front, the 5e numbers underneath, and every level they've earned. Also in your own account. Each change is saved as a
           new version, so the whole history is there. A campaign never edits them; it plays from its own copy.
-        </Item>
-        <Item name="Your voice profile">
-          Whether you've agreed to a voice clone, and a reference to it. Also in your own account.
         </Item>
         <Item name="How your character behaves">
           What Bardcast learns from your answers about how your character talks and acts. We keep it with your character rather than with any one campaign,
@@ -86,6 +83,9 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
           Bardcast only clones your voice if you say yes. When you do, we send your recordings to ElevenLabs, which builds the clone. We keep a reference to it,
           never a copy.
         </p>
+        <Item name="Your voice profile">
+          Whether you've agreed to a clone, and that reference. Bardcast keeps it, not your account, because anything there is public.
+        </Item>
         <p style={para}>
           You can take it back whenever you like. We delete the clone at ElevenLabs and stop using your voice in new chapters. Chapters already told stay as
           they are, and your recordings stay where they are.

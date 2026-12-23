@@ -132,6 +132,14 @@ export const D1_SCHEMA: readonly string[] = [
     kind TEXT PRIMARY KEY,
     data TEXT NOT NULL
   )`,
+  // Characters whose player wants them in their own account, and how far that's got.
+  `CREATE TABLE IF NOT EXISTS publications (
+    character_id TEXT PRIMARY KEY,
+    state TEXT NOT NULL,
+    retry_at TEXT NOT NULL,
+    data TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_publications_due ON publications (state, retry_at)`,
   // Devices players turned alerts on for.
   `CREATE TABLE IF NOT EXISTS push_subscriptions (
     endpoint TEXT PRIMARY KEY,

@@ -11,6 +11,7 @@ import type {
   Prompt,
   Failure,
   FailureKind,
+  Publication,
   PushSubscription,
   SealImprint,
   StrongRef,
@@ -83,6 +84,12 @@ export interface Store {
   putBehavior(characterId: string, behavior: BehaviorModel): Promise<void>;
   getVoice(characterId: string): Promise<VoiceProfile | null>;
   putVoice(characterId: string, voice: VoiceProfile): Promise<void>;
+
+  /** What a player agreed to about a character's copy in their own account, and how far it's got. */
+  getPublication(characterId: string): Promise<Publication | null>;
+  putPublication(characterId: string, publication: Publication): Promise<void>;
+  /** Characters not in their account yet and due another try by `now`, longest waiting first. */
+  listDuePublications(now: string, limit: number): Promise<string[]>;
 
   // character creation (session zero). App state, never projected to records.
   getCreation(id: string): Promise<Creation | null>;

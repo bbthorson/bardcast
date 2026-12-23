@@ -11,6 +11,7 @@ import type {
   Prompt,
   Failure,
   FailureKind,
+  Publication,
   PushSubscription,
   SealImprint,
   StrongRef,
@@ -39,6 +40,7 @@ export class InMemoryStore implements Store {
   private whispers = new Map<string, Whisper>();
   private imprints = new Map<string, SealImprint>();
   private heard = new Map<string, number>();
+  private publications = new Map<string, Publication>();
   private failures = new Map<FailureKind, Failure>();
   private devices = new Map<string, { playerDid: string; subscription: PushSubscription }>();
   private invites = new Map<string, CampaignInvite>();
@@ -190,6 +192,19 @@ export class InMemoryStore implements Store {
   }
   async listWorkingChapters() {
     return [...this.chapters].filter(([, c]) => PROCESSING_STATUSES.has(c.status)).map(([id, chapter]) => ({ id, chapter }));
+  }
+  async getPublication(characterId: string) {
+    return this.publications.get(characterId) ?? null;
+  }
+  async putPublication(characterId: string, publication: Publication) {
+    this.publications.set(characterId, publication);
+  }
+  async listDuePublications(now: string, limit: number) {
+    return [...this.publications]
+      .filter(([, p]) => p.state !== "done" && p.retryAt <= now)
+      .sort(([, a], [, b]) => a.retryAt.localeCompare(b.retryAt))
+      .slice(0, limit)
+      .map(([id]) => id);
   }
   async listFailures() {
     return [...this.failures.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt));

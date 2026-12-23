@@ -1,4 +1,5 @@
 import {
+  AccountCopyResponse,
   CharacterDetail,
   openBehavior,
   OwnCharactersResponse,
@@ -14,11 +15,15 @@ import type { Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
 import {
+  accountCopyOf,
+  agreeToPublish,
   charactersOf,
   currentSheet,
   getVoiceProfile,
   grantVoiceConsent,
   linkVoicePvc,
+  publishAfterSignIn,
+  publishCharacter,
   resolveCharacterVoice,
   revokeVoice,
   trainVoiceIvc,
@@ -26,7 +31,7 @@ import {
   tableCharacterIds,
 } from "../use-cases/index.js";
 import { respond } from "./respond.js";
-import { requireCampaignMember, resolvePlayer } from "./shared.js";
+import { afterAnswering, requireCampaignMember, resolvePlayer } from "./shared.js";
 
 const LinkPvcSchema = z.object({
   sharingLink: z.string().min(1).max(500),
@@ -44,7 +49,22 @@ export function playersRoutes(app: Hono, svc: CoreServices): void {
   app.get("/api/characters", async (c) => {
     const player = await resolvePlayer(c, svc);
     if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
-    return respond(c, OwnCharactersResponse, { characters: await charactersOf(svc, player.did) });
+    const characters = await charactersOf(svc, player.did);
+    // They're here, so they may have signed in since their account last refused us.
+    afterAnswering(c, publishAfterSignIn(svc, characters.flatMap((own) => (own.account === "sign_in" ? [own.id] : []))));
+    return respond(c, OwnCharactersResponse, { characters });
+  });
+
+  // The player says yes to a character being public in their own account. Asking again tries again.
+  app.post("/api/characters/:id/account", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    const characterId = c.req.param("id");
+    if (!(await agreeToPublish(svc, { characterId, did: player.did }))) {
+      return c.json({ error: "not_found", message: "We can't put that character in your account." }, 404);
+    }
+    await publishCharacter(svc, characterId);
+    return respond(c, AccountCopyResponse, { account: (await accountCopyOf(svc, characterId)) ?? "saving" });
   });
 
   // Character detail within a campaign (profile + owned sheet + this campaign's seat + behavior + voice)

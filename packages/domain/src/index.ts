@@ -22,6 +22,7 @@ export * from "./moments.js";
 export * from "./place.js";
 export * from "./audio.js";
 export * from "./voice.js";
+export * from "./publication.js";
 export * from "./readiness.js";
 export * from "./dice.js";
 export * from "./resolution.js";

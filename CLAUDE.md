@@ -41,6 +41,9 @@ kit, not the private repo.
   conditions and items at a table are derived by replaying it. AT Protocol repos don't keep record
   history, so these chains are the history. Write sheets only through
   `services/orchestrator/src/use-cases/sheets.ts` and actions only through `use-cases/actions.ts`.
+- **A player's own account is public.** Characters are copied there only after their player says yes
+  (`use-cases/publish-character.ts`, the one place that writes them). Never put anything there that came
+  from a campaign, a recording or a voice clone.
 - **Every recording goes into a space.** A campaign's prompts and replies live in
   `campaignSpace(campaignId)`, what one player and the DM say alone (secrets, private questions) in
   `whisperSpace(campaignId, did)`, a player's creation recordings in `playerSpace(did)`
@@ -70,7 +73,7 @@ The orchestrator's `src/use-cases/*` express the loop in terms of **ports** (int
 `src/ports/`). Every external capability is a port with a swappable adapter in `src/adapters/`. To add a
 real capability, write an adapter — do not reach into a use-case and call a vendor SDK directly.
 
-Ports: `AntiphonyGateway`, `GroupHostGateway` (Atmosphere Groups `org.atgrp.*`), `NarrativeWriter`,
+Ports: `AntiphonyGateway`, `PlayerRepo` (writes to a player's own account), `GroupHostGateway` (Atmosphere Groups `org.atgrp.*`), `NarrativeWriter`,
 `VoiceCloner`, `AudioRenderer`, `IdentityProvider`, `EngagementChannel`, `DecisionModel`, `Store`,
 `ServiceAuthVerifier` (atproto service auth a space host sends Bardcast as managing app). Unimplemented
 adapters are stubs marked `TODO(bardcast)`.

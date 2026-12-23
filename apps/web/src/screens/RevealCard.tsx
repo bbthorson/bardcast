@@ -235,6 +235,9 @@ function Back({
       </SheetNumbers>
 
       <p style={{ margin: 0, fontSize: 15, lineHeight: 1.45 }}>These are set once {name} is kept, so change anything that's off now.</p>
+      <p style={{ margin: 0, fontSize: 15, lineHeight: 1.45 }}>
+        Keeping {name} saves them to your own account, where anyone can see who they are and this sheet. Your recordings stay private.
+      </p>
       <Button look="candle" style={{ alignSelf: "flex-start" }} disabled={busy || !ready} onClick={() => onConfirm(abilities, increases)}>
         {busy ? "Saving…" : keep}
       </Button>

@@ -12,3 +12,4 @@ export * from "./service-auth.js";
 export * from "./rpg-actor-reader.js";
 export * from "./rpg-actor-writer.js";
 export * from "./group-host.js";
+export * from "./player-repo.js";

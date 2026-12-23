@@ -52,7 +52,7 @@ record that joins a player-owned sheet to a campaign: the **seat**.
 |---|---|---|---|
 | `character.profile` | Player's repo | `tid` (was `self`) | A player can have more than one character. |
 | `character.sheet` | Player's repo (was the campaign's space) | `tid`, one record per version | One version of the player's sheet: the 5e backbone, the narrative layer, an advancement log, and `prev`. Never edited. |
-| `voice.profile` | Player's repo | `self` | Unchanged. One voice per player, used by all their characters. |
+| `voice.profile` | Player's repo (not written there yet, see below) | `self` | Unchanged. One voice per player, used by all their characters. |
 | `campaign.campaign` | Campaign's space | `tid` | Gains `startingLevel`, `characterGuidance` and `gearPolicy`. |
 | **`campaign.seat`** (new) | Campaign's space | player DID | A character at this table: a StrongRef to the sheet version brought in, a snapshot of it reset to the table's level, the levels and state earned here, and reply-inferred traits. Replaces the old campaign-scoped sheet. |
 | **`campaign.action`** (new) | Campaign's space | `tid` | One mechanical event: who acted, the roll, and its effects on seats (hit points, conditions, items). Append-only. |
@@ -307,7 +307,7 @@ So each player gets a **private space** under Bardcast's DID:
 - **Only that player can read it** (`managing-app` policy; Bardcast answers yes for them alone). The
   narrator's questions are prompts in the space and the answers are replies, so they inherit it.
 - **Bardcast keeps the raw audio.** What travels with the player is what's in their own repo: the
-  profile, the sheet versions and the voice profile.
+  profile and the sheet versions.
 - **Bardcast's DID is the author segment** of every recording in the space, and the player is the
   `authorDid` facet (decided 2026-10-11, Antiphony D8; see
   [`integration-with-core.md`](integration-with-core.md)).
@@ -320,18 +320,9 @@ into a space whose only member is the player is an open protocol question there.
 
 ## Prerequisites (true today)
 
-- **Nothing writes to a player's repo yet, but sign-in now asks for it** (2026-11-02,
-  `services/orchestrator/src/adapters/atproto/scopes.ts`): repo permission on
-  `app.bardcast.character.profile`, `app.bardcast.character.sheet` and
-  `app.bardcast.voice.profile`. Write with `new Agent(await auth.getOAuthSession(request))`, or
-  `auth.restore(did)` outside a request. **No app password**: this is ordinary AT Protocol OAuth,
-  and the player sees the collections on their provider's consent screen. Two catches. Sessions
-  from before the change must sign in again to grant the new scopes. And scopes name the NSID, so
-  `NSID_ROOT` was swapped to `app.bardcast` (`packages/domain/src/nsid.ts`) before players kept
-  their characters, avoiding a second re-consent.
-- **There is no projection layer.** No code writes any AT Protocol record yet. Per the
-  state-drives-records rule, build creation against the `Store` first, and project to records
-  second.
+- **Characters are written to the player's own account** (built 2026-12-23,
+  `use-cases/publish-character.ts` behind the `PlayerRepo` port). See
+  [In the player's own account](#in-the-players-own-account).
 - **The corpus is still wipeable.** That makes now the cheap moment to move the sheet
   (`character-model.md`, "Why now").
 
@@ -424,6 +415,27 @@ what's left.
      goes to the existing consent screen, whose voice hook is still a local stub), and the table's
      starting kit on a new seat.
 6. **Projection.** Write profile, sheet and seat records once repo scopes land.
+
+## In the player's own account
+
+Decided and built 2026-12-23. The `Store` is still the source of truth; what's in the account is a copy.
+
+- **Only after a yes.** Records there are public. Keeping a character says so beside the button and is
+  the yes; so is importing one from rpg.actor. A character from before this stays with Bardcast until
+  its player says yes on the You page. An older installed app doesn't send the yes (`toAccount`), so its
+  characters wait to be asked about too.
+- **What goes:** every sheet version, oldest first, then the profile that points at the current one. The
+  URIs and CIDs are the ones seats already hold; a copy that comes back with another CID is reported.
+- **Each version is sent once.** If the player deletes one from their account, it stays deleted.
+- **It never holds up saving.** The copy is sent after the answer. If their provider is down it's
+  tried again every 15 minutes, then less and less often, down to once a day. A new version follows
+  the same way.
+- **Signed out, or signed in before we asked for the permission:** the You page says to sign in again,
+  and it's tried again as soon as they're back.
+- **The voice profile isn't sent.** It names the voice clone at ElevenLabs, and everything there is
+  public. Sign-in still asks for the permission, so taking it out would only mean asking everyone again.
+- **Before progress can come home** (`bringProgressHome`, not in the app yet): a version made that way
+  carries `fromSeat`, which names the campaign and would be public. Leave it out of the record first.
 
 ## The walk
 

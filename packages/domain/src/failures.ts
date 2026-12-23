@@ -10,6 +10,7 @@ export const FAILURE_KINDS = {
   transcript: { label: "Getting the words of a recording" },
   creation: { label: "Making a character" },
   reading: { label: "Learning from an answer" },
+  publishing: { label: "Saving a character to someone's account" },
   ideas: { label: "Suggesting questions" },
   chapter: { label: "Writing a chapter" },
   voicing: { label: "Voicing a chapter or a question" },

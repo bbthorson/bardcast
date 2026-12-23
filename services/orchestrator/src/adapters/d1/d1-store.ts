@@ -11,6 +11,7 @@ import type {
   Prompt,
   Failure,
   FailureKind,
+  Publication,
   PushSubscription,
   SealImprint,
   StrongRef,
@@ -350,6 +351,29 @@ export class D1Store implements Store {
       const chapter = parseJson<Chapter>(data);
       return chapter ? [{ id, chapter }] : [];
     });
+  }
+
+  async getPublication(characterId: string): Promise<Publication | null> {
+    return this.one<Publication>("SELECT data FROM publications WHERE character_id = ?1", characterId);
+  }
+
+  async putPublication(characterId: string, publication: Publication): Promise<void> {
+    await this.exec(
+      `INSERT INTO publications (character_id, state, retry_at, data) VALUES (?1, ?2, ?3, ?4)
+       ON CONFLICT (character_id) DO UPDATE SET state = ?2, retry_at = ?3, data = ?4`,
+      characterId,
+      publication.state,
+      publication.retryAt,
+      JSON.stringify(publication),
+    );
+  }
+
+  async listDuePublications(now: string, limit: number): Promise<string[]> {
+    const { results } = await this.db
+      .prepare("SELECT character_id AS id FROM publications WHERE state != 'done' AND retry_at <= ?1 ORDER BY retry_at LIMIT ?2")
+      .bind(now, limit)
+      .all<{ id: string }>();
+    return results.map((r) => r.id);
   }
 
   async listFailures(): Promise<Failure[]> {

@@ -6,6 +6,7 @@ export * from "./check-readiness.js";
 export * from "./generate-chapter.js";
 export * from "./actions.js";
 export * from "./sheets.js";
+export * from "./publish-character.js";
 export * from "./places.js";
 export * from "./suggest-prompts.js";
 export * from "./creation.js";

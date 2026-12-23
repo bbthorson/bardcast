@@ -45,8 +45,8 @@ the package Brad's Bluesky apps share. Its README covers how it works. In Bardca
   Everything stored is sealed under the `SESSION_SECRET` Worker secret. Without that
   secret, the API answers `503 server_not_configured`. Changing it signs everyone out.
 - **What it asks for** (`services/orchestrator/src/adapters/atproto/scopes.ts`):
-  - **At every sign-in:** `atproto`, plus `repo:` scopes for the character's profile, sheet
-    versions and voice profile, which live in the player's own repo.
+  - **At every sign-in:** `atproto`, plus `repo:` scopes for the character's profile and sheet versions,
+    which are written to the player's own repo once they agree, and the voice profile, which isn't yet.
   - **Only on a PDS that serves spaces:** the Atmosphere Groups (`org.atgrp.*`) scopes, i.e. personal
     member calls to a group host (`rpc:org.atgrp.{requestJoin,cancelJoinRequest,leaveGroup}?aud=*`),
     reading `org.atgrp.meta/self`, and the player's `org.atgrp.confirmation` in `org.atgrp.members/self`.

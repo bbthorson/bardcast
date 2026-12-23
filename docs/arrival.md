@@ -165,9 +165,6 @@ Someone still signed in never sees the mist on the way back.
 - **Holding the first answer.** Signing in leaves the page, so the recording has to survive in the
   browser's own storage, for an hour at most, and go the moment it's sent. Some browsers won't allow it:
   then the words they typed are kept, or they're asked again.
-- **What's really in their account.** `/your-data` says characters and sheets are written to the
-  player's own account. Today they're only in Bardcast's store; the rpg.actor sync is the one thing
-  that writes a character out. Publish them, or change that page, before the script promises anything.
 - **The opening question's audio** is made per player today. Before sign-in it has to be one recording
   shipped with the app.
 - **The reaction in beat 4** is new. Lines are ready-written, one or two per trait, so it's quick and

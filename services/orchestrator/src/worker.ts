@@ -3,7 +3,7 @@ import type { Hono } from "hono";
 import { buildServices, migrateD1, type D1Database, type R2Bucket, type WorkersAiBinding } from "./adapters/index.js";
 import { createApp } from "./app.js";
 import type { CoreServices } from "./ports/index.js";
-import { freeStuckChapters } from "./use-cases/index.js";
+import { freeStuckChapters, publishDueCharacters, reportFailure } from "./use-cases/index.js";
 
 // The Durable Object behind sign-in's refresh lock (`AUTH_LOCK` in wrangler.jsonc).
 export { AuthLock } from "@bbthorson/atproto-cf-auth/server";
@@ -176,6 +176,8 @@ export default {
   async scheduled(_event: unknown, env: Env): Promise<void> {
     await ready(env);
     const origin = env.BARDCAST_DID?.startsWith("did:web:") ? `https://${env.BARDCAST_DID.slice("did:web:".length)}` : "https://bardcast.app";
-    await freeStuckChapters(appFor(origin, env).svc);
+    const { svc } = appFor(origin, env);
+    // One failing doesn't stop the other.
+    for (const job of [freeStuckChapters, publishDueCharacters]) await job(svc).catch((err: unknown) => reportFailure(svc, "server", job.name, err));
   },
 };

@@ -46,6 +46,19 @@ describe("D1Store (node:sqlite stand-in)", () => {
     expect(await store.listFailures()).toEqual([]);
   });
 
+  it("finds characters due another try at their player's account, longest waiting first", async () => {
+    const publication = { player: "did:plc:a", agreedAt: "2026-12-22T10:00:00.000Z", sheets: [], tries: 0 };
+    await store.putPublication("char.1", { ...publication, state: "pending", retryAt: "2026-12-22T12:00:00.000Z" });
+    await store.putPublication("char.2", { ...publication, state: "sign_in", retryAt: "2026-12-22T11:00:00.000Z" });
+    await store.putPublication("char.3", { ...publication, state: "done", retryAt: "2026-12-22T10:00:00.000Z" });
+    await store.putPublication("char.4", { ...publication, state: "pending", retryAt: "2026-12-22T14:00:00.000Z" });
+    expect(await store.listDuePublications("2026-12-22T13:00:00.000Z", 10)).toEqual(["char.2", "char.1"]);
+    expect(await store.listDuePublications("2026-12-22T13:00:00.000Z", 1)).toEqual(["char.2"]);
+    await store.putPublication("char.2", { ...publication, state: "done", retryAt: "2026-12-22T11:00:00.000Z" });
+    expect((await store.getPublication("char.2"))?.state).toBe("done");
+    expect(await store.listDuePublications("2026-12-22T13:00:00.000Z", 10)).toEqual(["char.1"]);
+  });
+
   it("handles campaigns, filtering by DID, and invites", async () => {
     const campaignId = "campaign.test-1";
     const now = new Date().toISOString();

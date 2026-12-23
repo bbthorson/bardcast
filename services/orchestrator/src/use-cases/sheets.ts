@@ -55,6 +55,9 @@ export async function writeSheetVersion(svc: CoreServices, characterId: string, 
   };
   await svc.store.putSheetVersion(characterId, ref, valid);
   await svc.store.putCharacter(characterId, { ...profile, sheet: ref });
+  // One that's in their account goes there too, on the schedule (publish-character.ts).
+  const publication = await svc.store.getPublication(characterId);
+  if (publication?.state === "done") await svc.store.putPublication(characterId, { ...publication, state: "pending", retryAt: svc.clock().toISOString() });
   return ref;
 }
 

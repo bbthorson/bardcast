@@ -176,13 +176,19 @@ function Characters({ did, simulated, mine, onStarted }: { did: string; simulate
               title={creation.name.confirmed ?? creation.name.heard ?? "Someone new"}
               note={kept ? (creation.card?.concept ?? "yours") : creation.status === "ready" ? "ready to meet" : "pick up where you left off"}
             />
-            {kept && creation.character && <SyncToRpgActor characterId={creation.character} syncing={mine.syncing} />}
+            {kept && creation.character && (
+              <>
+                <InYourAccount characterId={creation.character} name={creation.name.confirmed ?? "them"} mine={mine} />
+                <SyncToRpgActor characterId={creation.character} syncing={mine.syncing} />
+              </>
+            )}
           </Sheet>
         );
       })}
       {mine.imported.map((c) => (
         <Sheet key={c.id} style={{ gap: 10 }}>
           <RowText title={c.profile.displayName} note={`level ${c.level} · ${c.profile.concept || "ready to play"}`} />
+          <InYourAccount characterId={c.id} name={c.profile.displayName} mine={mine} />
           <SyncToRpgActor characterId={c.id} syncing={mine.syncing} />
         </Sheet>
       ))}
@@ -203,6 +209,49 @@ function Characters({ did, simulated, mine, onStarted }: { did: string; simulate
   );
 }
 
+/** Whether this character is in their own account, and the yes it needs first: anyone can read what's there. */
+function InYourAccount({ characterId, name, mine }: { characterId: string; name: string; mine: MyCharacters }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const account = mine.account.get(characterId);
+  if (!account) return null;
+  if (account !== "ask") {
+    return (
+      <p role="status" style={{ ...styles.meta, display: "flex", alignItems: "baseline", gap: 8, margin: 0 }}>
+        <Dot tone={account === "saved" ? on.good : on.dim} />
+        {account === "saved"
+          ? "in your own account"
+          : account === "saving"
+            ? "on the way to your own account"
+            : `sign out and back in, and we'll save ${name} to your own account`}
+      </p>
+    );
+  }
+
+  async function agree() {
+    setBusy(true);
+    setError(null);
+    try {
+      await mine.agree(characterId);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    setBusy(false);
+  }
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 10 }}>
+      <p style={styles.muted}>
+        Only Bardcast has {name}. Save them to your own account and they're yours to take anywhere. Anyone will be able to see who they are and their
+        character sheet, but never your recordings.
+      </p>
+      <Button disabled={busy} onClick={() => void agree()}>
+        {busy ? "Saving…" : "Save publicly to my account"}
+      </Button>
+      {error && <Notice tone="bad">{error}</Notice>}
+    </div>
+  );
+}
+
 function SyncToRpgActor({ characterId, syncing }: { characterId: string; syncing: MyCharacters["syncing"] }) {
   const busy = syncing.busy === characterId;
   const done = syncing.done === characterId;
@@ -211,7 +260,6 @@ function SyncToRpgActor({ characterId, syncing }: { characterId: string; syncing
       <Button disabled={busy} onClick={() => void syncing.run(characterId)}>
         {busy ? "Syncing to rpg.actor…" : done ? "Synced to rpg.actor" : "Sync to rpg.actor"}
       </Button>
-      {done && <span style={{ ...styles.meta, color: on.good }}>saved to your account</span>}
     </div>
   );
 }
@@ -248,6 +296,7 @@ function FromRpgActor({ player, mine }: { player: Player; mine: MyCharacters }) 
             )}
           </Field>
         )}
+        {draft && <p style={styles.muted}>We'll save the character we make from it to your own account too, where anyone can see it.</p>}
         {draft && (
           <Button
             style={{ alignSelf: "flex-start" }}

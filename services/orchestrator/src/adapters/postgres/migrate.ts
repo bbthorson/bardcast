@@ -121,6 +121,16 @@ CREATE TABLE IF NOT EXISTS seal_imprints (
     data JSONB NOT NULL
 );
 
+-- Characters whose player wants them in their own account, and how far that's got.
+CREATE TABLE IF NOT EXISTS publications (
+    character_id VARCHAR(128) PRIMARY KEY,
+    state TEXT NOT NULL,
+    retry_at TIMESTAMPTZ NOT NULL,
+    data JSONB NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_publications_due ON publications (state, retry_at);
+
 -- Devices players turned alerts on for.
 CREATE TABLE IF NOT EXISTS failures (
   kind TEXT PRIMARY KEY,

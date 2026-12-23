@@ -38,7 +38,8 @@ export const creations = {
     request(`${at(id)}/confirm`, ConfirmedCreation, {
       did,
       method: "POST",
-      json: { abilities, backgroundIncreases },
+      // RevealCard says so beside the button.
+      json: { abilities, backgroundIncreases, toAccount: true },
     }),
   /** Throw away one that isn't finished. */
   discard: (did: string, id: string) => request(at(id), DiscardedResponse, { did, method: "DELETE" }),

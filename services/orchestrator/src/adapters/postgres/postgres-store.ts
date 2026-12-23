@@ -11,6 +11,7 @@ import type {
   Prompt,
   Failure,
   FailureKind,
+  Publication,
   PushSubscription,
   SealImprint,
   StrongRef,
@@ -324,6 +325,27 @@ export class PostgresStore implements Store {
   async listWorkingChapters(): Promise<Array<{ id: string; chapter: Chapter }>> {
     const rows = await this.sql.query<{ id: string; data: Chapter }>("SELECT id, data FROM chapters WHERE data->>'status' IN ('writing', 'rendering')");
     return rows.map(({ id, data }) => ({ id, chapter: data }));
+  }
+
+  async getPublication(characterId: string): Promise<Publication | null> {
+    const rows = await this.sql.query<{ data: Publication }>("SELECT data FROM publications WHERE character_id = $1", [characterId]);
+    return rows[0]?.data ?? null;
+  }
+
+  async putPublication(characterId: string, publication: Publication): Promise<void> {
+    await this.sql.query(
+      `INSERT INTO publications (character_id, state, retry_at, data) VALUES ($1, $2, $3, $4::jsonb)
+       ON CONFLICT (character_id) DO UPDATE SET state = $2, retry_at = $3, data = $4::jsonb`,
+      [characterId, publication.state, publication.retryAt, JSON.stringify(publication)],
+    );
+  }
+
+  async listDuePublications(now: string, limit: number): Promise<string[]> {
+    const rows = await this.sql.query<{ id: string }>(
+      "SELECT character_id AS id FROM publications WHERE state != 'done' AND retry_at <= $1 ORDER BY retry_at LIMIT $2",
+      [now, limit],
+    );
+    return rows.map((r) => r.id);
   }
 
   async listFailures(): Promise<Failure[]> {
