@@ -1,6 +1,5 @@
 import { type Walk } from "@bardcast/app-kit";
 import { CREATION_ATTRIBUTES, isPersonality, MIN_PERSONALITY_TRAITS, REQUIRED_ATTRIBUTES, settledPersonality, type Creation } from "@bardcast/domain";
-import { planWalk } from "./landing/path.js";
 
 /**
  * Making a character is a walk to the tavern (docs/character-creation.md,
@@ -31,7 +30,7 @@ export function walked(creation: Progress): number {
 /** The trail from the fire to the door, with a clearing at the end for the tavern. */
 export const TRAIL: Walk = (() => {
   const length = STRETCH * (NEEDED + 1);
-  return { ...planWalk(0), stops: [{ from: 0, to: 0, up: length + 60 }], length, end: length };
+  return { stops: [{ up: length + 60 }], length };
 })();
 
 /** How far there is to go, for someone who can't see the trail. */

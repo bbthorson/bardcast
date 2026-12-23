@@ -56,8 +56,4 @@ export const walkScene = {
   ground: "#17231C",
   trail: { edge: "#2A2C20", path: "#3A3828", stone: "#4E4A36" },
   trees: ["#22342A", "#1B2A22"],
-  /** Laid over the woods as Friday's sun comes up. */
-  dawn: "#DE9E7C",
-  /** The green stranger, who carries his own head. */
-  stranger: { hair: "#2F5A3A", skin: "#9DBB8C", shirt: "#4F7A52", cloak: "#33523A", belt: "#C9A56A", neck: "#9E3A2A" },
 } as const;

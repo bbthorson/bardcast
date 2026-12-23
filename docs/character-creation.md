@@ -236,7 +236,8 @@ clearly say, and the player chooses everything else. Nothing is set without the 
 | Ability scores | Not asked about. After the rest is settled, Clef rates how much the character leans on each ability, and the standard array is suggested in that order. The player places the scores and picks their background's +2/+1 or +1/+1/+1 (decision 8) |
 
 **The opener.** The first prompt is a big question, "Who are you when nobody's watching?", read
-against every attribute like any other reply. It's a strong place to start, not a fixed step; the
+against every attribute like any other reply. Someone who played the chapter on the home page may have
+been asked Mara's question instead (`OPENERS`). It's a strong place to start, not a fixed step; the
 opener can change without changing the flow.
 
 **Pacing.** Creation takes as long as the player takes (decision 14). A reply might come a minute

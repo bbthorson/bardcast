@@ -1,5 +1,5 @@
 import { DEFAULT_THRESHOLDS, type ChapterStatus, type Register, type ScriptLine, type SealImprint, type VoiceStatus } from "@bardcast/domain";
-import { color, voiceColor, type SpeakerSegment } from "@bardcast/brand";
+import { type SpeakerSegment } from "@bardcast/brand";
 
 /**
  * The sample table: Sir Gawain and the Green Knight
@@ -60,15 +60,6 @@ export const party: PartyMember[] = [
 ];
 
 export const dm = { handle: "@wren", seed: "dm-wren" };
-
-/** Voice colour for a speaker on the given ground; the narrator (the DM) is chalk on felt, ink on vellum. */
-export function speakerColor(ground: "felt" | "vellum"): (speaker: string) => string {
-  return (speaker) => {
-    const member = party.find((p) => p.id === speaker);
-    if (!member) return ground === "felt" ? color.chalk : color.ink;
-    return voiceColor(member.hue, ground);
-  };
-}
 
 export type Roll = { value: number; tone: "fail" | "success" | "crit"; label: string; rotate: number; detail?: string };
 export interface Beat {

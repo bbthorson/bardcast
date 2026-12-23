@@ -183,6 +183,8 @@ export function voiceColor(hue: number, ground: "felt" | "vellum" = "felt"): str
 /** Canonical voice lines — the tone reference for any copy an adapter emits. */
 export const voice = {
   tagline: "Answer tonight. Wake up in the story.",
+  /** The home page's first words. */
+  headline: "Tabletop night, without the three-hour calendar block.",
   cta: "Start playing",
   /** The DM's way in, wherever it's offered. */
   host: "Host a campaign",

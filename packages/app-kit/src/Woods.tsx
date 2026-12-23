@@ -3,20 +3,17 @@ import { memo, useMemo, type ReactNode } from "react";
 import { useViewport } from "./motion.js";
 
 export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+/** 0 to 1, slow at both ends. */
+export const ease = (k: number) => k * k * (3 - 2 * k);
 
 export interface Stop {
-  /** Scroll positions where the hold starts and ends. */
-  from: number;
-  to: number;
   /** How far up the trail it is. */
   up: number;
 }
 
 export interface Walk {
   stops: Stop[];
-  /** The last scroll position. */
-  end: number;
-  /** How far up the trail that is. */
+  /** How far up it goes. */
   length: number;
 }
 
@@ -39,8 +36,6 @@ export interface Ground {
   lead: number;
   /** Where the fire is before anyone sets off. */
   fireY: number;
-  /** A wide screen keeps its cards on the left and its landmarks on the right. */
-  wide: boolean;
 }
 
 const ABOVE = 120;
@@ -70,17 +65,12 @@ export function WoodsLayer({ ground, half = ground.half, className, opacity, chi
   );
 }
 
-/** Trail, trees and grass. `fork` is the stop where the road splits (if it does), `taken` once somebody has picked. */
-export const Woods = memo(function Woods({ ground, fork, taken = false }: { ground: Ground; fork?: number; taken?: boolean }) {
+/** Trail, trees and grass. The trees stand back from each stop. */
+export const Woods = memo(function Woods({ ground }: { ground: Ground }) {
   const { walk, half, height, lead, fireY } = ground;
   const r = dealer(11);
   const top = -walk.length - ABOVE;
   const x = (y: number) => trailX(walk, lead - y);
-
-  const forkY = lead - (walk.stops[fork ?? 0]?.up ?? 0) - 40;
-  const forkX = x(forkY);
-  const branch = `M${forkX.toFixed(1)} ${forkY}C${forkX + 10} ${forkY - 80} ${forkX + 60} ${forkY - 110} ${forkX + 110} ${forkY - 170}S${forkX + 240} ${forkY - 330} ${half + 80} ${forkY - 400}`;
-  const onBranch = (tx: number, ty: number) => fork !== undefined && tx > forkX + 20 && ty < forkY && ty > forkY - 460 && (half < 300 || Math.abs(ty - (forkY - 130 - 270 * ((tx - forkX) / (half - forkX)))) < 110);
 
   let trail = "";
   for (let y = top; y <= height + BELOW; y += 20) trail += `${trail ? "L" : "M"}${x(y).toFixed(1)} ${y}`;
@@ -95,7 +85,7 @@ export const Woods = memo(function Woods({ ground, fork, taken = false }: { grou
         const h = 50 + r() * 30;
         const pick = r();
         if (stopYs.some((s) => ty > s - 90 && ty < s + 60 && Math.abs(tx) < 230)) continue;
-        if ((ty > fireY - 130 && Math.abs(tx) < 160) || onBranch(tx, ty)) continue;
+        if (ty > fireY - 130 && Math.abs(tx) < 160) continue;
         const w = h * 0.36;
         const f = (n: number) => n.toFixed(1);
         trunks += `M${f(tx - 3)} ${f(ty)}h6v9h-6z`;
@@ -112,12 +102,6 @@ export const Woods = memo(function Woods({ ground, fork, taken = false }: { grou
   return (
     <WoodsLayer ground={ground}>
       <path d={grass} fill="none" stroke={placeScene.outdoor.grass} strokeWidth={2} />
-      {fork !== undefined && (
-        <g fill="none" strokeLinecap="round" style={{ opacity: taken ? 0.25 : 1, transition: "opacity 900ms ease" }}>
-          <path d={branch} stroke={paint.edge} strokeWidth={60} />
-          <path d={branch} stroke={paint.path} strokeWidth={48} />
-        </g>
-      )}
       <g fill="none" strokeLinecap="round">
         <path d={trail} stroke={paint.edge} strokeWidth={66} />
         <path d={trail} stroke={paint.path} strokeWidth={54} />
@@ -131,7 +115,7 @@ export const Woods = memo(function Woods({ ground, fork, taken = false }: { grou
 });
 
 /** One screen of trail, straight up the middle. */
-const HERE: Walk = { stops: [], length: 0, end: 0 };
+const HERE: Walk = { stops: [], length: 0 };
 
 /**
  * The woods behind every signed-in page, in every app. They stay put while the
@@ -141,7 +125,7 @@ const HERE: Walk = { stops: [], length: 0, end: 0 };
 export const WoodsBackdrop = memo(function WoodsBackdrop({ clearing, children }: { clearing?: number | undefined; children?: ReactNode }) {
   const { vw, vh } = useViewport();
   const ground = useMemo<Ground>(
-    () => ({ walk: HERE, half: Math.ceil(vw / 2) + 30, height: vh, lead: vh, fireY: clearing ?? vh * 2, wide: false }),
+    () => ({ walk: HERE, half: Math.ceil(vw / 2) + 30, height: vh, lead: vh, fireY: clearing ?? vh * 2 }),
     [vw, vh, clearing],
   );
   return (

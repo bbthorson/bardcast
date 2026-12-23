@@ -1,12 +1,11 @@
-import { useReducedMotion, useViewport, clamp, trailX, Woods, type Ground } from "@bardcast/app-kit";
+import { useReducedMotion, useViewport, clamp, ease, trailX, Woods, type Ground } from "@bardcast/app-kit";
 import { color, font, placeScene, scene, voiceColor, walkScene } from "@bardcast/brand";
 import { placeTemplate, type Creation } from "@bardcast/domain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pose } from "../components/place/Figure.js";
 import { TRAIL, walked } from "./walkProgress.js";
-import { Fire } from "./landing/Fire.js";
-import { ease } from "./landing/path.js";
-import { VoiceSmoke } from "./landing/World.js";
+import { Fire } from "../components/Fire.js";
+import { VoiceSmoke } from "../components/VoiceSmoke.js";
 
 /** Where they stand, up from the bottom of the screen. */
 const FROM_BOTTOM = 64;
@@ -48,7 +47,7 @@ export function CreationWalk({ id, creation, hue, entering }: { id: string; crea
   const { vw, vh } = useViewport();
   const lead = vh - FROM_BOTTOM;
   const ground = useMemo<Ground>(
-    () => ({ walk: TRAIL, half: Math.min(980, Math.ceil(vw / 2) + 30), height: vh, lead, fireY: lead, wide: false }),
+    () => ({ walk: TRAIL, half: Math.min(980, Math.ceil(vw / 2) + 30), height: vh, lead, fireY: lead }),
     [vw, vh, lead],
   );
   const { up, walking } = useTravel(TRAIL.length * walked(creation) + (entering ? TO_DOOR : 0), still);

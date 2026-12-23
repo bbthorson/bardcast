@@ -1,4 +1,4 @@
-import type { CreationView } from "@bardcast/domain";
+import { OPENERS, type CreationView, type OpenerId } from "@bardcast/domain";
 import { describe, expect, it } from "vitest";
 import { arrivalFor } from "./arrival.js";
 
@@ -16,10 +16,13 @@ describe("where the smoke clears", () => {
   });
 
   it("takes an answer from the mist to a new character, even for someone who has one", () => {
-    const answeredOne = { ...creation("half", "2026-12-20T00:00:00.000Z"), creation: { status: "talking", updatedAt: "2026-12-20T00:00:00.000Z", turns: [{ reply: {} }] } } as unknown as CreationView;
-    expect(at({ answered: true, hasCharacter: true, hasCampaign: true })).toEqual({ to: "new-character" });
-    expect(at({ answered: true, creations: [answeredOne] })).toEqual({ to: "new-character" });
-    expect(at({ answered: true, creations: [answeredOne, creation("blank", "2026-12-01T00:00:00.000Z")] })).toEqual({ to: "creation", id: "blank" });
+    const asked = (id: string, opener: OpenerId, reply?: object) =>
+      ({ ...creation(id, "2026-12-20T00:00:00.000Z"), creation: { status: "talking", updatedAt: "2026-12-20T00:00:00.000Z", turns: [{ question: OPENERS[opener], reply }] } }) as unknown as CreationView;
+    expect(at({ answered: "nobody", hasCharacter: true, hasCampaign: true })).toEqual({ to: "new-character" });
+    expect(at({ answered: "nobody", creations: [asked("half", "nobody", {})] })).toEqual({ to: "new-character" });
+    // One that's waiting for this very answer gets it. One that asked something else doesn't.
+    expect(at({ answered: "road", creations: [asked("other", "nobody"), asked("same", "road")] })).toEqual({ to: "creation", id: "same" });
+    expect(at({ answered: "road", creations: [asked("other", "nobody")] })).toEqual({ to: "new-character" });
   });
 
   it("is the tavern for anyone with a character or a campaign, half-made one or not", () => {

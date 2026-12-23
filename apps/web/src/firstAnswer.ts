@@ -1,4 +1,5 @@
 import type { Answer } from "@bardcast/app-kit";
+import type { OpenerId } from "@bardcast/domain";
 
 /**
  * The answer someone gives in the mist, before they've signed in. Signing in
@@ -11,7 +12,7 @@ const KEY = "it";
 const KEEP_MS = 60 * 60 * 1000;
 
 /** Bytes, not a Blob: some browsers won't store one. */
-type Held = { at: number; text?: string; audio?: { bytes: ArrayBuffer; type: string } };
+type Held = { at: number; /** Which question it answers. */ opener?: OpenerId; text?: string; audio?: { bytes: ArrayBuffer; type: string } };
 
 async function within<T>(mode: IDBTransactionMode, ask: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -34,9 +35,10 @@ async function within<T>(mode: IDBTransactionMode, ask: (store: IDBObjectStore) 
 
 export const firstAnswer = {
   /** Throws, in words for them, if this browser won't keep it. */
-  async hold(answer: Answer): Promise<void> {
+  async hold(answer: Answer, opener: OpenerId): Promise<void> {
     const held: Held = {
       at: Date.now(),
+      opener,
       ...(answer.text ? { text: answer.text } : {}),
       ...(answer.audio ? { audio: { bytes: await answer.audio.arrayBuffer(), type: answer.audio.type } } : {}),
     };
@@ -48,7 +50,7 @@ export const firstAnswer = {
   },
 
   /** What's waiting, if anything. One that's too old is thrown away here. */
-  async held(): Promise<Answer | null> {
+  async held(): Promise<{ opener: OpenerId; answer: Answer } | null> {
     try {
       const held = (await within("readonly", (s) => s.get(KEY))) as Held | undefined;
       if (!held) return null;
@@ -56,8 +58,9 @@ export const firstAnswer = {
         await this.drop();
         return null;
       }
-      if (held.audio) return { audio: new Blob([held.audio.bytes], { type: held.audio.type }), ...(held.text ? { text: held.text } : {}) };
-      return held.text ? { text: held.text } : null;
+      const { text, audio, opener = "nobody" } = held;
+      if (audio) return { opener, answer: { audio: new Blob([audio.bytes], { type: audio.type }), ...(text ? { text } : {}) } };
+      return text ? { opener, answer: { text } } : null;
     } catch {
       return null;
     }
