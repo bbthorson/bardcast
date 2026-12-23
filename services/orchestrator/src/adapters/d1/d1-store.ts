@@ -11,6 +11,7 @@ import type {
   Prompt,
   Failure,
   FailureKind,
+  Host,
   Publication,
   PushSubscription,
   SealImprint,
@@ -410,6 +411,22 @@ export class D1Store implements Store {
 
   async deleteFailure(kind: FailureKind): Promise<void> {
     await this.exec("DELETE FROM failures WHERE kind = ?1", kind);
+  }
+
+  async listHosts(): Promise<Host[]> {
+    return this.many<Host>("SELECT data FROM hosts ORDER BY json_extract(data, '$.addedAt')");
+  }
+
+  async isHost(did: string): Promise<boolean> {
+    return (await this.db.prepare("SELECT 1 FROM hosts WHERE did = ?1").bind(did).first()) !== null;
+  }
+
+  async putHost(host: Host): Promise<void> {
+    await this.exec("INSERT INTO hosts (did, data) VALUES (?1, ?2) ON CONFLICT (did) DO UPDATE SET data = excluded.data", host.did, JSON.stringify(host));
+  }
+
+  async deleteHost(did: string): Promise<void> {
+    await this.exec("DELETE FROM hosts WHERE did = ?1", did);
   }
 
   async putPushSubscription(playerDid: string, subscription: PushSubscription): Promise<void> {

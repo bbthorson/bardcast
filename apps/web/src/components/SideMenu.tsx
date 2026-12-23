@@ -2,6 +2,7 @@ import { Button, Logo } from "@bardcast/app-kit";
 import { color, font, voice } from "@bardcast/brand";
 import type { CSSProperties, ReactNode } from "react";
 import { campaign } from "../fixtures/gawain.js";
+import { useMayHost } from "../hosting.js";
 import { path } from "../routes.js";
 import { whereYouAre, type Table } from "../tables.js";
 import { LoadFailed, styles } from "../ui.js";
@@ -33,6 +34,7 @@ export function SideMenu({
   /** Where they are now: "home", or a campaign's id. */
   here: string | undefined;
 }) {
+  const mayHost = useMayHost();
   return (
     <SidePanel side="left" label="Menu" heading={<Logo />} onClose={onClose}>
       <Entry on={here === "home"} title="The Lantern" note={pending > 0 ? "Home · your turn" : "Home · nothing waiting"} badge={pending > 0 && <Badge>{pending}</Badge>} href={path.home} />
@@ -58,7 +60,7 @@ export function SideMenu({
       )}
 
       <div style={{ ...styles.row, padding: "20px 0 0 4px", marginTop: "auto" }}>
-        <Button href={path.create}>{voice.host}</Button>
+        {mayHost && <Button href={path.create}>{voice.host}</Button>}
         <Button look="quiet" href={path.join}>
           Join with a code
         </Button>

@@ -11,6 +11,7 @@ import type {
   Prompt,
   Failure,
   FailureKind,
+  Host,
   Publication,
   PushSubscription,
   SealImprint,
@@ -43,6 +44,7 @@ export class InMemoryStore implements Store {
   private heard = new Map<string, number>();
   private questionCopies = new Map<string, Map<string, Whisper>>();
   private publications = new Map<string, Publication>();
+  private hosts = new Map<string, Host>();
   private failures = new Map<FailureKind, Failure>();
   private devices = new Map<string, { playerDid: string; subscription: PushSubscription }>();
   private invites = new Map<string, CampaignInvite>();
@@ -230,6 +232,18 @@ export class InMemoryStore implements Store {
   }
   async deleteFailure(kind: FailureKind) {
     this.failures.delete(kind);
+  }
+  async listHosts() {
+    return [...this.hosts.values()].sort((a, b) => a.addedAt.localeCompare(b.addedAt));
+  }
+  async isHost(did: string) {
+    return this.hosts.has(did);
+  }
+  async putHost(host: Host) {
+    this.hosts.set(host.did, host);
+  }
+  async deleteHost(did: string) {
+    this.hosts.delete(did);
   }
   async putPushSubscription(playerDid: string, subscription: PushSubscription) {
     this.devices.set(subscription.endpoint, { playerDid, subscription });

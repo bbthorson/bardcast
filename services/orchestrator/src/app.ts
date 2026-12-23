@@ -9,6 +9,7 @@ import { campaignsRoutes } from "./routes/campaigns.js";
 import { chaptersRoutes } from "./routes/chapters.js";
 import { creationsRoutes } from "./routes/creations.js";
 import { groupsRoutes } from "./routes/groups.js";
+import { hostsRoutes } from "./routes/hosts.js";
 import { placesRoutes } from "./routes/places.js";
 import { playersRoutes } from "./routes/players.js";
 import { promptsRoutes } from "./routes/prompts.js";
@@ -64,6 +65,7 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
   campaignsRoutes(app, svc);
   groupsRoutes(app, svc);
   alertsRoutes(app, svc);
+  hostsRoutes(app, svc);
   playersRoutes(app, svc);
   rpgActorRoutes(app, svc);
   promptsRoutes(app, svc);

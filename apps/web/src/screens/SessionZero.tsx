@@ -9,6 +9,7 @@ import { SheetNumbers } from "../components/SheetNumbers.js";
 import { PlaceScene } from "../components/place/PlaceScene.js";
 import { creations } from "../creations.js";
 import { firstAnswer } from "../firstAnswer.js";
+import { useMayHost } from "../hosting.js";
 import { path } from "../routes.js";
 import { Dot, LoadFailed, styles } from "../ui.js";
 import type { useVoiceClone } from "../voice.js";
@@ -554,6 +555,7 @@ function InTheTavern({
 }) {
   const name = creation.name.confirmed ?? "They";
   const [asking, setAsking] = useState(false);
+  const mayHost = useMayHost();
   const consented = Boolean(voice.profile?.consent);
   const voiceUnknown = voice.loading || voice.loadFailed;
   return (
@@ -575,12 +577,20 @@ function InTheTavern({
               Set up my voice
             </Button>
           )}
-          <Button look={consented || voiceUnknown ? "candle" : "secondary"} href={path.create}>
-            {lines.host}
-          </Button>
-          <Button look="quiet" href={path.home}>
-            Not now
-          </Button>
+          {mayHost ? (
+            <>
+              <Button look={consented || voiceUnknown ? "candle" : "secondary"} href={path.create}>
+                {lines.host}
+              </Button>
+              <Button look="quiet" href={path.home}>
+                Not now
+              </Button>
+            </>
+          ) : (
+            <Button look={consented || voiceUnknown ? "candle" : "secondary"} href={path.home}>
+              Look around
+            </Button>
+          )}
         </div>
       )}
       <VoiceNews name={name} voice={voice} step={voiceStep} />

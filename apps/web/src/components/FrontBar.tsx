@@ -25,7 +25,7 @@ export function FrontBar({ onOpenLogin, onHost, onHome }: { onOpenLogin: () => v
         <SidePanel side="left" label="Menu" heading={<Logo />} onClose={() => setOpen(false)}>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12, padding: "8px 12px" }}>
             <h2 style={styles.h3}>Running the game?</h2>
-            <p style={styles.muted}>You're the DM: send the questions, check the script and the rolls, and publish episodes, all from one console. Your players answer when they can.</p>
+            <p style={styles.muted}>You're the DM: send the questions, check the script and the rolls, and publish episodes, all from one console. Your players answer when they can. Hosting is by invitation while we get started.</p>
             <Button onClick={then(onHost)}>{voice.host}</Button>
             <h2 style={{ ...styles.h3, marginTop: 20 }}>Got an invitation?</h2>
             <Button href={path.join}>Join with a code</Button>

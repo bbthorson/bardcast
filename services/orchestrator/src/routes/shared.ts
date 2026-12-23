@@ -3,7 +3,7 @@ import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { AtprotoIdentityProvider } from "../adapters/atproto/identity-provider.js";
 import type { CoreServices } from "../ports/index.js";
-import { campaignRole, type CampaignRole } from "../use-cases/index.js";
+import { campaignRole, mayHost, type CampaignRole } from "../use-cases/index.js";
 
 export const SEAT_ERROR_STATUS = { not_found: 404, forbidden: 403, conflict: 409 } as const;
 
@@ -83,3 +83,9 @@ export const audioBodyLimit = bodyLimit({
       413,
     ),
 });
+
+/** Refuse whoever may not host, before anything's made or paid for. */
+export async function refuseNonHost(c: Context, svc: CoreServices, player: Player): Promise<Response | null> {
+  if (await mayHost(svc, player.did)) return null;
+  return c.json({ error: "not_a_host", message: "Hosting is by invitation for now." }, 403);
+}

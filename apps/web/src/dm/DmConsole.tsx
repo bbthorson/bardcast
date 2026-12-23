@@ -19,6 +19,7 @@ import { Questions } from "./Questions.js";
 import { createInviteApi, fetchCampaignDetail, fetchCampaignPrompts, fetchPartyReadiness, fetchSecrets } from "../api.js";
 import { memberName } from "../names.js";
 import type { Table } from "../tables.js";
+import { useMayHost } from "../hosting.js";
 import { path } from "../routes.js";
 import { LoadFailed } from "../ui.js";
 import { draftChapterScriptApi, fetchSuggestedPrompts, setReadinessApi, syncCampaignApi } from "./api.js";
@@ -53,6 +54,7 @@ export default function DmConsole({
   onLeave: () => void;
 }) {
   useEffect(() => onLeave, [onLeave]);
+  const mayHost = useMayHost();
   // The ones they run first.
   const campaigns = useMemo(() => [...tables].sort((a, b) => Number(b.isDm) - Number(a.isDm)), [tables]);
   const [picked, setPicked] = useState(campaign);
@@ -257,10 +259,12 @@ export default function DmConsole({
 
         {!selectedCampaignId && (
           <Sheet style={{ marginTop: 24, alignItems: "flex-start" }}>
-            <p style={styles.muted}>Host one, then come back here to invite your players.</p>
-            <Button look="candle" href={path.create}>
-              {voice.host}
-            </Button>
+            <p style={styles.muted}>{mayHost ? "Host one, then come back here to invite your players." : "You don't run a campaign. Hosting is by invitation for now."}</p>
+            {mayHost && (
+              <Button look="candle" href={path.create}>
+                {voice.host}
+              </Button>
+            )}
           </Sheet>
         )}
 

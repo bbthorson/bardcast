@@ -33,6 +33,7 @@ import { playerSeal, unpressed, useMySeal } from "./seal.js";
 import { useSession } from "./session.js";
 import { cameThroughSmoke, clearSmoke, LONGEST_WAIT_MS } from "./smoke.js";
 import { useTables, type Table } from "./tables.js";
+import { MayHost } from "./hosting.js";
 import { styles } from "./ui.js";
 import { useVoiceClone, voiceStanding } from "./voice.js";
 
@@ -236,7 +237,7 @@ function SignedIn({
   const address = placeOf(router.path);
   // The mist is where you sign in. Signed in, it leads home, which knows where you belong.
   const place: Place = address.at === "mist" ? { at: "home" } : address;
-  const { tables, loading, failed: tablesFailed, reload: reloadTables } = useTables(player.did, session.simulated);
+  const { tables, mayHost, loading, failed: tablesFailed, reload: reloadTables } = useTables(player.did, session.simulated);
   const alerts = useAlerts(player.did, session.simulated, tables.some((t) => t.isDm));
   const mySeal = useMySeal(player.did, session.simulated);
   const youSeal = useMemo(() => playerSeal(player.did, mySeal.imprint, { hue: 35, bars: 36 }), [player.did, mySeal.imprint]);
@@ -342,7 +343,13 @@ function SignedIn({
           </Suspense>
         );
       case "create":
-        return <CreateCampaign player={player} onBack={back} onCreated={reloadTables} />;
+        return mayHost === undefined && loading ? (
+          <Page>
+            <p style={styles.muted}>Loading…</p>
+          </Page>
+        ) : (
+          <CreateCampaign player={player} invited={mayHost !== false} onBack={back} onCreated={reloadTables} />
+        );
       case "join":
         return (
           <JoinInvite
@@ -405,51 +412,53 @@ function SignedIn({
   };
 
   return (
-    <main style={shell} onClick={router.follow}>
-      {/* The walk to the tavern brings its own woods. */}
-      {place.at !== "creation" && <Backdrop />}
-      <TopBar
-        wide={place.at === "dm"}
-        // Someone on the walk to the tavern has one thing to do, and they're doing it.
-        pending={place.at === "creation" ? 0 : pending}
-        youSeal={youSeal}
-        onYou={() => setMenu("you")}
-        onMenu={() => setMenu("places")}
-        note={
-          session.simulated && (
-            <span style={styles.meta} title="No orchestrator reachable — signed in with a local stand-in session.">
-              demo session
-            </span>
-          )
-        }
-      />
-
-      <SpeakingAs value={youSeal}>{page()}</SpeakingAs>
-
-      {menu === "places" && (
-        <SideMenu
-          onClose={closeMenu}
-          tables={tables}
-          loading={loading}
-          failed={tablesFailed}
-          onRetry={reloadTables}
-          pending={pending}
-          waiting={waiting}
-          here={place.at === "home" ? place.at : campaignId}
+    <MayHost value={mayHost}>
+      <main style={shell} onClick={router.follow}>
+        {/* The walk to the tavern brings its own woods. */}
+        {place.at !== "creation" && <Backdrop />}
+        <TopBar
+          wide={place.at === "dm"}
+          // Someone on the walk to the tavern has one thing to do, and they're doing it.
+          pending={place.at === "creation" ? 0 : pending}
+          youSeal={youSeal}
+          onYou={() => setMenu("you")}
+          onMenu={() => setMenu("places")}
+          note={
+            session.simulated && (
+              <span style={styles.meta} title="No orchestrator reachable — signed in with a local stand-in session.">
+                demo session
+              </span>
+            )
+          }
         />
-      )}
-      {menu === "you" && (
-        <YouMenu
-          player={player}
-          seal={youSeal}
-          voice={voice.loading ? "Loading…" : voiceStanding(voice)}
-          tables={tables}
-          here={router.path}
-          inCampaign={campaignId}
-          onSignOut={() => void signOut()}
-          onClose={closeMenu}
-        />
-      )}
-    </main>
+
+        <SpeakingAs value={youSeal}>{page()}</SpeakingAs>
+
+        {menu === "places" && (
+          <SideMenu
+            onClose={closeMenu}
+            tables={tables}
+            loading={loading}
+            failed={tablesFailed}
+            onRetry={reloadTables}
+            pending={pending}
+            waiting={waiting}
+            here={place.at === "home" ? place.at : campaignId}
+          />
+        )}
+        {menu === "you" && (
+          <YouMenu
+            player={player}
+            seal={youSeal}
+            voice={voice.loading ? "Loading…" : voiceStanding(voice)}
+            tables={tables}
+            here={router.path}
+            inCampaign={campaignId}
+            onSignOut={() => void signOut()}
+            onClose={closeMenu}
+          />
+        )}
+      </main>
+    </MayHost>
   );
 }

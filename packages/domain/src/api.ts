@@ -5,6 +5,7 @@ import { Campaign, Chapter, PromptAnswer, PromptIntent, PromptWithAnswers } from
 import { BehaviorModel, CharacterProfile } from "./character.js";
 import { CreationView } from "./creation.js";
 import { Failure } from "./failures.js";
+import { Host } from "./hosts.js";
 import { Place, PlaceForPlayer } from "./place.js";
 import { AccountCopy } from "./publication.js";
 import { RpgActorImportDraft, RpgActorProfile } from "./rpg-actor.js";
@@ -31,7 +32,11 @@ export const ErrorResponse = z.object({ error: z.string(), message: z.string().o
 export const CampaignSummary = z.object({ id: z.string(), campaign: Campaign });
 export type CampaignSummary = z.infer<typeof CampaignSummary>;
 
-export const CampaignsResponse = z.object({ campaigns: z.array(CampaignSummary) });
+export const CampaignsResponse = z.object({
+  campaigns: z.array(CampaignSummary),
+  /** Whether they may start one of their own. */
+  mayHost: z.boolean().optional(),
+});
 
 export const CampaignDetail = CampaignSummary.extend({
   chapters: z.array(Chapter),
@@ -207,5 +212,8 @@ export const AlertsSetup = z.object({
 export type AlertsSetup = z.infer<typeof AlertsSetup>;
 
 export const DeviceResponse = z.object({ kinds: z.array(AlertKind) });
+
+/** Who may host, for whoever runs Bardcast. */
+export const HostsResponse = z.object({ hosts: z.array(Host) });
 
 export const FailuresResponse = z.object({ failures: z.array(Failure) });

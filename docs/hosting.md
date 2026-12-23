@@ -166,7 +166,20 @@ are the same text every time. `AI_GATEWAY_TOKEN` is only for an authenticated ga
 "Your data" tells people to write to `support@bardcast.app` to ask about their data or have it
 deleted (`apps/web/src/operator.ts`), so it has to reach someone. In Cloudflare, open the
 `bardcast.app` zone's Email Routing, turn it on, verify the inbox it should forward to, and add a
-rule for `support`. Send it a message from another account to check.
+rule for `support` (done for bardcast.app, December 2026). Send it a message from another account to check.
+
+## Who can host
+
+Bardcast pays for every chapter's writing and voices, so hosting is by invitation. Whoever is in
+`BARDCAST_OPERATORS` can always host, and sees "Who can host" on their You page, where they add
+people by handle and take them off. Nobody else can see the list or change it. Anyone can play in a
+campaign they're invited to.
+
+- **Taking someone off** leaves their campaigns as they are, but they can't make new ones, or write
+  or voice new chapters.
+- **Set `BARDCAST_OPERATORS` first** (below). Without it, nobody can host or say who can.
+- Local development with the stub sign-in lets everyone host. The rules are in
+  `services/orchestrator/src/use-cases/hosts.ts`.
 
 ## When something breaks
 

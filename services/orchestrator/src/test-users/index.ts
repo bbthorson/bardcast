@@ -84,11 +84,15 @@ export async function testWorld(opts: TestUsersOptions): Promise<TestWorld> {
     identity: new TestIdentity(async (did) => {
       const known = await findUser((u) => u.did === did);
       return known && handleOf(known);
+    }, async (handle) => {
+      const known = await findUser((u) => handleOf(u) === handle.replace(/^@/, "").toLowerCase());
+      return known ? { did: known.did, handle: handleOf(known) } : null;
     }),
     decisions: new KeywordDecisionModel(),
     engagement: new PwaEngagementChannel({ apiBaseUrl: opts.baseUrl, sendPush: async () => {} }),
     playerRepo: accounts,
     operators: [TEST_USERS.dana.did],
+    hostsByInvitation: true,
     clock,
   };
   /** Set once they're all in place. */

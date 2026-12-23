@@ -8,6 +8,7 @@ import { AlertsControl } from "../components/AlertsControl.js";
 import { HomeRoom } from "../components/place/HomeRoom.js";
 import type { SceneCharacter } from "../components/place/PlaceScene.js";
 import { useMyCharacters, type MyCharacters } from "../characters.js";
+import { useMayHost } from "../hosting.js";
 import { path } from "../routes.js";
 import { LoadFailed, styles } from "../ui.js";
 import { lookOf } from "./CreationWalk.js";
@@ -183,6 +184,7 @@ export function Home({
   onRetry: () => void;
 }) {
   const mine = useMyCharacters(player.did, simulated);
+  const mayHost = useMayHost();
   const hasTables = tables.length > 0;
   // Whoever is in the campaign that needs you, or else the last one you joined.
   const inWith = tables.find((t) => t.id === actions.find((a) => a.campaignId)?.campaignId) ?? tables[0];
@@ -244,15 +246,15 @@ export function Home({
 
           {!hasTables && !failed && (
             <Sheet style={{ gap: 6 }}>
-              <h2 style={styles.h2}>Join a campaign, or host one</h2>
-              <p style={styles.muted}>
-                Got a code from your DM? Use it to join. Or host a campaign and be the DM yourself.
-              </p>
+              <h2 style={styles.h2}>{mayHost ? "Join a campaign, or host one" : "Join a campaign"}</h2>
+              <p style={styles.muted}>Got a code from your DM? Use it to join.{mayHost && " Or host a campaign and be the DM yourself."}</p>
               <div style={{ ...styles.row, marginTop: 10 }}>
-                <Button look={actions.length === 0 ? "candle" : "secondary"} href={path.create}>
-                  {lines.host}
-                </Button>
-                <Button look="secondary" href={path.join}>
+                {mayHost && (
+                  <Button look={actions.length === 0 ? "candle" : "secondary"} href={path.create}>
+                    {lines.host}
+                  </Button>
+                )}
+                <Button look={actions.length === 0 && !mayHost ? "candle" : "secondary"} href={path.join}>
                   Join with a code
                 </Button>
               </div>

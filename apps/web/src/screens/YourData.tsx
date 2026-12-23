@@ -93,9 +93,12 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
       </Topic>
 
       <Topic title="Who else handles your data">
-        {/* TODO(bardcast): add the story writer once NarrativeWriter has a real adapter. */}
-        <Item name="Antiphony">Stores the DM's questions and your recorded answers.</Item>
-        <Item name="ElevenLabs">Builds your voice clone, with your consent, and speaks your lines in it.</Item>
+        <Item name="Antiphony">Stores the DM's questions and your recorded answers, and writes down what you said.</Item>
+        <Item name="Anthropic">
+          Its AI, Claude, writes with us. While you make a character it reads your answers, to ask the next question and write your card. For a chapter it
+          reads your character and the answers your whole party can hear. It isn't sent what you tell your DM alone, unless your DM puts it in a note for the chapter.
+        </Item>
+        <Item name="ElevenLabs">Builds your voice clone, with your consent, and speaks your lines in it. It also reads out the narrator's questions and the rest of each chapter.</Item>
         <Item name="Cloudflare">Hosts Bardcast, and reads the transcripts of your answers to work out your character's traits.</Item>
         <Item name="Whoever runs Bardcast">
           When something breaks, we note what failed, when, and whose recording, chapter or page it was, so we can fix it. Never what you said. To ask

@@ -1,6 +1,8 @@
 import type { Player } from "@bardcast/domain";
 import {
   createAtprotoAuth,
+  isValidHandle,
+  normalizeHandle,
   type AtprotoAuth,
   type AtprotoAuthOptions,
   type AuthStore,
@@ -74,6 +76,19 @@ export class AtprotoIdentityProvider implements IdentityProvider {
       createdAt: user.signedInAt,
       ...(user.handle !== undefined ? { handle: user.handle } : {}),
     };
+  }
+
+  async findAccount(input: string): Promise<{ did: string; handle: string } | null> {
+    const handle = normalizeHandle(input);
+    if (handle.startsWith("did:") || !isValidHandle(handle)) return null;
+    const url = new URL("https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle");
+    url.searchParams.set("handle", handle);
+    const res = await fetch(url, { signal: AbortSignal.timeout(8_000) });
+    // How it says nobody has it.
+    if (res.status === 400) return null;
+    const did = res.ok ? ((await res.json()) as { did?: unknown }).did : undefined;
+    if (typeof did !== "string" || !did.startsWith("did:")) throw new Error(`Looking up a handle answered ${res.status}`);
+    return { did, handle };
   }
 
   async tokenForPlayer(did: string): Promise<string> {

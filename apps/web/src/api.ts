@@ -7,6 +7,8 @@ import {
   CharacterDetail,
   DeviceResponse,
   FailuresResponse,
+  Host,
+  HostsResponse,
   InvitePreview,
   InviteResponse,
   JoinResponse,
@@ -35,8 +37,22 @@ import {
 } from "@bardcast/domain";
 import { campaignPath, find, request, send } from "./request.js";
 
-export async function fetchUserCampaigns(did?: string): Promise<CampaignSummary[]> {
-  return (await find("/api/campaigns", CampaignsResponse, { did }))?.campaigns ?? [];
+export async function fetchUserCampaigns(did?: string): Promise<{ campaigns: CampaignSummary[]; mayHost: boolean }> {
+  const found = await find("/api/campaigns", CampaignsResponse, { did });
+  return { campaigns: found?.campaigns ?? [], mayHost: found?.mayHost ?? true };
+}
+
+/** Who may host, for whoever runs Bardcast. */
+export async function fetchHosts(): Promise<Host[]> {
+  return (await request("/api/hosts", HostsResponse, { failed: "We couldn't load the list. Try again." })).hosts;
+}
+
+export function addHostApi(handle: string): Promise<Host> {
+  return request("/api/hosts", Host, { method: "POST", json: { handle }, failed: "We couldn't add them. Try again." });
+}
+
+export function removeHostApi(did: string): Promise<void> {
+  return send(`/api/hosts/${encodeURIComponent(did)}`, { method: "DELETE" });
 }
 
 export function createCampaignApi(params: { title: string; premise?: string; calendar?: string }, did?: string): Promise<CampaignSummary> {

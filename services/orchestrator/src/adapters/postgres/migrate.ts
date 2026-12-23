@@ -146,12 +146,18 @@ CREATE TABLE IF NOT EXISTS publications (
 
 CREATE INDEX IF NOT EXISTS idx_publications_due ON publications (state, retry_at);
 
--- Devices players turned alerts on for.
+-- Who may host campaigns (use-cases/hosts.ts).
+CREATE TABLE IF NOT EXISTS hosts (
+  did VARCHAR(256) PRIMARY KEY,
+  data JSONB NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS failures (
   kind TEXT PRIMARY KEY,
   data JSONB NOT NULL
 );
 
+-- Devices players turned alerts on for.
 CREATE TABLE IF NOT EXISTS push_subscriptions (
     endpoint VARCHAR(2000) PRIMARY KEY,
     player_did VARCHAR(256) NOT NULL,

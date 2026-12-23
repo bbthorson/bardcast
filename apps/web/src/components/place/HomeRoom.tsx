@@ -2,6 +2,7 @@ import { Button } from "@bardcast/app-kit";
 import { color, font, shadow } from "@bardcast/brand";
 import type { PlacedPiece, Point } from "@bardcast/domain";
 import type { CSSProperties, ReactNode } from "react";
+import { useMayHost } from "../../hosting.js";
 import { path } from "../../routes.js";
 import { Badge } from "../SideMenu.js";
 import { Person, Scene, type SceneCharacter } from "./PlaceScene.js";
@@ -65,6 +66,7 @@ export function HomeRoom({
   /** Something's waiting in one of them. */
   waiting: boolean;
 }) {
+  const mayHost = useMayHost();
   const floor = [...party].sort((a, b) => Number(b.isMe) - Number(a.isMe)).slice(0, FLOOR.length);
   // The best place on the floor is yours, even while nobody's standing in it.
   const first = floor[0]?.isMe || floor.length === FLOOR.length ? 0 : 1;
@@ -85,9 +87,11 @@ export function HomeRoom({
         <Spot area={JOIN_AREA} href={path.join} card>
           Join
         </Spot>
-        <Spot area={HOST_AREA} href={path.create} card>
-          Host
-        </Spot>
+        {mayHost && (
+          <Spot area={HOST_AREA} href={path.create} card>
+            Host
+          </Spot>
+        )}
         <Spot area={DOOR_AREA} href={campaigns.length === 1 ? path.campaign(campaigns[0]!) : path.campaigns} badge={waiting}>
           {campaigns.length === 1 ? "Campaign" : "Campaigns"}
         </Spot>

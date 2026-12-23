@@ -10,12 +10,11 @@ from the code, the Cloudflare account and the production database. What was buil
 in it, two characters started and none finished, and no questions sent, chapters written or voices cloned.
 Everything we know about play comes from stand-ins: made-up transcripts, a stub writer and a hum for voices.
 
-- **The site is already open.** Anyone with a Bluesky account can sign in and host, and what they make is
-  written and voiced on Bardcast's own Claude and ElevenLabs accounts, with no limit.
+- **The site is already open.** Anyone with a Bluesky account can sign in and make a character, which Claude helps
+  write on Bardcast's own account, with no limit. Hosting, and so chapters and their voices, is by invitation.
 - **Both characters in production stopped at the first question.** There was also one failed transcript, a few
   hours before the first of them. We don't know whether they're connected.
-- **The keys for the writer, the voices and Antiphony are set.** Alerts have no key, so nobody is offered them,
-  and `support@bardcast.app` doesn't receive mail, though "Your data" tells people to write there.
+- **The keys for the writer, the voices and Antiphony are set.** Alerts have no key, so nobody is offered them.
 
 ## Four gates
 
@@ -34,11 +33,11 @@ what's worth building.
 **Before gate 1**
 - [ ] Find out why a transcript failed on 2026-12-22, and finish one character with a real account on an iPhone,
       including the recording surviving sign-in and the character reaching your own account.
-- [ ] Only people on a list can host. Playing stays open to anyone they invite. This also caps the spending.
+- [x] Only people on a list can host, and only whoever runs Bardcast can change it (on their You page).
+      Playing stays open to anyone they invite.
 - [ ] Set `VAPID_PRIVATE_KEY` (alerts), and choose `ELEVENLABS_NARRATOR_VOICE_ID`.
-- [ ] Turn on Email Routing for `support@bardcast.app`.
-- [ ] Say on "Your data" that Claude (Anthropic) writes the questions and chapters. It has the players' words
-      and isn't on the list of who handles them. **This one is wrong today.**
+- [x] Turn on Email Routing for `support@bardcast.app`.
+- [x] Say on "Your data" that Claude (Anthropic) writes the questions and chapters, and what it's sent.
 
 **Before gate 2**
 - [ ] Write and voice chapters in the background (Cloudflare Queues or Workflows). Today it all happens while the
@@ -62,7 +61,10 @@ what's worth building.
 
 **Before gate 2**
 - [ ] Campaigns on the new layout, with the question on a card above the recorder.
-- [ ] A way through for a player who doesn't want to be cloned (see choice 3).
+- [ ] Say before someone joins that playing means a cloned voice (choice 3), so nobody finds out after
+      making a character.
+- [ ] One missing voice mustn't stop everyone without a word. Show the DM whose it is and why, and decide what
+      happens to a character whose player takes their clone back.
 - [ ] What happens when someone goes quiet. Today one silent player stops the chapter for everyone.
 
 **Before gate 3**
@@ -105,21 +107,21 @@ Things we decided by reasoning. Each has a gate that can prove it wrong.
 | --- | --- | --- | --- | --- |
 | 1 | Cloned voices are the point | It's *them* in the story | They wince, or it sounds like nobody. Try the same chapter in stock voices | 1 |
 | 2 | Players answer out loud, in 90 seconds | Voice carries character | How many tap "Type instead", and why | 1, 2 |
-| 3 | Everyone needs a cloned voice before a chapter | The episode needs a cast | Anyone who'd play but not be cloned. Likely answer: a stock voice they pick | 2 |
+| 3 | Everyone needs a cloned voice before a chapter. **Confirmed 2026-12-23**, no stock voices for players | Your friends should hear you, not a stranger | Anyone who'd play but not be cloned, and whether they knew before joining | 2 |
 | 4 | One answer each is enough to start ("Quick start") | A quick first episode beats a good one | Chapter 1 characters who could be anybody | 1, 2 |
-| 5 | Sign-in is a Bluesky or AT Protocol account | You own your character | Friends who stop there. This is the riskiest one for reaching people | 2, 3 |
+| 5 | Sign-in is an AT Protocol account. **Confirmed 2026-12-23** | It's an AT Protocol product: your character is saved to your own account | Where friends without one get stuck, so we can help them make one | 2, 3 |
 | 6 | Try it before signing in: the chapter, then the mist | They've already begun | Whether they finish the chapter, and come back after signing in | 3 |
 | 7 | On your own time, not together | Nobody can find three hours | Days between questions and answers, and the story going cold | 2 |
 | 8 | A DM reads the script before anyone hears it | Trust | Whether it's a joy or a chore. If a chore, let Bardcast run the game | 2, 3 |
 | 9 | The tavern is home | It's a place, not a dashboard | People who use only the menu | 2 |
 | 10 | Dice decide, and failing is a setback | Stakes without losing anyone | Whether players notice the rolls at all | 2 |
-| 11 | Only the party hears an episode | It's private play | Whether they ask to send it to someone. It's also how others would find Bardcast | 2 |
+| 11 | Only the party hears an episode. **Confirmed 2026-12-23** | It's private play | Whether they ask to send it to someone | 2 |
 
 There are no analytics, so gates 1 to 3 are you watching and asking. Counting people through the chapter, the
 mist and creation, with nothing about who they are, is worth deciding before gate 3.
 
 ## Not until after gate 2
 
-Good ideas that would be guesses today: the road, the camp and the map (`docs/places.md`); the Keeper and the
+Good ideas that would be guesses today: sharing an episode when everyone in the party says yes; the road, the camp and the map (`docs/places.md`); the Keeper and the
 stranger (`docs/arrival.md`); a log of what's happened; play by text message; Atmosphere Groups; hosting our own
 spaces; publishing the lexicons; Bluesky communities; campaigns with fixed characters.

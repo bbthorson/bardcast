@@ -11,6 +11,7 @@ import type {
   Prompt,
   Failure,
   FailureKind,
+  Host,
   Publication,
   PushSubscription,
   SealImprint,
@@ -375,6 +376,22 @@ export class PostgresStore implements Store {
 
   async deleteFailure(kind: FailureKind): Promise<void> {
     await this.sql.query("DELETE FROM failures WHERE kind = $1", [kind]);
+  }
+
+  async listHosts(): Promise<Host[]> {
+    return (await this.sql.query<{ data: Host }>("SELECT data FROM hosts ORDER BY data->>'addedAt'")).map((r) => r.data);
+  }
+
+  async isHost(did: string): Promise<boolean> {
+    return (await this.sql.query("SELECT 1 FROM hosts WHERE did = $1", [did])).length > 0;
+  }
+
+  async putHost(host: Host): Promise<void> {
+    await this.sql.query("INSERT INTO hosts (did, data) VALUES ($1, $2) ON CONFLICT (did) DO UPDATE SET data = EXCLUDED.data", [host.did, JSON.stringify(host)]);
+  }
+
+  async deleteHost(did: string): Promise<void> {
+    await this.sql.query("DELETE FROM hosts WHERE did = $1", [did]);
   }
 
   async putPushSubscription(playerDid: string, subscription: PushSubscription): Promise<void> {

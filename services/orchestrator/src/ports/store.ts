@@ -11,6 +11,7 @@ import type {
   Prompt,
   Failure,
   FailureKind,
+  Host,
   Publication,
   PushSubscription,
   SealImprint,
@@ -129,6 +130,11 @@ export interface Store {
   listFailures(): Promise<Failure[]>;
   putFailure(failure: Failure): Promise<void>;
   deleteFailure(kind: FailureKind): Promise<void>;
+  /** Who may host, earliest first. */
+  listHosts(): Promise<Host[]>;
+  isHost(did: string): Promise<boolean>;
+  putHost(host: Host): Promise<void>;
+  deleteHost(did: string): Promise<void>;
   /** Each player's own copy of a question the DM asked several of them privately, by their DID (use-cases/private-questions.ts). */
   listQuestionCopies(promptUri: string): Promise<Map<string, Whisper>>;
   /** Keep this copy unless the player already has one. Returns the one that's kept. */

@@ -2,6 +2,7 @@ import { Button, Field, Notice, Page, Sheet } from "@bardcast/app-kit";
 import { font, voice } from "@bardcast/brand";
 import type { Campaign, Player } from "@bardcast/domain";
 import { useState } from "react";
+import { SUPPORT_EMAIL } from "../operator.js";
 import { path } from "../routes.js";
 import { styles } from "../ui.js";
 import { createCampaignApi, createInviteApi } from "../api.js";
@@ -12,10 +13,13 @@ import { createCampaignApi, createInviteApi } from "../api.js";
  */
 export function CreateCampaign({
   player,
+  invited,
   onBack,
   onCreated,
 }: {
   player: Player;
+  /** Whether they may host. */
+  invited: boolean;
   onBack: () => void;
   onCreated: () => void;
 }) {
@@ -52,6 +56,25 @@ export function CreateCampaign({
     } finally {
       setLoading(false);
     }
+  }
+
+  if (!invited) {
+    return (
+      <Page
+        back={onBack}
+        title={voice.host}
+        lede="Hosting is by invitation while we get started. You can still play in any campaign a DM invites you to."
+      >
+        <div style={styles.row}>
+          <Button look="candle" href={path.join}>
+            Join with a code
+          </Button>
+          <Button look="paper" href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("I'd like to host a campaign")}`}>
+            Ask to host
+          </Button>
+        </div>
+      </Page>
+    );
   }
 
   if (created) {
