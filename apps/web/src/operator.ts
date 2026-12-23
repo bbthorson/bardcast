@@ -1,5 +1,2 @@
-/**
- * Who runs this Bardcast, and where to write about your data. Shown on Your data.
- * TODO(bardcast): fill this in. Until then that page names nobody.
- */
-export const operator = null as { name: string; email: string } | null;
+/** Where people write about their data. Shown on Your data. The mailbox is set up outside this repo (docs/hosting.md). */
+export const SUPPORT_EMAIL = "support@bardcast.app";

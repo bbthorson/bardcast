@@ -157,6 +157,13 @@ are the same text every time. `AI_GATEWAY_TOKEN` is only for an authenticated ga
   whose recordings are otherwise kept private in their space. Turn logging off on the gateway, or
   set a short retention, before real players use it.
 
+## The support address
+
+"Your data" tells people to write to `support@bardcast.app` to ask about their data or have it
+deleted (`apps/web/src/operator.ts`), so it has to reach someone. In Cloudflare, open the
+`bardcast.app` zone's Email Routing, turn it on, verify the inbox it should forward to, and add a
+rule for `support`. Send it a message from another account to check.
+
 ## When something breaks
 
 Failures a person would notice go through `reportFailure` (`use-cases/failures.ts`): logged, kept

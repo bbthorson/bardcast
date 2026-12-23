@@ -2,7 +2,7 @@ import { Button, Page, Sheet } from "@bardcast/app-kit";
 import { on, voice } from "@bardcast/brand";
 import type { ReactNode } from "react";
 import { SrdCredit } from "../components/SrdCredit.js";
-import { operator } from "../operator.js";
+import { SUPPORT_EMAIL } from "../operator.js";
 import { styles } from "../ui.js";
 
 /**
@@ -97,18 +97,13 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
         <Item name="Antiphony">Stores the DM's questions and your recorded answers.</Item>
         <Item name="ElevenLabs">Builds your voice clone, with your consent, and speaks your lines in it.</Item>
         <Item name="Cloudflare">Hosts Bardcast, and reads the transcripts of your answers to work out your character's traits.</Item>
-        <Item name={operator ? `${operator.name}, who runs Bardcast` : "Whoever runs Bardcast"}>
-          When something breaks, we note what failed, when, and whose recording, chapter or page it was, so we can fix it. Never what you said.
-          {operator && (
-            <>
-              {" "}
-              To ask about your data, or to have it deleted, write to{" "}
-              <Button look="link" href={`mailto:${operator.email}`}>
-                {operator.email}
-              </Button>
-              .
-            </>
-          )}
+        <Item name="Whoever runs Bardcast">
+          When something breaks, we note what failed, when, and whose recording, chapter or page it was, so we can fix it. Never what you said. To ask
+          about your data, or to have it deleted, write to{" "}
+          <Button look="link" href={`mailto:${SUPPORT_EMAIL}`}>
+            {SUPPORT_EMAIL}
+          </Button>
+          .
         </Item>
         <Item name="Your browser's alert service">
           If you turn on alerts, Apple, Google, Microsoft or Mozilla delivers them, depending on your browser. We encrypt them, so only your device can
