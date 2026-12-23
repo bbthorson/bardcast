@@ -39,6 +39,7 @@ export class InMemoryStore implements Store {
   private places = new Map<string, Place>();
   private whispers = new Map<string, Whisper>();
   private imprints = new Map<string, SealImprint>();
+  private handles = new Map<string, { handle: string; signedInAt: string }>();
   private heard = new Map<string, number>();
   private questionCopies = new Map<string, Map<string, Whisper>>();
   private publications = new Map<string, Publication>();
@@ -184,6 +185,20 @@ export class InMemoryStore implements Store {
   }
   async putHeard(campaignId: string, playerDid: string, chapterIndex: number) {
     this.heard.set(`${campaignId}/${playerDid}`, Math.max(chapterIndex, await this.getHeard(campaignId, playerDid)));
+  }
+  async getHandles(dids: string[]) {
+    return new Map(
+      dids.flatMap((did) => {
+        const known = this.handles.get(did);
+        return known ? [[did, known.handle] as const] : [];
+      }),
+    );
+  }
+  async keepHandle(did: string, handle: string, signedInAt: string) {
+    const known = this.handles.get(did);
+    if (known && known.signedInAt > signedInAt) return known.handle;
+    this.handles.set(did, { handle, signedInAt });
+    return handle;
   }
   async getSealImprint(playerDid: string) {
     return this.imprints.get(playerDid) ?? null;

@@ -17,6 +17,7 @@ import { Panel } from "./Panel.js";
 import { PlaceSection } from "./PlaceSection.js";
 import { Questions } from "./Questions.js";
 import { createInviteApi, fetchCampaignDetail, fetchCampaignPrompts, fetchPartyReadiness, fetchSecrets } from "../api.js";
+import { memberName } from "../names.js";
 import type { Table } from "../tables.js";
 import { path } from "../routes.js";
 import { LoadFailed } from "../ui.js";
@@ -121,7 +122,7 @@ export default function DmConsole({
   const party = useMemo(() => campaignDetail?.party ?? [], [campaignDetail]);
   const characterIds = useMemo(() => party.map((p) => p.id), [party]);
   const nameById = useMemo(
-    () => Object.fromEntries(party.map((p) => [p.id, p.profile?.displayName || p.id])),
+    () => Object.fromEntries(party.map((p) => [p.id, memberName(p)])),
     [party],
   );
   const level = campaignDetail?.campaign.readiness ?? DEFAULT_READINESS;

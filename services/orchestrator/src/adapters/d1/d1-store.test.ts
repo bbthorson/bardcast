@@ -46,6 +46,13 @@ describe("D1Store (node:sqlite stand-in)", () => {
     expect(await store.listFailures()).toEqual([]);
   });
 
+  it("keeps the handle from the latest sign-in", async () => {
+    expect(await store.keepHandle("did:plc:a", "a.example", "2026-12-02T00:00:00.000Z")).toBe("a.example");
+    expect(await store.keepHandle("did:plc:a", "old.example", "2026-12-01T00:00:00.000Z")).toBe("a.example");
+    expect(await store.keepHandle("did:plc:a", "new.example", "2026-12-03T00:00:00.000Z")).toBe("new.example");
+    expect(await store.getHandles(["did:plc:a", "did:plc:nobody"])).toEqual(new Map([["did:plc:a", "new.example"]]));
+  });
+
   it("keeps one copy of a private question per player", async () => {
     const copy = (n: number) => ({ promptUri: `at://did:plc:dm/x.y.z/${n}`, promptCid: `c${n}`, createdAt: "2026-12-23T10:00:00.000Z" });
     expect(await store.claimQuestionCopy("at://q", "did:plc:a", copy(1))).toEqual(copy(1));

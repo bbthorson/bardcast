@@ -37,8 +37,10 @@ export const CampaignDetail = CampaignSummary.extend({
   chapters: z.array(Chapter),
   /** Each player, and their character in this campaign (keyed by their DID if they haven't brought one). */
   party: z.array(
-    z.object({ player: z.string(), id: z.string(), profile: CharacterProfile.nullable(), imprint: SealImprint.nullish() }),
+    z.object({ player: z.string(), handle: z.string().optional(), id: z.string(), profile: CharacterProfile.nullable(), imprint: SealImprint.nullish() }),
   ),
+  /** The handle they last signed in with, like each player's. Missing until they have opened a campaign since it was kept. */
+  dmHandle: z.string().optional(),
   /** What the DM's voice pressed into their seal, if they've pressed one. */
   dmImprint: SealImprint.nullish(),
   /** The last chapter (by index) the signed-in player has played; 0 for none. */

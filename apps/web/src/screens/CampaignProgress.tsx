@@ -19,6 +19,7 @@ import { campaign, dm, party, type Beat, type ChapterView, type PartyMember, typ
 import { imprintFrom, playerSeal, type MySeal } from "../seal.js";
 import { path } from "../routes.js";
 import { LoadFailed, Stop, styles } from "../ui.js";
+import { memberName, memberShortName } from "../names.js";
 
 const ABILITY_SHORT: Record<string, string> = {
   strength: "str",
@@ -217,11 +218,8 @@ export function CampaignProgress({
       const r = readiness?.perCharacter[p.id];
       return {
         id: p.id,
-        name: p.profile?.displayName || defaultFixture?.name || p.id,
-        shortName: (p.profile?.displayName || defaultFixture?.shortName || p.id).split(" ")[0]!,
-        handle: p.profile?.player
-          ? `@${p.profile.player.replace(/^did:[^:]+:/, "").slice(0, 10)}`
-          : defaultFixture?.handle || `@${p.id}`,
+        name: memberName(p),
+        shortName: memberShortName(p),
         player: p.player,
         // Theirs may have been pressed since this campaign loaded.
         imprint: p.player === player.did ? (mySeal.imprint ?? p.imprint ?? null) : (p.imprint ?? null),
@@ -260,14 +258,16 @@ export function CampaignProgress({
     if (p) {
       const nameOf = (id: string) => partyList.find((m) => m.id === id)?.shortName;
       const asked = p.audience.map((uri) => nameOf(uri.replace(/^at:\/\//, ""))).filter(Boolean);
-      const me = forMe && mySeat ? { id: mySeat.id, name: nameOf(mySeat.id) ?? "you" } : null;
+      // Until they bring a character, they answer as themselves.
+      const character = mySeat?.profile ? nameOf(mySeat.id) : undefined;
+      const me = forMe && mySeat ? { id: mySeat.id, name: character ?? "yourself" } : null;
       const done = Boolean(me && (finished || !ask.length || (p === wentTo && isAnswered(p, me.id, sent))));
       const answers = toldSince(p, campaignData?.chapters ?? []) ? undefined : answersOf(p, mySeat?.id ?? null, sent);
       return {
         done,
         more: done ? ask.length : 0,
         answers,
-        heading: me && done ? `You answered as ${me.name}.` : me ? voice.promptNotification(me.name) : `You asked ${asked.length > 0 ? asked.join(" and ") : "the party"}`,
+        heading: me && done ? `You answered as ${me.name}.` : me ? voice.promptNotification(character ?? "you") : `You asked ${asked.length > 0 ? asked.join(" and ") : "the party"}`,
         asked: `asked ${new Date(p.createdAt).toLocaleDateString()}`,
         text: p.title,
         scene: p.scene,
@@ -382,9 +382,7 @@ export function CampaignProgress({
 
   const title = campaignData?.campaign.title || (isSample ? campaign.title : "");
   const eyebrow = campaignData?.campaign.premise || (isSample ? campaign.eyebrow : "");
-  const dmHandle = campaignData?.campaign.dm
-    ? `@${campaignData.campaign.dm.replace(/^did:[^:]+:/, "").slice(0, 10)}`
-    : dm.handle;
+  const dmHandle = campaignData ? campaignData.dmHandle && `@${campaignData.dmHandle}` : dm.handle;
 
   const seals = useMemo(
     () => Object.fromEntries(partyList.map((p) => [p.id, playerSeal(p.player ?? p.id, p.imprint, { hue: p.hue, bars: 29 })])),
@@ -470,7 +468,13 @@ export function CampaignProgress({
               ))}
             </div>
             <span style={{ fontSize: 14, color: on.dim, marginLeft: 8 }}>
-              {partyList.length} {partyList.length === 1 ? "player" : "players"} · DM <span style={{ fontFamily: font.mono }}>{dmHandle}</span>
+              {partyList.length} {partyList.length === 1 ? "player" : "players"}
+              {dmHandle && (
+                <>
+                  {" "}
+                  · DM <span style={{ fontFamily: font.mono, overflowWrap: "anywhere" }}>{dmHandle}</span>
+                </>
+              )}
             </span>
           </div>
           {isDm && (

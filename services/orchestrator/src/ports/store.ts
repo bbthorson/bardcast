@@ -113,6 +113,10 @@ export interface Store {
   getHeard(campaignId: string, playerDid: string): Promise<number>;
   /** Only ever moves forward: replaying an old episode doesn't make newer ones new again. */
   putHeard(campaignId: string, playerDid: string, chapterIndex: number): Promise<void>;
+  /** The handles these people last signed in with, by DID. Whoever isn't known is left out. */
+  getHandles(dids: string[]): Promise<Map<string, string>>;
+  /** Keep a handle from a sign-in, unless a later sign-in gave another. Returns the one that's kept. */
+  keepHandle(did: string, handle: string, signedInAt: string): Promise<string>;
   /** What a player's voice pressed into their seal, or null until they've pressed one. */
   getSealImprint(playerDid: string): Promise<SealImprint | null>;
   putSealImprint(playerDid: string, imprint: SealImprint): Promise<void>;

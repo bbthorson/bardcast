@@ -308,6 +308,20 @@ export class PostgresStore implements Store {
     );
   }
 
+  async getHandles(dids: string[]): Promise<Map<string, string>> {
+    const rows = await this.sql.query<{ did: string; handle: string }>("SELECT did, handle FROM handles WHERE did = ANY($1::text[])", [dids]);
+    return new Map(rows.map((r) => [r.did, r.handle]));
+  }
+
+  async keepHandle(did: string, handle: string, signedInAt: string): Promise<string> {
+    await this.sql.query(
+      `INSERT INTO handles (did, handle, signed_in_at) VALUES ($1, $2, $3)
+       ON CONFLICT (did) DO UPDATE SET handle = $2, signed_in_at = $3 WHERE handles.signed_in_at <= $3`,
+      [did, handle, signedInAt],
+    );
+    return (await this.getHandles([did])).get(did) ?? handle;
+  }
+
   async getSealImprint(playerDid: string): Promise<SealImprint | null> {
     const rows = await this.sql.query<{ data: SealImprint }>("SELECT data FROM seal_imprints WHERE player_did = $1", [playerDid]);
     return rows[0]?.data ?? null;

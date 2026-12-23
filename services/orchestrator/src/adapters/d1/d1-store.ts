@@ -329,6 +329,26 @@ export class D1Store implements Store {
     );
   }
 
+  async getHandles(dids: string[]): Promise<Map<string, string>> {
+    // One parameter however many there are: D1 allows 100.
+    const { results } = await this.db
+      .prepare("SELECT did, handle FROM handles WHERE did IN (SELECT value FROM json_each(?1))")
+      .bind(JSON.stringify(dids))
+      .all<{ did: string; handle: string }>();
+    return new Map(results.map((r) => [r.did, r.handle]));
+  }
+
+  async keepHandle(did: string, handle: string, signedInAt: string): Promise<string> {
+    await this.exec(
+      `INSERT INTO handles (did, handle, signed_in_at) VALUES (?1, ?2, ?3)
+       ON CONFLICT (did) DO UPDATE SET handle = ?2, signed_in_at = ?3 WHERE handles.signed_in_at <= ?3`,
+      did,
+      handle,
+      signedInAt,
+    );
+    return (await this.getHandles([did])).get(did) ?? handle;
+  }
+
   async getSealImprint(playerDid: string): Promise<SealImprint | null> {
     return this.one<SealImprint>("SELECT data FROM seal_imprints WHERE player_did = ?1", playerDid);
   }

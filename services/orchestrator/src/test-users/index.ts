@@ -226,6 +226,9 @@ export async function testWorld(opts: TestUsersOptions): Promise<TestWorld> {
     await reply(bram, bramId, owed, "The temple sent me here. They think the fog belongs to them.");
     await as(wren)("POST", `${table}/secrets`, say("I've seen one of my old patrol. She was walking the wrong way."));
 
+    // Opening it is what lets the others see who they are.
+    for (const who of [dana, wren, bram]) await as(who)("GET", table);
+
     const made = { campaignId, inviteCode };
     // Last, so one that stopped halfway starts over.
     await shelf.set("start", "start", made);

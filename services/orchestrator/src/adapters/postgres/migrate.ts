@@ -115,6 +115,13 @@ CREATE TABLE IF NOT EXISTS heard_chapters (
     PRIMARY KEY (campaign_id, player_did)
 );
 
+-- The handle each person last signed in with. The DID is who they are. This is only for showing.
+CREATE TABLE IF NOT EXISTS handles (
+    did VARCHAR(256) PRIMARY KEY,
+    handle VARCHAR(253) NOT NULL,
+    signed_in_at TIMESTAMPTZ NOT NULL
+);
+
 -- What each player's voice pressed into their seal.
 CREATE TABLE IF NOT EXISTS seal_imprints (
     player_did VARCHAR(256) PRIMARY KEY,

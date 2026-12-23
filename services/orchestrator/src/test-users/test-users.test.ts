@@ -42,6 +42,13 @@ describe("the test users", () => {
     expect(await get(dana, "/api/failures")).toEqual({ failures: [] });
   });
 
+  it("are shown to each other by handle, and never to outsiders", async () => {
+    const open = (who: { did: string }) => get<{ dmHandle?: string; party: Array<{ player: string; handle?: string }>; error?: string }>(who, `/api/campaigns/${world.campaignId}`);
+    expect((await open(dana)).party.map((p) => p.handle)).toEqual(["wren.bardcast.test", "bram.bardcast.test"]);
+    expect((await open(wren)).dmHandle).toBe("dana.bardcast.test");
+    expect(await open(noor)).toMatchObject({ error: "forbidden" });
+  });
+
   it("sign in through the app's own calls, by handle, and go back where they were", async () => {
     expect(await get(null, "/atproto/session")).toEqual({ authenticated: false });
     const { url } = (await (await login({ handle: "bram.bardcast.test", returnTo: "/you" })).json()) as { url: string };

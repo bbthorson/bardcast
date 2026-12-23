@@ -124,16 +124,24 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
         ? allChapters
         : allChapters.filter((ch) => ch.visibility !== "dm_draft" && ch.status !== "script_ready");
     // Each player and the character they brought (found through their seat).
+    const members = await partyOf(svc, campaignId);
+    const { dm } = access.campaign;
+    const handles = await svc.store.getHandles([dm, ...members.map((m) => m.player)]);
+    // Signing in is the only time a handle is known, and only its owner's: keep it here for the rest to see.
+    const me = access.player;
+    if (me.handle && handles.get(me.did) !== me.handle) handles.set(me.did, await svc.store.keepHandle(me.did, me.handle, me.createdAt));
+    const shown = (did: string) => handles.get(did);
     const party = await Promise.all(
-      (await partyOf(svc, campaignId)).map(async ({ player, id, profile }) => ({
+      members.map(async ({ player, id, profile }) => ({
         player,
+        handle: shown(player),
         id,
         profile,
         imprint: await svc.store.getSealImprint(player),
       })),
     );
 
-    return respond(c, CampaignDetail, { id: campaignId, campaign: access.campaign, chapters, party, dmImprint, heardThrough });
+    return respond(c, CampaignDetail, { id: campaignId, campaign: access.campaign, chapters, party, dmHandle: shown(dm), dmImprint, heardThrough });
   });
 
   // This player has started a chapter: it isn't a new episode to them any more.

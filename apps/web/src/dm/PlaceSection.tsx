@@ -4,6 +4,7 @@ import { MAX_MOMENTS, placeTemplate, withoutOwnMoment, type CampaignDetail, type
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { placeApi, type MomentDraft } from "./api.js";
 import { LoadFailed } from "../ui.js";
+import { memberName } from "../names.js";
 import { Panel } from "./Panel.js";
 import { styles } from "./styles.js";
 
@@ -65,7 +66,7 @@ export function PlaceSection({ campaignId, party, onOpened }: { campaignId: stri
   }
 
   const template = placeTemplate(place.template);
-  const nameOf = (id: string) => party.find((p) => p.id === id || p.player === id)?.profile?.displayName ?? "a new player";
+  const nameOf = (id: string) => memberName(party.find((p) => p.id === id || p.player === id));
   const kept = place.moments.filter((m) => m.status === "kept");
   const waiting = kept.filter((m) => !m.promptUri);
   const missing = place.openedAt ? [] : withoutOwnMoment({ moments: kept }, party).map(nameOf);

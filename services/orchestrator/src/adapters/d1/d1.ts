@@ -122,6 +122,12 @@ export const D1_SCHEMA: readonly string[] = [
     chapter_index INTEGER NOT NULL,
     PRIMARY KEY (campaign_id, player_did)
   )`,
+  // The handle each person last signed in with. The DID is who they are; this is only for showing.
+  `CREATE TABLE IF NOT EXISTS handles (
+    did TEXT PRIMARY KEY,
+    handle TEXT NOT NULL,
+    signed_in_at TEXT NOT NULL
+  )`,
   // What each player's voice pressed into their seal.
   `CREATE TABLE IF NOT EXISTS seal_imprints (
     player_did TEXT PRIMARY KEY,

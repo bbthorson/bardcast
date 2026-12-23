@@ -6,6 +6,7 @@ import {
   fetchPartyReadiness,
   fetchUserCampaigns,
 } from "./api.js";
+import { memberShortName } from "./names.js";
 
 export interface Table extends CampaignSummary {
   /** Whether the signed-in player runs this table. */
@@ -65,7 +66,7 @@ async function loadTable(t: CampaignSummary, did: string): Promise<Table> {
     // The party's characters, as seated: a player who brought one is keyed by it, not their DID.
     const characterIds = detail?.party.map((p) => p.id) ?? t.campaign.party.map((uri) => uri.replace(/^at:\/\//, ""));
     const readiness = characterIds.length > 0 ? await fetchPartyReadiness(t.id, characterIds) : null;
-    const names = Object.fromEntries((detail?.party ?? []).map((p) => [p.id, p.profile?.displayName?.split(" ")[0] ?? "a new player"]));
+    const names = Object.fromEntries((detail?.party ?? []).map((p) => [p.id, memberShortName(p)]));
     const mine = detail?.party.find((p) => p.player === did);
     prompts.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return { ...t, isDm, prompts, chapters: detail?.chapters ?? [], heardThrough: detail?.heardThrough ?? 0, readiness, myCharacterId: mine && mine.id !== did ? mine.id : null, names, partial: false };
