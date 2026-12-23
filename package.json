@@ -19,7 +19,8 @@
     "compile:lore": "pinakes compile --root content/campaigns/sir-gawain-and-the-green-knight",
     "prose:lore": "pinakes prose-check --root content/campaigns/sir-gawain-and-the-green-knight",
     "dev:orchestrator": "npm run dev -w @bardcast/orchestrator",
-    "dev:web": "npm run dev -w @bardcast/web"
+    "dev:web": "npm run dev -w @bardcast/web",
+    "dev:test-users": "npm run dev:test-users -w @bardcast/orchestrator"
   },
   "devDependencies": {
     "@bbthorson/pinakes": "2.7.0",

@@ -149,4 +149,6 @@ into the loop. `apps/web` is the live PWA; `packages/engagement/src/adapters/blu
 npm install && npm run typecheck && npm run lint && npm run knip && npm test
 ```
 
+To try it in a browser, `npm run dev:test-users` runs the whole app with people to sign in as (`docs/test-users.md`).
+
 `knip` fails on files, exports and dependencies nothing uses, in the shared packages too: delete them, or say in `knip.json` why they stay.

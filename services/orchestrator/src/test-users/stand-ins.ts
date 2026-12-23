@@ -1,0 +1,191 @@
+import { UNCLEAR_TRAIT_VALUE, spaceRecordUri, type SpaceKey, type StrongRef } from "@bardcast/domain";
+import { cidForLex, type LexValue } from "@atproto/lex-cbor";
+import type { AntiphonyGateway, AntiphonyReply, SpaceAuthor } from "../ports/antiphony-gateway.js";
+import type { AudioRenderer, RenderChapterInput } from "../ports/audio-renderer.js";
+import type { DecideInput, DecideResult, DecisionAnswer, DecisionModel, DecisionQuestion } from "../ports/decision-model.js";
+import type { IdentityProvider } from "../ports/identity-provider.js";
+import { PlayerRepoError, type PlayerRepo } from "../ports/player-repo.js";
+import { chapterAudioKey, InMemoryAudioStorage } from "../adapters/r2-audio-storage.js";
+
+/**
+ * Stand-ins for everything outside Bardcast, for the test users (index.ts).
+ * Nothing here reaches the network.
+ */
+
+const BARDCAST = "did:web:bardcast.test";
+export const RECORDINGS_PATH = "/test-users/recordings";
+
+/** Recordings, kept in memory and really played back. Nobody hears the words: a spoken answer gets a ready-made transcript. */
+export class TestAntiphony implements AntiphonyGateway {
+  private count = 0;
+  private readonly audio = new Map<string, Blob>();
+  private readonly replies = new Map<string, AntiphonyReply[]>();
+  private readonly prompts = new Map<string, { title: string; cid: string; space: SpaceKey }>();
+
+  constructor(
+    private readonly baseUrl: string,
+    private readonly clock: () => Date,
+  ) {}
+
+  private post(space: SpaceKey, author: string) {
+    const rkey = `test${String(++this.count).padStart(9, "0")}`;
+    return {
+      rkey,
+      cid: `bafytest${rkey}`,
+      uri: spaceRecordUri({ authority: BARDCAST, spaceType: space.type, skey: space.skey, author, collection: "dev.antiphony.audio.post", rkey }),
+    };
+  }
+
+  recording(rkey: string): Blob | undefined {
+    return this.audio.get(rkey);
+  }
+
+  async ensureSpace(): Promise<void> {}
+  async requestTranscript(): Promise<void> {}
+
+  async createPrompt(input: { title: string; audio?: Blob; actingDid: string; space: SpaceKey; spaceAuthor: SpaceAuthor }) {
+    const { rkey, uri, cid } = this.post(input.space, input.spaceAuthor === "actor" ? input.actingDid : BARDCAST);
+    this.prompts.set(uri, { title: input.title, cid, space: input.space });
+    if (input.audio) this.audio.set(rkey, input.audio);
+    return { uri, cid, postId: rkey, title: input.title, createdAt: this.clock().toISOString() };
+  }
+
+  async createReply(input: { promptUri: string; promptCid: string; space: SpaceKey; audioBlob: Blob; actingDid: string; spaceAuthor: SpaceAuthor; text?: string }) {
+    const prompt = this.prompts.get(input.promptUri);
+    // The same two things Antiphony refuses.
+    if (prompt?.cid !== input.promptCid) throw new Error("REPLY_CID_MISMATCH");
+    if (prompt.space.type !== input.space.type || prompt.space.skey !== input.space.skey) throw new Error("AUDIO_PLACEMENT");
+    const { rkey, uri, cid } = this.post(input.space, input.spaceAuthor === "actor" ? input.actingDid : BARDCAST);
+    this.audio.set(rkey, input.audioBlob);
+    const answered = this.replies.get(input.promptUri) ?? [];
+    const reply: AntiphonyReply = {
+      uri,
+      cid,
+      promptUri: input.promptUri,
+      author: input.actingDid,
+      authorDid: input.actingDid,
+      audioUrl: `${this.baseUrl}${RECORDINGS_PATH}/${rkey}`,
+      transcript: input.text ?? readyMade(prompt.title, this.count),
+      transcription: "ready",
+      createdAt: this.clock().toISOString(),
+    };
+    this.replies.set(input.promptUri, [...answered, reply]);
+    return uri;
+  }
+
+  async listReplies(promptUri: string) {
+    return this.replies.get(promptUri) ?? [];
+  }
+
+  async playbackUrl(postUri: string) {
+    const rkey = postUri.slice(postUri.lastIndexOf("/") + 1);
+    return this.audio.has(rkey) ? `${this.baseUrl}${RECORDINGS_PATH}/${rkey}` : undefined;
+  }
+}
+
+const SPOKEN = [
+  "I hold the lantern up and go first. Somebody has to.",
+  "I don't trust it, and I say so, but I follow anyway.",
+  "I laugh, because if I don't I'll run.",
+  "I kneel and look at the tracks before anyone treads on them.",
+];
+
+function readyMade(title: string, n: number): string {
+  if (/\bname\b/i.test(title)) return "Rowan Thistle";
+  return SPOKEN[n % SPOKEN.length]!;
+}
+
+/** Reads by looking for an option's own name in what was said, so typing "an elf ranger" settles both. */
+export class KeywordDecisionModel implements DecisionModel {
+  async decide<Q extends Record<string, DecisionQuestion>>(input: DecideInput<Q>): Promise<DecideResult<Q>> {
+    const said = JSON.stringify(input.state).toLowerCase();
+    return Object.fromEntries(Object.entries(input.questions).map(([id, q]) => [id, answer(q, said)])) as DecideResult<Q>;
+  }
+}
+
+function answer(question: DecisionQuestion, said: string): DecisionAnswer {
+  if (question.type === "noul") return { type: "noul", noul: 0.5 };
+  if (question.type === "score") {
+    const p = 1 / question.criteria.length;
+    return { type: "score", score: (question.criteria.length - 1) / 2, confidence: p, probabilities: Object.fromEntries(question.criteria.map((_, i) => [String(i), p])) };
+  }
+  const keys = Object.keys(question.criteria);
+  const named = keys.find((k) => k !== UNCLEAR_TRAIT_VALUE && new RegExp(`\\b${k.replace(/[^a-z]+/gi, "[^a-z]*")}\\b`, "i").test(said));
+  const choice = named ?? (keys.includes(UNCLEAR_TRAIT_VALUE) ? UNCLEAR_TRAIT_VALUE : keys[0]!);
+  const confidence = keys.length > 1 ? 0.9 : 1;
+  const rest = (1 - confidence) / Math.max(1, keys.length - 1);
+  return { type: "choice", choice, confidence, probabilities: Object.fromEntries(keys.map((k) => [k, k === choice ? confidence : rest])) };
+}
+
+/** A soft hum where the voices would be, so there's something to press play on. */
+export class HummingRenderer implements AudioRenderer {
+  constructor(private readonly storage: InMemoryAudioStorage) {}
+
+  async render(input: RenderChapterInput) {
+    const seconds = 12;
+    const audioRef = await this.storage.storeAudio(chapterAudioKey(input.campaignId ?? "campaign", input.chapterId ?? "chapter"), hum(seconds), "audio/wav");
+    return { audioRef, durationSeconds: seconds };
+  }
+
+  async renderLine() {
+    return { audio: new Blob([hum(2)], { type: "audio/wav" }), durationSeconds: 2 };
+  }
+}
+
+export function hum(seconds: number): Uint8Array<ArrayBuffer> {
+  const rate = 8000;
+  const samples = rate * seconds;
+  const bytes = new Uint8Array(44 + samples);
+  const view = new DataView(bytes.buffer);
+  const text = (at: number, s: string) => [...s].forEach((ch, i) => view.setUint8(at + i, ch.charCodeAt(0)));
+  text(0, "RIFF");
+  view.setUint32(4, 36 + samples, true);
+  text(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true);
+  text(36, "data");
+  view.setUint32(40, samples, true);
+  for (let i = 0; i < samples; i++) bytes[44 + i] = 128 + Math.round(18 * Math.sin((2 * Math.PI * 220 * i) / rate) * Math.sin((Math.PI * i) / samples));
+  return bytes;
+}
+
+/** The players' own accounts, where a saved character is public. */
+export class TestAccounts implements PlayerRepo {
+  readonly records = new Map<string, Map<string, Record<string, unknown>>>();
+  /** Whose sign-in has run out, until they sign in again. */
+  readonly signedOut = new Set<string>();
+
+  async putRecord(input: { did: string; collection: string; rkey: string; record: Record<string, unknown> }): Promise<StrongRef> {
+    if (this.signedOut.has(input.did)) throw new PlayerRepoError("unauthorized", "This test user's sign-in has run out.");
+    const uri = `at://${input.did}/${input.collection}/${input.rkey}`;
+    const mine = this.records.get(input.did) ?? new Map<string, Record<string, unknown>>();
+    this.records.set(input.did, mine.set(uri, input.record));
+    return { uri, cid: (await cidForLex(input.record as LexValue)).toString() };
+  }
+}
+
+const COOKIE = "bardcast_test_user";
+export const signInCookie = (did: string) => `${COOKIE}=${encodeURIComponent(did)}; Path=/; HttpOnly; SameSite=Lax`;
+export const signOutCookie = `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`;
+
+/** Signed in as whoever the cookie says. There's no proof of anything, which is why this never leaves a local run. */
+export class TestIdentity implements IdentityProvider {
+  constructor(private readonly handleOf: (did: string) => string | undefined) {}
+
+  async resolveSession(headers: Headers) {
+    const value = new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(headers.get("cookie") ?? "")?.[1];
+    if (!value) return null;
+    const did = decodeURIComponent(value);
+    const handle = this.handleOf(did);
+    return handle ? { did, handle, createdAt: new Date().toISOString() } : null;
+  }
+
+  async tokenForPlayer(did: string) {
+    return `test-token:${did}`;
+  }
+}
