@@ -1,7 +1,7 @@
 import { Button } from "@bardcast/app-kit";
 import { color, placeScene as paint, voiceColor } from "@bardcast/brand";
-import { PLACE_VIEW, placeTemplate, type PlaceTemplateId, type Point, type RpgActorSpriteView } from "@bardcast/domain";
-import { useEffect, useState, type ReactNode } from "react";
+import { PLACE_VIEW, placeTemplate, type PlacedPiece, type PlaceSetting, type PlaceTemplateId, type Point, type RpgActorSpriteView } from "@bardcast/domain";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { RpgActorSprite } from "../RpgActorSprite.js";
 import { Figure } from "./Figure.js";
 import { PIECES, SETTINGS } from "./pieces.js";
@@ -12,8 +12,8 @@ export interface SceneCharacter {
   hue: number;
   isMe: boolean;
   sprite?: RpgActorSpriteView | undefined;
-  /** Which of `placeScene.looks` they wear, when it isn't their place in the party. */
-  look?: number;
+  /** Which of `placeScene.looks` they wear, when it isn't their place in the party. "ghost" hasn't been made yet. */
+  look?: number | "ghost";
 }
 
 /** Something to do at a spot. */
@@ -26,10 +26,17 @@ export interface SceneMarker {
 /** Matches `.bc-walker` in index.css. */
 const WALK_MS = 700;
 const { width, height } = PLACE_VIEW;
-const at = ({ x, y }: Point) => ({ left: `${(x / width) * 100}%`, top: `${(y / height) * 100}%` });
+interface Size {
+  width: number;
+  height: number;
+}
+const at = ({ x, y }: Point, size: Size = PLACE_VIEW) => ({ left: `${(x / size.width) * 100}%`, top: `${(y / size.height) * 100}%` });
+/** The size of the scene something stands in. */
+const SceneSize = createContext<Size>(PLACE_VIEW);
 
 /** Holds something drawn around its foot. Whatever stands nearer the front covers what's behind it. */
 function Standing({ foot, flat, walker, children }: { foot: Point; flat?: boolean; walker?: boolean; children: ReactNode }) {
+  const size = useContext(SceneSize);
   return (
     <svg
       aria-hidden
@@ -37,8 +44,8 @@ function Standing({ foot, flat, walker, children }: { foot: Point; flat?: boolea
       viewBox="0 0 1 1"
       style={{
         position: "absolute",
-        ...at(foot),
-        width: `${100 / width}%`,
+        ...at(foot, size),
+        width: `${100 / size.width}%`,
         aspectRatio: "1",
         overflow: "visible",
         zIndex: flat ? 0 : Math.round(foot.y),
@@ -47,6 +54,52 @@ function Standing({ foot, flat, walker, children }: { foot: Point; flat?: boolea
     >
       {children}
     </svg>
+  );
+}
+
+/** A room and what's in it. Whoever's there, and anything over the top, goes inside. */
+export function Scene({ setting, width, height, pieces, children }: Size & { setting: PlaceSetting; pieces: readonly PlacedPiece[]; children: ReactNode }) {
+  const Setting = SETTINGS[setting];
+  return (
+    <SceneSize value={{ width, height }}>
+      <div style={{ position: "relative", width: "100%", aspectRatio: `${width} / ${height}`, overflow: "hidden", isolation: "isolate" }}>
+        <svg aria-hidden viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
+          <Setting width={width} height={height} />
+        </svg>
+
+        {pieces.map(({ piece, x, y }, i) => {
+          const Piece = PIECES[piece];
+          return (
+            <Standing key={i} foot={{ x, y }} flat={piece === "rug"}>
+              <Piece seed={i} />
+            </Standing>
+          );
+        })}
+
+        {/* The dark at the edges, over everything but what can be pressed. */}
+        <div aria-hidden style={{ position: "absolute", inset: 0, zIndex: height + 1, pointerEvents: "none", background: `radial-gradient(ellipse at 50% 45%, transparent 55%, ${paint.dusk} 115%)` }} />
+
+        {children}
+      </div>
+    </SceneSize>
+  );
+}
+
+/** Somebody in a scene: their rpg.actor sprite if they have one, otherwise a drawn figure. */
+export function Person({ character: c, foot, look, walking = false }: { character: SceneCharacter; foot: Point; look: number | "ghost"; walking?: boolean }) {
+  const size = useContext(SceneSize);
+  return c.sprite ? (
+    <span
+      aria-hidden
+      className={c.isMe ? "bc-walker" : undefined}
+      style={{ position: "absolute", ...at(foot, size), zIndex: Math.round(foot.y), transform: "translate(-50%, -100%)", lineHeight: 0, pointerEvents: "none" }}
+    >
+      <RpgActorSprite sprite={c.sprite} size={68} walking={walking} alt="" />
+    </span>
+  ) : (
+    <Standing foot={foot} walker={c.isMe}>
+      <Figure look={look} cloak={voiceColor(c.hue)} edge={c.isMe ? paint.cutout.me : paint.cutout.party} walking={walking} />
+    </Standing>
   );
 }
 
@@ -70,47 +123,14 @@ export function PlaceScene({
   disabled?: boolean;
 }) {
   const template = placeTemplate(id);
-  const Setting = SETTINGS[template.setting];
   const goal = template.spots.find((s) => markers.some((m) => m.selected && m.spot === s.id))?.stand;
   const walking = useWalking(goal);
 
   return (
-    <div style={{ position: "relative", width: "100%", aspectRatio: `${width} / ${height}`, overflow: "hidden", isolation: "isolate" }}>
-      <svg aria-hidden viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
-        <Setting width={width} height={height} />
-      </svg>
-
-      {template.pieces.map(({ piece, x, y }, i) => {
-        const Piece = PIECES[piece];
-        return (
-          <Standing key={i} foot={{ x, y }} flat={piece === "rug"}>
-            <Piece seed={i} />
-          </Standing>
-        );
-      })}
-
-      {characters.map((c, i) => {
-        const home = template.standing[i % template.standing.length]!;
-        const foot = c.isMe && goal ? goal : home;
-        const moving = c.isMe && walking;
-        return c.sprite ? (
-          <span
-            key={c.id}
-            aria-hidden
-            className={c.isMe ? "bc-walker" : undefined}
-            style={{ position: "absolute", ...at(foot), zIndex: Math.round(foot.y), transform: "translate(-50%, -100%)", lineHeight: 0, pointerEvents: "none" }}
-          >
-            <RpgActorSprite sprite={c.sprite} size={68} walking={moving} alt="" />
-          </span>
-        ) : (
-          <Standing key={c.id} foot={foot} walker={c.isMe}>
-            <Figure look={c.look ?? i} cloak={voiceColor(c.hue)} edge={c.isMe ? paint.cutout.me : paint.cutout.party} walking={moving} />
-          </Standing>
-        );
-      })}
-
-      {/* The dark at the edges, over everything but the markers. */}
-      <div aria-hidden style={{ position: "absolute", inset: 0, zIndex: height + 1, pointerEvents: "none", background: `radial-gradient(ellipse at 50% 45%, transparent 55%, ${paint.dusk} 115%)` }} />
+    <Scene setting={template.setting} width={width} height={height} pieces={template.pieces}>
+      {characters.map((c, i) => (
+        <Person key={c.id} character={c} foot={c.isMe && goal ? goal : template.standing[i % template.standing.length]!} look={c.look ?? i} walking={c.isMe && walking} />
+      ))}
 
       {template.spots.map((spot) => {
         const marker = markers.find((m) => m.spot === spot.id);
@@ -155,7 +175,7 @@ export function PlaceScene({
           </Button>
         );
       })}
-    </div>
+    </Scene>
   );
 }
 

@@ -24,11 +24,36 @@ export const PIECES: Record<PieceKind, (props: { seed: number }) => ReactElement
       <ellipse cy={-21} cx={24} rx={9} ry={3} fill={paint.bone} />
     </>
   ),
+  board: () => (
+    <>
+      <path d="M-50 -72H50V0H-50z" fill={paint.wood.mid} />
+      <path d="M-46 -68H46V-4H-46z" fill={paint.wood.dark} />
+    </>
+  ),
+  book: () => (
+    <>
+      <path d="M-4 -24H4V0H-4zM-11 -3H11V0H-11z" fill={paint.wood.dark} />
+      <path d="M-17 -30L0 -26L17 -30V-23L0 -19L-17 -23z" fill={paint.wood.mid} />
+      <path d="M-15 -36Q-7 -37 0 -31Q7 -37 15 -36V-29Q7 -30 0 -25Q-7 -30 -15 -29z" fill={paint.bone} />
+      <path d="M0 -31V-25" stroke={paint.wood.light} strokeWidth={1.5} />
+    </>
+  ),
   door: () => (
     <>
       <path d="M-25 0V-64q25 -26 50 0V0z" fill={paint.wood.mid} />
       <path d="M-12.500 0V-71M0 0V-76M12.500 0V-71" stroke={paint.wood.dark} strokeWidth={2} />
       <circle cx={18} cy={-30} r={3} fill={paint.brass} />
+    </>
+  ),
+  doorway: () => (
+    <>
+      <path d="M-29 0V-66q29 -28 58 0V0z" fill={paint.wood.mid} />
+      <path d="M-23 0V-62q23 -23 46 0V0z" fill={paint.outdoor.sky} />
+      <path d="M-23 -26L-15 -50L-7 -28L2 -56L11 -30L18 -46L23 -34V0H-23z" fill={paint.outdoor.trees} />
+      <path d="M-5 -24H4L17 0H-17z" fill={paint.outdoor.grass} />
+      <circle cx={12} cy={-22} r={11} fill={paint.glow} fillOpacity={0.35} />
+      <path d="M12 -16V0" stroke={paint.wood.light} strokeWidth={2} />
+      <path d="M9 -27h6v11h-6z" fill={scene.ember} />
     </>
   ),
   figure: ({ seed }) => <Figure look={seed} />,

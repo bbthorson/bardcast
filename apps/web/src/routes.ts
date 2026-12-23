@@ -4,11 +4,15 @@ const seg = encodeURIComponent;
 
 /** Every address in the app. A screen links to one with `href`, so it never needs to be handed a way to get there. */
 export const path = {
-  /** Up next, once you're signed in. */
+  /** The Lantern, once you're signed in. */
   home: "/",
   /** The DM console, for a campaign or whichever comes first. */
   dm: (campaignId?: string) => (campaignId ? `/dm?campaign=${seg(campaignId)}` : "/dm"),
   you: "/you",
+  /** At the bar: everyone you've made. */
+  characters: "/characters",
+  /** Out the door: every campaign you're in. */
+  campaigns: "/campaigns",
   create: "/campaigns/new",
   join: "/join",
   joinWith: (code: string) => `/join?code=${seg(code)}`,
@@ -23,7 +27,7 @@ export const path = {
 
 /** Where an address leads. */
 export type Place =
-  | { at: "home" | "dm" | "you" | "create" | "join" | "voice" | "data" }
+  | { at: "home" | "dm" | "you" | "characters" | "campaigns" | "create" | "join" | "voice" | "data" }
   | { at: "campaign"; campaignId: string }
   | { at: "character"; campaignId: string; characterId: string }
   | { at: "creation"; creationId: string };
@@ -31,6 +35,8 @@ export type Place =
 const FIXED: Record<string, Exclude<Place["at"], "campaign" | "character" | "creation">> = {
   "/dm": "dm",
   [path.you]: "you",
+  [path.characters]: "characters",
+  [path.campaigns]: "campaigns",
   [path.create]: "create",
   [path.join]: "join",
   [path.voice]: "voice",

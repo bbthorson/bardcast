@@ -15,7 +15,7 @@ import { AtUri, IsoDateTime } from "./ids.js";
 export type PlaceSetting = "indoor" | "outdoor";
 
 /** The furniture box. Adding one here makes the web app's typecheck ask for its drawing. */
-export type PieceKind = "bar" | "bench" | "door" | "figure" | "fireplace" | "hearth" | "log" | "rug" | "shelf" | "stairs" | "table" | "tent";
+export type PieceKind = "bar" | "bench" | "board" | "book" | "door" | "doorway" | "figure" | "fireplace" | "hearth" | "log" | "rug" | "shelf" | "stairs" | "table" | "tent";
 
 /** Where something stands: its foot, in the scene's own units (`PLACE_VIEW`). */
 export interface Point {

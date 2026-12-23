@@ -4,8 +4,8 @@ import type { Player } from "@bardcast/domain";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { stopAlertsForSignOut, useAlerts } from "./alerts.js";
 import { fetchMyCharacters, markHeardApi } from "./api.js";
-import { arrivalFor, lastCampaignOf, rememberCampaign } from "./arrival.js";
-import { Backdrop, type Camper } from "./components/Backdrop.js";
+import { arrivalFor } from "./arrival.js";
+import { Backdrop } from "./components/Backdrop.js";
 import { SideMenu } from "./components/SideMenu.js";
 import { TopBar } from "./components/TopBar.js";
 import { creations } from "./creations.js";
@@ -13,14 +13,16 @@ import { campaign, characters, party } from "./fixtures/gawain.js";
 import { useRouter } from "./router.js";
 import { path, placeOf } from "./routes.js";
 import { CampaignProgress } from "./screens/CampaignProgress.js";
+import { Campaigns } from "./screens/Campaigns.js";
+import { Characters } from "./screens/Characters.js";
 import { CharacterSheet } from "./screens/CharacterSheet.js";
 import { CreateCampaign } from "./screens/CreateCampaign.js";
 import { Gate } from "./screens/Gate.js";
+import { answeredNotes, Home, upNextActions } from "./screens/Home.js";
 import { JoinInvite } from "./screens/JoinInvite.js";
 import { Landing } from "./screens/Landing.js";
 import { LoginDialog } from "./screens/LoginDialog.js";
 import { SessionZero } from "./screens/SessionZero.js";
-import { answeredNotes, UpNext, upNextActions } from "./screens/UpNext.js";
 import { VoiceClone } from "./screens/VoiceClone.js";
 import { You } from "./screens/You.js";
 import { YourData } from "./screens/YourData.js";
@@ -172,13 +174,9 @@ async function whereTo(did: string, tables: Table[]): Promise<string | null> {
   const arrival = arrivalFor({
     creations: made,
     hasCharacter: owned.length > 0 || made.some((c) => c.creation.status === "confirmed"),
-    campaignIds: tables.map((t) => t.id),
-    lastCampaign: lastCampaignOf(did),
-    now: Date.now(),
+    hasCampaign: tables.length > 0,
   });
   switch (arrival.to) {
-    case "campaign":
-      return path.campaign(arrival.id);
     case "creation":
       return path.creation(arrival.id);
     case "new-character":
@@ -189,7 +187,7 @@ async function whereTo(did: string, tables: Table[]): Promise<string | null> {
 }
 
 /**
- * Signed-in shell: the menu on the left (Up next, your campaigns), and you on
+ * Signed-in shell: the menu on the left (home, your campaigns), and you on
  * the right. The voice-clone hook and the tables list live here so every page and the
  * VoiceClone screen share one source of truth. The current view is derived
  * from the URL path.
@@ -248,17 +246,7 @@ function SignedIn({
   };
 
   const campaignId = place.at === "campaign" || place.at === "character" ? place.campaignId : undefined;
-  const known = tables.some((t) => t.id === campaignId);
-  useEffect(() => {
-    if (place.at === "campaign" && campaignId && known) rememberCampaign(player.did, campaignId);
-  }, [place.at, campaignId, known, player.did]);
-
-  // Whoever is in the campaign that needs you, or else the last one you joined, looking as they do on its page.
-  const campOf = tables.find((t) => t.id === actions.find((a) => a.campaignId)?.campaignId) ?? tables[0];
-  const camp = useMemo(
-    (): Camper[] => Object.keys(campOf?.names ?? {}).map((id, i) => ({ id, look: i, hue: voiceHues[i % voiceHues.length]!, isMe: id === campOf?.myCharacterId })),
-    [campOf],
-  );
+  const waiting = new Set(actions.flatMap((a) => (a.campaignId ? [a.campaignId] : [])));
 
   /** The page itself, whatever the address leads to. */
   const page = () => {
@@ -272,7 +260,7 @@ function SignedIn({
             hue={35}
             voice={voice}
             inviteCode={query.get("invite") ?? undefined}
-            onBack={() => navigate(path.you)}
+            onBack={() => navigate(path.characters)}
             onStartedOver={(id) => navigate(path.creation(id, query.get("invite") ?? undefined))}
             onSeated={(id) => {
               reloadTables();
@@ -342,21 +330,32 @@ function SignedIn({
         return (
           <You
             player={player}
-            tables={tables}
-            tablesFailed={tablesFailed}
-            onRetryTables={reloadTables}
             voice={voice}
             mySeal={mySeal}
             alerts={alerts}
             simulated={session.simulated}
-            onStarted={(id) => navigate(path.creation(id))}
             onSignOut={() => void signOut()}
           />
         );
+      case "characters":
+        return (
+          <Characters
+            player={player}
+            tables={tables}
+            tablesFailed={tablesFailed}
+            onRetryTables={reloadTables}
+            simulated={session.simulated}
+            onStarted={(id) => navigate(path.creation(id))}
+          />
+        );
+      case "campaigns":
+        return <Campaigns tables={tables} waiting={waiting} loading={loading} failed={tablesFailed} onRetry={reloadTables} />;
       case "home":
         return (
-          <UpNext
+          <Home
             player={player}
+            simulated={session.simulated}
+            tables={tables}
             actions={actions}
             answered={answeredNotes(player, tables, sent)}
             alerts={alerts}
@@ -366,7 +365,6 @@ function SignedIn({
               reloadTables();
               voice.reload();
             }}
-            hasTables={tables.length > 0}
           />
         );
     }
@@ -375,13 +373,13 @@ function SignedIn({
   return (
     <main style={shell} onClick={router.follow}>
       {/* The walk to the tavern brings its own woods. */}
-      {place.at !== "creation" && <Backdrop camp={place.at === "home" ? camp : undefined} />}
+      {place.at !== "creation" && <Backdrop />}
       <TopBar
         wide={place.at === "dm"}
         // Someone on the walk to the tavern has one thing to do, and they're doing it.
         pending={place.at === "creation" ? 0 : pending}
         youSeal={youSeal}
-        // Your characters, voice and settings live behind your seal.
+        // Your voice and settings live behind your seal.
         onYou={place.at === "you" || place.at === "voice" || place.at === "data"}
         onMenu={() => setMenuOpen(true)}
         note={
@@ -403,8 +401,8 @@ function SignedIn({
           failed={tablesFailed}
           onRetry={reloadTables}
           pending={pending}
-          waiting={new Set(actions.flatMap((a) => (a.campaignId ? [a.campaignId] : [])))}
-          here={place.at === "home" ? "home" : campaignId}
+          waiting={waiting}
+          here={place.at === "home" || place.at === "characters" ? place.at : campaignId}
         />
       )}
     </main>

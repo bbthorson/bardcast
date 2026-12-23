@@ -2,9 +2,6 @@ import { Button, Page } from "@bardcast/app-kit";
 import { Backdrop } from "../components/Backdrop.js";
 import { styles, LogoBar } from "../ui.js";
 
-/** The fire is lit, and nobody is there yet. */
-const NOBODY: [] = [];
-
 /** What somebody was on their way to. Another kind of link is another entry. */
 const GATES = {
   invite: {
@@ -42,7 +39,7 @@ export function Gate({ to, onOpenLogin }: { to: keyof typeof GATES; onOpenLogin:
   const { title, body, cta, note } = GATES[to];
   return (
     <>
-      <Backdrop camp={NOBODY} />
+      <Backdrop fire />
       <LogoBar />
       <Page title={title} lede={body}>
         <Button look="candle" onClick={onOpenLogin}>

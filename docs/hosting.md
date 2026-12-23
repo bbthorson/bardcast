@@ -77,7 +77,7 @@ the package Brad's Bluesky apps share. Its README covers how it works. In Bardca
 - **Alerts (optional).** With the `VAPID_PRIVATE_KEY` secret (an ES256 private JWK, as
   JSON), players can turn on alerts for new episodes and
   questions, and DMs for secrets. Without it nobody is
-  offered them; the "new episode" card in Up next works either way. Generate and set it in one step, so
+  offered them; the "new episode" card at home works either way. Generate and set it in one step, so
   the key is never printed:
   `node -e "crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']).then(k=>crypto.subtle.exportKey('jwk',k.privateKey)).then(k=>console.log(JSON.stringify(k)))" | npx wrangler secret put VAPID_PRIVATE_KEY`.
   Set it once: browsers subscribe to that key, so changing it silences every alert until each player

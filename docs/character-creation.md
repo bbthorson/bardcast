@@ -17,7 +17,7 @@ the player's own repo, and a campaign holds a **seat** that branches from it.
    drives them, and a line in their voice.
 4. **Players own every sheet.** A player keeps all their characters' sheets and brings one into a
    campaign. The campaign resets it to the level the campaign starts at.
-5. **A player can have several characters.** The You page (your seal, top right) lists them, the way the
+5. **A player can have several characters.** Your characters (at the bar in The Lantern) lists them, the way the
    menu on the left lists campaigns.
 6. **Progress comes home.** What a character earns at a table can be carried back to the player's
    own sheet once their seat closes (decision 9). The table's state is kept either way.
@@ -40,7 +40,7 @@ the player's own repo, and a campaign holds a **seat** that branches from it.
     Every follow-up is written and voiced for that player. There's no fixed script. See
     [Session zero](#session-zero-out-loud).
 14. **Creation takes as long as the player takes.** They can answer in one sitting or across days, and
-    a half-finished character waits on the You page.
+    a half-finished character waits in Your characters.
 
 ## The record model
 
@@ -176,7 +176,7 @@ The join flow asks for them, and the DM can suggest picks.
 
 ## The experience
 
-**Entry points.** The You page lists the player's characters, with "Make a character" at the end.
+**Entry points.** Your characters lists them, with "Make a character" at the end.
 And from an invite: "Bring a character" lists the player's characters and offers "Make a new one".
 If the campaign has guidance, it shows in the DM's hand (Kalam).
 
@@ -241,7 +241,7 @@ opener can change without changing the flow.
 
 **Pacing.** Creation takes as long as the player takes (decision 14). A reply might come a minute
 after the prompt or a week after, so a turn can wait on transcription, Clef, the writer and the
-voice render without anyone noticing. The conversation is saved after every turn, and the You page
+voice render without anyone noticing. The conversation is saved after every turn, and Your characters
 shows a half-made character with "Pick up where you left off."
 
 A spoken answer goes to Antiphony as a reply, and Antiphony transcribes it. If the transcript
@@ -272,7 +272,7 @@ drives, and a quote pulled from their answers. Every line has "not quite", which
 line only. The second is their character sheet: level 1, ability scores, and the hit points, armor
 class, attacks, gear and features that follow from them, which update as the player moves a score.
 Once they're inside, the same sheet (`components/SheetNumbers.tsx`) stays in the tavern to read, and
-the You page opens it.
+Your characters opens it.
 
 **Ability scores.** These come from the standard array. Clef *suggests* where each score goes, based
 on the answers, and the player confirms or swaps them. Nothing is set without the player
@@ -396,7 +396,7 @@ what's left.
      where the narrator is a second writer.
 5. **Screens.** *Session zero and the reveal built 2026-10-28* in `apps/web`
    (`screens/SessionZero.tsx`, `screens/RevealCard.tsx`, at `/characters/:id`):
-   - **Session zero.** The You page has "Make a character", and lists characters made and half made
+   - **Session zero.** Your characters has "Make a character", and lists characters made and half made
      ("pick up where you left off").
    - **Answering.** Each question has a play key that fetches a fresh link to the narrator's voice
      (`GET /api/creations/:id/turns/:n/audio`; never stored). The player answers out loud with the
@@ -422,7 +422,7 @@ Decided and built 2026-12-23. The `Store` is still the source of truth; what's i
 
 - **Only after a yes.** Records there are public. Keeping a character says so beside the button and is
   the yes; so is importing one from rpg.actor. A character from before this stays with Bardcast until
-  its player says yes on the You page. An older installed app doesn't send the yes (`toAccount`), so its
+  its player says yes in Your characters. An older installed app doesn't send the yes (`toAccount`), so its
   characters wait to be asked about too.
 - **What goes:** every sheet version, oldest first, then the profile that points at the current one. The
   URIs and CIDs are the ones seats already hold; a copy that comes back with another CID is reported.
@@ -430,7 +430,7 @@ Decided and built 2026-12-23. The `Store` is still the source of truth; what's i
 - **It never holds up saving.** The copy is sent after the answer. If their provider is down it's
   tried again every 15 minutes, then less and less often, down to once a day. A new version follows
   the same way.
-- **Signed out, or signed in before we asked for the permission:** the You page says to sign in again,
+- **Signed out, or signed in before we asked for the permission:** Your characters says to sign in again,
   and it's tried again as soon as they're back.
 - **The voice profile isn't sent.** It names the voice clone at ElevenLabs, and everything there is
   public. Sign-in still asks for the permission, so taking it out would only mean asking everyone again.
@@ -469,9 +469,9 @@ Decided 2026-12-22. The same spoken answers make the character sheet and the pla
 ## Navigation
 
 There are no tabs (decided 2026-12-22). A **menu** slides in from the left (`components/SideMenu.tsx`):
-Up next, then your campaigns, each marked if something's waiting in it, then starting or joining one.
-**Your seal**, top right, opens You: your characters, each with its name and concept, "Make a
-character", then voice and account settings.
+The Lantern (home), Your characters, then your campaigns, each marked if something's waiting in it, then
+starting or joining one. **Your characters** lists each with its name and concept, and "Make a character".
+**Your seal**, top right, opens You: your voice, seal, alerts and account.
 
 A character that isn't finished can be thrown away from its own page with "Start over", which asks
 first. The recordings already made stay in the player's space, unused. A saved character can't be
