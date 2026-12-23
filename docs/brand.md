@@ -121,8 +121,9 @@ walks into it. They come back to a page already full of smoke, and it clears on 
 1. the page they were on, if they followed a link;
 2. The Lantern, if they have a character or a campaign;
 3. the character they were halfway through making, if that's all they have;
-4. the campfire, at the start of the walk to the tavern, if they have nothing yet
-   (`docs/character-creation.md`, "The walk").
+4. the mist, at the start of the walk to the tavern, if they have nothing yet (`docs/arrival.md`).
+
+Someone who answered the first question before signing in comes out of the mist with that answer.
 
 It takes about a second each way, never waits more than four for a slow page, and is a plain fade with
 reduced motion. A mistyped handle stays in the dialog and never sees it.

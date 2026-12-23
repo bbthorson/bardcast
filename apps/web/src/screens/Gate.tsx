@@ -35,16 +35,23 @@ const GATES = {
  * can read a campaign (or an invite), so this can't name it; signing in comes
  * back to the same link (see `returnTo` in session.ts).
  */
-export function Gate({ to, onOpenLogin }: { to: keyof typeof GATES; onOpenLogin: () => void }) {
+export function Gate({ to, newHere, onOpenLogin }: { to: keyof typeof GATES; /** Where someone new can start instead. */ newHere?: string | undefined; onOpenLogin: () => void }) {
   const { title, body, cta, note } = GATES[to];
   return (
     <>
       <Backdrop fire />
       <LogoBar />
       <Page title={title} lede={body}>
-        <Button look="candle" onClick={onOpenLogin}>
-          {cta}
-        </Button>
+        <div style={styles.row}>
+          <Button look="candle" onClick={onOpenLogin}>
+            {cta}
+          </Button>
+          {newHere && (
+            <Button look="paper" href={newHere}>
+              I'm new here
+            </Button>
+          )}
+        </div>
         <p style={{ ...styles.muted, marginTop: 16 }}>{note}</p>
       </Page>
     </>

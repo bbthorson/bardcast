@@ -122,7 +122,7 @@ function useHeight(): [(el: HTMLElement | null) => (() => void) | undefined, num
   return [ref, height];
 }
 
-export function Landing({ onOpenLogin, onHost }: { onOpenLogin: () => void; /** Sign in, then start a campaign. */ onHost: () => void }) {
+export function Landing({ onStart, onOpenLogin, onHost }: { /** Into the mist. */ onStart: () => void; onOpenLogin: () => void; /** Sign in, then start a campaign. */ onHost: () => void }) {
   const still = useReducedMotion();
   const { vw, vh } = useViewport();
   const firstSteps = useFirstSteps(still);
@@ -211,7 +211,7 @@ export function Landing({ onOpenLogin, onHost }: { onOpenLogin: () => void; /** 
         <section ref={heroRef} onFocus={goTo(0, heroShown)} className="bc-present" style={{ ...column, top: "clamp(44px,8vh,80px)", gap: 14, ...present(heroShown) }}>
           <h1 style={{ ...styles.h1, fontSize: "clamp(38px,5vw,56px)", lineHeight: 1.05, margin: 0, maxWidth: 480, textWrap: "balance", textShadow: shadow.text }}>{voice.tagline}</h1>
           <p style={{ ...lede, maxWidth: 460 }}>An actual-play podcast starring you and your friends. The DM asks, you answer out loud, and it becomes the next episode.</p>
-          <Button look="candle" style={{ flex: "none", padding: "0 40px" }} onClick={onOpenLogin}>
+          <Button look="candle" style={{ flex: "none", padding: "0 40px" }} onClick={onStart}>
             {voice.cta}
           </Button>
         </section>
@@ -231,7 +231,7 @@ export function Landing({ onOpenLogin, onHost }: { onOpenLogin: () => void; /** 
         <section className="bc-present" onFocus={goTo(walk.end, endShown)} style={{ ...column, top: short ? 0 : "clamp(40px,8vh,80px)", ...(short ? { bottom: BAR, padding: "20px 0", overflowY: "auto" } : {}), gap: 14, ...present(endShown) }}>
           <h2 style={{ ...styles.h1, fontSize: "clamp(34px,4.4vw,48px)", margin: 0, maxWidth: short ? undefined : 440, textWrap: "balance", textShadow: shadow.text }}>There's a place next to Gawain</h2>
           <p style={{ ...lede, maxWidth: 340 }}>Bring a character you love, or just a name and a bad idea.</p>
-          <Button look="candle" style={{ flex: "none", padding: "0 40px" }} onClick={onOpenLogin}>
+          <Button look="candle" style={{ flex: "none", padding: "0 40px" }} onClick={onStart}>
             {voice.cta}
           </Button>
           <Button look="paper" style={{ flex: "none", marginTop: 6 }} onClick={onHost}>
@@ -259,7 +259,7 @@ export function Landing({ onOpenLogin, onHost }: { onOpenLogin: () => void; /** 
                 Sign in
               </Button>
               {barCandle && (
-                <Button look="candleSmall" style={{ padding: "0 20px" }} onClick={onOpenLogin}>
+                <Button look="candleSmall" style={{ padding: "0 20px" }} onClick={onStart}>
                   {voice.cta}
                 </Button>
               )}

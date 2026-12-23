@@ -1,5 +1,6 @@
 import { Button, Page, RowLink, Sheet } from "@bardcast/app-kit";
-import { placeScene, scene, voice } from "@bardcast/brand";
+import { voice } from "@bardcast/brand";
+import { Lantern } from "../components/Lantern.js";
 import { campaign } from "../fixtures/gawain.js";
 import { path } from "../routes.js";
 import { whereYouAre, type Table } from "../tables.js";
@@ -41,16 +42,5 @@ export function Campaigns({ tables, waiting, loading, failed, onRetry }: { table
         )}
       </div>
     </Page>
-  );
-}
-
-function Lantern({ lit }: { lit: boolean }) {
-  return (
-    <svg aria-hidden width={26} height={40} viewBox="0 0 26 40" style={{ flex: "none" }}>
-      <path d="M8 9a5 6 0 0 1 10 0" fill="none" stroke={placeScene.wood.dark} strokeWidth={2} />
-      <path d="M5 9h16v4H5zM4 33h18v4H4z" fill={placeScene.wood.dark} />
-      <path d="M6 13h14v20H6z" fill={lit ? scene.ember : placeScene.glass} stroke={placeScene.wood.dark} strokeWidth={2} />
-      {lit && <path d="M13 17c4 5 4 8 0 12c-4 -4 -4 -7 0 -12z" fill={scene.flame[1]} />}
-    </svg>
   );
 }

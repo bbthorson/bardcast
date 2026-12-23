@@ -15,6 +15,8 @@ export const path = {
   campaigns: "/campaigns",
   create: "/campaigns/new",
   join: "/join",
+  /** Somebody new, before they've signed in: the first question. */
+  mist: (invite?: string) => (invite ? `/mist?invite=${seg(invite)}` : "/mist"),
   joinWith: (code: string) => `/join?code=${seg(code)}`,
   voice: "/voice",
   /** Public: what lives in your account vs the campaign's space. Reachable signed in or out. */
@@ -27,7 +29,7 @@ export const path = {
 
 /** Where an address leads. */
 export type Place =
-  | { at: "home" | "dm" | "you" | "characters" | "campaigns" | "create" | "join" | "voice" | "data" }
+  | { at: "home" | "dm" | "you" | "characters" | "campaigns" | "create" | "join" | "mist" | "voice" | "data" }
   | { at: "campaign"; campaignId: string }
   | { at: "character"; campaignId: string; characterId: string }
   | { at: "creation"; creationId: string };
@@ -39,6 +41,7 @@ const FIXED: Record<string, Exclude<Place["at"], "campaign" | "character" | "cre
   [path.campaigns]: "campaigns",
   [path.create]: "create",
   [path.join]: "join",
+  "/mist": "mist",
   [path.voice]: "voice",
   [path.data]: "data",
 };

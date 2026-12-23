@@ -15,6 +15,13 @@ describe("where the smoke clears", () => {
     expect(at({ creations: halfMade })).toEqual({ to: "creation", id: "new" });
   });
 
+  it("takes an answer from the mist to a new character, even for someone who has one", () => {
+    const answeredOne = { ...creation("half", "2026-12-20T00:00:00.000Z"), creation: { status: "talking", updatedAt: "2026-12-20T00:00:00.000Z", turns: [{ reply: {} }] } } as unknown as CreationView;
+    expect(at({ answered: true, hasCharacter: true, hasCampaign: true })).toEqual({ to: "new-character" });
+    expect(at({ answered: true, creations: [answeredOne] })).toEqual({ to: "new-character" });
+    expect(at({ answered: true, creations: [answeredOne, creation("blank", "2026-12-01T00:00:00.000Z")] })).toEqual({ to: "creation", id: "blank" });
+  });
+
   it("is the tavern for anyone with a character or a campaign, half-made one or not", () => {
     expect(at({ hasCharacter: true })).toEqual({ to: "home" });
     expect(at({ hasCampaign: true })).toEqual({ to: "home" });

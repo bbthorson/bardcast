@@ -46,7 +46,7 @@ Fog closes from the edges until the fire is a smudge. Two seconds, then stillnes
 >
 > "Who are you when nobody's watching?"
 
-**[Answer out loud]** · [Type it instead] · and, quietly at the foot, *Been here before?* [Sign in]
+**[Answer out loud]** · [Type instead] · and at the foot, [Been here before? Sign in] and [Back to the fire]
 
 - The microphone is only asked for when they press to answer.
 - Under the button, in plain words: "Up to 90 seconds. It stays on this device until you sign in."
@@ -61,7 +61,7 @@ They've answered. The fog thins just enough to show a lantern.
 The sign-in sheet: **[Continue]** with a handle, or [Create one on Bluesky]. In plain words: "Sign in to
 keep your answer, and the character it turns into."
 
-Turning back throws the recording away, and says so.
+[Answer again], or going back to the fire, throws the recording away, and says so.
 
 ### 4. Out of the mist
 
@@ -80,7 +80,8 @@ Then the moment the whole thing is for: **something they said, and what it says 
 
 - The trait is only shown if the answer clearly says it, by the same rule that settles one today. If it
   doesn't: "I can't make you out yet. That's all right. Neither can you." Their words show either way.
-- [That's not me] takes the trait off.
+- [That's not me] takes the trait off, and it's never read into their answers again. They can still pick it.
+- One line for each thing an answer can clearly say, in `packages/domain/src/first-impression.ts`.
 - If the words take more than a few seconds, they walk on, and this arrives when it's ready.
 
 ### 5. The road
@@ -151,23 +152,22 @@ with the one lit button, on the first screen of an ordinary phone.
 
 | Who | Lands |
 |---|---|
-| Followed a link | Where it goes. New people go through the mist first, and the voice knows: "They're waiting for you. *The Thornwood Vigil*, isn't it?" |
+| Followed a link | Where it goes. On an invitation, [I'm new here] goes through the mist first, and the voice knows: "They're waiting for you." It doesn't name the campaign: nobody sees that until they've signed in |
 | Pressed "Host a campaign" | Making one, no mist |
 | Half-made character, nothing else | Back on the road, where they stopped |
 | Anyone else with a character or a campaign | The Lantern |
 | Signed in, with neither | The mist, already signed in, so beat 3 is skipped |
+| Answered in the mist, then signed in | Out of the mist, with that answer, as someone new, even if they have a character already |
 
 Someone still signed in never sees the mist on the way back.
 
 ## Before building
 
-- **Holding the first answer.** Signing in leaves the page, so the recording has to survive in the
-  browser's own storage, for an hour at most, and go the moment it's sent. Some browsers won't allow it:
-  then the words they typed are kept, or they're asked again.
-- **The opening question's audio** is made per player today. Before sign-in it has to be one recording
-  shipped with the app.
-- **The reaction in beat 4** is new. Lines are ready-written, one or two per trait, so it's quick and
-  never puts words in anyone's mouth.
+- **Holding the first answer** (built, `apps/web/src/firstAnswer.ts`). Signing in leaves the page, so the
+  answer waits in the browser's own storage. It goes the moment it's sent, and one more than an hour old
+  is thrown away unsent. If a browser won't keep it, we say so and ask them to sign in first.
+- **The opening question's audio** is made per player, after sign-in. Before it, the question is only in
+  words, until there's one recording to ship with the app.
 - **Two Lanterns.** Each campaign's tavern is called The Lantern too. Suggest: it's the same inn, and a
   campaign's tavern is your party's table in it.
 - With reduced motion, the fog is a plain fade and nobody has to wait for it.
@@ -175,6 +175,8 @@ Someone still signed in never sees the mist on the way back.
 ## Build order
 
 1. **The tavern as home**, and the new landing order. **Built** (`components/place/HomeRoom.tsx`,
-   `arrival.ts`). Until the mist is, someone with nothing yet starts on the walk.
-2. **The mist**: beats 1 to 4, with sign-in after the first answer.
+   `arrival.ts`).
+2. **The mist**: beats 1 to 4, with sign-in after the first answer. **Built** (`screens/Mist.tsx`,
+   `components/Fog.tsx`, and the first question in `screens/SessionZero.tsx`). Not built from beat 1: the
+   others still being heard as you walk away.
 3. **The Keeper's book and the stranger**: beats 6 and 7, and being recognised on the road.
