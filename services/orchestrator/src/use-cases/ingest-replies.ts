@@ -1,4 +1,4 @@
-import type { AtUri, CampaignSeat, PromptIntent } from "@bardcast/domain";
+import type { AtUri, CampaignSeat, PromptIntent, SyncRepliesResponse } from "@bardcast/domain";
 import type { AntiphonyReply } from "../ports/antiphony-gateway.js";
 import type { CoreServices } from "../ports/index.js";
 import { inferTraits, mergeTraits } from "./infer-traits.js";
@@ -140,11 +140,6 @@ async function requestMissingTranscripts(svc: CoreServices, replies: AntiphonyRe
   );
 }
 
-export interface SyncCampaignResult {
-  promptsChecked: number;
-  charactersSynced: number;
-}
-
 /**
  * Re-ingest every published prompt for every matching party member in a
  * campaign. Useful when Antiphony finishes async transcription after a player's
@@ -153,7 +148,7 @@ export interface SyncCampaignResult {
 export async function syncCampaignReplies(
   svc: CoreServices,
   input: { campaignId: string },
-): Promise<SyncCampaignResult> {
+): Promise<SyncRepliesResponse> {
   const [prompts, party] = await Promise.all([
     svc.store.listPrompts(input.campaignId),
     partyOf(svc, input.campaignId),

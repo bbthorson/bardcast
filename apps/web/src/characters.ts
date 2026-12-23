@@ -1,7 +1,7 @@
-import type { SrdClass } from "@bardcast/domain";
+import type { CreationView, OwnCharacter, RpgActorLookup, SrdClass } from "@bardcast/domain";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { fetchMyCharacters, fetchMyRpgActor, importRpgActorApi, syncToRpgActorApi, type MyCharacter, type RpgActorLookupResponse } from "./api.js";
-import { creations, type CreationView } from "./creations.js";
+import { fetchMyCharacters, fetchMyRpgActor, importRpgActorApi, syncToRpgActorApi } from "./api.js";
+import { creations } from "./creations.js";
 
 const said = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -9,11 +9,11 @@ export interface MyCharacters {
   /** Made in session zero and being made, newest first. Null while loading. */
   made: CreationView[] | null;
   /** Saved characters that didn't come from session zero. */
-  imported: MyCharacter[];
+  imported: OwnCharacter[];
   failed: boolean;
   retry: () => void;
   /** Their public rpg.actor presence, if any. */
-  rpgActor: RpgActorLookupResponse | null;
+  rpgActor: RpgActorLookup | null;
   importing: { busy: boolean; error: string | null; run: (params: { displayName: string; class?: SrdClass }) => Promise<void> };
   syncing: { busy: string | null; done: string | null; error: string | null; run: (characterId: string) => Promise<void> };
 }
@@ -21,8 +21,8 @@ export interface MyCharacters {
 /** The signed-in player's characters, and what they can do with them on rpg.actor. */
 export function useMyCharacters(did: string, simulated: boolean): MyCharacters {
   const [made, setMade] = useState<CreationView[] | null>(null);
-  const [owned, setOwned] = useState<MyCharacter[]>([]);
-  const [rpgActor, setRpgActor] = useState<RpgActorLookupResponse | null>(null);
+  const [owned, setOwned] = useState<OwnCharacter[]>([]);
+  const [rpgActor, setRpgActor] = useState<RpgActorLookup | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);

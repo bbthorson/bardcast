@@ -7,6 +7,8 @@ import {
   type PartyReadiness,
   type PromptAnswer,
   type PromptWithAnswers,
+  type CampaignDetail,
+  type PromptSuggestion,
 } from "@bardcast/domain";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChapterList } from "./ChapterList.js";
@@ -14,11 +16,11 @@ import { CharacterCard } from "./CharacterCard.js";
 import { Panel } from "./Panel.js";
 import { PlaceSection } from "./PlaceSection.js";
 import { Questions } from "./Questions.js";
-import { fetchCampaignDetail, fetchCampaignPrompts, fetchPartyReadiness, fetchSecrets, type CampaignDetail } from "../api.js";
+import { createInviteApi, fetchCampaignDetail, fetchCampaignPrompts, fetchPartyReadiness, fetchSecrets } from "../api.js";
 import type { Table } from "../tables.js";
 import { path } from "../routes.js";
 import { LoadFailed } from "../ui.js";
-import { createInviteApi, draftChapterScriptApi, fetchSuggestedPrompts, setReadinessApi, syncCampaignApi, type PromptSuggestion } from "./api.js";
+import { draftChapterScriptApi, fetchSuggestedPrompts, setReadinessApi, syncCampaignApi } from "./api.js";
 import { styles } from "./styles.js";
 
 /** The longest chapter note the server takes. */
@@ -130,7 +132,7 @@ export default function DmConsole({
     setIsMintingInvite(true);
     setCopiedInvite(false);
     try {
-      const { code } = await createInviteApi(selectedCampaignId, did);
+      const code = await createInviteApi(selectedCampaignId, did);
       setInviteCode(code);
       setStatus("");
     } catch (err) {

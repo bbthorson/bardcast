@@ -1,13 +1,13 @@
 import { Page, SealMark, Section } from "@bardcast/app-kit";
 import { color, font, ground, on, shadow, shape, texture, tornEdge, voiceColor, voiceHues } from "@bardcast/brand";
-import { DEFAULT_THRESHOLDS, type CampaignAction, type PlayedSeat, type Register } from "@bardcast/domain";
+import { DEFAULT_THRESHOLDS, type CampaignAction, type CharacterActionEntry, type CharacterDetail, type PlayedSeat, type Register } from "@bardcast/domain";
 import { useMemo, useState, useEffect } from "react";
 import type { CharacterView } from "../fixtures/gawain.js";
 import { playerSeal } from "../seal.js";
 import { Dot, HandNote, LoadFailed, RingStain, styles, Waveform } from "../ui.js";
 import { SrdCredit } from "../components/SrdCredit.js";
 import { AttacksAndGear } from "../components/AttacksAndGear.js";
-import { fetchCharacterDetail, type CharacterActionEntry, type CharacterDetailResponse } from "../api.js";
+import { fetchCharacterDetail } from "../api.js";
 
 const REGISTER: Record<Register, string> = {
   public: "public",
@@ -99,7 +99,7 @@ export function CharacterSheet({
   chapterLabel?: string | undefined;
   onBack: () => void;
 }) {
-  const [liveData, setLiveData] = useState<CharacterDetailResponse | null>(null);
+  const [liveData, setLiveData] = useState<CharacterDetail | null>(null);
   const [load, setLoad] = useState<"loading" | "ready" | "missing" | "failed">("loading");
   const [attempt, setAttempt] = useState(0);
 

@@ -245,8 +245,7 @@ describe("Orchestrator HTTP App", () => {
       }),
     });
     expect(replyRes.status).toBe(201);
-    const replyBody = (await replyRes.json()) as { success: boolean; replyUri: string };
-    expect(replyBody.success).toBe(true);
+    const replyBody = (await replyRes.json()) as { replyUri: string };
     expect(replyBody.replyUri).toBe("at://dev.antiphony.audio.post/r1");
     // The reply names the CID stored when the prompt was published.
     expect(replies).toHaveLength(1);

@@ -161,8 +161,9 @@ are the same text every time. `AI_GATEWAY_TOKEN` is only for an authenticated ga
 
 Failures a person would notice go through `reportFailure` (`use-cases/failures.ts`): logged, kept
 in the `failures` table (one row per kind, `FAILURE_KINDS` in `@bardcast/domain`), and sent as an
-alert to whoever runs Bardcast, at most once an hour per kind. The apps report crashes and
-microphones that don't work, for people who are signed in.
+alert to whoever runs Bardcast, at most once an hour per kind. The app reports crashes,
+microphones that don't work, and answers from the server that don't match their schema (which
+field and what's wrong with it, never the value), for people who are signed in.
 
 - **Set it up.** `npx wrangler secret put BARDCAST_OPERATORS` with your DID (commas between
   several). Then "What went wrong" appears on your You page, and "When something breaks in

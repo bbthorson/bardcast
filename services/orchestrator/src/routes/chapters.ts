@@ -1,4 +1,12 @@
-import { AtUri, ChapterVisibility, ReadinessThresholds, ScriptLine } from "@bardcast/domain";
+import {
+  AtUri,
+  ChapterScriptResponse,
+  ChapterVisibility,
+  PartyReadiness,
+  ReadinessThresholds,
+  RenderedChapterResponse,
+  ScriptLine,
+} from "@bardcast/domain";
 import type { Hono } from "hono";
 import { z } from "zod";
 import { chapterAudioKey } from "../adapters/r2-audio-storage.js";
@@ -14,6 +22,7 @@ import {
   SeatError,
   updateChapterScript,
 } from "../use-cases/index.js";
+import { respond } from "./respond.js";
 import { requireCampaignMember, SEAT_ERROR_STATUS } from "./shared.js";
 
 const GenerateChapterSchema = z.object({
@@ -49,7 +58,7 @@ export function chaptersRoutes(app: Hono, svc: CoreServices): void {
     const characterIds = c.req.queries("character") ?? [];
     try {
       const readiness = await checkReadiness(svc, { campaignId, characterIds });
-      return c.json(readiness);
+      return respond(c, PartyReadiness, readiness);
     } catch (err) {
       if (err instanceof SeatError) return c.json({ error: err.code, message: err.message }, SEAT_ERROR_STATUS[err.code]);
       throw err;
@@ -76,17 +85,15 @@ export function chaptersRoutes(app: Hono, svc: CoreServices): void {
         ...(parsed.data.visibility ? { visibility: parsed.data.visibility } : {}),
         ...(parsed.data.promptUris ? { promptUris: parsed.data.promptUris } : {}),
       };
-      const result =
-        parsed.data.mode === "script_only"
-          ? await draftChapterScript(svc, common)
-          : await generateChapter(svc, common);
-      return c.json(result, 201);
+      return parsed.data.mode === "script_only"
+        ? respond(c, ChapterScriptResponse, await draftChapterScript(svc, common), 201)
+        : respond(c, RenderedChapterResponse, await generateChapter(svc, common), 201);
     } catch (err) {
       if (err instanceof SeatError) {
         return c.json({ error: err.code, message: err.message }, SEAT_ERROR_STATUS[err.code]);
       }
       if (err instanceof NotReadyError) {
-        return c.json({ error: "not_ready", blocking: err.blocking }, 409);
+        return c.json({ error: "not_ready", message: "The party isn't ready yet.", blocking: err.blocking }, 409);
       }
       throw err;
     }
@@ -129,7 +136,7 @@ export function chaptersRoutes(app: Hono, svc: CoreServices): void {
         ...(parsed.data.script !== undefined ? { script: parsed.data.script } : {}),
         ...(parsed.data.visibility !== undefined ? { visibility: parsed.data.visibility } : {}),
       });
-      return c.json(result);
+      return respond(c, ChapterScriptResponse, result);
     } catch (err) {
       if (err instanceof ChapterError) {
         return c.json({ error: err.code, message: err.message }, CHAPTER_ERROR_STATUS[err.code]);
@@ -160,7 +167,7 @@ export function chaptersRoutes(app: Hono, svc: CoreServices): void {
           ? { publishToAntiphony: parsed.data.publishToAntiphony }
           : {}),
       });
-      return c.json(result);
+      return respond(c, RenderedChapterResponse, result);
     } catch (err) {
       if (err instanceof ChapterError) {
         return c.json({ error: err.code, message: err.message }, CHAPTER_ERROR_STATUS[err.code]);

@@ -1,12 +1,12 @@
 import { Button, Field, Notice, Page, QuestionSheet, Section, Sheet } from "@bardcast/app-kit";
 import { color, font, on, voice as lines, voiceColor } from "@bardcast/brand";
-import { askedByNarrator, isPersonality, optionLabel, placeTemplate, playOwnSheet, type CharacterSheet, type Creation, type CreationAttribute } from "@bardcast/domain";
+import { askedByNarrator, isPersonality, optionLabel, placeTemplate, playOwnSheet, type CharacterSheet, type Creation, type CreationAttribute, type CreationView } from "@bardcast/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchMyCharacters, joinCampaignApi } from "../api.js";
 import { Backdrop } from "../components/Backdrop.js";
 import { SheetNumbers } from "../components/SheetNumbers.js";
 import { PlaceScene } from "../components/place/PlaceScene.js";
-import { creations, type CreationView } from "../creations.js";
+import { creations } from "../creations.js";
 import { path } from "../routes.js";
 import { Dot, LoadFailed, styles } from "../ui.js";
 import type { useVoiceClone } from "../voice.js";

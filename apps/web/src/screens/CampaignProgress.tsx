@@ -1,6 +1,6 @@
 import { Button, HearAnswers, Page, SealMark, ShareButton, Sheet } from "@bardcast/app-kit";
 import { color, font, on, voice, voiceHues, type SpeakerSegment } from "@bardcast/brand";
-import { answersOf, HEARD_BY_LINE, isAnswered, myQuestions, promptIsFor, toldSince, PROCESSING_STATUSES, episodeMessage, questionKey, questionMessage, placeTemplate, type PartyReadiness, type PlaceForPlayer, type Player, type PromptWithAnswers, type RollLogEntry, type RpgActorSpriteView, type ScriptLine } from "@bardcast/domain";
+import { answersOf, HEARD_BY_LINE, isAnswered, myQuestions, promptIsFor, toldSince, PROCESSING_STATUSES, episodeMessage, questionKey, questionMessage, placeTemplate, type CampaignDetail, type PartyReadiness, type PlaceForPlayer, type Player, type PromptWithAnswers, type RollLogEntry, type RpgActorSpriteView, type ScriptLine } from "@bardcast/domain";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchAnswers,
@@ -10,7 +10,6 @@ import {
   fetchMyRpgActor,
   fetchPlace,
   submitPromptReplyApi,
-  type CampaignDetail,
 } from "../api.js";
 import { AnswerStatus, Secrets } from "../components/campaign/Answers.js";
 import { InlineRecorder } from "../components/campaign/InlineRecorder.js";

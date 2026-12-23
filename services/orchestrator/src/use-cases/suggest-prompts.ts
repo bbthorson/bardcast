@@ -1,18 +1,7 @@
-import { openBehavior, pickMoment, type PromptIntent, type ReadinessAxis } from "@bardcast/domain";
+import { openBehavior, pickMoment, type PromptSuggestion, type ReadinessAxis } from "@bardcast/domain";
 import type { CoreServices, NarrativeCharacter, StoryPromptIdea, SuggestPromptsWriterInput } from "../ports/index.js";
 import { checkReadiness } from "./check-readiness.js";
 import { reportFailure } from "./failures.js";
-
-export interface PromptSuggestion {
-  title: string;
-  scene: string;
-  /** Which character the prompt is aimed at (empty string for whole party). */
-  characterId: string;
-  /** Which readiness axis it's meant to advance. */
-  intent: PromptIntent;
-  /** Why the system is suggesting this now. */
-  rationale: string;
-}
 
 /**
  * Step 5 of the loop: hand the DM new prompt ideas. Two sources feed this:

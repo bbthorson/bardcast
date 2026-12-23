@@ -9,12 +9,13 @@ import {
   type AbilityScore,
   type AbilityScores,
   type BackgroundIncreases,
+  type CardLine,
+  type CreationView,
   type SrdClass,
 } from "@bardcast/domain";
 import { getBackground } from "@bardcast/srd";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { SheetNumbers } from "../components/SheetNumbers.js";
-import type { CardLine, CreationView } from "../creations.js";
 import { styles } from "../ui.js";
 
 /**

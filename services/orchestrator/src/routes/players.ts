@@ -1,4 +1,15 @@
-import { openBehavior, playOwnSheet, playSeat, SealImprint, type PlayedSeat } from "@bardcast/domain";
+import {
+  CharacterDetail,
+  openBehavior,
+  OwnCharactersResponse,
+  type PlayedSeat,
+  playOwnSheet,
+  playSeat,
+  SealImprint,
+  SealResponse,
+  TrainVoiceResponse,
+  VoiceResponse,
+} from "@bardcast/domain";
 import type { Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
@@ -14,6 +25,7 @@ import {
   VoiceError,
   tableCharacterIds,
 } from "../use-cases/index.js";
+import { respond } from "./respond.js";
 import { requireCampaignMember, resolvePlayer } from "./shared.js";
 
 const LinkPvcSchema = z.object({
@@ -32,7 +44,7 @@ export function playersRoutes(app: Hono, svc: CoreServices): void {
   app.get("/api/characters", async (c) => {
     const player = await resolvePlayer(c, svc);
     if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
-    return c.json({ characters: await charactersOf(svc, player.did) });
+    return respond(c, OwnCharactersResponse, { characters: await charactersOf(svc, player.did) });
   });
 
   // Character detail within a campaign (profile + owned sheet + this campaign's seat + behavior + voice)
@@ -95,13 +107,13 @@ export function playersRoutes(app: Hono, svc: CoreServices): void {
         };
       });
 
-    return c.json({ characterId, profile, sheet, seat, played, behavior, voice, actions, imprint: await svc.store.getSealImprint(owner) });
+    return respond(c, CharacterDetail, { characterId, profile, sheet, seat, played, behavior, voice, actions, imprint: await svc.store.getSealImprint(owner) });
   });
 
   app.get("/api/seal", async (c) => {
     const player = await resolvePlayer(c, svc);
     if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
-    return c.json({ imprint: await svc.store.getSealImprint(player.did) });
+    return respond(c, SealResponse, { imprint: await svc.store.getSealImprint(player.did) });
   });
 
   app.post("/api/seal", async (c) => {
@@ -117,14 +129,14 @@ export function playersRoutes(app: Hono, svc: CoreServices): void {
     const player = await resolvePlayer(c, svc);
     if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
     const profile = await getVoiceProfile(svc, { did: player.did as `did:${string}` });
-    return c.json({ profile });
+    return respond(c, VoiceResponse, { profile });
   });
 
   app.post("/api/voice/consent", async (c) => {
     const player = await resolvePlayer(c, svc);
     if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
     const profile = await grantVoiceConsent(svc, { did: player.did as `did:${string}` });
-    return c.json({ profile });
+    return respond(c, VoiceResponse, { profile });
   });
 
   app.post("/api/voice/pvc", async (c) => {
@@ -140,7 +152,7 @@ export function playersRoutes(app: Hono, svc: CoreServices): void {
         did: player.did as `did:${string}`,
         sharingLink: parsed.data.sharingLink,
       });
-      return c.json({ profile });
+      return respond(c, VoiceResponse, { profile });
     } catch (err) {
       if (err instanceof VoiceError) {
         return c.json({ error: err.code, message: err.message }, VOICE_ERROR_STATUS[err.code]);
@@ -162,7 +174,7 @@ export function playersRoutes(app: Hono, svc: CoreServices): void {
         did: player.did as `did:${string}`,
         ...(parsed.data.force !== undefined ? { force: parsed.data.force } : {}),
       });
-      return c.json(result);
+      return respond(c, TrainVoiceResponse, result);
     } catch (err) {
       if (err instanceof VoiceError) {
         return c.json({ error: err.code, message: err.message }, VOICE_ERROR_STATUS[err.code]);
@@ -175,6 +187,6 @@ export function playersRoutes(app: Hono, svc: CoreServices): void {
     const player = await resolvePlayer(c, svc);
     if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
     const profile = await revokeVoice(svc, { did: player.did as `did:${string}` });
-    return c.json({ profile });
+    return respond(c, VoiceResponse, { profile });
   });
 }

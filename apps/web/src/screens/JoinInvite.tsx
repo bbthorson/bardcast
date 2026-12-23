@@ -1,8 +1,8 @@
 import { Button, Field, Notice, Page, RowText, Sheet } from "@bardcast/app-kit";
 import { color, font } from "@bardcast/brand";
-import type { Player } from "@bardcast/domain";
+import type { InvitePreview, OwnCharacter, Player } from "@bardcast/domain";
 import { useEffect, useState } from "react";
-import { fetchInvite, fetchMyCharacters, joinCampaignApi, type InvitePreview, type MyCharacter } from "../api.js";
+import { fetchInvite, fetchMyCharacters, joinCampaignApi } from "../api.js";
 import { HandNote, styles } from "../ui.js";
 
 /**
@@ -28,7 +28,7 @@ export function JoinInvite({
 }) {
   const [code, setCode] = useState(initialCode ?? "");
   const [invite, setInvite] = useState<(InvitePreview & { code: string }) | null>(null);
-  const [mine, setMine] = useState<MyCharacter[] | null>(null);
+  const [mine, setMine] = useState<OwnCharacter[] | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [loading, setLoading] = useState<"invite" | "join" | "make" | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -13,8 +13,6 @@ import type { SpaceKey } from "./spaces.js";
  * table's group DID, governed by an `org.atgrp.policy` space policy.
  */
 
-export const ATGRP_NSID_ROOT = "org.atgrp" as const;
-
 /** Standard Atmosphere Groups space types (`skey` is always `"self"`). */
 export const AtgrpSpaces = {
   /** Group metadata (`about`, `config`). Often public, may be private to members. */
@@ -52,15 +50,6 @@ export const AtgrpMethods = {
 
 /** The Atmosphere Groups space policy `$type`. */
 export const ATGRP_POLICY_TYPE = "org.atgrp.policy" as const;
-
-/** Standard Atmosphere Groups permission sets for group-account OAuth sessions. */
-export const AtgrpPermissionSets = {
-  manageBasic: "org.atgrp.authManageBasic",
-  manageMembers: "org.atgrp.authManageMembers",
-  moderate: "org.atgrp.authModerate",
-  manageAdmin: "org.atgrp.authManageAdmin",
-  participate: "org.atgrp.authParticipate",
-} as const;
 
 /** Default role IDs created by group hosts, plus Bardcast's DM convention. */
 export const AtgrpRoles = {

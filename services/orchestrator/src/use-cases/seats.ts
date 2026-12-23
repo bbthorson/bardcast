@@ -1,4 +1,10 @@
-import { joinCampaign, startingKitFor, type CampaignSeat, type CharacterProfile, type CharacterSheet } from "@bardcast/domain";
+import {
+  type CampaignSeat,
+  type CharacterProfile,
+  joinCampaign,
+  type OwnCharacter,
+  startingKitFor,
+} from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
 import { currentSheet } from "./sheets.js";
 
@@ -105,13 +111,6 @@ export async function takeSeat(
     await svc.store.putCampaign(input.campaignId, { ...campaign, party: [...campaign.party, playerUri] });
   }
   return { characterId: input.characterId, seat };
-}
-
-export interface OwnCharacter {
-  id: string;
-  profile: CharacterProfile;
-  level: number;
-  sheet: CharacterSheet;
 }
 
 /** The player's own characters that can take a seat: saved, with a sheet. */

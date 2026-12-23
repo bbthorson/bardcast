@@ -1,9 +1,8 @@
 import { Button, Field, Notice } from "@bardcast/app-kit";
 import { on } from "@bardcast/brand";
-import { MAX_MOMENTS, placeTemplate, withoutOwnMoment, type HeardBy, type Moment, type Place } from "@bardcast/domain";
+import { MAX_MOMENTS, placeTemplate, withoutOwnMoment, type CampaignDetail, type HeardBy, type Moment, type Place } from "@bardcast/domain";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { placeApi, type MomentDraft } from "./api.js";
-import type { CampaignDetail } from "../api.js";
 import { LoadFailed } from "../ui.js";
 import { Panel } from "./Panel.js";
 import { styles } from "./styles.js";

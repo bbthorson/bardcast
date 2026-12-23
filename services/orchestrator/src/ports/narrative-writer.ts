@@ -6,6 +6,7 @@ import type {
   Campaign,
   CampaignAction,
   CampaignSeat,
+  CardLine,
   CharacterCard,
   CharacterProfile,
   CreationAttribute,
@@ -189,13 +190,6 @@ export interface WriteCardInput {
   /** What's settled, as attribute → option label ("class" → "Paladin"). */
   settled: Record<string, string>;
 }
-
-/** A line on the card's front. `quirk` and `drive` name one by index. */
-export type CardLine =
-  | { field: "concept" }
-  | { field: "quote" }
-  | { field: "quirk"; index: number }
-  | { field: "drive"; index: number };
 
 export interface ReviseCardLineInput extends WriteCardInput {
   card: CharacterCard;

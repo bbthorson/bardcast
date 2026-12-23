@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { arrivalFor } from "./arrival.js";
-import type { CreationView } from "./creations.js";
+import type { CreationView } from "@bardcast/domain";
 
 const NOW = Date.parse("2026-12-22T20:00:00.000Z");
 const daysAgo = (n: number) => new Date(NOW - n * 86_400_000).toISOString();

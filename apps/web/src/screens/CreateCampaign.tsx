@@ -44,8 +44,8 @@ export function CreateCampaign({
         player.did,
       );
 
-      const inv = await createInviteApi(res.id, player.did);
-      setCreated({ id: res.id, campaign: res.campaign, inviteCode: inv.code });
+      const inviteCode = await createInviteApi(res.id, player.did);
+      setCreated({ id: res.id, campaign: res.campaign, inviteCode });
       onCreated();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create campaign. Make sure you're signed in and try again.");

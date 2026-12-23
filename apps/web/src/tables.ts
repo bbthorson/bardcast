@@ -1,11 +1,10 @@
-import type { Chapter, PartyReadiness, PromptAnswers, PromptWithAnswers } from "@bardcast/domain";
+import type { CampaignSummary, Chapter, PartyReadiness, PromptAnswers, PromptWithAnswers } from "@bardcast/domain";
 import { useCallback, useEffect, useState } from "react";
 import {
   fetchCampaignDetail,
   fetchCampaignPrompts,
   fetchPartyReadiness,
   fetchUserCampaigns,
-  type CampaignSummary,
 } from "./api.js";
 
 export interface Table extends CampaignSummary {

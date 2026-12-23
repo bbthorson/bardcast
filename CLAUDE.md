@@ -115,6 +115,11 @@ into the loop. `apps/web` is the live PWA; `packages/engagement/src/adapters/blu
 - What a new page is built from (`Page`, `Section`, `Sheet`, `Button`, `Field`, `Notice`, `Dialog`, the
   type scale, the woods, the seal, `QuestionSheet`) lives in `@bardcast/app-kit`; `docs/ui.md` says which
   to use when. The linter rejects a raw `<button>` or `<dialog>` in an app.
+- What the server answers the app with has one schema, in `packages/domain/src/api.ts`. A route answers
+  with `respond(c, Schema, body)`; the app asks with `request`, `find` (403/404 is null) or `send` from
+  `apps/web/src/request.ts`, never `fetch` (the linter rejects it). Never strict: an installed app can be
+  days older than the server, so it ignores a field it doesn't know. An odd stored record is reported
+  to whoever runs Bardcast and shown anyway; only an answer with a part missing is refused.
 - Addresses are spelled in one file, `apps/web/src/routes.ts`. Going somewhere is an `href`, not a callback.
 - A screen that asks a player something takes an `Asked` (`packages/domain/src/questions.ts`) and shows it
   with `QuestionSheet` or `AnswerRecorder`. Don't write a question or a recorder into a screen.
@@ -141,4 +146,4 @@ into the loop. `apps/web` is the live PWA; `packages/engagement/src/adapters/blu
 npm install && npm run typecheck && npm run lint && npm run knip && npm test
 ```
 
-`knip` fails on files, exports and dependencies nothing uses: delete them, or say in `knip.json` why they stay.
+`knip` fails on files, exports and dependencies nothing uses, in the shared packages too: delete them, or say in `knip.json` why they stay.
