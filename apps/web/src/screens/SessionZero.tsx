@@ -1,16 +1,19 @@
 import { Button, Field, Notice, Page, QuestionSheet, Section, Sheet } from "@bardcast/app-kit";
 import { color, font, on, voice as lines, voiceColor } from "@bardcast/brand";
-import { askedByNarrator, isPersonality, optionLabel, placeTemplate, playOwnSheet, type CharacterSheet, type Creation, type CreationAttribute, type CreationView } from "@bardcast/domain";
+import { askedByNarrator, firstImpression, isPersonality, optionLabel, placeTemplate, playOwnSheet, type CharacterSheet, type Creation, type CreationAttribute, type CreationView, type FirstImpression } from "@bardcast/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchMyCharacters, joinCampaignApi } from "../api.js";
 import { Backdrop } from "../components/Backdrop.js";
+import { Fog } from "../components/Fog.js";
 import { SheetNumbers } from "../components/SheetNumbers.js";
 import { PlaceScene } from "../components/place/PlaceScene.js";
 import { creations } from "../creations.js";
+import { firstAnswer } from "../firstAnswer.js";
 import { path } from "../routes.js";
 import { Dot, LoadFailed, styles } from "../ui.js";
 import type { useVoiceClone } from "../voice.js";
 import { CreationWalk, lookOf } from "./CreationWalk.js";
+import { InTheMist, Said } from "./Mist.js";
 import { ConsentTerms } from "./VoiceClone.js";
 import { stillToGo, walked } from "./walkProgress.js";
 import { voiceSoFar, walkVoice, type WalkVoice } from "./walkVoice.js";
@@ -100,6 +103,34 @@ export function SessionZero({
   }, [did, id]);
 
   const creation = view?.creation;
+
+  // What they said in the mist, before signing in, is the answer to the first question.
+  const [carrying, setBringing] = useState<"looking" | "sending" | "stuck" | "nothing">("looking");
+  const brought = useRef(false);
+  const atStart = Boolean(creation && creation.turns.length === 1 && !creation.turns[0]!.reply);
+  const bringing = atStart ? carrying : "nothing";
+  const bring = useCallback(async () => {
+    const held = await firstAnswer.held();
+    if (!held) return setBringing("nothing");
+    setBringing("sending");
+    try {
+      setView(await creations.answer(did, id, held));
+      await firstAnswer.drop();
+    } catch {
+      // It may have arrived even though a later step failed.
+      const now = await creations.get(did, id).catch(() => null);
+      if (!now?.creation.turns[0]?.reply) return setBringing("stuck");
+      setView(now);
+      await firstAnswer.drop();
+    }
+    setBringing("nothing");
+  }, [did, id]);
+  useEffect(() => {
+    if (!atStart || brought.current) return;
+    brought.current = true;
+    void bring();
+  }, [atStart, bring]);
+
   // Kept just now: they walk in. Someone made for a table goes in there instead, when they join.
   const goingIn = creation?.status === "confirmed" && !inviteCode && !inside;
   useEffect(() => {
@@ -176,6 +207,9 @@ export function SessionZero({
   const name = creation.name.confirmed;
   const ink = voiceColor(hue, "vellum");
   const done = creation.turns.filter((t) => t !== last);
+  // Nobody can see them until they've said something, and it's been heard.
+  const inMist = creation.status === "talking" && creation.turns.length === 1 && (!last?.reply || unheard);
+  const impression = creation.status === "talking" ? firstImpression(creation) : null;
 
   if (inside && !inviteCode) {
     return <InTheTavern did={did} id={id} creation={creation} hue={hue} voice={voice} voiceStep={voiceStep} />;
@@ -184,114 +218,185 @@ export function SessionZero({
   return (
     <Page style={{ paddingTop: 0, paddingBottom: 130 }}>
       <CreationWalk id={id} creation={creation} hue={hue} entering={goingIn} />
-      <h1 style={{ ...styles.h1, marginBottom: 4 }}>{name ?? "Someone new"}</h1>
-      <p role="status" style={{ ...styles.muted, color: on.text, marginBottom: 8 }}>
-        {goingIn ? "In they go." : stillToGo(walked(creation))}
-      </p>
-      <Settled creation={creation} />
-      {voiceStep === "growing" && <p style={{ ...styles.small, color: on.text, marginTop: 10 }}>{voiceSoFar(creation.turns)}</p>}
-
-      {done.length > 0 && creation.status === "talking" && (
-        <details style={{ ...styles.card, padding: "10px 14px", marginTop: 14 }}>
-          <summary style={{ ...styles.meta, cursor: "pointer" }}>So far · {done.length} {done.length === 1 ? "answer" : "answers"}</summary>
-          <ol style={{ listStyle: "none", padding: 0, margin: "12px 0 0", display: "flex", flexDirection: "column", gap: 14 }}>
-            {done.map((t, i) => (
-              <li key={i} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                <span style={styles.small}>{t.question}</span>
-                {t.reply?.transcript && <span style={{ fontSize: 15, color: ink }}>“{t.reply.transcript}”</span>}
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
-
-      <div style={{ marginTop: 16, display: goingIn ? "none" : "flex", flexDirection: "column", gap: 16 }}>
-        {creation.name.heard && !name && creation.status !== "confirmed" && (
-          <NameCheck heard={creation.name.heard} busy={busy === "name"} onConfirm={(n) => run("name", () => creations.name(did, id, n))} />
-        )}
-
-        {creation.status === "confirmed" ? (
-          inviteCode &&
-          creation.character && <TakeSeat did={did} name={name ?? "them"} code={inviteCode} characterId={creation.character} onSeated={onSeated} />
-        ) : creation.status === "ready" ? (
-          creation.card ? (
-            <RevealCard
-              view={view}
-              busy={busy}
-              keep={inviteCode ? `Keep ${name}` : `Go in as ${name}`}
-              onRevise={(line) => run("revise", () => creations.revise(did, id, line))}
-              onConfirm={(abilities, increases) => run("confirm", () => creations.confirm(did, id, abilities, increases))}
-            />
-          ) : name ? (
-            <Sheet>
-              <h2 style={styles.h2}>So that's who you are.</h2>
-              <p style={styles.muted}>Have a look at {name} before you go in, and change anything that's off.</p>
-              <Button look="candle" style={{ alignSelf: "flex-start" }} disabled={busy === "propose"} onClick={() => run("propose", () => creations.propose(did, id))}>
-                {busy === "propose" ? "Writing their card…" : `Meet ${name}`}
-              </Button>
-            </Sheet>
-          ) : (
-            <p style={{ ...styles.muted, color: on.text }}>One last thing: confirm their name above.</p>
-          )
-        ) : voiceStep === "ask" ? (
-          <AskForVoice name={name ?? "them"} voice={voice} onNotNow={() => setNotNow(true)} />
-        ) : view.next.kind === "pick" ? (
-          <QuestionSheet
-            key="pick"
-            asked={{ text: last?.question ?? "", options: view.next.candidates.map((value) => ({ value, label: optionLabel(picking!, value) })) }}
-            busy={busy === "pick"}
-            onPick={(value) => void run("pick", () => creations.pick(did, id, picking!, value))}
-          />
-        ) : listening && replacing !== answeredAt ? (
+      <Fog thickness={inMist && bringing !== "sending" ? "thick" : creation.turns.length === 1 ? "thin" : "gone"} />
+      {inMist ? (
+        bringing === "looking" ? null : bringing === "sending" ? (
+          <div role="status">
+            <Said>Come closer. Let me see you.</Said>
+          </div>
+        ) : bringing === "stuck" ? (
           <Sheet>
-            <p style={{ ...styles.muted, display: "flex", alignItems: "center", gap: 10 }}>
-              <Dot tone={color.inkDim} />
-              {troubled === answeredAt
-                ? "Your answer is saved, but we're having trouble reading it. We'll keep trying."
-                : slow === answeredAt
-                  ? "This is taking longer than usual. Your answer is saved, so you can leave and come back."
-                  : "Listening to your answer. This can take a moment."}
-            </p>
-            {!last?.reply?.transcript && (slow === answeredAt || troubled === answeredAt) && (
-              <Button style={{ alignSelf: "flex-start" }} onClick={() => setReplacing(answeredAt ?? null)}>
-                Answer again instead
+            <h2 style={styles.h2}>Your answer hasn't reached us yet</h2>
+            <p style={styles.muted}>It's still safe on this device. Try sending it again, or answer afresh.</p>
+            <div style={styles.row}>
+              <Button look="candle" onClick={() => void bring()}>
+                Send it again
               </Button>
-            )}
+              <Button
+                look="quiet"
+                onClick={() => {
+                  void firstAnswer.drop();
+                  setBringing("nothing");
+                }}
+              >
+                Answer again
+              </Button>
+            </div>
           </Sheet>
-        ) : last && (!last.reply || unheard || (listening && !last.reply.transcript)) ? (
-          <QuestionSheet
-            // A fresh recorder and text box for every question, and for every try at one.
-            key={`${creation.turns.length}-${answeredAt ?? ""}`}
-            asked={askedByNarrator(last)}
-            note={unheard ? "We couldn't make out that recording. Try again, or type it." : undefined}
-            hear={() => creations.questionAudio(did, id, creation.turns.length - 1)}
-            busy={busy !== null}
-            onPick={(value) => void run("pick", () => creations.pick(did, id, last.attribute!, value))}
-            answer={{
-              typing: { ink, hint: voiceStep === "growing" ? "Typed answers count for who they are, but not for your voice." : undefined },
-              onSend: (answer) => run("answer", () => creations.answer(did, id, answer)),
-            }}
-          />
         ) : (
-          <Sheet>
-            <p style={styles.muted}>We couldn't get the next question.</p>
-            <Button style={{ alignSelf: "flex-start" }} onClick={() => run("advance", () => creations.advance(did, id))}>
-              Try again
-            </Button>
-          </Sheet>
-        )}
+          <InTheMist invited={Boolean(inviteCode)}>
+            {last && (
+              <QuestionSheet
+                key={last.reply?.at ?? ""}
+                asked={askedByNarrator(last)}
+                note={unheard ? "We couldn't make out that recording. Try again, or type it." : (error ?? undefined)}
+                hear={() => creations.questionAudio(did, id, 0)}
+                busy={busy !== null}
+                answer={{ typing: { ink }, onSend: (answer) => run("answer", () => creations.answer(did, id, answer)) }}
+              />
+            )}
+          </InTheMist>
+        )
+      ) : (
+        <>
+          <h1 style={{ ...styles.h1, marginBottom: 4 }}>{name ?? (impression ? "There you are." : "Someone new")}</h1>
+          <p role="status" style={{ ...styles.muted, color: on.text, marginBottom: 8 }}>
+            {goingIn ? "In they go." : stillToGo(walked(creation))}
+          </p>
+          {!impression && <Settled creation={creation} />}
+          {voiceStep === "growing" && <p style={{ ...styles.small, color: on.text, marginTop: 10 }}>{voiceSoFar(creation.turns)}</p>}
 
-        {error && (
-          <Notice tone="bad" sheet>
-            {error}
-          </Notice>
-        )}
-      </div>
+          {impression && <Impression impression={impression} busy={busy !== null} onRefuse={(attribute) => run("refuse", () => creations.refuse(did, id, attribute))} />}
+
+          {done.length > 0 && !impression && creation.status === "talking" && (
+            <details style={{ ...styles.card, padding: "10px 14px", marginTop: 14 }}>
+              <summary style={{ ...styles.meta, cursor: "pointer" }}>So far · {done.length} {done.length === 1 ? "answer" : "answers"}</summary>
+              <ol style={{ listStyle: "none", padding: 0, margin: "12px 0 0", display: "flex", flexDirection: "column", gap: 14 }}>
+                {done.map((t, i) => (
+                  <li key={i} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                    <span style={styles.small}>{t.question}</span>
+                    {t.reply?.transcript && <span style={{ fontSize: 15, color: ink }}>“{t.reply.transcript}”</span>}
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
+
+          <div style={{ marginTop: 16, display: goingIn ? "none" : "flex", flexDirection: "column", gap: 16 }}>
+            {creation.name.heard && !name && creation.status !== "confirmed" && (
+              <NameCheck heard={creation.name.heard} busy={busy === "name"} onConfirm={(n) => run("name", () => creations.name(did, id, n))} />
+            )}
+
+            {creation.status === "confirmed" ? (
+              inviteCode &&
+              creation.character && <TakeSeat did={did} name={name ?? "them"} code={inviteCode} characterId={creation.character} onSeated={onSeated} />
+            ) : creation.status === "ready" ? (
+              creation.card ? (
+                <RevealCard
+                  view={view}
+                  busy={busy}
+                  keep={inviteCode ? `Keep ${name}` : `Go in as ${name}`}
+                  onRevise={(line) => run("revise", () => creations.revise(did, id, line))}
+                  onConfirm={(abilities, increases) => run("confirm", () => creations.confirm(did, id, abilities, increases))}
+                />
+              ) : name ? (
+                <Sheet>
+                  <h2 style={styles.h2}>So that's who you are.</h2>
+                  <p style={styles.muted}>Have a look at {name} before you go in, and change anything that's off.</p>
+                  <Button look="candle" style={{ alignSelf: "flex-start" }} disabled={busy === "propose"} onClick={() => run("propose", () => creations.propose(did, id))}>
+                    {busy === "propose" ? "Writing their card…" : `Meet ${name}`}
+                  </Button>
+                </Sheet>
+              ) : (
+                <p style={{ ...styles.muted, color: on.text }}>One last thing: confirm their name above.</p>
+              )
+            ) : voiceStep === "ask" ? (
+              <AskForVoice name={name ?? "them"} voice={voice} onNotNow={() => setNotNow(true)} />
+            ) : view.next.kind === "pick" ? (
+              <QuestionSheet
+                key="pick"
+                asked={{ text: last?.question ?? "", options: view.next.candidates.map((value) => ({ value, label: optionLabel(picking!, value) })) }}
+                busy={busy === "pick"}
+                onPick={(value) => void run("pick", () => creations.pick(did, id, picking!, value))}
+              />
+            ) : listening && replacing !== answeredAt ? (
+              <Sheet>
+                <p style={{ ...styles.muted, display: "flex", alignItems: "center", gap: 10 }}>
+                  <Dot tone={color.inkDim} />
+                  {troubled === answeredAt
+                    ? "Your answer is saved, but we're having trouble reading it. We'll keep trying."
+                    : slow === answeredAt
+                      ? "This is taking longer than usual. Your answer is saved, so you can leave and come back."
+                      : "Listening to your answer. This can take a moment."}
+                </p>
+                {!last?.reply?.transcript && (slow === answeredAt || troubled === answeredAt) && (
+                  <Button style={{ alignSelf: "flex-start" }} onClick={() => setReplacing(answeredAt ?? null)}>
+                    Answer again instead
+                  </Button>
+                )}
+              </Sheet>
+            ) : last && (!last.reply || unheard || (listening && !last.reply.transcript)) ? (
+              <QuestionSheet
+                // A fresh recorder and text box for every question, and for every try at one.
+                key={`${creation.turns.length}-${answeredAt ?? ""}`}
+                asked={askedByNarrator(last)}
+                note={unheard ? "We couldn't make out that recording. Try again, or type it." : undefined}
+                hear={() => creations.questionAudio(did, id, creation.turns.length - 1)}
+                busy={busy !== null}
+                onPick={(value) => void run("pick", () => creations.pick(did, id, last.attribute!, value))}
+                answer={{
+                  typing: { ink, hint: voiceStep === "growing" ? "Typed answers count for who they are, but not for your voice." : undefined },
+                  onSend: (answer) => run("answer", () => creations.answer(did, id, answer)),
+                }}
+              />
+            ) : (
+              <Sheet>
+                <p style={styles.muted}>We couldn't get the next question.</p>
+                <Button style={{ alignSelf: "flex-start" }} onClick={() => run("advance", () => creations.advance(did, id))}>
+                  Try again
+                </Button>
+              </Sheet>
+            )}
+
+            {error && (
+              <Notice tone="bad" sheet>
+                {error}
+              </Notice>
+            )}
+          </div>
+
+        </>
+      )}
 
       {creation.status !== "confirmed" && creation.turns.some((t) => t.reply) && (
         <StartOver did={did} id={id} name={name ?? "this character"} disabled={busy !== null} onStartedOver={onStartedOver} onGone={onBack} />
       )}
     </Page>
+  );
+}
+
+/** The first thing the voice says once it can see them: their own words, and what it makes of them. */
+function Impression({ impression: { quote, trait }, busy, onRefuse }: { impression: FirstImpression; busy: boolean; onRefuse: (attribute: CreationAttribute) => void }) {
+  return (
+    <Sheet style={{ marginTop: 14, gap: 10 }}>
+      <p style={styles.meta}>You said</p>
+      <p style={{ ...styles.muted, color: color.ink, overflowWrap: "anywhere" }}>“{quote}”</p>
+      {trait ? (
+        <>
+          <p style={{ fontFamily: font.display, fontSize: 21, lineHeight: 1.3, margin: 0 }}>“{trait.line}”</p>
+          <div style={{ ...styles.row, alignItems: "center" }}>
+            <span style={styles.muted}>
+              So far: <strong style={{ color: color.ink }}>{chipLabel(trait.attribute, trait.value)}</strong>
+            </span>
+            <Button look="tinyQuiet" disabled={busy} onClick={() => onRefuse(trait.attribute)}>
+              That's not me
+            </Button>
+          </div>
+        </>
+      ) : (
+        <p style={{ fontFamily: font.display, fontSize: 21, lineHeight: 1.3, margin: 0 }}>“I can't make you out yet. That's all right. Neither can you.”</p>
+      )}
+    </Sheet>
   );
 }
 

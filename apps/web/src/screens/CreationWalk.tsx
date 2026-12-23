@@ -43,7 +43,7 @@ function useTravel(goal: number, still: boolean): { up: number; walking: boolean
 }
 
 /** The woods behind session zero: whoever they're making, walking up to the tavern as they answer. */
-export function CreationWalk({ id, creation, hue, entering }: { id: string; creation: Creation; hue: number; /** Kept: in they go. */ entering: boolean }) {
+export function CreationWalk({ id, creation, hue, entering }: { id: string; creation: Pick<Creation, "status" | "turns" | "settled" | "name">; hue: number; /** Kept: in they go. */ entering: boolean }) {
   const still = useReducedMotion();
   const { vw, vh } = useViewport();
   const lead = vh - FROM_BOTTOM;

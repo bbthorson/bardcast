@@ -31,6 +31,7 @@ export const creations = {
   advance: (did: string, id: string) => request(`${at(id)}/advance`, CreationView, { did, method: "POST" }),
   pick: (did: string, id: string, attribute: string, value: string) =>
     request(`${at(id)}/pick`, CreationView, { did, method: "POST", json: { attribute, value } }),
+  refuse: (did: string, id: string, attribute: string) => request(`${at(id)}/refuse`, CreationView, { did, method: "POST", json: { attribute } }),
   name: (did: string, id: string, name: string) => request(`${at(id)}/name`, CreationView, { did, method: "POST", json: { name } }),
   propose: (did: string, id: string) => request(`${at(id)}/propose`, CreationView, { did, method: "POST" }),
   revise: (did: string, id: string, line: CardLine) => request(`${at(id)}/revise`, CreationView, { did, method: "POST", json: { line } }),

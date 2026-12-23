@@ -9,9 +9,10 @@ import { Backdrop } from "./components/Backdrop.js";
 import { SideMenu } from "./components/SideMenu.js";
 import { TopBar } from "./components/TopBar.js";
 import { creations } from "./creations.js";
+import { firstAnswer } from "./firstAnswer.js";
 import { campaign, characters, party } from "./fixtures/gawain.js";
 import { useRouter } from "./router.js";
-import { path, placeOf } from "./routes.js";
+import { path, placeOf, type Place } from "./routes.js";
 import { CampaignProgress } from "./screens/CampaignProgress.js";
 import { Campaigns } from "./screens/Campaigns.js";
 import { Characters } from "./screens/Characters.js";
@@ -22,6 +23,7 @@ import { answeredNotes, Home, upNextActions } from "./screens/Home.js";
 import { JoinInvite } from "./screens/JoinInvite.js";
 import { Landing } from "./screens/Landing.js";
 import { LoginDialog } from "./screens/LoginDialog.js";
+import { Mist } from "./screens/Mist.js";
 import { SessionZero } from "./screens/SessionZero.js";
 import { VoiceClone } from "./screens/VoiceClone.js";
 import { You } from "./screens/You.js";
@@ -50,11 +52,10 @@ export function App() {
   const session = useSession();
   const router = useRouter();
   const [showLogin, setShowLogin] = useState(false);
-  // Someone who came to host a campaign goes straight to making one.
-  const [running, setRunning] = useState(false);
-  const goal = running ? path.create : undefined;
-  const openLogin = (toRun = false) => {
-    setRunning(toRun);
+  // What they're signing in for, when it isn't only to come in.
+  const [purpose, setPurpose] = useState<{ goal: string; title?: string }>();
+  const openLogin = (to?: { goal: string; title?: string }) => {
+    setPurpose(to);
     setShowLogin(true);
   };
   // A sign-in that failed at the PDS comes back as ?auth_error=: the dialog
@@ -67,6 +68,12 @@ export function App() {
   useEffect(() => {
     if (signedOut) clearSmoke();
   }, [signedOut]);
+
+  // Back at the fire, whatever they said in the mist is gone. Not if signing in is what brought them here.
+  const turnedBack = signedOut && router.path === path.home && !session.error && !cameThroughSmoke;
+  useEffect(() => {
+    if (turnedBack) void firstAnswer.drop();
+  }, [turnedBack]);
 
   // Only the one-time session resolution shows the full-page splash. A sign-in
   // in flight is reflected in the dialog's button instead.
@@ -81,25 +88,39 @@ export function App() {
   if (!session.player) {
     const place = placeOf(router.path);
     const shared = new URLSearchParams(window.location.search);
+    const invite = shared.get("invite");
     return (
       <main style={shell} onClick={router.follow}>
         {place.at === "data" ? (
           <YourData signedIn={false} onBack={router.back} onOpenLogin={() => openLogin()} />
         ) : place.at === "join" ? (
-          <Gate to="invite" onOpenLogin={() => openLogin()} />
+          <Gate to="invite" newHere={path.mist(shared.get("code") ?? undefined)} onOpenLogin={() => openLogin()} />
         ) : place.at === "campaign" || place.at === "character" ? (
           <Gate to={shared.has("question") ? "question" : shared.has("episode") ? "episode" : "campaign"} onOpenLogin={() => openLogin()} />
+        ) : place.at === "mist" ? (
+          <Mist
+            invited={invite !== null}
+            onSignIn={(keeping) => openLogin({ goal: invite ? path.joinWith(invite) : path.home, ...(keeping ? { title: "Sign in to keep your answer" } : {}) })}
+            onLeave={() => void firstAnswer.drop()}
+          />
         ) : (
           // The landing page brings its own bar: logo, the travelling candle, and Sign in.
-          <Landing onOpenLogin={() => openLogin()} onHost={() => openLogin(true)} />
+          <Landing
+            onStart={() => {
+              router.navigate(path.mist());
+              window.scrollTo({ top: 0 });
+            }}
+            onOpenLogin={() => openLogin()}
+            onHost={() => openLogin({ goal: path.create, title: "Sign in to host a campaign" })}
+          />
         )}
         {loginOpen && (
           <LoginDialog
-            title={running ? "Sign in to host a campaign" : undefined}
+            title={purpose?.title}
             onSignIn={async (handle) => {
-              if ((await session.signIn(handle, goal)) === "simulated" && goal) router.navigate(goal);
+              if ((await session.signIn(handle, purpose?.goal)) === "simulated" && purpose) router.navigate(purpose.goal);
             }}
-            onSignUp={() => session.signUp(goal)}
+            onSignUp={() => session.signUp(purpose?.goal)}
             error={errorSeen ? null : session.error}
             onClose={() => {
               setShowLogin(false);
@@ -153,7 +174,7 @@ function useArrival({
     if (loading && !settled) return;
     let cancelled = false;
     // Asked once, however often this effect runs: working it out can start a character.
-    destination.current ??= settled || (!cameThroughSmoke && tables.length > 0) ? Promise.resolve(null) : whereTo(player.did, tables);
+    destination.current ??= settled ? Promise.resolve(null) : whereTo(player.did, tables.length > 0);
     void destination.current
       // Home is always a fine place to be.
       .catch(() => null)
@@ -169,12 +190,16 @@ function useArrival({
 }
 
 /** The page to arrive on, or null for home. */
-async function whereTo(did: string, tables: Table[]): Promise<string | null> {
+async function whereTo(did: string, hasCampaign: boolean): Promise<string | null> {
+  const answered = (await firstAnswer.held()) !== null;
+  // Nothing to look up: the tavern is home to anyone in a campaign.
+  if (hasCampaign && !answered) return null;
   const [made, owned] = await Promise.all([creations.list(did), fetchMyCharacters(did)]);
   const arrival = arrivalFor({
     creations: made,
     hasCharacter: owned.length > 0 || made.some((c) => c.creation.status === "confirmed"),
-    hasCampaign: tables.length > 0,
+    hasCampaign,
+    answered,
   });
   switch (arrival.to) {
     case "creation":
@@ -202,7 +227,9 @@ function SignedIn({
   const player = session.player!;
   const voice = useVoiceClone(player.did, session.simulated);
   const { navigate, back } = router;
-  const place = placeOf(router.path);
+  const address = placeOf(router.path);
+  // The mist is where you sign in. Signed in, it leads home, which knows where you belong.
+  const place: Place = address.at === "mist" ? { at: "home" } : address;
   const { tables, loading, failed: tablesFailed, reload: reloadTables } = useTables(player.did, session.simulated);
   const alerts = useAlerts(player.did, session.simulated, tables.some((t) => t.isDm));
   const mySeal = useMySeal(player.did, session.simulated);
@@ -232,7 +259,7 @@ function SignedIn({
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [reloadTables]);
-  useArrival({ player, simulated: session.simulated, here: router.path, loading, failed: tablesFailed, tables, navigate });
+  useArrival({ player, simulated: session.simulated, here: place.at === "home" ? path.home : router.path, loading, failed: tablesFailed, tables, navigate });
   const actions = upNextActions(player, tables, sent, heard, voice.loading || voice.loadFailed ? "unknown" : voice.profile);
   const pending = loading ? 0 : actions.length;
   const [menuOpen, setMenuOpen] = useState(false);

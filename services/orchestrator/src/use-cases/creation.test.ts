@@ -25,6 +25,7 @@ import {
   pickAttribute,
   proposeCharacter,
   questionAudio,
+  refuseAttribute,
   reviseLine,
   startCreation,
   discardCreation,
@@ -125,6 +126,26 @@ function services(): CoreServices & { antiphony: FakeAntiphony; decisions: Scrip
 const lastPrompt = (svc: { antiphony: FakeAntiphony }) => svc.antiphony.prompts.at(-1)!;
 
 describe("session zero", () => {
+  it("takes back what they say isn't them, and never reads it into them again", async () => {
+    const svc = services();
+    const { id } = await startCreation(svc, { did: ALICE });
+    svc.decisions.hear({ temperament: { bold: 0.9, cautious: 0.05, unclear: 0.05 } });
+    let v = await answerCreation(svc, { id, did: ALICE, text: "I go in first." });
+    expect(v.creation.settled.temperament).toMatchObject({ value: "bold", by: "clef" });
+
+    v = await refuseAttribute(svc, { id, did: ALICE, attribute: "temperament" });
+    expect(v.creation.settled.temperament).toBeUndefined();
+    expect(v.creation.turns[0]!.reading).not.toHaveProperty("temperament");
+    await expect(refuseAttribute(svc, { id, did: ALICE, attribute: "temperament" })).rejects.toThrow(CreationError);
+
+    // Clef would still say so. It isn't an option any more.
+    v = await answerCreation(svc, { id, did: ALICE, text: "Wren" });
+    expect(v.creation.settled.temperament).toBeUndefined();
+    // They can still change their mind.
+    v = await pickAttribute(svc, { id, did: ALICE, attribute: "temperament", value: "bold" });
+    expect(v.creation.settled.temperament).toMatchObject({ value: "bold", by: "player" });
+  });
+
   it("talks a character into being, one attribute at a time", async () => {
     const svc = services();
     const clef = svc.decisions;

@@ -83,6 +83,22 @@
   }
 }
 
+/* The mist (components/Fog.tsx): it lifts as they're heard, and closes in on somebody new. */
+.bc-fog-lift {
+  transition: opacity 400ms ease;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bc-fog-lift {
+    transition-duration: 1800ms;
+  }
+  .bc-fog-closing {
+    animation: bcVeilIn 2000ms ease both;
+  }
+  .bc-in-the-mist {
+    animation: bcVeilIn 700ms ease 900ms both;
+  }
+}
+
 /* Places (components/place): your character crossing the room, and the fire. */
 @media (prefers-reduced-motion: no-preference) {
   .bc-walker {

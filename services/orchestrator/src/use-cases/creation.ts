@@ -25,6 +25,7 @@ import {
   NAME_QUESTION,
   nextStep,
   OPENER_QUESTION,
+  openOptions,
   optionLabel,
   placeStandardArray,
   playerQuoteFrom,
@@ -257,6 +258,28 @@ export async function pickAttribute(
     settled: { ...creation.settled, [attribute]: { value: input.value, by: "player", at: svc.clock().toISOString() } },
   });
   return creation.status === "talking" ? advanceCreation(svc, input) : view(input.id, creation);
+}
+
+/** "That's not me": take back something Clef read in their answers, and don't read it into them again. */
+export async function refuseAttribute(svc: CoreServices, input: { id: string; did: string; attribute: string }): Promise<CreationView> {
+  const creation = await load(svc, input.id, input.did);
+  if (creation.status !== "talking") throw new CreationError("the conversation is over", "conflict");
+  const attribute = asAttribute(input.attribute);
+  const read = creation.settled[attribute];
+  if (read?.by !== "clef") throw new CreationError(`nothing was read about ${attribute}`, "conflict");
+  // A question needs two answers to choose between.
+  if (Object.keys(openOptions(creation, attribute)).length < 3) throw new CreationError("pick what they are instead", "conflict");
+  const { [attribute]: _, ...settled } = creation.settled;
+  return view(
+    input.id,
+    await save(svc, input.id, {
+      ...creation,
+      settled,
+      refused: { ...creation.refused, [attribute]: [...(creation.refused?.[attribute] ?? []), read.value] },
+      // The readings that said so go too, or the next question would be about it.
+      turns: creation.turns.map((t) => (t.reading ? { ...t, reading: Object.fromEntries(Object.entries(t.reading).filter(([a]) => a !== attribute)) } : t)),
+    }),
+  );
 }
 
 /** The player confirms their character's name: what they said, or a corrected spelling. */
@@ -528,7 +551,7 @@ async function read(svc: CoreServices, creation: Creation): Promise<Creation> {
       instructions:
         `The player is describing the character they are about to play, answering a narrator's questions. ` +
         `${attributeQuestion(attribute)} Answer "${UNCLEAR_TRAIT_VALUE}" if their answers don't clearly say.`,
-      criteria: { ...attributeOptions(attribute), [UNCLEAR_TRAIT_VALUE]: "Their answers don't say" },
+      criteria: { ...openOptions(creation, attribute), [UNCLEAR_TRAIT_VALUE]: "Their answers don't say" },
     };
   }
   const answers = attributes.length

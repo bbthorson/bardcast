@@ -87,6 +87,12 @@ export function attributeOptions(attribute: CreationAttribute): Record<string, s
   }
 }
 
+/** The options still in play: everything the player hasn't said isn't them. */
+export function openOptions(creation: Pick<Creation, "refused">, attribute: CreationAttribute): Record<string, string> {
+  const refused = creation.refused?.[attribute] ?? [];
+  return Object.fromEntries(Object.entries(attributeOptions(attribute)).filter(([k]) => !refused.includes(k)));
+}
+
 /** The question the decision model answers about an attribute. */
 export function attributeQuestion(attribute: CreationAttribute): string {
   switch (attribute) {
@@ -218,6 +224,8 @@ export const Creation = z.object({
   status: z.enum(["talking", "ready", "confirmed"]),
   turns: z.array(CreationTurn).max(200),
   settled: z.partialRecord(CreationAttribute, SettledAttribute),
+  /** What we read in their answers and they said wasn't them. Never read into them again; they can still pick it. */
+  refused: z.partialRecord(CreationAttribute, z.array(z.string().max(60)).max(20)).optional(),
   name: z
     .object({
       /** What the player said when asked. */
@@ -302,11 +310,11 @@ export function turnsOn(creation: Pick<Creation, "turns">, attribute: CreationAt
 }
 
 /** The top two to ask about. With no reading yet, the first two options. */
-function candidatesFor(creation: Pick<Creation, "turns">, attribute: CreationAttribute): [string, string] {
+function candidatesFor(creation: Pick<Creation, "turns" | "refused">, attribute: CreationAttribute): [string, string] {
   const reading = latestReading(creation, attribute);
   const top = reading ? leaders(reading) : null;
   if (top) return top;
-  const keys = Object.keys(attributeOptions(attribute));
+  const keys = Object.keys(openOptions(creation, attribute));
   return [keys[0]!, keys[1]!];
 }
 
@@ -317,7 +325,7 @@ function candidatesFor(creation: Pick<Creation, "turns">, attribute: CreationAtt
  * settled, the personality axis closest to settling, since only a few are
  * needed and the rest stay unasked.
  */
-export function nextStep(creation: Pick<Creation, "turns" | "settled" | "name">): CreationStep {
+export function nextStep(creation: Pick<Creation, "turns" | "settled" | "name" | "refused">): CreationStep {
   const last = creation.turns.at(-1);
   if (!last) return { kind: "opener" };
   // A prompt is done with once its answer is read, or once the player settled

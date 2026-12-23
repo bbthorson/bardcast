@@ -25,6 +25,7 @@ import {
   proposeCharacter,
   publishCharacter,
   questionAudio,
+  refuseAttribute,
   reviseLine,
   reportFailure,
   startCreation,
@@ -33,6 +34,8 @@ import { respond } from "./respond.js";
 import { afterAnswering, audioBodyLimit, validateAudioBlob, resolvePlayer } from "./shared.js";
 
 const PickAttributeSchema = z.object({ attribute: z.string().min(1).max(40), value: z.string().min(1).max(60) });
+
+const RefuseAttributeSchema = z.object({ attribute: z.string().min(1).max(40) });
 
 const ConfirmNameSchema = z.object({ name: z.string().min(1).max(120) });
 
@@ -134,6 +137,15 @@ export function creationsRoutes(app: Hono, svc: CoreServices): void {
       const parsed = await parseBody(c, PickAttributeSchema);
       if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
       return respond(c, CreationView, await pickAttribute(svc, { id: c.req.param("id")!, did, ...parsed.data }));
+    }),
+  );
+
+  app.post(
+    "/api/creations/:id/refuse",
+    asPlayer(async (c, did) => {
+      const parsed = await parseBody(c, RefuseAttributeSchema);
+      if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+      return respond(c, CreationView, await refuseAttribute(svc, { id: c.req.param("id")!, did, ...parsed.data }));
     }),
   );
 

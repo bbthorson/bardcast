@@ -54,7 +54,7 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
         <p style={para}>Each campaign has its own private space on the AT Protocol. It's for your DM and your party. Nobody else can see it.</p>
         <Item name="Your recordings">
           Every answer you record is stored by Antiphony, the audio service Bardcast is built on, in the campaign's space. They stay with the campaign.
-          Your DM can hear them all. For each question, they choose whether the rest of the party can hear the answers too, and we tell you which before
+          Your DM can hear them all. If you answer the first question before you sign in, it waits on your device, and is only sent if you do. For each question, they choose whether the rest of the party can hear the answers too, and we tell you which before
           you record.
         </Item>
         <Item name="What you tell your DM alone">
