@@ -26,7 +26,7 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
       <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
       <Topic title="Signing in">
         <p style={para}>
-          You sign in with your Bluesky or AT Protocol handle. Your password stays with your own provider; Bardcast never sees it. There's no new account
+          You sign in with your Bluesky or AT Protocol handle. Your password stays with your own provider; Bardcast never sees it. As you type your handle, your browser looks it up in Bluesky's public search to suggest accounts. There's no new account
           to make and nothing to forget. We remember your handle, and the people in your campaigns can see it.
         </p>
       </Topic>

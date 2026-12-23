@@ -54,3 +54,6 @@ export function useMySeal(did: string, simulated: boolean): MySeal {
 export function playerSeal(did: string, imprint: SealImprint | null | undefined, options: { hue?: number; bars?: number; bone?: boolean; amp?: number } = {}) {
   return seal(did, { ...options, ...(imprint ? { envelope: imprint } : {}) });
 }
+
+/** Wax nobody has pressed yet: someone who hasn't signed in. */
+export const unpressed = seal("you", { hue: 35, envelope: [] });

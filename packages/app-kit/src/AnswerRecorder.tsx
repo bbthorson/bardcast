@@ -1,15 +1,16 @@
 import { useAudioRecorder } from "@antiphony/capture-kit";
 import { MAX_AUDIO_DURATION_MS } from "@bardcast/domain";
-import { useState, type CSSProperties } from "react";
+import { useContext, useState, type CSSProperties } from "react";
 import { Button } from "./Button.js";
 import { useReportMicrophone } from "./failures.js";
 import { Notice } from "./Notice.js";
+import { SealMark, SpeakingAs } from "./Seal.js";
 import { input } from "./surfaces.js";
 import { text as type } from "./text.js";
 
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
-const row: CSSProperties = { display: "flex", gap: 12, flexWrap: "wrap" };
+const row: CSSProperties = { display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" };
 const stack: CSSProperties = { display: "flex", flexDirection: "column", gap: 10 };
 
 /** What a player gives back: a recording (perhaps with a line of text), or words they typed. */
@@ -54,6 +55,14 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
     }
   }
 
+  const speaking = useContext(SpeakingAs);
+  // Beside the button that opens the microphone, and for as long as it's open.
+  const mine = speaking && (
+    <span className={recorder.status === "recording" ? "bc-speaking" : undefined} style={{ display: "flex", flex: "none" }}>
+      <SealMark seal={speaking} size={56} rotate={-7} label="Your seal" />
+    </span>
+  );
+
   const problem = failed && <Notice tone="bad">{failed}</Notice>;
   const cancel = onCancel && (
     <Button look="quiet" disabled={sending} onClick={onCancel}>
@@ -89,6 +98,7 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
   if (recorder.status === "recording") {
     return (
       <div style={row}>
+        {mine}
         <Button look="recording" onClick={recorder.stop}>
           <span aria-hidden>■</span> Stop · {clock(recorder.elapsedMs)} of {clock(MAX_AUDIO_DURATION_MS)}
         </Button>
@@ -122,14 +132,15 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
   return (
     <div style={stack}>
       <div style={row}>
-        <Button look="candle" onClick={() => void recorder.start()}>
-          <span aria-hidden>●</span> {label}
-        </Button>
+        {mine}
         {typing && (
-          <Button look="quiet" onClick={() => setByHand(true)}>
+          <Button look="quiet" style={{ padding: "0 4px", height: 56 }} onClick={() => setByHand(true)}>
             Type instead
           </Button>
         )}
+        <Button look="candle" onClick={() => void recorder.start()}>
+          <span aria-hidden>●</span> {label}
+        </Button>
         {cancel}
       </div>
       {recorder.status === "error" && (

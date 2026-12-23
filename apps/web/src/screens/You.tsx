@@ -1,6 +1,6 @@
 import { Button, Page, RowLink, SealMark, Section, Sheet } from "@bardcast/app-kit";
 import { on } from "@bardcast/brand";
-import type { Player, VoiceProfile } from "@bardcast/domain";
+import type { Player } from "@bardcast/domain";
 import { useMemo } from "react";
 import type { Alerts } from "../alerts.js";
 import { AlertsControl } from "../components/AlertsControl.js";
@@ -9,13 +9,7 @@ import { PressSeal } from "../components/PressSeal.js";
 import { path } from "../routes.js";
 import { playerSeal, type MySeal } from "../seal.js";
 import { Dot, styles } from "../ui.js";
-import type { useVoiceClone } from "../voice.js";
-
-const VOICE_LABEL: Record<VoiceProfile["status"], string> = {
-  unlinked: "not set up yet",
-  ivc: "ready",
-  pvc: "ready · professional clone",
-};
+import { voiceStanding, type useVoiceClone } from "../voice.js";
 
 /**
  * Behind your seal, and by the tavern fire: your voice, your seal, alerts and your
@@ -63,7 +57,7 @@ export function You({
               note={
                 <>
                   <Dot tone={status === "unlinked" ? on.dim : on.good} />
-                  {voice.loadFailed ? "couldn't load" : VOICE_LABEL[status]}
+                  {voiceStanding(voice)}
                 </>
               }
             />

@@ -94,7 +94,7 @@ export interface SealOptions {
   bone?: boolean;
   /** How far spokes reach inward from the rim. */
   amp?: number;
-  /** Real loudness envelope (0..1). When absent, a seeded placeholder is used. */
+  /** Real loudness envelope (0..1). When absent, a seeded placeholder is used; empty, the wax is still blank. */
   envelope?: readonly number[];
 }
 
@@ -122,7 +122,7 @@ export function seal(seed: string, { hue = 35, bars = 72, bone = false, amp = 18
   }
 
   const n = Math.max(12, Math.round(bars));
-  const env = envelope ? resample(envelope, n) : syntheticEnvelope(seed, n);
+  const env = envelope?.length === 0 ? [] : envelope ? resample(envelope, n) : syntheticEnvelope(seed, n);
   let spokes = "";
   env.forEach((v, i) => {
     const a = (i / n) * TAU - Math.PI / 2;
@@ -229,6 +229,16 @@ export function splatter(seed: string): Splatter {
     return { cx: 50 + Math.cos(a) * dist, cy: 50 + Math.sin(a) * dist, r: Math.max(0.5, 3.2 - dist / 16) * (0.6 + r() * 0.7) };
   });
   return { main: smoothClosed(pts), drops };
+}
+
+/** A sheet torn down one side, as a CSS clip-path. */
+export function tornSide(seed: string, side: "left" | "right", teeth = 70, depth = 10): string {
+  const r = rng(seed);
+  const edge = Array.from({ length: teeth + 1 }, (_, i) => {
+    const inset = `${(r() * depth * (r() < 0.15 ? 1 : 0.55)).toFixed(1)}px`;
+    return `${side === "left" ? inset : `calc(100% - ${inset})`} ${f2((i / teeth) * 100)}%`;
+  });
+  return `polygon(${edge.join(", ")}, ${side === "left" ? "100% 100%, 100% 0" : "0 100%, 0 0"})`;
 }
 
 /** A torn top edge as a CSS clip-path — for sheets torn off a pad. */

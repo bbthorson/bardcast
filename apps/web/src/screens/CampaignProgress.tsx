@@ -1,4 +1,4 @@
-import { Button, HearAnswers, Page, SealMark, ShareButton, Sheet } from "@bardcast/app-kit";
+import { Button, HearAnswers, Page, SealMark, ShareButton, Sheet, SpeakingAs } from "@bardcast/app-kit";
 import { color, font, on, voice, voiceHues, type SpeakerSegment } from "@bardcast/brand";
 import { answersOf, HEARD_BY_LINE, isAnswered, myQuestions, promptIsFor, toldSince, PROCESSING_STATUSES, episodeMessage, questionKey, questionMessage, placeTemplate, type CampaignDetail, type PartyReadiness, type PlaceForPlayer, type Player, type PromptWithAnswers, type RollLogEntry, type RpgActorSpriteView, type ScriptLine } from "@bardcast/domain";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -456,6 +456,8 @@ export function CampaignProgress({
   }
 
   return (
+    // Here they speak as their character, in its colour.
+    <SpeakingAs value={(mySeat && seals[mySeat.id]) ?? null}>
     <Page style={{ padding: 0 }}>
       <div style={{ padding: "8px 24px 0", display: "flex", flexDirection: "column", gap: 10 }}>
         <span style={styles.eyebrow}>{eyebrow}</span>
@@ -656,5 +658,6 @@ export function CampaignProgress({
         ))}
       </ol>
     </Page>
+    </SpeakingAs>
   );
 }

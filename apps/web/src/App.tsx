@@ -1,4 +1,4 @@
-import { Page, shell } from "@bardcast/app-kit";
+import { Page, shell, SpeakingAs } from "@bardcast/app-kit";
 import { voiceHues } from "@bardcast/brand";
 import { OpenerId, type Player } from "@bardcast/domain";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -7,6 +7,7 @@ import { fetchMyCharacters, markHeardApi } from "./api.js";
 import { arrivalFor } from "./arrival.js";
 import { Backdrop } from "./components/Backdrop.js";
 import { SideMenu } from "./components/SideMenu.js";
+import { YouMenu } from "./components/YouMenu.js";
 import { TopBar } from "./components/TopBar.js";
 import { creations } from "./creations.js";
 import { firstAnswer } from "./firstAnswer.js";
@@ -28,12 +29,12 @@ import { SessionZero } from "./screens/SessionZero.js";
 import { VoiceClone } from "./screens/VoiceClone.js";
 import { You } from "./screens/You.js";
 import { YourData } from "./screens/YourData.js";
-import { playerSeal, useMySeal } from "./seal.js";
+import { playerSeal, unpressed, useMySeal } from "./seal.js";
 import { useSession } from "./session.js";
 import { cameThroughSmoke, clearSmoke, LONGEST_WAIT_MS } from "./smoke.js";
 import { useTables, type Table } from "./tables.js";
 import { styles } from "./ui.js";
-import { useVoiceClone } from "./voice.js";
+import { useVoiceClone, voiceStanding } from "./voice.js";
 
 const DmConsole = lazy(() => import("./dm/DmConsole.js"));
 
@@ -89,6 +90,7 @@ export function App() {
     const place = placeOf(router.path);
     const shared = new URLSearchParams(window.location.search);
     const invite = shared.get("invite");
+    const host = () => openLogin({ goal: path.create, title: "Sign in to host a campaign" });
     return (
       <main style={shell} onClick={router.follow}>
         {place.at === "data" ? (
@@ -98,21 +100,24 @@ export function App() {
         ) : place.at === "campaign" || place.at === "character" ? (
           <Gate to={shared.has("question") ? "question" : shared.has("episode") ? "episode" : "campaign"} onOpenLogin={() => openLogin()} />
         ) : place.at === "mist" ? (
-          <Mist
-            invited={invite !== null}
-            asked={OpenerId.safeParse(shared.get("asked")).data}
-            onSignIn={(keeping) => openLogin({ goal: invite ? path.joinWith(invite) : path.home, ...(keeping ? { title: "Sign in to keep your answer" } : {}) })}
-            onLeave={() => void firstAnswer.drop()}
-          />
+          <SpeakingAs value={unpressed}>
+            <Mist
+              invited={invite !== null}
+              asked={OpenerId.safeParse(shared.get("asked")).data}
+              onSignIn={(keeping) => openLogin({ goal: invite ? path.joinWith(invite) : path.home, ...(keeping ? { title: "Sign in to keep your answer" } : {}) })}
+              onHost={host}
+              onLeave={() => void firstAnswer.drop()}
+            />
+          </SpeakingAs>
         ) : (
-          // The landing page brings its own bar: logo and Sign in.
+          // The landing page and the mist bring their own bar, and the menu behind it.
           <Landing
             onAnswer={(asked) => {
               router.navigate(path.mist({ asked }));
               window.scrollTo({ top: 0 });
             }}
             onOpenLogin={() => openLogin()}
-            onHost={() => openLogin({ goal: path.create, title: "Sign in to host a campaign" })}
+            onHost={host}
           />
         )}
         {loginOpen && (
@@ -263,8 +268,9 @@ function SignedIn({
   useArrival({ player, simulated: session.simulated, here: place.at === "home" ? path.home : router.path, loading, failed: tablesFailed, tables, navigate });
   const actions = upNextActions(player, tables, sent, heard, voice.loading || voice.loadFailed ? "unknown" : voice.profile);
   const pending = loading ? 0 : actions.length;
-  const [menuOpen, setMenuOpen] = useState(false);
-  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  // The left one says where you are, the right one who.
+  const [menu, setMenu] = useState<"places" | "you" | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
   const query = new URLSearchParams(window.location.search);
 
   const signOut = async () => {
@@ -407,9 +413,8 @@ function SignedIn({
         // Someone on the walk to the tavern has one thing to do, and they're doing it.
         pending={place.at === "creation" ? 0 : pending}
         youSeal={youSeal}
-        // Your voice and settings live behind your seal.
-        onYou={place.at === "you" || place.at === "voice" || place.at === "data"}
-        onMenu={() => setMenuOpen(true)}
+        onYou={() => setMenu("you")}
+        onMenu={() => setMenu("places")}
         note={
           session.simulated && (
             <span style={styles.meta} title="No orchestrator reachable — signed in with a local stand-in session.">
@@ -419,9 +424,9 @@ function SignedIn({
         }
       />
 
-      {page()}
+      <SpeakingAs value={youSeal}>{page()}</SpeakingAs>
 
-      {menuOpen && (
+      {menu === "places" && (
         <SideMenu
           onClose={closeMenu}
           tables={tables}
@@ -430,7 +435,19 @@ function SignedIn({
           onRetry={reloadTables}
           pending={pending}
           waiting={waiting}
-          here={place.at === "home" || place.at === "characters" ? place.at : campaignId}
+          here={place.at === "home" ? place.at : campaignId}
+        />
+      )}
+      {menu === "you" && (
+        <YouMenu
+          player={player}
+          seal={youSeal}
+          voice={voice.loading ? "Loading…" : voiceStanding(voice)}
+          tables={tables}
+          here={router.path}
+          inCampaign={campaignId}
+          onSignOut={() => void signOut()}
+          onClose={closeMenu}
         />
       )}
     </main>

@@ -15,7 +15,7 @@ export interface Playing {
  * Plays one scene at a time: its recording, or its words at the same pace if
  * there's no recording or it won't play. Starting another stops the last.
  */
-export function useScene(still: boolean): Playing {
+export function useScene(): Playing {
   const stop = useRef<() => void>(() => undefined);
   const [state, setState] = useState({ now: -1, over: false });
   useEffect(() => () => stop.current(), []);
@@ -42,8 +42,6 @@ export function useScene(still: boolean): Playing {
       };
       const inWords = () => {
         if (stopped || timer !== undefined) return;
-        // With less motion, nothing runs by itself: it's all there to read.
-        if (still) return skip();
         const start = performance.now();
         timer = window.setInterval(() => {
           const seconds = (performance.now() - start) / 1000;
@@ -58,7 +56,7 @@ export function useScene(still: boolean): Playing {
       audio.onerror = inWords;
       audio.play().catch(inWords);
     },
-    [skip, still],
+    [skip],
   );
 
   return { ...state, play, skip };

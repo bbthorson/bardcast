@@ -24,7 +24,49 @@
 
 /* A choice on the home page. */
 .bc-choice:hover {
-  background: var(--bc-on-line) !important;
+  filter: brightness(1.35);
+}
+
+/* The stage (components/Stage.tsx). It's one screen, and what's said scrolls in
+   the middle of it, unless the screen is too short to share. */
+.bc-stage {
+  height: 100dvh;
+}
+.bc-story {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, transparent 0, black 20px, black calc(100% - 32px), transparent 100%);
+}
+@media (max-height: 520px) {
+  .bc-stage {
+    height: auto;
+    min-height: 100dvh;
+  }
+  .bc-story {
+    overflow-y: visible;
+    mask-image: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bc-from-above {
+    animation: bcFromAbove 600ms ease-out both;
+  }
+  .bc-from-left {
+    animation: bcFromLeft 320ms ease-out both;
+  }
+  .bc-from-right {
+    animation: bcFromRight 320ms ease-out both;
+  }
+  @keyframes bcFromAbove {
+    from { opacity: 0; transform: translateY(-28px); }
+  }
+  @keyframes bcFromLeft {
+    from { opacity: 0; transform: translateX(-20px); }
+  }
+  @keyframes bcFromRight {
+    from { opacity: 0; transform: translateX(20px); }
+  }
 }
 
 /* Signing in (SmokeVeil.tsx, timed in smoke.ts). */
@@ -91,9 +133,6 @@
   .bc-fog-closing {
     animation: bcVeilIn 2000ms ease both;
   }
-  .bc-in-the-mist {
-    animation: bcVeilIn 700ms ease 900ms both;
-  }
 }
 
 /* Places (components/place): your character crossing the room, and the fire. */
@@ -115,6 +154,6 @@
     animation: bcVeilIn 220ms ease-out;
   }
   @keyframes bcMenuIn {
-    from { transform: translateX(-100%); }
+    from { transform: translateX(var(--bc-menu-from)); }
   }
 }

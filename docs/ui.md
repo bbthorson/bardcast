@@ -36,6 +36,35 @@ In `apps/web`: `LoadFailed` for something that didn't load, `SrdCredit` wherever
 </Page>
 ```
 
+## The stage
+
+`Stage` (`apps/web/src/components/Stage.tsx`) is for a screen the story plays out on: one screen, not a page.
+The home page and the mist use it. Making a character and campaigns still use `Page`.
+
+- **The bar at the top is see-through**, and opens the menu. Signed out, that's `FrontBar`.
+- **What you can do is at the very bottom** (`dock`), with the candle lowest or furthest right.
+- **You're on the right, everyone else is on the left** (`Speech`), each with their name in their voice's
+  colour. The world is in the middle: `Narration`, and the dice.
+- **One moment at a time.** New narration comes down from above and clears away what came before it.
+  Everything told is still there to read, under "the story so far".
+- **Words fade out before they reach the bar or the dock**, so nothing is read through a button.
+- **People stand above the dock**, however tall it is (`useDock`).
+- **A question is a card right above its recorder** (`QuestionSheet` in the dock). Suggested things to do
+  belong only to the chapter on the home page, which teaches the game.
+- On a screen too short to share, it's an ordinary page that scrolls.
+
+## The two menus
+
+The bar's two ends open a log each (`SidePanel`, with an `Entry` per line). **Left is where you are**: the
+Lantern, your campaigns, hosting and joining (`SideMenu`; signed out, `FrontBar`). **Right, behind your seal,
+is who you are**: your character sheets, characters, voice, settings and data (`YouMenu`). Something new goes
+in whichever of the two it answers. There's no right one until they've signed in.
+
+## Whose voice
+
+`AnswerRecorder` shows the seal of whoever is speaking, from `SpeakingAs`. The app sets it once, and a
+campaign's page sets it to the character they play there. A screen doesn't have to do anything.
+
 ## Which button
 
 - `candle`: the one next action. One per screen, always. `candleSmall` where there's no room for it.

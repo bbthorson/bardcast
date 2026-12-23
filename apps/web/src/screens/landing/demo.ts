@@ -167,6 +167,16 @@ export function lineAt({ lines }: Scene, seconds: number): number {
   return (next === -1 ? lines.length : next) - 1;
 }
 
+/**
+ * What's on screen while line `now` is said: a new bit of narration clears away
+ * what came before it. Over (-1), it's how the scene was left.
+ */
+export function beatOf({ lines }: Scene, now: number): Line[] {
+  const last = now < 0 ? lines.length - 1 : now;
+  const from = lines.map((l) => l.who).lastIndexOf("narrator", last);
+  return lines.slice(Math.max(0, from), last + 1);
+}
+
 /** A real d20, so some people get the setback. */
 export const throwDie = (random: () => number = Math.random): number => 1 + Math.floor(random() * 20);
 
