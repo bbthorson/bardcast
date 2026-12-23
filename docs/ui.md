@@ -53,6 +53,18 @@ The home page and the mist use it. Making a character and campaigns still use `P
   belong only to the chapter on the home page, which teaches the game.
 - On a screen too short to share, it's an ordinary page that scrolls.
 
+## The two menus
+
+The bar's two ends open a log each (`SidePanel`, with an `Entry` per line). **Left is where you are**: the
+Lantern, your campaigns, hosting and joining (`SideMenu`; signed out, `FrontBar`). **Right, behind your seal,
+is who you are**: your character sheets, characters, voice, settings and data (`YouMenu`). Something new goes
+in whichever of the two it answers. There's no right one until they've signed in.
+
+## Whose voice
+
+`AnswerRecorder` shows the seal of whoever is speaking, from `SpeakingAs`. The app sets it once, and a
+campaign's page sets it to the character they play there. A screen doesn't have to do anything.
+
 ## Which button
 
 - `candle`: the one next action. One per screen, always. `candleSmall` where there's no room for it.

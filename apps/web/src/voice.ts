@@ -96,3 +96,12 @@ export function useVoiceClone(did: string, simulated: boolean) {
 
   return { profile, loading, loadFailed, reload, busy, error, notice, startClone, trainIvc, linkPvc, revoke };
 }
+
+const LABEL: Record<VoiceProfile["status"], string> = {
+  unlinked: "not set up yet",
+  ivc: "ready",
+  pvc: "ready · professional clone",
+};
+
+/** How your voice stands, in a few words. */
+export const voiceStanding = ({ profile, loadFailed }: Pick<ReturnType<typeof useVoiceClone>, "profile" | "loadFailed">) => (loadFailed ? "couldn't load" : LABEL[profile?.status ?? "unlinked"]);

@@ -22,7 +22,7 @@ export function FrontBar({ onOpenLogin, onHost, onHome }: { onOpenLogin: () => v
         <Logo />
       </Button>
       {open && (
-        <SidePanel onClose={() => setOpen(false)}>
+        <SidePanel side="left" label="Menu" heading={<Logo />} onClose={() => setOpen(false)}>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12, padding: "8px 12px" }}>
             <h2 style={styles.h3}>Running the game?</h2>
             <p style={styles.muted}>You're the DM: send the questions, check the script and the rolls, and publish episodes, all from one console. Your players answer when they can.</p>

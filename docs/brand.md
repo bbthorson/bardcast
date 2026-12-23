@@ -10,8 +10,10 @@ and the assets are in [`packages/brand`](../packages/brand).
 The app is the game table. It combines three things: a tavern, a tabletop RPG, and the players' own
 voices.
 
-- **Felt is the table.** Menus and passing messages are dark felt. The page itself is set in the woods
+- **Felt is the table.** Passing messages are dark felt. The page itself is set in the woods
   at night (see "Every page is in the woods").
+- **The menus are logs.** Parchment torn down the side that faces the page, a ruled line per place or
+  person, and a pencilled "Your turn." where one is waiting on you.
 - **Vellum is what you hold.** Anything you'd pick up at the table (a character sheet, an episode, a
   prompt card) is paper laid on the felt, with ink-coloured text.
 - **One candle per screen.** Candle amber marks the single next action. Nothing else uses it.
@@ -85,6 +87,8 @@ and never from a voiceprint: everyone at the table sees it. The wax's outline is
 player's own, and its colour is their voice hue at that table, at lower lightness. The DM always
 presses in bone.
 
+- **Wherever you can speak, your seal is beside the button**, in the colour you have there, and it breathes
+  while the microphone is open. Before you've signed in it's blank wax: nobody has pressed it yet.
 - Use it as an avatar at 24–40px and as a hero at 100px and up.
 - Place seals by hand: overlapping, a few degrees off-axis, never in a tidy grid.
 - **The logo is a bone seal** (`seal("bardcast", { bone: true, bars: 24 })`), tilted slightly, next to

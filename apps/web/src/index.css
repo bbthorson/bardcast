@@ -154,6 +154,6 @@
     animation: bcVeilIn 220ms ease-out;
   }
   @keyframes bcMenuIn {
-    from { transform: translateX(-100%); }
+    from { transform: translateX(var(--bc-menu-from)); }
   }
 }

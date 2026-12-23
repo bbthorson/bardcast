@@ -1,5 +1,5 @@
-import { color, font, seal as pressSeal, SEAL_GLINT, SEAL_PRESS_R, shadow as shadows, wash, type Seal } from "@bardcast/brand";
-import { useMemo, type CSSProperties } from "react";
+import { font, on, seal as pressSeal, SEAL_GLINT, SEAL_PRESS_R, shadow as shadows, wash, type Seal } from "@bardcast/brand";
+import { createContext, useMemo, type CSSProperties } from "react";
 
 /** Stroke weights that read the same at every seal size. */
 function sealStroke(size: number): number {
@@ -45,11 +45,14 @@ export function SealMark({
   );
 }
 
+/** Whose voice a recorder is about to record. `AnswerRecorder` shows it wherever they can speak. */
+export const SpeakingAs = createContext<Seal | null>(null);
+
 /** The logo: a small bone seal, tilted slightly, beside the lowercase wordmark. */
 export function Logo() {
   const logo = useMemo(() => pressSeal("bardcast", { bone: true, bars: 24 }), []);
   return (
-    <span style={{ display: "flex", alignItems: "center", gap: 8, color: color.chalk }}>
+    <span style={{ display: "flex", alignItems: "center", gap: 8, color: on.text }}>
       <SealMark seal={logo} size={30} rotate={-8} />
       <span style={{ fontFamily: font.display, fontSize: 21 }}>bardcast</span>
     </span>

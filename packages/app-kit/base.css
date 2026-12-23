@@ -56,6 +56,16 @@ button:disabled {
 }
 
 
+/* The seal of whoever the microphone is listening to (AnswerRecorder.tsx). */
+@media (prefers-reduced-motion: no-preference) {
+  .bc-speaking {
+    animation: bcSpeaking 900ms ease-in-out infinite alternate;
+  }
+  @keyframes bcSpeaking {
+    to { transform: scale(1.1); }
+  }
+}
+
 /* Dialog.tsx. Each one brings its own size and surface. */
 .bc-dialog {
   padding: 0;
