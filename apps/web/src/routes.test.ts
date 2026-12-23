@@ -6,6 +6,8 @@ const where = (to: string) => placeOf(to.split("?")[0]!);
 describe("addresses", () => {
   it("lead back to what they were made for", () => {
     expect(where(path.home)).toEqual({ at: "home" });
+    expect(where(path.characters)).toEqual({ at: "characters" });
+    expect(where(path.campaigns)).toEqual({ at: "campaigns" });
     expect(where(path.dm("c 1"))).toEqual({ at: "dm" });
     expect(where(path.create)).toEqual({ at: "create" });
     expect(where(path.joinWith("A1"))).toEqual({ at: "join" });

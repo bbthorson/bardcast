@@ -7,7 +7,7 @@ import { whereYouAre, type Table } from "../tables.js";
 import { LoadFailed, styles } from "../ui.js";
 
 /**
- * The menu that slides in from the left: what needs you, then your campaigns,
+ * The menu that slides in from the left: home, your characters, then your campaigns,
  * then the ways into another. Following any link in it closes it.
  */
 export function SideMenu({
@@ -25,11 +25,11 @@ export function SideMenu({
   loading: boolean;
   failed: boolean;
   onRetry: () => void;
-  /** How many things are waiting in Up next. */
+  /** How many things are waiting at home. */
   pending: number;
   /** The campaigns with something waiting in them. */
   waiting: ReadonlySet<string>;
-  /** Where they are now: "home", or a campaign's id. */
+  /** Where they are now: "home", "characters", or a campaign's id. */
   here: string | undefined;
 }) {
   return (
@@ -53,7 +53,8 @@ export function SideMenu({
           </Button>
         </div>
 
-        <Row on={here === "home"} title="Up next" note={pending > 0 ? "Your turn" : "Nothing waiting"} badge={pending} href={path.home} />
+        <Row on={here === "home"} title="The Lantern" note={pending > 0 ? "Home · your turn" : "Home · nothing waiting"} badge={pending} href={path.home} />
+        <Row on={here === "characters"} title="Your characters" note="Who you play, and making someone new" href={path.characters} />
 
         <h2 style={{ ...styles.eyebrow, padding: "20px 12px 6px" }}>Your campaigns</h2>
         {loading ? (

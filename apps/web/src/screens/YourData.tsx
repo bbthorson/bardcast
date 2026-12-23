@@ -34,7 +34,7 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
       <Topic title="Yours, wherever you go">
         <Item name="Your characters">
           Every one you keep: name, concept, pronouns, and what drives them. Saved to your own AT Protocol account, so if you leave Bardcast, they leave with
-          you. We keep a copy to play from. One you made before we did this stays with us until you say yes, under your seal.
+          you. We keep a copy to play from. One you made before we did this stays with us until you say yes, under Your characters.
         </Item>
         <Item name="Their character sheets">
           Quirks and personality up front, the 5e numbers underneath, and every level they've earned. Also in your own account. Each change is saved as a

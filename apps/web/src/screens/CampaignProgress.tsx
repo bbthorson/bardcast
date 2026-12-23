@@ -116,7 +116,7 @@ export function CampaignProgress({
   /** The last chapter played here since the page loaded; 0 for none. */
   heard: number;
   onHeard: (campaignId: string, chapter: number) => void;
-  /** Came for this chapter (from an alert, or Up next): go straight to it. */
+  /** Came for this chapter (from an alert, or home): go straight to it. */
   episode: number | undefined;
   /** Came for this question (`questionKey`): ask it before any newer one. */
   question: string | undefined;

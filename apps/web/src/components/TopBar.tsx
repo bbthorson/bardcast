@@ -5,7 +5,7 @@ import { path } from "../routes.js";
 import { Badge } from "./SideMenu.js";
 
 /** Signed in, this is all there is to steer by: the menu on the left, home, and you on the right. */
-export function TopBar({ wide = false, pending, youSeal, onYou, onMenu, note }: { /** As wide as the DM console under it. */ wide?: boolean; /** Things waiting in Up next. */ pending: number; youSeal: Seal; onYou: boolean; onMenu: () => void; note?: ReactNode }) {
+export function TopBar({ wide = false, pending, youSeal, onYou, onMenu, note }: { /** As wide as the DM console under it. */ wide?: boolean; /** Things waiting at home. */ pending: number; youSeal: Seal; onYou: boolean; onMenu: () => void; note?: ReactNode }) {
   return (
     <header style={{ position: "relative", zIndex: 1, display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", width: "100%", maxWidth: wide ? pageWidth.console : pageWidth.phone, margin: "0 auto", boxSizing: "border-box" }}>
       <Button look="icon" style={{ position: "relative" }} aria-label={pending > 0 ? `Menu, ${pending} waiting` : "Menu"} aria-haspopup="dialog" onClick={onMenu}>
@@ -18,7 +18,7 @@ export function TopBar({ wide = false, pending, youSeal, onYou, onMenu, note }: 
         <Logo />
       </Button>
       <span style={{ marginLeft: "auto" }}>{note}</span>
-      <Button look="icon" href={path.you} aria-label="You: characters, voice and settings" aria-current={onYou ? "page" : undefined}>
+      <Button look="icon" href={path.you} aria-label="You: voice, seal and settings" aria-current={onYou ? "page" : undefined}>
         <SealMark seal={youSeal} size={32} rotate={-8} />
       </Button>
     </header>

@@ -1,8 +1,7 @@
 # Arriving: the mist and the tavern
 
-**Status: a script to react to, 2026-12-23. Nothing here is built.** How someone new gets from the home
-page to a character, and where everyone lands after signing in. When it's built it replaces the arrival
-order in `docs/brand.md` ("Signing in through the smoke") and Up next as a page of its own.
+**Status: the tavern as home (build order, step 1) is built. The rest is a script to react to, 2026-12-23.** How someone new gets from the home
+page to a character, and where everyone lands after signing in.
 
 ## What we decided
 
@@ -124,26 +123,26 @@ If it fails: "The book's stuck. Bramble's safe, and you can try again whenever y
 
 ## The tavern, as home
 
-One room for everyone who's signed in. What needs them sits under the scene exactly as Up next does now,
-with the one lit button, so it's never further away than it was.
+One room for everyone who's signed in. What needs them sits under the scene,
+with the one lit button, on the first screen of an ordinary phone.
 
 ```
-   bar                door                fire
-   (your characters)  (your campaigns)    (the Keeper: you and settings)
+   bar                notice board          door               fire
+   (your characters)  (join · host)         (your campaigns)   (the Keeper: you and settings)
 
-              your character, and who they know
+                 your character, and who they know
 
-   corner bench                           notice board
-   (whoever's still in the mist)          (join with a code · host a campaign)
+   corner
+   (whoever isn't finished yet)
 ```
 
 - **The door, towards the upper right: your campaigns.** Outside is the road, with a lantern for each
   one, bright where something's waiting. With one campaign, the door goes straight there. With none,
   it's shut: "Nobody's come for you yet."
-- **The Keeper, upper right by the fire: you.** Under your seal, which stays where it is. They have the
-  book: your voice, seal, alerts, rpg.actor, your data, signing out.
-- **The bar: your characters.** Whoever you came in as is standing; the others are on stools. Tap one to
-  read their sheet, or make someone new.
+- **The Keeper, upper right by the fire: you.** Under your seal, which stays where it is. Your voice, seal,
+  alerts, your data, signing out. rpg.actor is with your characters until the Keeper has the book (step 3).
+- **The bar: your characters.** Whoever you came in as is in the room; the others are at the bar. It opens
+  the list of them, to read a sheet or make someone new.
 - **The notice board:** "Party seeking a fool or a healer" (join with a code), and a blank card (host).
 - **Every spot has a written label and works from the keyboard,** and the menu stays. The room is the
   nice way round, never the only one.
@@ -171,12 +170,11 @@ Someone still signed in never sees the mist on the way back.
   never puts words in anyone's mouth.
 - **Two Lanterns.** Each campaign's tavern is called The Lantern too. Suggest: it's the same inn, and a
   campaign's tavern is your party's table in it.
-- **The room needs a home template**, with a person and a door you can tap. Places already draw rooms
-  from data, so it's mostly an entry and a few pieces.
 - With reduced motion, the fog is a plain fade and nobody has to wait for it.
 
 ## Build order
 
-1. **The tavern as home**, and the new landing order. Useful to everyone already here.
+1. **The tavern as home**, and the new landing order. **Built** (`components/place/HomeRoom.tsx`,
+   `arrival.ts`). Until the mist is, someone with nothing yet starts on the walk.
 2. **The mist**: beats 1 to 4, with sign-in after the first answer.
 3. **The Keeper's book and the stranger**: beats 6 and 7, and being recognised on the road.

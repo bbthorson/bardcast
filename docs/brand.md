@@ -119,9 +119,9 @@ When a sign-in is really leaving for the player's provider, smoke fills the scre
 walks into it. They come back to a page already full of smoke, and it clears on (`arrival.ts`):
 
 1. the page they were on, if they followed a link;
-2. the character they were halfway through making;
-3. the last campaign they opened on this device, or else their newest;
-4. the campfire, at the start of the walk to the tavern, if they have no character and no campaign
+2. The Lantern, if they have a character or a campaign;
+3. the character they were halfway through making, if that's all they have;
+4. the campfire, at the start of the walk to the tavern, if they have nothing yet
    (`docs/character-creation.md`, "The walk").
 
 It takes about a second each way, never waits more than four for a slow page, and is a plain fade with
@@ -136,8 +136,10 @@ reset (`base.css`) come from `app-kit` as well, so pages can't drift apart.
 
 - The woods stay put and the page moves over them. Headings are chalk, straight on the trees; anything
   to read or act on is vellum. Never set more than a few lines of text on the trees.
-- **Up next is the camp.** The fire is lit at the foot of the page, with the party of the campaign that
-  needs you round it, looking as they do on that campaign's page.
+- **Home is The Lantern** (`components/place/HomeRoom.tsx`, `docs/arrival.md`). The party of the campaign that
+  needs you is in the room, looking as they do on that campaign's page. The bar is your characters, the
+  board joins or hosts, the door is your campaigns, and the Keeper by the fire is you and your settings.
+  What's waiting on you is under it, and the menu goes everywhere the room does.
 - **A campaign's chapters are stops on the trail.** Up is forward, as on the home page: what's next is
   at the top, and the first chapter is at the bottom.
 
