@@ -3,7 +3,7 @@ import { color, font, shape, voice } from "@bardcast/brand";
 import type { OpenerId } from "@bardcast/domain";
 import { useEffect, useRef, useState, type Ref } from "react";
 import { FrontBar } from "../components/FrontBar.js";
-import { Aside, Narration, Speech, Stage, useDock } from "../components/Stage.js";
+import { Aside, Narration, smoked, Speech, Stage, useDock } from "../components/Stage.js";
 import { Die, styles } from "../ui.js";
 import { beatOf, BONUS, CAST, CHAPTERS, CHOICES, COLD_OPEN, DC, MIST_FROM, resultOf, throwDie, type Choice, type Ending, type Line } from "./landing/demo.js";
 import { Road } from "./landing/Road.js";
@@ -66,7 +66,7 @@ export function Landing({ onAnswer, onOpenLogin, onHost }: { /** Into the mist, 
           at === "camp" ? (
             <>
               <Aside>
-                Chapter 2: {CHAPTERS[1].title}. Your turn in {COLD_OPEN.seconds} seconds, no account needed.
+                Chapter 2: {CHAPTERS[1].title}. Your turn in {COLD_OPEN.seconds} seconds, no account needed.{COLD_OPEN.audio && " Turn your sound on."}
               </Aside>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <Button look="paper" style={{ height: 56 }} onClick={onOpenLogin}>
@@ -200,7 +200,7 @@ function Choices({ heading, onChoose }: { heading: Ref<HTMLHeadingElement>; onCh
 function Result({ choice, die }: { choice: Choice; die: number }) {
   const { total, made } = resultOf(die);
   return (
-    <div className="bc-from-above" style={{ alignSelf: "center", display: "flex", alignItems: "center", gap: 10 }}>
+    <div className="bc-from-above" style={{ ...smoked, alignSelf: "center", display: "flex", alignItems: "center", gap: 10 }}>
       <Die value={die} tone={made ? (die === 20 ? "crit" : "success") : "fail"} label="" rotate={-6} />
       <p style={{ ...styles.meta, color: color.chalk }}>
         <strong style={{ fontFamily: font.display, fontWeight: 400, fontSize: 18 }}>{made ? "Success" : "Setback"}</strong> · {choice.skill} {die} + {BONUS} = {total}, needed {DC}

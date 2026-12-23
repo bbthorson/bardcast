@@ -123,19 +123,28 @@ export function seal(seed: string, { hue = 35, bars = 72, bone = false, amp = 18
 
   const n = Math.max(12, Math.round(bars));
   const env = envelope?.length === 0 ? [] : envelope ? resample(envelope, n) : syntheticEnvelope(seed, n);
-  let spokes = "";
-  env.forEach((v, i) => {
-    const a = (i / n) * TAU - Math.PI / 2;
-    const c = Math.cos(a);
-    const s = Math.sin(a);
-    const r2 = SEAL_PRESS_R - 2 - amp * v;
-    spokes += `M${f2(50 + c * (SEAL_PRESS_R - 2))} ${f2(50 + s * (SEAL_PRESS_R - 2))}L${f2(50 + c * r2)} ${f2(50 + s * r2)}`;
-  });
+  const spokes = spokesOf(env, amp);
 
   const tone = bone
     ? { wax: "#D9CFB8", press: "#CDC1A6", deep: "#6E6450" }
     : { wax: `oklch(0.52 0.13 ${hue})`, press: `oklch(0.46 0.12 ${hue})`, deep: `oklch(0.3 0.08 ${hue})` };
   return { blob: smoothClosed(pts), spokes, ...tone };
+}
+
+/** The same wax with something else pressed into it: one spoke per value, none where it's 0, blank when empty. */
+export const pressInto = (wax: Seal, envelope: readonly number[]): Seal => ({ ...wax, spokes: spokesOf(envelope, 18) });
+
+function spokesOf(env: readonly number[], amp: number): string {
+  let spokes = "";
+  env.forEach((v, i) => {
+    if (v <= 0) return;
+    const a = (i / env.length) * TAU - Math.PI / 2;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const r2 = SEAL_PRESS_R - 2 - amp * v;
+    spokes += `M${f2(50 + c * (SEAL_PRESS_R - 2))} ${f2(50 + s * (SEAL_PRESS_R - 2))}L${f2(50 + c * r2)} ${f2(50 + s * r2)}`;
+  });
+  return spokes;
 }
 
 export interface WaveBar {

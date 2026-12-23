@@ -30,13 +30,16 @@ export function QuestionSheet({
   /** How they answer out loud. Leave it out when tapping an option is the only way. */
   answer?: AnswerRecorderProps | undefined;
 }) {
+  const [heard, setHeard] = useState(false);
   return (
     <Sheet>
       {asked.scene && <p style={text.muted}>{asked.scene}</p>}
       <div style={{ display: "flex", flexWrap: "nowrap", gap: 14, alignItems: "flex-start" }}>
-        {hear && <HearIt hear={hear} />}
+        {hear && <HearIt hear={hear} onPlaying={() => setHeard(true)} />}
         <h2 style={{ fontFamily: font.display, fontWeight: 400, fontSize: 22, lineHeight: 1.3, margin: 0, overflowWrap: "anywhere" }}>{asked.text}</h2>
       </div>
+      {/* A browser can't tell us how loud the phone is, so say it once there's something to hear. */}
+      {heard && <p style={text.small}>Can't hear it? Turn your volume up.</p>}
       {note && <Notice tone="bad">{note}</Notice>}
       {asked.options && onPick && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
@@ -53,7 +56,7 @@ export function QuestionSheet({
   );
 }
 
-function HearIt({ hear }: { hear: () => Promise<string> }) {
+function HearIt({ hear, onPlaying }: { hear: () => Promise<string>; onPlaying: () => void }) {
   const audio = useRef<HTMLAudioElement | null>(null);
   const [silent, setSilent] = useState(false);
   useEffect(() => () => audio.current?.pause(), []);
@@ -65,6 +68,7 @@ function HearIt({ hear }: { hear: () => Promise<string> }) {
       audio.current = new Audio(url);
       await audio.current.play();
       setSilent(false);
+      onPlaying();
     } catch {
       setSilent(true);
     }

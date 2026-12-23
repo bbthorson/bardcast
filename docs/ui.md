@@ -48,6 +48,8 @@ The home page and the mist use it. Making a character and campaigns still use `P
 - **One moment at a time.** New narration comes down from above and clears away what came before it.
   Everything told is still there to read, under "the story so far".
 - **Words fade out before they reach the bar or the dock**, so nothing is read through a button.
+- **Whatever nobody in particular says is on smoked glass** (`smoked`): narration and dice. Never straight on the
+  woods, and never on vellum, which is for people and things you hold.
 - **People stand above the dock**, however tall it is (`useDock`).
 - **A question is a card right above its recorder** (`QuestionSheet` in the dock). Suggested things to do
   belong only to the chapter on the home page, which teaches the game.
@@ -62,7 +64,7 @@ in whichever of the two it answers. There's no right one until they've signed in
 
 ## Whose voice
 
-`AnswerRecorder` shows the seal of whoever is speaking, from `SpeakingAs`. The app sets it once, and a
+`AnswerRecorder`'s wax is in the colour of whoever is speaking, from `SpeakingAs`. The app sets it once, and a
 campaign's page sets it to the character they play there. A screen doesn't have to do anything.
 
 ## Which button

@@ -1,4 +1,5 @@
 import { useAudioRecorder } from "@antiphony/capture-kit";
+import { pressInto } from "@bardcast/brand";
 import { MAX_AUDIO_DURATION_MS } from "@bardcast/domain";
 import { useContext, useState, type CSSProperties } from "react";
 import { Button } from "./Button.js";
@@ -7,6 +8,7 @@ import { Notice } from "./Notice.js";
 import { SealMark, SpeakingAs } from "./Seal.js";
 import { input } from "./surfaces.js";
 import { text as type } from "./text.js";
+import { finishedCut, useLevels, WaxKey } from "./WaxKey.js";
 
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
@@ -34,8 +36,9 @@ export interface AnswerRecorderProps {
 
 /** Answering, wherever a player is asked something: record, listen back, send. */
 export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send answer", typing, withNote = false, onSend, onCancel }: AnswerRecorderProps) {
-  const recorder = useAudioRecorder({ maxDurationMs: MAX_AUDIO_DURATION_MS });
+  const recorder = useAudioRecorder({ maxDurationMs: MAX_AUDIO_DURATION_MS, analyser: true, fftSize: 4096 });
   useReportMicrophone(recorder);
+  const levels = useLevels(recorder.analyser);
   const [byHand, setByHand] = useState(false);
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
@@ -56,12 +59,6 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
   }
 
   const speaking = useContext(SpeakingAs);
-  // Beside the button that opens the microphone, and for as long as it's open.
-  const mine = speaking && (
-    <span className={recorder.status === "recording" ? "bc-speaking" : undefined} style={{ display: "flex", flex: "none" }}>
-      <SealMark seal={speaking} size={56} rotate={-7} label="Your seal" />
-    </span>
-  );
 
   const problem = failed && <Notice tone="bad">{failed}</Notice>;
   const cancel = onCancel && (
@@ -95,22 +92,16 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
     );
   }
 
-  if (recorder.status === "recording") {
-    return (
-      <div style={row}>
-        {mine}
-        <Button look="recording" onClick={recorder.stop}>
-          <span aria-hidden>■</span> Stop · {clock(recorder.elapsedMs)} of {clock(MAX_AUDIO_DURATION_MS)}
-        </Button>
-      </div>
-    );
-  }
-
   if (recorder.status === "recorded" && recorder.recording) {
     const { blob, previewUrl } = recorder.recording;
+    // Only ever on this screen: what's said to the DM alone makes one too (docs/brand.md, "Voice seals").
+    const shape = finishedCut(levels);
     return (
       <div style={stack}>
-        <audio src={previewUrl} controls aria-label="Your answer" style={{ width: "100%" }} />
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          {speaking && shape && <SealMark seal={pressInto(speaking, shape)} size={64} rotate={-7} label="The seal this answer made" />}
+          <audio src={previewUrl} controls aria-label="Your answer" style={{ flex: "1 1 0", minWidth: 0 }} />
+        </div>
         {withNote && (
           <input type="text" aria-label="Note to go with your answer (optional)" placeholder="Add a note (optional)" value={note} onChange={(e) => setNote(e.target.value)} disabled={sending} style={input} />
         )}
@@ -128,21 +119,33 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
     );
   }
 
+  const recording = recorder.status === "recording";
   const or = typing ? "type instead" : "try on your phone";
   return (
     <div style={stack}>
-      <div style={row}>
-        {mine}
-        {typing && (
-          <Button look="quiet" style={{ padding: "0 4px", height: 56 }} onClick={() => setByHand(true)}>
-            Type instead
-          </Button>
-        )}
-        <Button look="candle" onClick={() => void recorder.start()}>
-          <span aria-hidden>●</span> {label}
-        </Button>
-        {cancel}
-      </div>
+      {/* The same element throughout, or letting go of it would never be heard. */}
+      <WaxKey
+        wax={speaking}
+        levels={levels}
+        recording={recording}
+        elapsedMs={recorder.elapsedMs}
+        maxMs={MAX_AUDIO_DURATION_MS}
+        label={label}
+        time={`${clock(recorder.elapsedMs)} of ${clock(MAX_AUDIO_DURATION_MS)}`}
+        onStart={recorder.start}
+        onStop={recorder.stop}
+      />
+      {(typing || cancel) && (
+        // Holds its place while they talk, so nothing moves under their thumb.
+        <div style={{ ...row, margin: "-6px 0 -10px", visibility: recording ? "hidden" : undefined }}>
+          {typing && (
+            <Button look="quiet" style={{ padding: "0 4px" }} onClick={() => setByHand(true)}>
+              Type instead
+            </Button>
+          )}
+          {cancel}
+        </div>
+      )}
       {recorder.status === "error" && (
         <Notice tone="bad">
           {recorder.errorKind === "permission-denied"

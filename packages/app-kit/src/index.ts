@@ -14,4 +14,5 @@ export * from "./Seal.js";
 export * from "./ShareButton.js";
 export * from "./surfaces.js";
 export * from "./text.js";
+export * from "./WaxKey.js";
 export * from "./Woods.js";

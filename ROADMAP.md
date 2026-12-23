@@ -122,6 +122,7 @@ mist and creation, with nothing about who they are, is worth deciding before gat
 
 ## Not until after gate 2
 
-Good ideas that would be guesses today: sharing an episode when everyone in the party says yes; the road, the camp and the map (`docs/places.md`); the Keeper and the
+Good ideas that would be guesses today: soft music (it has to stop before a microphone opens, or it ends up
+in the recording and the voice clone); sharing an episode when everyone in the party says yes; the road, the camp and the map (`docs/places.md`); the Keeper and the
 stranger (`docs/arrival.md`); a log of what's happened; play by text message; Atmosphere Groups; hosting our own
 spaces; publishing the lexicons; Bluesky communities; campaigns with fixed characters.

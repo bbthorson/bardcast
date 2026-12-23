@@ -87,8 +87,11 @@ and never from a voiceprint: everyone at the table sees it. The wax's outline is
 player's own, and its colour is their voice hue at that table, at lower lightness. The DM always
 presses in bone.
 
-- **Wherever you can speak, your seal is beside the button**, in the colour you have there, and it breathes
-  while the microphone is open. Before you've signed in it's blank wax: nobody has pressed it yet.
+- **The microphone is wax** (`WaxKey`), in the colour you have there, blank until you talk. Hold it and let go
+  when you're done, or tap to start and tap to stop. Your voice cuts the seal as you speak, once round every seven
+  seconds, so every answer makes a different one. The ring round it is the candle, then the time you've used.
+- **An answer's seal stays on the screen it was made on.** It isn't saved or sent, so it's fine for answers only
+  the DM hears. The seal people know you by is still the one above.
 - Use it as an avatar at 24–40px and as a hero at 100px and up.
 - Place seals by hand: overlapping, a few degrees off-axis, never in a tidy grid.
 - **The logo is a bone seal** (`seal("bardcast", { bone: true, bars: 24 })`), tilted slightly, next to
@@ -162,8 +165,7 @@ reset (`base.css`) come from `app-kit` as well, so pages can't drift apart.
 Pages, sheets, buttons, fields and dialogs, and which to use when, are in [`ui.md`](ui.md). These are the
 ones with a look of their own:
 
-- **Recorder.** Recording uses hearth red. The waveform draws in the speaker's voice colour as they
-  talk. It has three states: ready (moss), learning (chalk dim), and needs voice (hearth soft).
+- **Recorder.** The wax you hold to speak (above). The time used is in hearth red.
 - **Episode player.** Each bar of the waveform is tinted by whoever is speaking at that moment, so you
   can scrub to your own lines (`episodeWaveform`). The part already played is full ink; the part
   ahead is at 35%.
