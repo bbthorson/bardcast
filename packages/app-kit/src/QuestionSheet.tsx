@@ -18,6 +18,7 @@ export function QuestionSheet({
   onPick,
   busy = false,
   answer,
+  apart = false,
 }: {
   asked: Asked;
   /** Why they're being asked again. */
@@ -29,9 +30,11 @@ export function QuestionSheet({
   busy?: boolean;
   /** How they answer out loud. Leave it out when tapping an option is the only way. */
   answer?: AnswerRecorderProps | undefined;
+  /** On a `Stage`: the card is what they're asked, and the wax below it is what they do. */
+  apart?: boolean;
 }) {
   const [heard, setHeard] = useState(false);
-  return (
+  const card = (
     <Sheet>
       {asked.scene && <p style={text.muted}>{asked.scene}</p>}
       <div style={{ display: "flex", flexWrap: "nowrap", gap: 14, alignItems: "flex-start" }}>
@@ -51,8 +54,16 @@ export function QuestionSheet({
         </div>
       )}
       {asked.heardBy && <p style={text.small}>{HEARD_BY_LINE[asked.heardBy]}</p>}
-      {answer && <AnswerRecorder {...answer} />}
+      {!apart && answer && <AnswerRecorder {...answer} />}
     </Sheet>
+  );
+  return apart ? (
+    <>
+      {card}
+      {answer && <AnswerRecorder {...answer} apart />}
+    </>
+  ) : (
+    card
   );
 }
 

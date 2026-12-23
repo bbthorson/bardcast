@@ -51,10 +51,12 @@ chapter it's already here. If it was Mara who asked, it's Mara who's out here wi
 >
 > "Who are you when nobody's watching?"
 
-**[Answer out loud]** · [Type instead] · and at the foot, [Been here before? Sign in] and [Back to the fire]
+**[Answer out loud]** (the wax) · [Can't talk right now?] · and at the foot, [Been here before? Sign in] and [Back to the fire]
 
 - The microphone is only asked for when they press to answer.
-- Under the button, in plain words: "Up to 90 seconds. It stays on this device until you sign in."
+- Under the button, in plain words: "It stays on this device until you sign in."
+- Typing isn't offered beside it: voice is the point, and we have none from them yet. "Can't talk right now?" says
+  so, and then lets them. It's offered outright only when the microphone won't open or a recording couldn't be heard.
 - Stuck? After ten seconds the voice helps: "Doesn't have to be true yet. Say the first thing."
 
 ### 3. Come closer

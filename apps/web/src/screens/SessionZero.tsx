@@ -253,7 +253,7 @@ export function SessionZero({
                 note={unheard ? "We couldn't make out that recording. Try again, or type it." : (error ?? undefined)}
                 hear={() => creations.questionAudio(did, id, 0)}
                 busy={busy !== null}
-                answer={{ typing: { ink }, onSend: (answer) => run("answer", () => creations.answer(did, id, answer)) }}
+                answer={{ typing: { ink, ready: unheard }, onSend: (answer) => run("answer", () => creations.answer(did, id, answer)) }}
               />
             )}
           </InTheMist>
@@ -346,7 +346,7 @@ export function SessionZero({
                 busy={busy !== null}
                 onPick={(value) => void run("pick", () => creations.pick(did, id, last.attribute!, value))}
                 answer={{
-                  typing: { ink, hint: voiceStep === "growing" ? "Typed answers count for who they are, but not for your voice." : undefined },
+                  typing: { ink, ready: unheard, hint: voiceStep === "growing" ? "Typed answers count for who they are, but not for your voice." : undefined },
                   onSend: (answer) => run("answer", () => creations.answer(did, id, answer)),
                 }}
               />

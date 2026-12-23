@@ -51,7 +51,9 @@ The home page and the mist use it. Making a character and campaigns still use `P
 - **Whatever nobody in particular says is on smoked glass** (`smoked`): narration and dice. Never straight on the
   woods, and never on vellum, which is for people and things you hold.
 - **People stand above the dock**, however tall it is (`useDock`).
-- **A question is a card right above its recorder** (`QuestionSheet` in the dock). Suggested things to do
+- **A question is a card, and the wax to answer it is below, on its own** (`QuestionSheet` with `apart`, in the
+  dock). On a scrolling page the wax stays on the card. Typing is for when they can't talk (`typing`), never
+  offered beside the wax. Suggested things to do
   belong only to the chapter on the home page, which teaches the game.
 - On a screen too short to share, it's an ordinary page that scrolls.
 

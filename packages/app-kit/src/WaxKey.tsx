@@ -1,4 +1,4 @@
-import { color, pressInto, seal, type Seal } from "@bardcast/brand";
+import { color, on, pressInto, seal, type Seal } from "@bardcast/brand";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "./Button.js";
 import { SealMark } from "./Seal.js";
@@ -68,6 +68,7 @@ export function WaxKey({
   time,
   onStart,
   onStop,
+  apart = false,
 }: {
   wax: Seal | null;
   levels: readonly number[];
@@ -79,6 +80,8 @@ export function WaxKey({
   time: ReactNode;
   onStart: () => Promise<void>;
   onStop: () => void;
+  /** Bigger, with its words underneath, straight on the woods. */
+  apart?: boolean;
 }) {
   const [held, setHeld] = useState(false);
   const opening = useRef(false);
@@ -93,6 +96,7 @@ export function WaxKey({
     void onStart().finally(() => (opening.current = false));
   }
 
+  const size = apart ? 112 : 92;
   const around = 2 * Math.PI * 46;
   return (
     <Button
@@ -117,20 +121,20 @@ export function WaxKey({
         pointed.current = false;
       }}
       onContextMenu={(e) => e.preventDefault()}
-      style={{ display: "flex", alignItems: "center", gap: 14, maxWidth: "100%", textAlign: "left", borderRadius: 48, paddingRight: 12, touchAction: "none", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}
+      style={{ display: "flex", alignItems: "center", maxWidth: "100%", ...(apart ? { flexDirection: "column", alignSelf: "center", gap: 4, textAlign: "center", borderRadius: 16, padding: "0 12px 4px", textShadow: "inherit" } : { gap: 14, textAlign: "left", borderRadius: 48, paddingRight: 12 }), touchAction: "none", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}
     >
-      <span style={{ position: "relative", flex: "none", width: 92, height: 92, display: "grid", placeItems: "center" }}>
+      <span style={{ position: "relative", flex: "none", width: size, height: size, display: "grid", placeItems: "center" }}>
         <svg viewBox="0 0 100 100" aria-hidden style={{ position: "absolute", inset: 0, transform: "rotate(-90deg)" }}>
-          <circle cx="50" cy="50" r="46" fill="none" stroke={recording ? color.vellumLine : color.candle} strokeWidth="4" />
+          <circle cx="50" cy="50" r="46" fill="none" stroke={recording ? on.line : color.candle} strokeWidth="4" />
           {recording && <circle cx="50" cy="50" r="46" fill="none" stroke={color.hearth} strokeWidth="4" strokeDasharray={around} strokeDashoffset={around * (1 - Math.min(1, elapsedMs / maxMs))} />}
         </svg>
         <span className="bc-wax" data-pressed={held || recording}>
-          <SealMark seal={pressInto(wax ?? PLAIN, recording ? cut(levels) : [])} size={74} rotate={-7} />
+          <SealMark seal={pressInto(wax ?? PLAIN, recording ? cut(levels) : [])} size={size * 0.8} rotate={-7} />
         </span>
       </span>
       <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
         <span style={{ fontSize: 17, fontWeight: 600 }}>{recording ? time : label}</span>
-        <span style={text.small}>{recording ? (held ? "Let go when you're done" : "Tap the wax when you're done") : "Hold the wax while you talk, or tap it"}</span>
+        <span style={{ ...text.small, ...(apart ? { color: on.text } : {}) }}>{recording ? (held ? "Let go when you're done" : "Tap the wax when you're done") : apart ? "Hold the wax, or tap it" : "Hold the wax while you talk, or tap it"}</span>
       </span>
     </Button>
   );
