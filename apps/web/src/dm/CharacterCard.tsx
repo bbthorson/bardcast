@@ -1,5 +1,7 @@
+import { Button } from "@bardcast/app-kit";
 import { font, on } from "@bardcast/brand";
 import type { CharacterReadiness } from "@bardcast/domain";
+import { path } from "../routes.js";
 import { INTENT } from "./labels.js";
 import { styles } from "./styles.js";
 
@@ -15,18 +17,13 @@ export function CharacterCard({
   r: CharacterReadiness;
 }) {
   return (
-    <article style={{ ...styles.card, borderColor: r.ready ? on.good : on.line }}>
+    <article style={{ ...styles.well, borderColor: r.ready ? on.good : on.line }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", marginBottom: 12, gap: "2px 8px" }}>
-        <div>
-          <h3 style={{ ...styles.h3 }}>{displayName}</h3>
-        </div>
+        <h3 style={styles.h3}>{displayName}</h3>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <a
-            href={`/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(id)}`}
-            style={{ fontFamily: font.mono, fontSize: 13, color: on.dim, textDecoration: "none", whiteSpace: "nowrap" }}
-          >
-            Sheet ›
-          </a>
+          <Button look="link" href={path.character(campaignId, id)} style={{ ...styles.meta, fontSize: 13, whiteSpace: "nowrap" }}>
+            Sheet
+          </Button>
           <span
             style={{
               fontFamily: font.mono,
@@ -52,13 +49,13 @@ export function CharacterCard({
 
 function Axis({ label, pct, detail }: { label: string; pct: number; detail: string }) {
   return (
-    <div style={{ marginBottom: "0.4rem" }}>
-      <div style={styles.axisHead}>
+    <div style={{ marginBottom: 6 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 14, marginBottom: 4 }}>
         <span>{label}</span>
-        <span style={styles.muted}>{detail}</span>
+        <span style={styles.small}>{detail}</span>
       </div>
-      <div style={styles.track}>
-        <div style={{ ...styles.fill, width: `${Math.round(pct * 100)}%` }} />
+      <div style={{ height: 4, background: on.line, borderRadius: 2, overflow: "hidden" }}>
+        <div style={{ height: "100%", background: on.good, width: `${Math.round(pct * 100)}%` }} />
       </div>
     </div>
   );

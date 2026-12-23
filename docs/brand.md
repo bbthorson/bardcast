@@ -45,7 +45,7 @@ eight hues, one per player, so a party can have up to eight players: 35, 80, 130
 **Things are drawn for what they're on.** Words, lines and fields use `on.text`, `on.dim`, `on.line`,
 `on.well`, `on.good` and `on.bad`. A surface sets them by spreading `ground.vellum`, and felt is what
 you get otherwise. So a component is written once and reads on either; don't pass it a colour to suit
-where it's going. `styles.card` and `Sheet` (`apps/web/src/ui.tsx`) already do this.
+where it's going. `Sheet` (`@bardcast/app-kit`) already does this.
 
 **No raw colours in an app.** The linter rejects any hex, `rgb()`, `hsl()` or `oklch()` under
 `apps/*/src`. Shadows come from `shadow`, see-through washes from `wash`, and pictures from the paint
@@ -106,6 +106,9 @@ three answers, and at the top there's a place in the party with nobody in it yet
   story. A stop with no recording shows the words and never offers a play button.
 - **The smoke is made of the voices you've heard.** Each player's strand starts where they spoke and
   joins the others up the trail. The plain strand from the fire is the DM's.
+- **Words over the smoke can always be read.** A line comes to full strength quickly as it scrolls in, and
+  words that sit where the voices join get a `wash.scrim` behind them.
+- **The DM's way in** is "Host a campaign", in vellum under the last candle, with a line saying what a DM does.
 - The candle still lights once: "Start playing" sits in the hero and at the top, and rides in the
   bottom bar only while neither is on screen.
 - With reduced motion, the fire, the smoke and the walking hold still.
@@ -150,6 +153,9 @@ reset (`base.css`) come from `app-kit` as well, so pages can't drift apart.
 
 ## Components
 
+Pages, sheets, buttons, fields and dialogs, and which to use when, are in [`ui.md`](ui.md). These are the
+ones with a look of their own:
+
 - **Recorder.** Recording uses hearth red. The waveform draws in the speaker's voice colour as they
   talk. It has three states: ready (moss), learning (chalk dim), and needs voice (hearth soft).
 - **Episode player.** Each bar of the waveform is tinted by whoever is speaking at that moment, so you
@@ -181,6 +187,7 @@ They're exported from `@bardcast/brand` as `voice`:
 
 - **Tagline:** "Answer tonight. Wake up in the story."
 - **Call to action:** "Start playing"
+- **The DM's way in:** "Host a campaign"
 - **Prompt:** "The DM has a question for Gawain." → "Answer as Gawain"
 - **Chapter release:** "Chapter Four is told — 22 minutes, all five of you."
 

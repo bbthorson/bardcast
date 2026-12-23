@@ -1,4 +1,4 @@
-import { ShareButton, SealMark, HexKey, PlayGlyph } from "@bardcast/app-kit";
+import { Button, HexKey, Notice, PlayGlyph, SealMark, ShareButton } from "@bardcast/app-kit";
 import { color, font, on, shape, voiceColor, type Seal } from "@bardcast/brand";
 import type { GroupMessage, PartyReadiness } from "@bardcast/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -83,7 +83,7 @@ export function ToldChapter({ ch, partyList, share, isNew, onStart }: { ch: Chap
       <span style={styles.meta}>
         {isNew && <span style={{ color: on.good }}>new · </span>}told · {ch.when} · {ch.minutes} min
       </span>
-      <h2 style={{ ...styles.h2, margin: 0 }}>{ch.title}</h2>
+      <h2 style={styles.h2}>{ch.title}</h2>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         {/* No audio, no button: the waveform still shows who speaks when. */}
         {ch.audioRef && (
@@ -106,7 +106,7 @@ export function ToldChapter({ ch, partyList, share, isNew, onStart }: { ch: Chap
           {...(ch.audioRef ? { onSeek: handleSeek } : {})}
         />
       </div>
-      {playError && <p style={{ color: on.bad, fontSize: 13, margin: 0 }}>{playError}</p>}
+      {playError && <Notice tone="bad">{playError}</Notice>}
       <ul style={{ listStyle: "none", margin: "6px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 8 }}>
         {ch.beats?.map((b, bi) => {
           const who = partyList.find((p) => p.id === b.who);
@@ -160,7 +160,7 @@ export function ToldChapter({ ch, partyList, share, isNew, onStart }: { ch: Chap
           </div>
         </details>
       )}
-      {share && <ShareButton message={share} buttonStyle={styles.compact} />}
+      {share && <ShareButton message={share} />}
     </div>
   );
 }
@@ -173,13 +173,14 @@ export function GatheringChapter({
   seals,
   partyList,
   readiness,
-  onOpenCharacter,
+  hrefOf,
 }: {
   ch: ChapterView;
   seals: Record<string, Seal>;
   partyList: PartyMember[];
   readiness: PartyReadiness | null;
-  onOpenCharacter: (id: string) => void;
+  /** A character's sheet here. */
+  hrefOf: (characterId: string) => string;
 }) {
   const rows = partyList.map((p) => {
     const live = readiness?.perCharacter[p.id];
@@ -204,7 +205,7 @@ export function GatheringChapter({
           ? ch.when
           : `collecting answers · ${ch.when}`}
       </span>
-      <h2 style={{ ...styles.h2, margin: 0 }}>{ch.title}</h2>
+      <h2 style={styles.h2}>{ch.title}</h2>
       {ch.dmNote && (
         <HandNote ground="vellum" rotate={-2} style={{ margin: "-2px 0 2px 6px" }}>
           {ch.dmNote}
@@ -219,11 +220,12 @@ export function GatheringChapter({
         </div>
         {rows.map(({ p, r }) => {
           return (
-            <button
+            <Button
               key={p.id}
-              onClick={() => onOpenCharacter(p.id)}
+              look="bare"
+              href={hrefOf(p.id)}
               aria-label={`${p.name}: ${r.status}`}
-              style={{ display: "grid", gridTemplateColumns: "32px 1fr", gap: 10, alignItems: "center", background: "transparent", border: "none", padding: 0, color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer" }}
+              style={{ display: "grid", gridTemplateColumns: "32px 1fr", gap: 10, alignItems: "center" }}
             >
               <SealMark seal={seals[p.id]!} size={32} />
               <span style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -239,7 +241,7 @@ export function GatheringChapter({
                   ))}
                 </span>
               </span>
-            </button>
+            </Button>
           );
         })}
         <div aria-hidden style={{ display: "grid", gridTemplateColumns: "32px repeat(3, minmax(0, 1fr))", gap: 4, fontFamily: font.mono, fontSize: 10, color: on.dim, marginTop: -8 }}>
@@ -257,7 +259,7 @@ export function SealedChapter({ ch }: { ch: ChapterView }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       <span style={styles.meta}>{ch.when}</span>
-      <h2 style={{ ...styles.h2, margin: 0, color: on.dim }}>{ch.title}</h2>
+      <h2 style={{ ...styles.h2, color: on.dim }}>{ch.title}</h2>
       {/* The one stain on this screen: blood, where the story turns dangerous. */}
       <SplatterStain seed="chapel" style={{ right: -24, top: -58, width: 170, height: 170 }} />
     </div>

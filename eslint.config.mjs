@@ -17,7 +17,8 @@ import globals from "globals";
  *    framework or adapter imports in `services/orchestrator/src/use-cases`.
  *    Pure atproto libraries (`TID`, `cidForLex`) are fine there.
  *  - The apps follow the rules of hooks, and take every colour from
- *    `@bardcast/brand` (docs/brand.md).
+ *    `@bardcast/brand` (docs/brand.md), and every button and dialog from
+ *    `@bardcast/app-kit` (docs/ui.md).
  */
 const uriRule = {
   selector: "CallExpression[callee.property.name='startsWith'][arguments.0.value=/^at:/]",
@@ -29,6 +30,11 @@ const colorMessage = "Colours come from @bardcast/brand (color, shadow, wash, sc
 const colorRules = [
   { selector: `Literal[value=${RAW_COLOR}]`, message: colorMessage },
   { selector: `TemplateElement[value.raw=${RAW_COLOR}]`, message: colorMessage },
+];
+/** One implementation of each, so every button has a type and a look, every link is a link, and every dialog traps focus. */
+const elementRules = [
+  { selector: "JSXOpeningElement[name.name='button']", message: "Use Button from @bardcast/app-kit (docs/ui.md)." },
+  { selector: "JSXOpeningElement[name.name='dialog']", message: "Use Dialog from @bardcast/app-kit (docs/ui.md)." },
 ];
 
 export default tseslint.config(
@@ -69,6 +75,11 @@ export default tseslint.config(
   },
   {
     files: ["apps/*/src/**/*.{ts,tsx}", "packages/app-kit/src/**/*.{ts,tsx}"],
+    rules: { "no-restricted-syntax": ["error", uriRule, ...colorRules, ...elementRules] },
+  },
+  {
+    // Where those two are made.
+    files: ["packages/app-kit/src/{Button,Dialog}.tsx"],
     rules: { "no-restricted-syntax": ["error", uriRule, ...colorRules] },
   },
   {

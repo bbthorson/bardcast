@@ -1,8 +1,9 @@
-import { ShareButton } from "@bardcast/app-kit";
+import { Button, Field, ShareButton } from "@bardcast/app-kit";
 import { color, font, on, shape } from "@bardcast/brand";
 import { episodeMessage, type Chapter, type ScriptLine } from "@bardcast/domain";
 import { useState } from "react";
 import { updateChapterScriptApi, renderChapterAudioApi } from "./api.js";
+import { Panel } from "./Panel.js";
 import { styles } from "./styles.js";
 
 const CHAPTER_STATUS: Record<Chapter["status"], string> = {
@@ -168,9 +169,7 @@ export function ChapterList({
   }
 
   return (
-    <section style={styles.section}>
-      <h2 style={{ ...styles.h2, marginBottom: 14 }}>Chapters</h2>
-
+    <Panel title="Chapters">
       {chapters.length > 0 ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {chapters.map((ch: Chapter) => {
@@ -194,7 +193,7 @@ export function ChapterList({
               !isBusy &&
               ((ch.script?.length ?? 0) > 0 || Boolean(ch.transcript?.trim()));
             return (
-            <article key={ch.index} style={styles.chapterCard}>
+            <article key={ch.index} style={styles.well}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
                 <div>
                   <div style={{ display: "flex", alignItems: "center", gap: "2px 16px", flexWrap: "wrap" }}>
@@ -203,18 +202,18 @@ export function ChapterList({
                       {ch.storyDate ? ` · ${ch.storyDate}` : ""}
                     </span>
                     {ch.seed !== undefined && (
-                      <span style={{ ...styles.muted, fontFamily: font.mono, fontSize: 13 }}>
+                      <span style={styles.meta}>
                         seed {ch.seed}
                       </span>
                     )}
                     {spokenLines.length > 0 && (
-                      <span style={{ ...styles.muted, fontFamily: font.mono, fontSize: 13 }}>
+                      <span style={styles.meta}>
                         {spokenLines.length} lines · {totalChars.toLocaleString()} chars ·{" "}
                         {ch.durationMs ? formatDurationMs(ch.durationMs) : `~${estMinutes} min`}
                       </span>
                     )}
                   </div>
-                  <h3 style={{ ...styles.h3, fontSize: 22, margin: "4px 0 6px" }}>
+                  <h3 style={{ ...styles.h3, margin: "4px 0 6px" }}>
                     {ch.title}
                   </h3>
                 </div>
@@ -241,7 +240,7 @@ export function ChapterList({
                   <audio controls src={ch.audioRef} style={{ width: "100%" }} />
                 </div>
               ) : (
-                <p style={{ ...styles.muted, fontSize: 15, margin: "6px 0" }}>
+                <p style={{ ...styles.muted, margin: "6px 0" }}>
                   {ch.status === "script_ready"
                     ? "Script ready for review. Edit below if needed, then render audio."
                     : "No audio yet."}
@@ -252,18 +251,14 @@ export function ChapterList({
               {isOwner && (
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
                   {!isEditing && ch.status !== "writing" && ch.status !== "rendering" && (
-                    <button
-                      type="button"
-                      style={styles.btnSecondary}
+                    <Button
                       onClick={() => openScriptEditor(ch)}
                     >
                       Edit script
-                    </button>
+                    </Button>
                   )}
                   {canRender && (
-                    <button
-                      type="button"
-                      style={styles.btnSecondary}
+                    <Button
                       disabled={isBusy}
                       onClick={() => void handleRenderAudio(ch)}
                     >
@@ -272,48 +267,41 @@ export function ChapterList({
                         : ch.audioRef
                           ? "Re-render audio"
                           : "Render audio"}
-                    </button>
+                    </Button>
                   )}
                   {ch.status === "ready" && (
-                    <button
-                      type="button"
-                      style={styles.btnSecondary}
+                    <Button
                       onClick={() => void handleToggleVisibility(ch)}
                     >
                       {ch.visibility === "dm_draft" ? "Release to party" : "Hold as draft"}
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}
 
               {ch.status === "ready" && ch.visibility !== "dm_draft" && (
-                <ShareButton message={episodeMessage(campaignId, campaignTitle, ch)} buttonStyle={styles.btnSmall} style={{ marginTop: 8 }} />
+                <ShareButton message={episodeMessage(campaignId, campaignTitle, ch)} look="tiny" style={{ marginTop: 8 }} />
               )}
 
               {/* Inline script editor */}
               {isEditing && (
                 <div style={{ marginTop: 12, padding: "16px 0 0", borderTop: `1px solid ${on.line}`, display: "flex", flexDirection: "column", gap: 10 }}>
-                  <label style={styles.label}>
-                    Chapter title
-                    <input
-                      type="text"
-                      value={editTitle}
-                      onChange={(e) => setEditTitle(e.target.value)}
-                      style={{ ...styles.input, width: "100%", marginTop: 4, boxSizing: "border-box" }}
-                    />
-                  </label>
+                  <Field label="Chapter title">
+                    {(control) => <input {...control} type="text" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} style={styles.input} />}
+                  </Field>
                   <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 360, overflowY: "auto", paddingRight: 4 }}>
                     {editLines.map((line, li) => (
                       <div key={li} style={{ padding: 8, borderBottom: `1px solid ${on.line}`, display: "flex", flexDirection: "column", gap: 6 }}>
                         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                           <select
+                            aria-label={`Who says line ${li + 1}`}
                             value={line.speaker}
                             onChange={(e) => {
                               const next = [...editLines];
                               next[li] = { ...line, speaker: e.target.value };
                               setEditLines(next);
                             }}
-                            style={styles.select}
+                            style={{ ...styles.input, width: "auto" }}
                           >
                             <option value="narrator">Narrator</option>
                             {characterIds.map((cid) => (
@@ -327,6 +315,7 @@ export function ChapterList({
                           </select>
                           <input
                             type="text"
+                            aria-label={`How line ${li + 1} is said`}
                             placeholder="direction (optional)"
                             value={line.direction ?? ""}
                             onChange={(e) => {
@@ -334,7 +323,7 @@ export function ChapterList({
                               next[li] = { ...line, direction: e.target.value };
                               setEditLines(next);
                             }}
-                            style={{ ...styles.input, flex: "1 1 140px", padding: "0.4rem 0.6rem", fontSize: 13 }}
+                            style={{ ...styles.input, width: "auto", flex: "1 1 140px" }}
                           />
                           <label style={{ ...styles.muted, fontSize: 13, display: "inline-flex", alignItems: "center", gap: 4 }}>
                             <input
@@ -348,15 +337,14 @@ export function ChapterList({
                             />
                             spoken
                           </label>
-                          <button
-                            type="button"
-                            style={styles.btnQuiet}
+                          <Button look="tinyQuiet"
                             onClick={() => setEditLines(editLines.filter((_, idx) => idx !== li))}
                           >
                             Remove
-                          </button>
+                          </Button>
                         </div>
                         <textarea
+                          aria-label={`Line ${li + 1}`}
                           rows={2}
                           value={line.text}
                           onChange={(e) => {
@@ -364,36 +352,30 @@ export function ChapterList({
                             next[li] = { ...line, text: e.target.value };
                             setEditLines(next);
                           }}
-                          style={{ ...styles.textarea, width: "100%", boxSizing: "border-box", fontSize: 15 }}
+                          style={styles.textarea}
                         />
                       </div>
                     ))}
                   </div>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "space-between" }}>
-                    <button
-                      type="button"
-                      style={styles.btnSmall}
+                    <Button look="tiny"
                       onClick={() => setEditLines([...editLines, { speaker: "narrator", text: "" }])}
                     >
                       Add line
-                    </button>
+                    </Button>
                     <div style={{ display: "flex", gap: 8 }}>
-                      <button
-                        type="button"
-                        style={styles.btnSecondary}
+                      <Button
                         disabled={isSavingScript}
                         onClick={() => setEditingChapterIndex(null)}
                       >
                         Cancel
-                      </button>
-                      <button
-                        type="button"
-                        style={styles.btnSecondary}
+                      </Button>
+                      <Button
                         disabled={isSavingScript}
                         onClick={() => void handleSaveScript(ch)}
                       >
                         {isSavingScript ? "Saving…" : "Save script"}
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </div>
@@ -432,10 +414,10 @@ export function ChapterList({
               {/* Script dialogue excerpts */}
               {!isEditing && ch.script && ch.script.length > 0 && (
                 <details style={{ marginTop: 10, cursor: "pointer" }} open={ch.status === "script_ready"}>
-                  <summary style={{ ...styles.muted, fontSize: 15 }}>
+                  <summary style={styles.muted}>
                     Read script ({ch.script.length} lines)
                   </summary>
-                  <div style={styles.scriptBox}>
+                  <div style={{ marginTop: 8, paddingTop: 12, borderTop: `1px solid ${on.line}`, maxHeight: 240, overflowY: "auto", fontSize: 15, lineHeight: 1.45 }}>
                     {ch.script.map((line, li) =>
                       line.spoken === false ? (
                         <div
@@ -476,6 +458,6 @@ export function ChapterList({
       ) : (
         <p style={styles.muted}>No chapters yet.</p>
       )}
-    </section>
+    </Panel>
   );
 }

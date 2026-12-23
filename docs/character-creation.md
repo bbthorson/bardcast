@@ -438,7 +438,7 @@ Decided 2026-12-22. Session zero is drawn as a walk from the campfire to the tav
   the number of questions never shows as a count. The door is reached only when nothing's left to ask.
 - At the door they meet the character. Keeping them is going in: that's when they're done.
 - With an invite, going in is joining that campaign. Without one, they're in The Lantern, and can
-  read their sheet, run a game, or wait for an invite.
+  read their sheet, host a campaign, or wait for an invite.
 
 ### Their voice, on the way
 

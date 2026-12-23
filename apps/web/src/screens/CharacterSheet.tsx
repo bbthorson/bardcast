@@ -1,11 +1,11 @@
-import { SealMark } from "@bardcast/app-kit";
-import { color, font, shadow, shape, tornEdge, voiceColor, voiceHues } from "@bardcast/brand";
+import { Page, SealMark, Section } from "@bardcast/app-kit";
+import { color, font, ground, on, shadow, shape, texture, tornEdge, voiceColor, voiceHues } from "@bardcast/brand";
 import { DEFAULT_THRESHOLDS, type CampaignAction, type PlayedSeat, type Register } from "@bardcast/domain";
-import { SRD_ATTRIBUTION } from "@bardcast/srd/source";
-import { useMemo, useState, useEffect, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useState, useEffect } from "react";
 import type { CharacterView } from "../fixtures/gawain.js";
 import { playerSeal } from "../seal.js";
 import { Dot, HandNote, LoadFailed, RingStain, styles, Waveform } from "../ui.js";
+import { SrdCredit } from "../components/SrdCredit.js";
 import { AttacksAndGear } from "../components/AttacksAndGear.js";
 import { fetchCharacterDetail, type CharacterActionEntry, type CharacterDetailResponse } from "../api.js";
 
@@ -186,8 +186,7 @@ export function CharacterSheet({
   // Only the sample table has something to show without the orchestrator.
   if (!liveData && !fallback) {
     return (
-      <div style={styles.page}>
-        <button style={{ ...styles.back, marginLeft: -10 }} onClick={onBack}>‹ Back</button>
+      <Page back={onBack}>
         {load === "failed" ? (
           <LoadFailed
             what="this character"
@@ -199,22 +198,17 @@ export function CharacterSheet({
         ) : (
           <p style={styles.muted}>{load === "loading" ? "Loading character…" : "We couldn't find that character in this campaign."}</p>
         )}
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div style={{ width: "100%", maxWidth: 480, margin: "0 auto" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 12px" }}>
-        <button style={styles.back} onClick={onBack}>‹ Back</button>
-        <span style={{ ...styles.meta, paddingRight: 12 }}>{chapterLabel}</span>
-      </div>
-
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: "12px 24px 28px", textAlign: "center" }}>
+    <Page back={onBack} aside={<span style={styles.meta}>{chapterLabel}</span>} style={{ paddingBottom: 0 }}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: "0 0 28px", textAlign: "center" }}>
         {/* TODO(bardcast): add a play button here once a sample of the character's cloned voice exists. */}
         <SealMark seal={heroSeal} size={210} label={`${c.name}'s voice seal`} />
-        <h1 style={{ fontFamily: font.display, fontWeight: 400, fontSize: 38, margin: "4px 0 0", lineHeight: 1 }}>{c.name}</h1>
-        <p style={{ fontSize: 16, lineHeight: 1.45, color: color.chalkDim, margin: 0, maxWidth: 300, textWrap: "pretty" }}>{c.concept}</p>
+        <h1 style={{ ...styles.h1, marginTop: 4 }}>{c.name}</h1>
+        <p style={{ ...styles.lede, maxWidth: 300 }}>{c.concept}</p>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
           <span style={styles.chip}>{c.pronouns}</span>
           {played && (
@@ -238,7 +232,7 @@ export function CharacterSheet({
         </div>
       </div>
 
-      <div style={{ ...styles.vellum, borderRadius: 0, clipPath: torn, padding: "40px 22px 36px", display: "flex", flexDirection: "column", gap: 30 }}>
+      <div style={{ ...texture.vellum, ...ground.vellum, position: "relative", margin: "0 -24px", clipPath: torn, padding: "40px 24px 36px", display: "flex", flexDirection: "column", gap: 30 }}>
         {/* The one stain on this screen: a cup ring in the corner, clear of the text. */}
         <RingStain seed="cup-3" tone="tea" style={{ right: -46, top: -40, width: 180, height: 180 }} />
 
@@ -254,7 +248,7 @@ export function CharacterSheet({
                     fontSize: 11,
                     padding: "2px 8px",
                     borderRadius: shape.radius.chip,
-                    background: color.hearth,
+                    background: color.hearthInk,
                     color: color.chalk,
                   }}
                 >
@@ -351,7 +345,7 @@ export function CharacterSheet({
                           padding: "1px 6px",
                           borderRadius: shape.radius.chip,
                           border: `1px solid ${color.vellumLine}`,
-                          color: roll.outcome === "failure" || roll.outcome === "critical-failure" ? color.hearth : color.inkDim,
+                          color: roll.outcome === "failure" || roll.outcome === "critical-failure" ? on.bad : color.inkDim,
                         }}
                       >
                         d20 {roll.d20}{mod} = {roll.total} vs DC {roll.dc}
@@ -367,7 +361,7 @@ export function CharacterSheet({
                           borderRadius: shape.radius.chip,
                           background: color.vellumRaised,
                           border: `1px solid ${color.vellumLine}`,
-                          color: chip.startsWith("-") ? color.hearth : color.inkDim,
+                          color: chip.startsWith("-") ? on.bad : color.inkDim,
                         }}
                       >
                         {chip}
@@ -394,24 +388,9 @@ export function CharacterSheet({
         )}
 
         {c.stats && (
-          <p style={{ margin: 0, fontSize: 11, lineHeight: 1.4, color: color.inkDim, borderTop: `1px solid ${color.vellumLine}`, paddingTop: 14 }}>
-            {SRD_ATTRIBUTION}
-          </p>
+          <SrdCredit style={{ borderTop: `1px solid ${on.line}`, paddingTop: 14 }} />
         )}
       </div>
-    </div>
-  );
-}
-
-function Section({ title, aside, gap = 12, children }: { title: string; aside?: string; gap?: number; children: ReactNode }) {
-  const head: CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: gap === 0 ? 12 : 0 };
-  return (
-    <section style={{ display: "flex", flexDirection: "column", gap, position: "relative" }}>
-      <div style={head}>
-        <h2 style={{ ...styles.vellumEyebrow, fontWeight: 400, margin: 0 }}>{title}</h2>
-        {aside && <span style={{ fontFamily: font.mono, fontSize: 12, color: color.inkDim }}>{aside}</span>}
-      </div>
-      {children}
-    </section>
+    </Page>
   );
 }

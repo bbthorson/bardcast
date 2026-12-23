@@ -112,9 +112,10 @@ into the loop. `apps/web` is the live PWA; `packages/engagement/src/adapters/blu
   ready-written moments (`MOMENT_LIBRARY`), readiness levels (`READINESS_PRESETS`), alert kinds
   (`ALERT_KINDS`). Add an entry; the typecheck and tests say if anything else is needed. Make a new
   template only when a second example is really coming.
-- What a new page is built from (the orchestrator's address, the woods behind every page,
-  the buttons, the seal and logo, `ShareButton`, `HearAnswers`, `QuestionSheet`) lives in
-  `@bardcast/app-kit`.
+- What a new page is built from (`Page`, `Section`, `Sheet`, `Button`, `Field`, `Notice`, `Dialog`, the
+  type scale, the woods, the seal, `QuestionSheet`) lives in `@bardcast/app-kit`; `docs/ui.md` says which
+  to use when. The linter rejects a raw `<button>` or `<dialog>` in an app.
+- Addresses are spelled in one file, `apps/web/src/routes.ts`. Going somewhere is an `href`, not a callback.
 - A screen that asks a player something takes an `Asked` (`packages/domain/src/questions.ts`) and shows it
   with `QuestionSheet` or `AnswerRecorder`. Don't write a question or a recorder into a screen.
 - Game-rules data (classes, species, equipment, …) comes from `@bardcast/srd`, the SRD 5.2. Its

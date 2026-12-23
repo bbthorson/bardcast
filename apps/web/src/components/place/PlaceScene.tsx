@@ -1,3 +1,4 @@
+import { Button } from "@bardcast/app-kit";
 import { color, placeScene as paint, voiceColor } from "@bardcast/brand";
 import { PLACE_VIEW, placeTemplate, type PlaceTemplateId, type Point, type RpgActorSpriteView } from "@bardcast/domain";
 import { useEffect, useState, type ReactNode } from "react";
@@ -115,8 +116,9 @@ export function PlaceScene({
         const marker = markers.find((m) => m.spot === spot.id);
         if (!marker) return null;
         return (
-          <button
+          <Button
             key={spot.id}
+            look="bare"
             aria-label={`${spot.label}${marker.done ? ", answered" : ""}`}
             aria-pressed={marker.selected}
             disabled={disabled}
@@ -150,7 +152,7 @@ export function PlaceScene({
                 <path d="M16 17h16v11h-8l-5 5v-5h-3z" fill={marker.selected ? color.vellum : color.ink} />
               )}
             </svg>
-          </button>
+          </Button>
         );
       })}
     </div>

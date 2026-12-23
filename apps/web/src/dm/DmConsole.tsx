@@ -1,5 +1,5 @@
-import { HearAnswers } from "@bardcast/app-kit";
-import { font, on } from "@bardcast/brand";
+import { Button, Field, HearAnswers, Page, Sheet } from "@bardcast/app-kit";
+import { font, on, voice } from "@bardcast/brand";
 import {
   DEFAULT_READINESS,
   READINESS_PRESETS,
@@ -8,13 +8,15 @@ import {
   type PromptAnswer,
   type PromptWithAnswers,
 } from "@bardcast/domain";
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChapterList } from "./ChapterList.js";
 import { CharacterCard } from "./CharacterCard.js";
+import { Panel } from "./Panel.js";
 import { PlaceSection } from "./PlaceSection.js";
 import { Questions } from "./Questions.js";
 import { fetchCampaignDetail, fetchCampaignPrompts, fetchPartyReadiness, fetchSecrets, type CampaignDetail } from "../api.js";
 import type { Table } from "../tables.js";
+import { path } from "../routes.js";
 import { LoadFailed } from "../ui.js";
 import { createInviteApi, draftChapterScriptApi, fetchSuggestedPrompts, setReadinessApi, syncCampaignApi, type PromptSuggestion } from "./api.js";
 import { styles } from "./styles.js";
@@ -62,6 +64,7 @@ export default function DmConsole({
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [directorNote, setDirectorNote] = useState("");
+  const noteInput = useRef<HTMLInputElement>(null);
 
   // Invite panel state
   const [inviteCode, setInviteCode] = useState<string | null>(null);
@@ -139,7 +142,7 @@ export default function DmConsole({
 
   async function handleCopyInvite() {
     if (!inviteCode) return;
-    const url = `${window.location.origin}/join?code=${encodeURIComponent(inviteCode)}`;
+    const url = window.location.origin + path.joinWith(inviteCode);
     try {
       await navigator.clipboard.writeText(url);
       setCopiedInvite(true);
@@ -207,54 +210,55 @@ export default function DmConsole({
     }
     setDirectorNote(note);
     setStatus("Added to the chapter note. Edit it however you like before you make the chapter.");
-    document.getElementById("director-note")?.focus();
+    noteInput.current?.focus();
   }
 
   if (failed && tables.length === 0) {
     return (
-      <div style={styles.page}>
+      <Page width="console">
         <LoadFailed what="your campaigns" onRetry={onRetry} />
-      </div>
+      </Page>
     );
   }
   if (loading && tables.length === 0) {
     return (
-      <div style={styles.page}>
+      <Page width="console">
         <p style={styles.muted}>Loading…</p>
-      </div>
+      </Page>
     );
   }
 
   return (
-      <div style={styles.page}>
-        <header style={styles.header}>
-          <div style={{ flex: "1 1 320px", minWidth: 0 }}>
-            <span style={styles.eyebrow}>DM console</span>
+      <Page width="console">
+        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16 }}>
+          <div style={{ flex: "1 1 320px", minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+            <p style={styles.eyebrow}>DM console</p>
             <h1 style={styles.h1}>{campaignDetail?.campaign.title ?? (selectedCampaignId ? "Your campaign" : "No campaigns yet")}</h1>
-            {campaignDetail?.campaign.premise && <p style={{ ...styles.muted, margin: 0 }}>{campaignDetail.campaign.premise}</p>}
-            {campaignDetail && !isOwner && <p style={{ ...styles.muted, color: on.bad, margin: "6px 0 0" }}>You're a player in this campaign, so you can look but not change anything here.</p>}
+            {campaignDetail?.campaign.premise && <p style={styles.muted}>{campaignDetail.campaign.premise}</p>}
+            {campaignDetail && !isOwner && <p style={{ ...styles.muted, color: on.text }}>You're a player in this campaign, so you can look but not change anything here.</p>}
           </div>
           {campaigns.length > 1 && (
-            <label style={{ ...styles.label, display: "flex", flexDirection: "column", gap: 6, maxWidth: "100%" }}>
-              Campaign
-              <select value={selectedCampaignId} onChange={(e) => setPicked(e.target.value)} style={styles.select}>
-                {campaigns.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.campaign.title}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Field label="Campaign" style={{ maxWidth: "100%" }}>
+              {(control) => (
+                <select {...control} value={selectedCampaignId} onChange={(e) => setPicked(e.target.value)} style={styles.input}>
+                  {campaigns.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.campaign.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
           )}
         </header>
 
         {!selectedCampaignId && (
-          <div style={styles.section}>
-            <p style={{ ...styles.muted, margin: "0 0 14px" }}>Start one, then come back here to invite your players.</p>
-            <a href="/campaigns/new" style={{ ...styles.candleBtn, textDecoration: "none" }}>
-              Start a campaign
-            </a>
-          </div>
+          <Sheet style={{ marginTop: 24, alignItems: "flex-start" }}>
+            <p style={styles.muted}>Host one, then come back here to invite your players.</p>
+            <Button look="candle" href={path.create}>
+              {voice.host}
+            </Button>
+          </Sheet>
         )}
 
         {selectedCampaignId && (
@@ -262,102 +266,86 @@ export default function DmConsole({
             {campaignDetail && isOwner && inviteCode ? (
               <>
                 <span style={{ fontFamily: font.mono, fontSize: 17, letterSpacing: "0.12em" }}>{inviteCode}</span>
-                <button style={styles.btnSecondary} onClick={() => void handleCopyInvite()}>
+                <Button look="paper" onClick={() => void handleCopyInvite()}>
                   {copiedInvite ? "Copied link" : "Copy invite link"}
-                </button>
+                </Button>
               </>
             ) : campaignDetail && isOwner ? (
-              <button style={styles.btnSecondary} onClick={() => void handleMintInvite()} disabled={isMintingInvite}>
+              <Button look="paper" onClick={() => void handleMintInvite()} disabled={isMintingInvite}>
                 {isMintingInvite ? "Creating…" : "New invite link"}
-              </button>
+              </Button>
             ) : null}
-            <a href={`/campaigns/${encodeURIComponent(selectedCampaignId)}`} style={{ ...styles.btnSecondary, textDecoration: "none" }}>
+            <Button look="paper" href={path.campaign(selectedCampaignId)}>
               View campaign
-            </a>
-            <button style={styles.btnQuiet} onClick={() => void refreshCampaign(selectedCampaignId)}>
+            </Button>
+            <Button look="quiet" onClick={() => void refreshCampaign(selectedCampaignId)}>
               Refresh
-            </button>
+            </Button>
           </div>
         )}
 
         {status && (
           <div role="status" style={styles.statusBar}>
             <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{status}</span>
-            <button style={styles.btnQuiet} onClick={() => setStatus("")}>
+            <Button look="tinyQuiet" onClick={() => setStatus("")}>
               Close
-            </button>
+            </Button>
           </div>
         )}
 
         {/* Readiness Gate Section */}
-        <section style={styles.section}>
-          <div style={styles.sectionHeader}>
-            <div>
-              <h2 style={styles.h2}>Next chapter</h2>
-              <p style={{ ...styles.muted, margin: 0 }}>
-                {readiness?.ready
-                  ? "Everyone's ready. You can make the next chapter."
-                  : "Waiting on answers from the party."}
-              </p>
-              <label style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 10, fontSize: 15, color: on.dim }}>
-                How well to know them first
-                <select
-                  value={level}
-                  disabled={!isOwner || !campaignDetail}
-                  aria-describedby="readiness-note"
-                  onChange={(e) => void handleReadinessLevel(e.target.value as ReadinessPreset)}
-                  style={{ ...styles.select }}
-                >
+        <Panel
+          title="Next chapter"
+          note={readiness?.ready ? "Everyone's ready. You can make the next chapter." : "Waiting on answers from the party."}
+          aside={
+            <div style={styles.row}>
+              <Button
+                disabled={!selectedCampaignId || isSyncing || !isOwner}
+                onClick={() => void handleSyncReplies()}
+              >
+                {isSyncing ? "Checking…" : "Check for answers"}
+              </Button>
+              {/* The Candle: single lit action when the gate is ready */}
+              <Button
+                look="candle"
+                disabled={!readiness?.ready || isGenerating || !isOwner}
+                onClick={() => void handleGenerate()}
+              >
+                {isGenerating ? "Writing script…" : "Write chapter script"}
+              </Button>
+            </div>
+          }
+        >
+          <div style={{ ...styles.formRow, marginBottom: 18 }}>
+            <Field label="How well to know them first" help={READINESS_PRESETS[level].about} style={{ flex: "1 1 240px" }}>
+              {(control) => (
+                <select {...control} value={level} disabled={!isOwner || !campaignDetail} onChange={(e) => void handleReadinessLevel(e.target.value as ReadinessPreset)} style={styles.input}>
                   {ReadinessPreset.options.map((preset) => (
                     <option key={preset} value={preset}>
                       {READINESS_PRESETS[preset].label}
                     </option>
                   ))}
                 </select>
-              </label>
-              <p id="readiness-note" style={{ ...styles.muted, margin: "6px 0 0", fontSize: 13 }}>
-                {READINESS_PRESETS[level].about}
-              </p>
-            </div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-              <button
-                style={styles.btnSecondary}
-                disabled={!selectedCampaignId || isSyncing || !isOwner}
-                onClick={() => void handleSyncReplies()}
-              >
-                {isSyncing ? "Checking…" : "Check for answers"}
-              </button>
-              {/* The Candle: single lit action when the gate is ready */}
-              <button
-                style={{
-                  ...styles.candleBtn,
-                  ...(readiness?.ready && !isGenerating && isOwner ? null : styles.candleBtnDisabled),
-                }}
-                disabled={!readiness?.ready || isGenerating || !isOwner}
-                onClick={() => void handleGenerate()}
-              >
-                {isGenerating ? "Writing script…" : "Write chapter script"}
-              </button>
-            </div>
+              )}
+            </Field>
+            {isOwner && selectedCampaignId && (
+              <Field label="Note for this chapter" optional style={{ flex: "2 1 280px" }}>
+                {(control) => (
+                  <input
+                    {...control}
+                    ref={noteInput}
+                    type="text"
+                    maxLength={MAX_NOTE}
+                    placeholder="End on a cliffhanger at the bridge"
+                    value={directorNote}
+                    onChange={(e) => setDirectorNote(e.target.value)}
+                    disabled={isGenerating}
+                    style={styles.input}
+                  />
+                )}
+              </Field>
+            )}
           </div>
-
-          {isOwner && selectedCampaignId && (
-            <div style={{ marginBottom: 14, display: "flex", flexDirection: "column", gap: 6 }}>
-              <label htmlFor="director-note" style={styles.label}>
-                Note for this chapter (optional)
-              </label>
-              <input
-                id="director-note"
-                type="text"
-                maxLength={MAX_NOTE}
-                placeholder="End on a cliffhanger at the bridge"
-                value={directorNote}
-                onChange={(e) => setDirectorNote(e.target.value)}
-                disabled={isGenerating}
-                style={styles.input}
-              />
-            </div>
-          )}
 
           {characterIds.length === 0 ? (
             <p style={styles.muted}>No players yet. Make an invite link above and send it to them.</p>
@@ -376,7 +364,7 @@ export default function DmConsole({
           ) : (
             <p style={styles.muted}>Loading the party…</p>
           )}
-        </section>
+        </Panel>
 
         {isOwner && campaignDetail && (
           <PlaceSection
@@ -405,33 +393,30 @@ export default function DmConsole({
 
         {/* What players told the DM unasked. Nothing here is waiting on the DM. */}
         {isOwner && (secrets === null || secrets.length > 0) && (
-          <section style={styles.section}>
-            <h2 style={styles.h2}>Told only to you</h2>
-            {secrets === null ? (
-              <p style={{ ...styles.muted, margin: 0 }}>We couldn't check for secrets. Refresh to try again.</p>
-            ) : (
-              <>
-                <p style={{ ...styles.muted, margin: 0 }}>
-                  Secrets from your players. Use them or don't: they stay out of the episode unless you add them to the chapter note.
-                </p>
-                <HearAnswers
-                  key={selectedCampaignId}
-                  label={secrets.length === 1 ? "Hear the secret" : `Hear ${secrets.length} secrets`}
-                  load={() => fetchSecrets(selectedCampaignId)}
-                  nameOf={(id) => nameById[id]}
-                  buttonStyle={styles.btnSecondary}
-                  style={{ marginTop: 10 }}
-                  extra={({ transcript }, name) =>
-                    transcript && (
-                      <button type="button" style={{ ...styles.btnSecondary, marginTop: 4 }} onClick={() => addSecretToNote(name, transcript)}>
-                        Add to the chapter note
-                      </button>
-                    )
-                  }
-                />
-              </>
+          <Panel
+            title="Told only to you"
+            note={
+              secrets === null
+                ? "We couldn't check for secrets. Refresh to try again."
+                : "Secrets from your players. Use them or don't: they stay out of the episode unless you add them to the chapter note."
+            }
+          >
+            {secrets !== null && (
+              <HearAnswers
+                key={selectedCampaignId}
+                label={secrets.length === 1 ? "Hear the secret" : `Hear ${secrets.length} secrets`}
+                load={() => fetchSecrets(selectedCampaignId)}
+                nameOf={(id) => nameById[id]}
+                extra={({ transcript }, name) =>
+                  transcript && (
+                    <Button style={{ marginTop: 4 }} onClick={() => addSecretToNote(name, transcript)}>
+                      Add to the chapter note
+                    </Button>
+                  )
+                }
+              />
             )}
-          </section>
+          </Panel>
         )}
 
         {/* Chronicle / Chapters Section */}
@@ -447,6 +432,6 @@ export default function DmConsole({
           onStatus={setStatus}
           onChanged={() => refreshCampaign(selectedCampaignId)}
         />
-      </div>
+      </Page>
   );
 }

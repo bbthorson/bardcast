@@ -1,6 +1,6 @@
 import { useReducedMotion } from "@bardcast/app-kit";
 import { color, font, placeScene, scene, shadow } from "@bardcast/brand";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { Pose } from "./components/place/Figure.js";
 import { party } from "./fixtures/gawain.js";
 import { useSmoke } from "./smoke.js";
@@ -17,9 +17,13 @@ const BANKS = Array.from({ length: 16 }, (_, i) => ({
 /** Covers whatever is on screen while signing in is between two pages. See smoke.ts. */
 export function SmokeVeil() {
   const smoke = useSmoke();
+  // On top of everything, even the sign-in dialog, which is above any z-index.
+  const onTop = useCallback((el: HTMLDivElement | null) => {
+    if (el && !el.matches(":popover-open")) el.showPopover();
+  }, []);
   if (smoke === "clear") return null;
   return (
-    <div className="bc-veil" data-smoke={smoke}>
+    <div ref={onTop} popover="manual" className="bc-veil" data-smoke={smoke}>
       <div aria-hidden className="bc-veil-ground" style={{ position: "absolute", inset: 0, background: scene.smokeVeil }} />
       {BANKS.map((b, i) => (
         <div

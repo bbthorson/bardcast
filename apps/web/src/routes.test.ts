@@ -1,0 +1,22 @@
+import { describe, expect, it } from "vitest";
+import { path, placeOf } from "./routes.js";
+
+const where = (to: string) => placeOf(to.split("?")[0]!);
+
+describe("addresses", () => {
+  it("lead back to what they were made for", () => {
+    expect(where(path.home)).toEqual({ at: "home" });
+    expect(where(path.dm("c 1"))).toEqual({ at: "dm" });
+    expect(where(path.create)).toEqual({ at: "create" });
+    expect(where(path.joinWith("A1"))).toEqual({ at: "join" });
+    expect(where(path.data)).toEqual({ at: "data" });
+    expect(where(path.campaign("c/1", 3))).toEqual({ at: "campaign", campaignId: "c/1" });
+    expect(where(path.character("c1", "did:plc:x"))).toEqual({ at: "character", campaignId: "c1", characterId: "did:plc:x" });
+    expect(where(path.creation("cr1", "A1"))).toEqual({ at: "creation", creationId: "cr1" });
+  });
+
+  it("don't break on a badly encoded or unknown one", () => {
+    expect(placeOf("/campaigns/%E0%A4%A")).toEqual({ at: "campaign", campaignId: "%E0%A4%A" });
+    expect(placeOf("/nowhere")).toEqual({ at: "home" });
+  });
+});

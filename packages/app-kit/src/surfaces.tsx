@@ -1,6 +1,6 @@
 import { color, font, ground, on, shadow as shadows, shape, texture } from "@bardcast/brand";
 import type { CSSProperties, ReactNode } from "react";
-import { button } from "./buttons.js";
+import { Button } from "./Button.js";
 
 /** The whole page. */
 export const shell: CSSProperties = {
@@ -56,13 +56,9 @@ export function HexKey({
   style?: CSSProperties;
 }) {
   return (
-    <button
-      aria-label={label}
-      onClick={onClick}
-      style={{ ...button, flex: "none", width: size, height: size, padding: 0, background, clipPath: shape.hex, ...style }}
-    >
+    <Button look="icon" aria-label={label} onClick={onClick} style={{ width: size, height: size, background, color: color.chalk, clipPath: shape.hex, ...style }}>
       {children}
-    </button>
+    </Button>
   );
 }
 

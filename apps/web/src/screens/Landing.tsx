@@ -1,8 +1,9 @@
-import { useReducedMotion, useViewport, Logo, clamp, trailX, Woods, type Ground, HexKey, PlayGlyph, Sheet } from "@bardcast/app-kit";
-import { color, font, placeScene, scene, shadow, shape, voice, voiceColor, walkScene } from "@bardcast/brand";
+import { useReducedMotion, useViewport, Logo, clamp, trailX, Woods, type Ground, Button, HexKey, PlayGlyph, Sheet } from "@bardcast/app-kit";
+import { color, font, placeScene, scene, shadow, voice, voiceColor, walkScene, wash } from "@bardcast/brand";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Pose } from "../components/place/Figure.js";
 import { campaign, party, speakerColor } from "../fixtures/gawain.js";
+import { path } from "../routes.js";
 import { Die, EpisodeWave, styles, Waveform } from "../ui.js";
 import { Fire } from "./landing/Fire.js";
 import { beatAt, between, cardShown, clockOf, ease, planWalk, travelled, type Beat } from "./landing/path.js";
@@ -121,7 +122,7 @@ function useHeight(): [(el: HTMLElement | null) => (() => void) | undefined, num
   return [ref, height];
 }
 
-export function Landing({ onOpenLogin, onRunGame, onOpenData }: { onOpenLogin: () => void; onRunGame: () => void; onOpenData: () => void }) {
+export function Landing({ onOpenLogin, onHost }: { onOpenLogin: () => void; /** Sign in, then start a campaign. */ onHost: () => void }) {
   const still = useReducedMotion();
   const { vw, vh } = useViewport();
   const firstSteps = useFirstSteps(still);
@@ -163,8 +164,8 @@ export function Landing({ onOpenLogin, onRunGame, onOpenData }: { onOpenLogin: (
 
   const T = travelled(walk, scroll);
   const heroShown = 1 - clamp(scroll / 120);
-  const endShown = clamp((scroll - walk.end + 180) / 140);
-  const barCandle = heroShown === 0 && endShown === 0;
+  const endShown = clamp((scroll - walk.end + 180) / 120);
+  const barCandle = heroShown <= 0.5 && endShown <= 0.5;
   const hour = between(HOURS, scroll);
   const dawn = clamp(1 - Math.abs(hour - 31.5) / 6) * 0.34;
 
@@ -207,12 +208,12 @@ export function Landing({ onOpenLogin, onRunGame, onOpenData }: { onOpenLogin: (
 
         {!(short && endShown > 0) && <Party ground={ground} scroll={scroll} T={T} firstSteps={firstSteps} heroBottom={heroBottom} walking={moving && at < 0 && !still} up={up} standing={at >= 0} speaking={speaking} rowY={Math.min(lead, vh - BAR - 165)} />}
 
-        <section ref={heroRef} onFocus={goTo(0, heroShown)} style={{ ...column, top: "clamp(44px,8vh,80px)", gap: 14, opacity: heroShown, pointerEvents: heroShown > 0 ? "auto" : "none" }}>
+        <section ref={heroRef} onFocus={goTo(0, heroShown)} className="bc-present" style={{ ...column, top: "clamp(44px,8vh,80px)", gap: 14, ...present(heroShown) }}>
           <h1 style={{ ...styles.h1, fontSize: "clamp(38px,5vw,56px)", lineHeight: 1.05, margin: 0, maxWidth: 480, textWrap: "balance", textShadow: shadow.text }}>{voice.tagline}</h1>
           <p style={{ ...lede, maxWidth: 460 }}>An actual-play podcast starring you and your friends. The DM asks, you answer out loud, and it becomes the next episode.</p>
-          <button style={{ ...styles.candle, flex: "none", padding: "0 40px" }} onClick={onOpenLogin}>
+          <Button look="candle" style={{ flex: "none", padding: "0 40px" }} onClick={onOpenLogin}>
             {voice.cta}
-          </button>
+          </Button>
         </section>
 
         <ol aria-label="How a story gets made" style={{ listStyle: "none", margin: 0, padding: 0 }}>
@@ -227,20 +228,21 @@ export function Landing({ onOpenLogin, onRunGame, onOpenData }: { onOpenLogin: (
           })}
         </ol>
 
-        <section onFocus={goTo(walk.end, endShown)} style={{ ...column, top: short ? 0 : "clamp(40px,8vh,80px)", ...(short ? { bottom: BAR, padding: "20px 0", overflowY: "auto" } : {}), gap: 14, opacity: endShown, pointerEvents: endShown > 0 ? "auto" : "none" }}>
+        <section className="bc-present" onFocus={goTo(walk.end, endShown)} style={{ ...column, top: short ? 0 : "clamp(40px,8vh,80px)", ...(short ? { bottom: BAR, padding: "20px 0", overflowY: "auto" } : {}), gap: 14, ...present(endShown) }}>
           <h2 style={{ ...styles.h1, fontSize: "clamp(34px,4.4vw,48px)", margin: 0, maxWidth: short ? undefined : 440, textWrap: "balance", textShadow: shadow.text }}>There's a place next to Gawain</h2>
           <p style={{ ...lede, maxWidth: 340 }}>Bring a character you love, or just a name and a bad idea.</p>
-          <button style={{ ...styles.candle, flex: "none", padding: "0 40px" }} onClick={onOpenLogin}>
+          <Button look="candle" style={{ flex: "none", padding: "0 40px" }} onClick={onOpenLogin}>
             {voice.cta}
-          </button>
-          <button style={{ ...styles.compact, flex: "none" }} onClick={onRunGame}>
-            Run a game for your friends
-          </button>
-          {short && <Ownership onOpenData={onOpenData} />}
+          </Button>
+          <Button look="paper" style={{ flex: "none", marginTop: 6 }} onClick={onHost}>
+            {voice.host}
+          </Button>
+          <p style={{ ...styles.small, color: color.chalk, maxWidth: 320, textShadow: shadow.text }}>You're the DM: send the questions, check the script and the rolls, and publish episodes, all from one console.</p>
+          {short && <Ownership />}
         </section>
         {!short && (
-          <section onFocus={goTo(walk.end, endShown)} style={{ ...column, bottom: BAR + 8, opacity: endShown, pointerEvents: endShown > 0 ? "auto" : "none" }}>
-            <Ownership onOpenData={onOpenData} />
+          <section className="bc-present" onFocus={goTo(walk.end, endShown)} style={{ ...column, bottom: BAR + 8, ...present(endShown) }}>
+            <Ownership />
           </section>
         )}
 
@@ -253,13 +255,13 @@ export function Landing({ onOpenLogin, onRunGame, onOpenData }: { onOpenLogin: (
           <div style={{ maxWidth: 760, height: BAR, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <Logo />
             <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-              <button style={{ ...styles.quiet, color: color.chalk, padding: "0 12px" }} onClick={onOpenLogin}>
+              <Button look="quiet" style={{ color: color.chalk, padding: "0 12px" }} onClick={onOpenLogin}>
                 Sign in
-              </button>
+              </Button>
               {barCandle && (
-                <button style={{ ...styles.candle, height: 44, padding: "0 20px", fontSize: 15, clipPath: shape.bevel(13) }} onClick={onOpenLogin}>
+                <Button look="candleSmall" style={{ padding: "0 20px" }} onClick={onOpenLogin}>
                   {voice.cta}
-                </button>
+                </Button>
               )}
             </span>
           </div>
@@ -269,14 +271,18 @@ export function Landing({ onOpenLogin, onRunGame, onOpenData }: { onOpenLogin: (
   );
 }
 
-function Ownership({ onOpenData }: { onOpenData: () => void }) {
+/** Shown or not, never in between: `.bc-present` does the fading. */
+const present = (shown: number): CSSProperties => ({ opacity: shown > 0.5 ? 1 : 0, pointerEvents: shown > 0.5 ? "auto" : "none" });
+
+/** The short version of Your data. The smoke runs under it, so it brings its own dark. */
+function Ownership() {
   return (
-    <>
-      <p style={{ margin: 0, fontSize: 14, lineHeight: 1.4, maxWidth: 360, textShadow: shadow.text }}>Your character lives in your own account. We only clone your voice if you say yes.</p>
-      <button style={{ ...styles.quiet, flex: "none", color: color.chalk, textDecoration: "underline", textUnderlineOffset: 3 }} onClick={onOpenData}>
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, maxWidth: 360, padding: "20px 44px", margin: "0 -24px", background: wash.scrim }}>
+      <p style={{ ...styles.small, color: color.chalk }}>Your character lives in your own account. We only clone your voice if you say yes.</p>
+      <Button look="link" href={path.data} style={{ fontSize: 15, padding: "6px 0" }}>
         See what's yours and what's shared
-      </button>
-    </>
+      </Button>
+    </div>
   );
 }
 
@@ -377,14 +383,14 @@ function Party({
 function StopCard({ shown, leaving, wide, vh, onFocus, children }: { shown: number; leaving: boolean; wide: boolean; vh: number; onFocus: () => void; children: ReactNode }) {
   return (
     <li
+      className="bc-present"
       onFocus={onFocus}
       style={{
         position: "absolute",
         top: wide ? "max(56px,16vh)" : 54,
         ...(wide ? { right: "calc(50% + 120px)", width: "min(420px, calc(50vw - 150px))" } : { left: "max(20px, calc(50% - 210px))", right: "max(20px, calc(50% - 210px))" }),
-        opacity: shown,
+        ...present(shown),
         transform: `translateY(${((1 - ease(shown)) * (leaving ? 26 : -26)).toFixed(1)}px)`,
-        pointerEvents: shown > 0.5 ? "auto" : "none",
       }}
     >
       <Sheet
@@ -409,9 +415,9 @@ function ChoiceStory({ choice, beat, playing, onAnswer }: { choice: Choice; beat
       <h2 style={title}>{choice.title}</h2>
       <p style={spoken}>{choice.asks}</p>
       {(beat === 0 || choice.audio) && (
-        <button style={{ ...styles.compact, background: color.ink, color: color.vellum, alignSelf: "flex-start" }} onClick={onAnswer}>
+        <Button style={{ alignSelf: "flex-start" }} onClick={onAnswer}>
           {playing ? "Stop" : choice.audio ? `Hear ${shortName}'s answer` : `See what ${shortName} says`}
-        </button>
+        </Button>
       )}
       <div aria-live="polite" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {beat > 0 && (
@@ -456,7 +462,7 @@ function EpisodeStory({ clip }: { clip: Clip }) {
       <p style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>{campaign.sample.chapter}</p>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         {lines.map((l, i) => (
-          <p key={l.at} style={{ ...spoken, fontSize: 17, color: ink(l.who), opacity: playing && i !== now ? 0.45 : 1 }}>
+          <p key={l.at} style={{ ...spoken, fontSize: 17, color: ink(l.who), opacity: playing && i !== now ? 0.75 : 1 }}>
             {l.line}
           </p>
         ))}

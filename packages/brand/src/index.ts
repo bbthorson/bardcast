@@ -164,9 +164,11 @@ export const shadow = {
 export const wash = {
   /** The dark over a page behind a dialog. */
   room: "rgba(11,17,14,0.8)",
-  /** Behind a dangerous choice. */
-  hearth: "rgba(196,84,63,0.2)",
+  /** Behind a dangerous choice. Faint, so red words on it can be read. */
+  hearth: "rgba(196,84,63,0.06)",
   glint: "rgba(255,255,255,0.3)",
+  /** Behind a few words laid over something bright, fading out at its edges. */
+  scrim: "radial-gradient(closest-side, rgba(11,17,14,0.88) 55%, rgba(11,17,14,0) 100%)",
 } as const;
 
 /**
@@ -184,6 +186,8 @@ export function voiceColor(hue: number, ground: "felt" | "vellum" = "felt"): str
 export const voice = {
   tagline: "Answer tonight. Wake up in the story.",
   cta: "Start playing",
+  /** The DM's way in, wherever it's offered. */
+  host: "Host a campaign",
   promptNotification: (characterName: string) => `The DM has a question for ${characterName}.`,
   answerAs: (characterName: string) => `Answer as ${characterName}`,
   chapterRelease: (chapterTitle: string, minutes: number, voices: number) =>

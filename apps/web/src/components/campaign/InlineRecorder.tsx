@@ -1,4 +1,4 @@
-import { AnswerRecorder } from "@bardcast/app-kit";
+import { AnswerRecorder, Button } from "@bardcast/app-kit";
 import { on } from "@bardcast/brand";
 import { styles } from "../../ui.js";
 
@@ -23,10 +23,10 @@ export function InlineRecorder({
   if (!submit) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <p style={{ ...styles.muted, margin: 0 }}>This is a sample campaign. Join or start your own to record an answer.</p>
-        <button style={styles.secondary} onClick={onCancel}>
+        <p style={styles.muted}>This is a sample campaign. Join or start your own to record an answer.</p>
+        <Button look="secondary" onClick={onCancel}>
           Close
-        </button>
+        </Button>
       </div>
     );
   }

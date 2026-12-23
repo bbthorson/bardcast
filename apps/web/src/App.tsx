@@ -1,84 +1,40 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { Page, shell } from "@bardcast/app-kit";
 import { voiceHues } from "@bardcast/brand";
-import { useSession } from "./session.js";
-import { useRouter } from "./router.js";
-import { useVoiceClone } from "./voice.js";
-import { styles } from "./ui.js";
+import type { Player } from "@bardcast/domain";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { stopAlertsForSignOut, useAlerts } from "./alerts.js";
+import { fetchMyCharacters, markHeardApi } from "./api.js";
+import { arrivalFor, lastCampaignOf, rememberCampaign } from "./arrival.js";
+import { Backdrop, type Camper } from "./components/Backdrop.js";
 import { SideMenu } from "./components/SideMenu.js";
 import { TopBar } from "./components/TopBar.js";
-import { stopAlertsForSignOut, useAlerts } from "./alerts.js";
-import { markHeardApi } from "./api.js";
-import { playerSeal, useMySeal } from "./seal.js";
-import { useTables, type Table } from "./tables.js";
-import { arrivalFor, lastCampaignOf, rememberCampaign } from "./arrival.js";
-import { cameThroughSmoke, clearSmoke, LONGEST_WAIT_MS } from "./smoke.js";
-import { Landing } from "./screens/Landing.js";
-import { InvitedGate } from "./screens/InvitedGate.js";
-import { SharedGate } from "./screens/SharedGate.js";
-import { LoginDialog } from "./screens/LoginDialog.js";
-import { UpNext, answeredNotes, upNextActions } from "./screens/UpNext.js";
-import { You } from "./screens/You.js";
-import { CreateCampaign } from "./screens/CreateCampaign.js";
-import { JoinInvite } from "./screens/JoinInvite.js";
-import { VoiceClone } from "./screens/VoiceClone.js";
-import { YourData } from "./screens/YourData.js";
+import { creations } from "./creations.js";
+import { campaign, characters, party } from "./fixtures/gawain.js";
+import { useRouter } from "./router.js";
+import { path, placeOf } from "./routes.js";
 import { CampaignProgress } from "./screens/CampaignProgress.js";
 import { CharacterSheet } from "./screens/CharacterSheet.js";
-import { Backdrop, type Camper } from "./components/Backdrop.js";
+import { CreateCampaign } from "./screens/CreateCampaign.js";
+import { Gate } from "./screens/Gate.js";
+import { JoinInvite } from "./screens/JoinInvite.js";
+import { Landing } from "./screens/Landing.js";
+import { LoginDialog } from "./screens/LoginDialog.js";
 import { SessionZero } from "./screens/SessionZero.js";
-import { creations, type CreationView } from "./creations.js";
-import {
-  fetchMyCharacters,
-  fetchMyRpgActor,
-  importRpgActorApi,
-  syncToRpgActorApi,
-  type MyCharacter,
-  type RpgActorLookupResponse,
-} from "./api.js";
-import { campaignPath, type Player, type SrdClass } from "@bardcast/domain";
-import { campaign, characters, party } from "./fixtures/gawain.js";
+import { answeredNotes, UpNext, upNextActions } from "./screens/UpNext.js";
+import { VoiceClone } from "./screens/VoiceClone.js";
+import { You } from "./screens/You.js";
+import { YourData } from "./screens/YourData.js";
+import { playerSeal, useMySeal } from "./seal.js";
+import { useSession } from "./session.js";
+import { cameThroughSmoke, clearSmoke, LONGEST_WAIT_MS } from "./smoke.js";
+import { useTables, type Table } from "./tables.js";
+import { styles } from "./ui.js";
+import { useVoiceClone } from "./voice.js";
 
 const DmConsole = lazy(() => import("./dm/DmConsole.js"));
 
-/** Routes for the signed-in views. Home ("/") is Up next. */
-const path = {
-  home: "/",
-  /** The DM console, for whichever campaign `?campaign=` names. */
-  dm: "/dm",
-  you: "/you",
-  create: "/campaigns/new",
-  join: "/join",
-  joinWith: (code: string) => `/join?code=${encodeURIComponent(code)}`,
-  voice: "/voice",
-  /** Public: what lives in your account vs the campaign's space. Reachable signed in or out. */
-  data: "/your-data",
-  campaign: (id: string = campaign.id, episode?: number) => campaignPath(id, episode ? { episode } : {}),
-  character: (campaignId: string, id: string) =>
-    `/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(id)}`,
-  /** Session zero for one character, made or being made. */
-  creation: (id: string, invite?: string) =>
-    `/characters/${encodeURIComponent(id)}${invite ? `?invite=${encodeURIComponent(invite)}` : ""}`,
-} as const;
-
-// Segments are URI-encoded: a character joined by invite is keyed by its player's DID (did:plc:…).
-const CAMPAIGN_ROUTE = /^\/campaigns\/([^/]+)$/;
-const CHARACTER_ROUTE = /^\/campaigns\/([^/]+)\/characters\/([^/]+)$/;
-const CREATION_ROUTE = /^\/characters\/([^/]+)$/;
-
 /** Away for longer than this, and there may be something new. */
 const REFRESH_AFTER_MS = 5 * 60 * 1000;
-
-/** Your characters, voice and settings live behind your seal. */
-const isYours = (p: string) => p === path.you || p === path.voice || p === path.data;
-
-function segment(raw: string | undefined): string | undefined {
-  if (raw === undefined) return undefined;
-  try {
-    return decodeURIComponent(raw);
-  } catch {
-    return raw;
-  }
-}
 
 /**
  * The web front door. Views are URL-driven (see router.ts) so the browser
@@ -92,7 +48,7 @@ export function App() {
   const session = useSession();
   const router = useRouter();
   const [showLogin, setShowLogin] = useState(false);
-  // Someone who came to run a game goes straight to making one.
+  // Someone who came to host a campaign goes straight to making one.
   const [running, setRunning] = useState(false);
   const goal = running ? path.create : undefined;
   const openLogin = (toRun = false) => {
@@ -114,29 +70,30 @@ export function App() {
   // in flight is reflected in the dialog's button instead.
   if (session.initializing) {
     return (
-      <main style={{ ...styles.main, justifyContent: "center", alignItems: "center" }}>
+      <main style={{ ...shell, justifyContent: "center", alignItems: "center" }}>
         <p style={styles.muted}>Loading…</p>
       </main>
     );
   }
 
   if (!session.player) {
+    const place = placeOf(router.path);
     const shared = new URLSearchParams(window.location.search);
     return (
-      <main style={styles.main}>
-        {router.path === path.data ? (
+      <main style={shell} onClick={router.follow}>
+        {place.at === "data" ? (
           <YourData signedIn={false} onBack={router.back} onOpenLogin={() => openLogin()} />
-        ) : router.path === path.join ? (
-          <InvitedGate onOpenLogin={() => openLogin()} />
-        ) : CAMPAIGN_ROUTE.test(router.path) && router.path !== path.create ? (
-          <SharedGate kind={shared.has("question") ? "question" : shared.has("episode") ? "episode" : "campaign"} onOpenLogin={() => openLogin()} />
+        ) : place.at === "join" ? (
+          <Gate to="invite" onOpenLogin={() => openLogin()} />
+        ) : place.at === "campaign" || place.at === "character" ? (
+          <Gate to={shared.has("question") ? "question" : shared.has("episode") ? "episode" : "campaign"} onOpenLogin={() => openLogin()} />
         ) : (
           // The landing page brings its own bar: logo, the travelling candle, and Sign in.
-          <Landing onOpenLogin={() => openLogin()} onRunGame={() => openLogin(true)} onOpenData={() => router.navigate(path.data)} />
+          <Landing onOpenLogin={() => openLogin()} onHost={() => openLogin(true)} />
         )}
         {loginOpen && (
           <LoginDialog
-            title={running ? "Sign in to start a campaign" : undefined}
+            title={running ? "Sign in to host a campaign" : undefined}
             onSignIn={async (handle) => {
               if ((await session.signIn(handle, goal)) === "simulated" && goal) router.navigate(goal);
             }}
@@ -247,6 +204,7 @@ function SignedIn({
   const player = session.player!;
   const voice = useVoiceClone(player.did, session.simulated);
   const { navigate, back } = router;
+  const place = placeOf(router.path);
   const { tables, loading, failed: tablesFailed, reload: reloadTables } = useTables(player.did, session.simulated);
   const alerts = useAlerts(player.did, session.simulated, tables.some((t) => t.isDm));
   const mySeal = useMySeal(player.did, session.simulated);
@@ -277,105 +235,10 @@ function SignedIn({
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [reloadTables]);
   useArrival({ player, simulated: session.simulated, here: router.path, loading, failed: tablesFailed, tables, navigate });
-  const actions = upNextActions(player, tables, sent, heard, voice.loading || voice.loadFailed ? "unknown" : voice.profile, {
-    openCampaign: (id, episode) => navigate(path.campaign(id, episode)),
-    voice: () => navigate(path.voice),
-  });
+  const actions = upNextActions(player, tables, sent, heard, voice.loading || voice.loadFailed ? "unknown" : voice.profile);
   const pending = loading ? 0 : actions.length;
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
-  // Characters made (and being made) in session zero, for the You page.
-  const [myCharacters, setMyCharacters] = useState<CreationView[] | null>(null);
-  const [ownedCharacters, setOwnedCharacters] = useState<MyCharacter[]>([]);
-  const [rpgActor, setRpgActor] = useState<RpgActorLookupResponse | null>(null);
-  const [charactersFailed, setCharactersFailed] = useState(false);
-  const [charactersAttempt, setCharactersAttempt] = useState(0);
-  const [making, setMaking] = useState(false);
-  const [makeError, setMakeError] = useState<string | null>(null);
-  const [importingRpgActor, setImportingRpgActor] = useState(false);
-  const [importRpgActorError, setImportRpgActorError] = useState<string | null>(null);
-  const [syncingCharacterId, setSyncingCharacterId] = useState<string | null>(null);
-  const [syncedCharacterId, setSyncedCharacterId] = useState<string | null>(null);
-  const [syncRpgActorError, setSyncRpgActorError] = useState<string | null>(null);
-  useEffect(() => {
-    if (router.path !== path.you) return;
-    let cancelled = false;
-    Promise.all([creations.list(player.did), fetchMyCharacters(player.did)]).then(
-      ([made, owned]) => {
-        if (cancelled) return;
-        setMyCharacters(made);
-        setOwnedCharacters(owned);
-        setCharactersFailed(false);
-      },
-      () => {
-        if (cancelled) return;
-        // Keep whatever was loaded before; a demo session has nothing to load.
-        if (session.simulated) setMyCharacters([]);
-        else setCharactersFailed(true);
-      },
-    );
-    fetchMyRpgActor(player.did).then(setRpgActor, () => setRpgActor(null));
-    return () => {
-      cancelled = true;
-    };
-  }, [router.path, player.did, session.simulated, charactersAttempt]);
-  const makeCharacter = useCallback(async () => {
-    setMaking(true);
-    setMakeError(null);
-    try {
-      const { id } = await creations.start(player.did);
-      navigate(path.creation(id));
-    } catch (err) {
-      setMakeError(session.simulated ? "Making a character needs the real table, not the demo." : (err as Error).message);
-    } finally {
-      setMaking(false);
-    }
-  }, [player.did, navigate, session.simulated]);
-  const importRpgActor = useCallback(
-    async (params: { displayName: string; class?: SrdClass }) => {
-      setImportingRpgActor(true);
-      setImportRpgActorError(null);
-      try {
-        await importRpgActorApi(params, player.did);
-        const [updatedChars, updatedCreations] = await Promise.all([
-          fetchMyCharacters(player.did),
-          creations.list(player.did),
-        ]);
-        setOwnedCharacters(updatedChars);
-        setMyCharacters(updatedCreations);
-      } catch (err) {
-        setImportRpgActorError(
-          session.simulated
-            ? "Importing from rpg.actor needs the real table, not the demo."
-            : (err as Error).message,
-        );
-      } finally {
-        setImportingRpgActor(false);
-      }
-    },
-    [player.did, session.simulated],
-  );
-  const syncRpgActor = useCallback(
-    async (characterId: string) => {
-      setSyncingCharacterId(characterId);
-      setSyncRpgActorError(null);
-      try {
-        await syncToRpgActorApi(characterId, player.did);
-        setSyncedCharacterId(characterId);
-        fetchMyRpgActor(player.did).then(setRpgActor, () => undefined);
-      } catch (err) {
-        setSyncRpgActorError(
-          session.simulated
-            ? "Syncing to rpg.actor needs a real AT Protocol sign-in."
-            : (err as Error).message,
-        );
-      } finally {
-        setSyncingCharacterId(null);
-      }
-    },
-    [player.did, session.simulated],
-  );
-
   const query = new URLSearchParams(window.location.search);
 
   const signOut = async () => {
@@ -384,58 +247,143 @@ function SignedIn({
     session.signOut();
   };
 
-  // A plain link to somewhere in Bardcast changes the page without loading the app again.
-  const followLink = (e: MouseEvent) => {
-    const link = e.target instanceof Element ? e.target.closest("a") : null;
-    if (!link || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    if (link.target || link.hasAttribute("download") || link.origin !== window.location.origin || /^\/(api|atproto)\//.test(link.pathname) || link.hash) return;
-    e.preventDefault();
-    navigate(link.pathname + link.search);
-    window.scrollTo({ top: 0 });
-  };
-
-  const inConsole = router.path === path.dm;
-  const charMatch = CHARACTER_ROUTE.exec(router.path);
-  const routeCharCampaignId = segment(charMatch?.[1]);
-  const routeCharacterId = segment(charMatch?.[2]);
-  // The Sir Gawain fixture fills gaps only for the sample table, never for a real campaign.
-  const charIsSample = routeCharCampaignId === campaign.id;
-
-  // The same colour they have on the campaign page, which goes by place in the party.
-  const seatAt = Object.keys(tables.find((t) => t.id === routeCharCampaignId)?.names ?? {}).indexOf(routeCharacterId ?? "");
-  const tableHue = seatAt >= 0 ? voiceHues[seatAt % voiceHues.length] : undefined;
-
-  const routeCreationId = segment(CREATION_ROUTE.exec(router.path)?.[1]);
-
-  const campMatch = CAMPAIGN_ROUTE.exec(router.path);
-  const routeCampaignId = segment(campMatch?.[1]);
-  const isCampaignView = routeCampaignId && routeCampaignId !== "new";
-  const known = tables.some((t) => t.id === routeCampaignId);
+  const campaignId = place.at === "campaign" || place.at === "character" ? place.campaignId : undefined;
+  const known = tables.some((t) => t.id === campaignId);
   useEffect(() => {
-    if (routeCampaignId && known) rememberCampaign(player.did, routeCampaignId);
-  }, [routeCampaignId, known, player.did]);
+    if (place.at === "campaign" && campaignId && known) rememberCampaign(player.did, campaignId);
+  }, [place.at, campaignId, known, player.did]);
 
   // Whoever is in the campaign that needs you, or else the last one you joined, looking as they do on its page.
-  const atHome = router.path === path.home;
   const campOf = tables.find((t) => t.id === actions.find((a) => a.campaignId)?.campaignId) ?? tables[0];
   const camp = useMemo(
     (): Camper[] => Object.keys(campOf?.names ?? {}).map((id, i) => ({ id, look: i, hue: voiceHues[i % voiceHues.length]!, isMe: id === campOf?.myCharacterId })),
     [campOf],
   );
 
+  /** The page itself, whatever the address leads to. */
+  const page = () => {
+    switch (place.at) {
+      case "creation":
+        return (
+          <SessionZero
+            key={place.creationId}
+            did={player.did}
+            id={place.creationId}
+            hue={35}
+            voice={voice}
+            inviteCode={query.get("invite") ?? undefined}
+            onBack={() => navigate(path.you)}
+            onStartedOver={(id) => navigate(path.creation(id, query.get("invite") ?? undefined))}
+            onSeated={(id) => {
+              reloadTables();
+              navigate(path.campaign(id));
+            }}
+          />
+        );
+      case "character": {
+        // The Sir Gawain fixture fills gaps only for the sample table, never for a real campaign.
+        const sample = place.campaignId === campaign.id;
+        // The same colour they have on the campaign page, which goes by place in the party.
+        const seatAt = Object.keys(tables.find((t) => t.id === place.campaignId)?.names ?? {}).indexOf(place.characterId);
+        const tableHue = seatAt >= 0 ? voiceHues[seatAt % voiceHues.length] : undefined;
+        return (
+          <CharacterSheet
+            key={`${place.campaignId}/${place.characterId}`}
+            characterId={place.characterId}
+            campaignId={place.campaignId}
+            character={sample ? characters[place.characterId] : undefined}
+            hue={sample ? party.find((p) => p.id === place.characterId)?.hue : tableHue}
+            chapterLabel={sample ? `Sir Gawain · Ch. ${campaign.currentChapter}` : undefined}
+            onBack={back}
+          />
+        );
+      }
+      case "campaign":
+        return (
+          <CampaignProgress
+            key={place.campaignId}
+            campaignId={place.campaignId}
+            player={player}
+            sent={sent}
+            onAnswered={onAnswered}
+            mySeal={mySeal}
+            heard={heard.get(place.campaignId) ?? 0}
+            onHeard={onHeard}
+            episode={Number(query.get("episode")) || undefined}
+            question={query.get("question") ?? undefined}
+          />
+        );
+      case "dm":
+        return (
+          <Suspense fallback={<Page width="console"><p style={styles.muted}>Loading…</p></Page>}>
+            <DmConsole did={player.did} campaign={query.get("campaign")} tables={tables} loading={loading} failed={tablesFailed} onRetry={reloadTables} onLeave={reloadTables} />
+          </Suspense>
+        );
+      case "create":
+        return <CreateCampaign player={player} onBack={back} onCreated={reloadTables} />;
+      case "join":
+        return (
+          <JoinInvite
+            player={player}
+            initialCode={query.get("code") ?? undefined}
+            onBack={back}
+            onMakeNew={async (code) => navigate(path.creation((await creations.start(player.did)).id, code))}
+            onJoined={(id) => {
+              reloadTables();
+              navigate(path.campaign(id));
+            }}
+          />
+        );
+      case "data":
+        return <YourData signedIn onBack={back} />;
+      case "voice":
+        return <VoiceClone {...voice} onBack={back} />;
+      case "you":
+        return (
+          <You
+            player={player}
+            tables={tables}
+            tablesFailed={tablesFailed}
+            onRetryTables={reloadTables}
+            voice={voice}
+            mySeal={mySeal}
+            alerts={alerts}
+            simulated={session.simulated}
+            onStarted={(id) => navigate(path.creation(id))}
+            onSignOut={() => void signOut()}
+          />
+        );
+      case "home":
+        return (
+          <UpNext
+            player={player}
+            actions={actions}
+            answered={answeredNotes(player, tables, sent)}
+            alerts={alerts}
+            loading={loading || voice.loading}
+            failed={tablesFailed || voice.loadFailed || tables.some((t) => t.partial)}
+            onRetry={() => {
+              reloadTables();
+              voice.reload();
+            }}
+            hasTables={tables.length > 0}
+          />
+        );
+    }
+  };
+
   return (
-    <main style={styles.main} onClick={followLink}>
+    <main style={shell} onClick={router.follow}>
       {/* The walk to the tavern brings its own woods. */}
-      {!routeCreationId && <Backdrop camp={atHome ? camp : undefined} />}
+      {place.at !== "creation" && <Backdrop camp={place.at === "home" ? camp : undefined} />}
       <TopBar
-        wide={inConsole}
+        wide={place.at === "dm"}
         // Someone on the walk to the tavern has one thing to do, and they're doing it.
-        pending={routeCreationId ? 0 : pending}
+        pending={place.at === "creation" ? 0 : pending}
         youSeal={youSeal}
-        onYou={isYours(router.path)}
+        // Your characters, voice and settings live behind your seal.
+        onYou={place.at === "you" || place.at === "voice" || place.at === "data"}
         onMenu={() => setMenuOpen(true)}
-        onHome={() => navigate(path.home)}
-        onYouPage={() => navigate(path.you)}
         note={
           session.simulated && (
             <span style={styles.meta} title="No orchestrator reachable — signed in with a local stand-in session.">
@@ -445,141 +393,20 @@ function SignedIn({
         }
       />
 
-      {routeCreationId ? (
-        <SessionZero
-          key={routeCreationId}
-          did={player.did}
-          id={routeCreationId}
-          hue={35}
-          voice={voice}
-          inviteCode={query.get("invite") ?? undefined}
-          onBack={() => navigate(path.you)}
-          onStartedOver={(id) => navigate(path.creation(id, query.get("invite") ?? undefined))}
-          onRunGame={() => navigate(path.create)}
-          onHome={() => navigate(path.home)}
-          onSeated={(campaignId) => {
-            reloadTables();
-            navigate(path.campaign(campaignId));
-          }}
-        />
-      ) : routeCharacterId ? (
-        <CharacterSheet
-          key={`${routeCharCampaignId}/${routeCharacterId}`}
-          characterId={routeCharacterId}
-          campaignId={routeCharCampaignId}
-          character={charIsSample ? characters[routeCharacterId] : undefined}
-          hue={charIsSample ? party.find((p) => p.id === routeCharacterId)?.hue : tableHue}
-          chapterLabel={charIsSample ? `Sir Gawain · Ch. ${campaign.currentChapter}` : undefined}
-          onBack={back}
-        />
-      ) : isCampaignView ? (
-        <CampaignProgress
-          key={routeCampaignId}
-          campaignId={routeCampaignId}
-          player={player}
-          sent={sent}
-          onAnswered={onAnswered}
-          mySeal={mySeal}
-          heard={heard.get(routeCampaignId) ?? 0}
-          onHeard={onHeard}
-          episode={Number(query.get("episode")) || undefined}
-          question={query.get("question") ?? undefined}
-          onOpenCharacter={(id) => navigate(path.character(routeCampaignId, id))}
-        />
-      ) : inConsole ? (
-        <Suspense fallback={<p style={{ ...styles.page, ...styles.muted }}>Loading…</p>}>
-          <DmConsole did={player.did} campaign={query.get("campaign")} tables={tables} loading={loading} failed={tablesFailed} onRetry={reloadTables} onLeave={reloadTables} />
-        </Suspense>
-      ) : router.path === path.create ? (
-        <CreateCampaign
-          player={player}
-          onBack={back}
-          onCreated={reloadTables}
-          onOpenCampaign={(id) => navigate(path.campaign(id))}
-        />
-      ) : router.path === path.join ? (
-        <JoinInvite
-          player={player}
-          initialCode={query.get("code") ?? undefined}
-          onBack={back}
-          onMakeNew={async (code) => {
-            const { id } = await creations.start(player.did);
-            navigate(path.creation(id, code));
-          }}
-          onOpenCampaign={(id) => {
-            reloadTables();
-            navigate(path.campaign(id));
-          }}
-        />
-      ) : router.path === path.data ? (
-        <YourData signedIn onBack={back} onOpenLogin={() => undefined} />
-      ) : router.path === path.voice ? (
-        <VoiceClone {...voice} onBack={back} />
-      ) : router.path === path.you ? (
-        <You
-          player={player}
+      {page()}
+
+      {menuOpen && (
+        <SideMenu
+          onClose={closeMenu}
           tables={tables}
-          voice={voice.profile}
-          mySeal={mySeal}
-          alerts={alerts}
-          simulated={session.simulated}
-          characters={myCharacters}
-          charactersFailed={charactersFailed}
-          onRetryCharacters={() => setCharactersAttempt((n) => n + 1)}
-          tablesFailed={tablesFailed}
-          onRetryTables={reloadTables}
-          voiceFailed={voice.loadFailed}
-          ownedCharacters={ownedCharacters}
-          rpgActor={rpgActor}
-          making={making}
-          makeError={makeError}
-          importingRpgActor={importingRpgActor}
-          importRpgActorError={importRpgActorError}
-          syncingCharacterId={syncingCharacterId}
-          syncedCharacterId={syncedCharacterId}
-          syncRpgActorError={syncRpgActorError}
-          onMakeCharacter={makeCharacter}
-          onImportRpgActor={importRpgActor}
-          onSyncRpgActor={syncRpgActor}
-          onOpenCreation={(id) => navigate(path.creation(id))}
-          onOpenCharacter={(campId, characterId) => navigate(path.character(campId, characterId ?? player.did))}
-          onManageVoice={() => navigate(path.voice)}
-          onOpenData={() => navigate(path.data)}
-          onSignOut={() => void signOut()}
-        />
-      ) : (
-        <UpNext
-          player={player}
-          actions={actions}
-          answered={answeredNotes(player, tables, sent)}
-          alerts={alerts}
-          loading={loading || voice.loading}
-          failed={tablesFailed || voice.loadFailed || tables.some((t) => t.partial)}
-          onRetry={() => {
-            reloadTables();
-            voice.reload();
-          }}
-          hasTables={tables.length > 0}
-          onCreate={() => navigate(path.create)}
-          onJoin={() => navigate(path.join)}
+          loading={loading}
+          failed={tablesFailed}
+          onRetry={reloadTables}
+          pending={pending}
+          waiting={new Set(actions.flatMap((a) => (a.campaignId ? [a.campaignId] : [])))}
+          here={place.at === "home" ? "home" : campaignId}
         />
       )}
-
-      <SideMenu
-        open={menuOpen}
-        onClose={closeMenu}
-        tables={tables}
-        loading={loading}
-        failed={tablesFailed}
-        onRetry={reloadTables}
-        pending={pending}
-        waiting={new Set(actions.flatMap((a) => (a.campaignId ? [a.campaignId] : [])))}
-        here={router.path === path.home ? "home" : isCampaignView ? routeCampaignId : routeCharCampaignId}
-        onHome={() => navigate(path.home)}
-        onOpenCampaign={(id) => navigate(path.campaign(id))}
-        onCreate={() => navigate(path.create)}
-        onJoin={() => navigate(path.join)}
-      />
     </main>
   );
 }
