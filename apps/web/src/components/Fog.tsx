@@ -14,7 +14,7 @@ export type Thickness = "thick" | "thin" | "gone";
 const SHOWN: Record<Thickness, number> = { thick: 1, thin: 0.72, gone: 0 };
 
 /** The mist over the road (docs/arrival.md). It lies on the woods and under the page. `closing`, it comes in as you watch. */
-export function Fog({ thickness, closing = false }: { thickness: Thickness; closing?: boolean }) {
+export function Fog({ thickness, closing = false, lift }: { thickness: Thickness; closing?: boolean; /** How far up the lantern is, over whatever is at the foot of the screen. */ lift?: number }) {
   return (
     <div aria-hidden className={closing ? "bc-fog bc-fog-closing" : "bc-fog"} style={{ position: "fixed", inset: 0, zIndex: -1, overflow: "hidden", pointerEvents: "none" }}>
       <div className="bc-fog-lift" style={{ position: "absolute", inset: 0, opacity: SHOWN[thickness] }}>
@@ -28,7 +28,7 @@ export function Fog({ thickness, closing = false }: { thickness: Thickness; clos
         ))}
       </div>
       {/* Whoever it is, a little way off. */}
-      <div className="bc-fog-lift" style={{ position: "absolute", left: "calc(50% + 62px)", bottom: 92, opacity: thickness === "thin" ? 1 : 0 }}>
+      <div className="bc-fog-lift" style={{ position: "absolute", left: "calc(50% + 62px)", bottom: lift === undefined ? 92 : lift + 60, opacity: thickness === "thin" ? 1 : 0 }}>
         <div style={{ position: "absolute", left: -84, top: -76, width: 200, height: 200, borderRadius: "50%", background: `radial-gradient(circle, ${placeScene.glow} 0%, transparent 68%)`, opacity: 0.55 }} />
         <div style={{ position: "relative" }}>
           <Lantern lit width={30} />

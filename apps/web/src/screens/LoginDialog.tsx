@@ -1,8 +1,9 @@
 import { Button, Dialog, Field, Notice } from "@bardcast/app-kit";
-import { color, font, shape } from "@bardcast/brand";
+import { color, font, shadow, shape } from "@bardcast/brand";
 import {
   createSignInController,
   type AuthError,
+  type HandleSuggestion,
   type RecentAccount,
   type SignInController,
 } from "@bbthorson/atproto-cf-auth/client";
@@ -17,8 +18,8 @@ import { styles } from "../ui.js";
  * The state is `@bbthorson/atproto-cf-auth`'s sign-in controller (handle
  * normalising and checking, one sign-in at a time, leaving "loading" when the
  * page comes back from the back/forward cache, remembered accounts); the markup
- * is ours, in Felt & Vellum. Typeahead stays off: it would send every
- * keystroke to Bluesky's public API.
+ * is ours, in Felt & Vellum. Handles are suggested as they type, which sends
+ * what they've typed to Bluesky's public search: the dialog and Your data say so.
  *
  * The candle rule applies while it's open: with a remembered account, the
  * newest one's card is the single lit action; without, the submit is.
@@ -51,6 +52,8 @@ export function LoginDialog(props: LoginDialogProps) {
       signIn: (handle) => signInRef.current(handle),
       signUp: () => signUpRef.current(),
       accounts: recentAccounts,
+      typeahead: true,
+      limit: 4,
     });
     setController(c);
     return () => c.destroy();
@@ -83,7 +86,7 @@ function SignIn({ controller, title = "Sign in", error, onClose }: LoginDialogPr
           ×
         </Button>
         <h2 style={{ ...styles.h2, marginRight: 36 }}>{title}</h2>
-        <p style={{ ...styles.muted, marginTop: 4 }}>Use your Bluesky handle, or any AT Protocol handle.</p>
+        <p style={{ ...styles.muted, marginTop: 4 }}>Use your Bluesky handle, or any AT Protocol handle. We look it up on Bluesky as you type.</p>
 
         {hasAccounts && (
           <>
@@ -114,8 +117,23 @@ function SignIn({ controller, title = "Sign in", error, onClose }: LoginDialogPr
           <Field label="Your handle" style={{ marginTop: 16 }}>
             {(control) => (
               // The package's HANDLE_INPUT_ATTRIBUTES, in React's spelling.
+              <div style={{ position: "relative" }}>
               <input
                 {...control}
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded={state.suggestions.length > 0}
+                aria-controls={SUGGESTIONS}
+                aria-activedescendant={state.activeIndex >= 0 ? optionId(state.activeIndex) : undefined}
+                onKeyDown={(e) => {
+                  if (!state.suggestions.length) return;
+                  if (e.key === "ArrowDown" || e.key === "ArrowUp") controller.moveActive(e.key === "ArrowDown" ? 1 : -1);
+                  else if (e.key === "Escape") controller.closeSuggestions();
+                  else return;
+                  // Escape closes the list first, and the dialog only the next time.
+                  e.preventDefault();
+                }}
+                onBlur={() => controller.closeSuggestions()}
                 ref={inputRef}
                 name="handle"
                 type="text"
@@ -128,6 +146,8 @@ function SignIn({ controller, title = "Sign in", error, onClose }: LoginDialogPr
                 value={state.query}
                 onChange={(e) => controller.setQuery(e.target.value)}
               />
+              <Suggestions found={state.suggestions} active={state.activeIndex} onHover={(i) => controller.setActive(i)} onChoose={(s) => void controller.choose(s)} />
+              </div>
             )}
           </Field>
           {state.error && (
@@ -168,6 +188,40 @@ function SignIn({ controller, title = "Sign in", error, onClose }: LoginDialogPr
 
 function isAccount(pending: string | null, accounts: readonly RecentAccount[]): boolean {
   return pending !== null && accounts.some((a) => a.did === pending || a.handle === pending);
+}
+
+const SUGGESTIONS = "handle-suggestions";
+const optionId = (i: number) => `${SUGGESTIONS}-${i}`;
+
+/** Accounts that match what's typed so far, laid over the rest of the dialog. */
+function Suggestions({ found, active, onHover, onChoose }: { found: readonly HandleSuggestion[]; active: number; onHover: (i: number) => void; onChoose: (account: HandleSuggestion) => void }) {
+  return (
+    <ul id={SUGGESTIONS} role="listbox" aria-label="Matching accounts" hidden={!found.length} style={{ listStyle: "none", margin: 0, padding: 4, position: "absolute", top: "100%", left: 0, right: 0, zIndex: 1, background: color.vellumRaised, border: `1px solid ${color.vellumLine}`, borderRadius: shape.radius.well, boxShadow: shadow.sheet }}>
+      {found.map((account, i) => (
+        <li
+          key={account.did}
+          id={optionId(i)}
+          role="option"
+          aria-selected={i === active}
+          // The field keeps the keyboard, so the list doesn't close under the press.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => onChoose(account)}
+          onMouseEnter={() => onHover(i)}
+          style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 48, padding: "4px 10px", boxSizing: "border-box", cursor: "pointer", borderRadius: shape.radius.chip, background: i === active ? color.vellumLine : "transparent" }}
+        >
+          {account.avatar ? (
+            <img src={account.avatar} alt="" width={32} height={32} style={avatar} referrerPolicy="no-referrer" />
+          ) : (
+            <span aria-hidden style={{ ...avatar, background: color.learning }} />
+          )}
+          <span style={{ display: "flex", flexDirection: "column", minWidth: 0, lineHeight: 1.25 }}>
+            <span style={{ ...ellipsis, fontWeight: 600 }}>{account.displayName ?? account.handle}</span>
+            <span style={{ ...ellipsis, fontSize: 13, color: color.inkDim }}>@{account.handle}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** "Continue as" for an account this device signed in with, and its ✕ to forget it. */

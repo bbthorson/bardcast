@@ -222,7 +222,7 @@ export function SessionZero({
       {inMist ? (
         bringing === "looking" ? null : bringing === "sending" ? (
           <div role="status">
-            <Said>Come closer. Let me see you.</Said>
+            <Said opener={openerOf(last?.question)}>Come closer. Let me see you.</Said>
           </div>
         ) : bringing === "stuck" ? (
           <Sheet>

@@ -99,8 +99,9 @@ the package Brad's Bluesky apps share. Its README covers how it works. In Bardca
     server's default `signUpServers`, `https://bsky.social`), and the new account comes back
     signed in through the same callback. A sign-up asks for the base scopes only; the space
     scopes need an existing PDS to check, so they come at a later sign-in.
-  - **No typeahead.** The controller can suggest handles as you type, but that sends every
-    keystroke to Bluesky's public API, so it is off.
+  - **Typeahead.** Handles are suggested as you type (on since 2026-12-23: remembering your exact handle
+    is a real hurdle). Your browser sends what you've typed to Bluesky's public search. The dialog and
+    Your data both say so.
 - **One origin.** The web app and the orchestrator share an origin, so the `bsky_sid`
   session cookie is first-party (`SameSite=Lax`), and the web build calls the API with
   relative URLs. `VITE_ORCHESTRATOR_URL` overrides that.

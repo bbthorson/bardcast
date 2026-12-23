@@ -89,6 +89,7 @@ export function App() {
     const place = placeOf(router.path);
     const shared = new URLSearchParams(window.location.search);
     const invite = shared.get("invite");
+    const host = () => openLogin({ goal: path.create, title: "Sign in to host a campaign" });
     return (
       <main style={shell} onClick={router.follow}>
         {place.at === "data" ? (
@@ -102,17 +103,18 @@ export function App() {
             invited={invite !== null}
             asked={OpenerId.safeParse(shared.get("asked")).data}
             onSignIn={(keeping) => openLogin({ goal: invite ? path.joinWith(invite) : path.home, ...(keeping ? { title: "Sign in to keep your answer" } : {}) })}
+            onHost={host}
             onLeave={() => void firstAnswer.drop()}
           />
         ) : (
-          // The landing page brings its own bar: logo and Sign in.
+          // The landing page and the mist bring their own bar, and the menu behind it.
           <Landing
             onAnswer={(asked) => {
               router.navigate(path.mist({ asked }));
               window.scrollTo({ top: 0 });
             }}
             onOpenLogin={() => openLogin()}
-            onHost={() => openLogin({ goal: path.create, title: "Sign in to host a campaign" })}
+            onHost={host}
           />
         )}
         {loginOpen && (

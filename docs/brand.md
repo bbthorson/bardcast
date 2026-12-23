@@ -107,9 +107,10 @@ goes, it ends on a question about you, and answering that out loud is how your c
 - **The dice are real.** Setbacks happen, nobody dies of one, and "Try another choice" is always there.
 - **There's no box to type in.** We'd have to ignore what people wrote. Their own words come next, where
   they count.
-- **The DM's way in** is "Host a campaign", in its own part under the chapter.
+- **It's laid out as a stage** (`docs/ui.md`): you on the right, others on the left, the world between.
+- **The DM's way in** is "Host a campaign", in the menu, with a line saying what a DM does.
 - The candle lights once: play, skip to my turn, then answer. While you're choosing, nothing is lit.
-- With reduced motion nothing runs by itself: the turn is there as soon as you start.
+- With reduced motion the lines still arrive at reading pace, but nobody walks and nothing slides.
 
 ### Signing in through the smoke
 

@@ -1,44 +1,52 @@
-import { Button, Page, QuestionSheet, Sheet } from "@bardcast/app-kit";
-import { font, on } from "@bardcast/brand";
-import { MAX_AUDIO_DURATION_MS, OPENERS, type Creation, type OpenerId } from "@bardcast/domain";
+import { Button, QuestionSheet, type Answer } from "@bardcast/app-kit";
+import { color } from "@bardcast/brand";
+import { MAX_AUDIO_DURATION_MS, OPENERS, type OpenerId } from "@bardcast/domain";
 import { useEffect, useState, type ReactNode } from "react";
-import { Fog } from "../components/Fog.js";
+import { FrontBar } from "../components/FrontBar.js";
+import { Aside, Speech, Stage, useDock } from "../components/Stage.js";
 import { firstAnswer } from "../firstAnswer.js";
-import { path } from "../routes.js";
-import { LogoBar, styles } from "../ui.js";
-import { CreationWalk } from "./CreationWalk.js";
+import { styles } from "../ui.js";
+import { CAST } from "./landing/demo.js";
+import { Road } from "./landing/Road.js";
 
 /** How long somebody looks at the question before the voice helps. */
 const STUCK_MS = 10_000;
-/** Nobody yet, still by the fire. */
-const NOBODY: Pick<Creation, "status" | "turns" | "settled" | "name"> = { status: "talking", turns: [], settled: {}, name: {} };
-
-/** Something said in the mist. */
-export function Said({ children }: { children: ReactNode }) {
-  return <p style={{ fontFamily: font.display, fontSize: 21, lineHeight: 1.35, color: on.text, margin: 0, textWrap: "pretty" }}>“{children}”</p>;
-}
 
 /** Who's asking, by what they ask. */
-const ASKERS: Record<OpenerId, { title: string; says: string }> = {
-  nobody: { title: "Someone is out here with you.", says: "I can hear you, but I can't see you." },
-  road: { title: "Mara is out here with you.", says: "I can hear you, stray, but I can't see you." },
-};
+const ASKERS = {
+  nobody: { ...CAST.voice, title: "Someone is out here with you.", says: "I can hear you, but I can't see you." },
+  road: { ...CAST.mara, title: "Mara is out here with you.", says: "I can hear you, stray, but I can't see you." },
+} satisfies Record<OpenerId, { name: string; hue: number; title: string; says: string }>;
 
-/** What the voice says before the first question, and the hint if they're stuck. `children` is the question itself. */
-export function InTheMist({ opener, invited = false, children }: { opener: OpenerId; invited?: boolean; children: ReactNode }) {
+/** Something said to you in the mist. */
+export function Said({ opener, children }: { opener: OpenerId; children: ReactNode }) {
+  const { name, hue } = ASKERS[opener];
+  return (
+    <Speech who={name} hue={hue}>
+      “{children}”
+    </Speech>
+  );
+}
+
+/** What the voice says before the first question, the question itself (`children`, if it isn't in the dock), and a hint if they're stuck. */
+export function InTheMist({ opener, invited = false, children }: { opener: OpenerId; invited?: boolean; children?: ReactNode }) {
   const [stuck, setStuck] = useState(false);
   useEffect(() => {
     const timer = window.setTimeout(() => setStuck(true), STUCK_MS);
     return () => window.clearTimeout(timer);
   }, []);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <h1 style={{ ...styles.h1, fontSize: 30 }}>{ASKERS[opener].title}</h1>
-      <Said>
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <h1 className="bc-from-above" style={{ ...styles.h1, fontSize: 28, textAlign: "center" }}>
+        {ASKERS[opener].title}
+      </h1>
+      <Said opener={opener}>
         {invited && "They're waiting for you. "}Hold on. {ASKERS[opener].says}
       </Said>
       {children}
-      <div role="status">{stuck && <Said>Doesn't have to be true yet. Say the first thing.</Said>}</div>
+      <div role="status" style={{ display: "flex", flexDirection: "column" }}>
+        {stuck && <Said opener={opener}>Doesn't have to be true yet. Say the first thing.</Said>}
+      </div>
     </div>
   );
 }
@@ -48,74 +56,70 @@ export function InTheMist({ opener, invited = false, children }: { opener: Opene
  * the first question, and sign in to keep the answer. SessionZero picks it up
  * from there, on the same stretch of road.
  */
-export function Mist({ invited, asked, onSignIn, onLeave }: { invited: boolean; /** What they were just asked, if they played the chapter. */ asked: OpenerId | undefined; /** `keeping` an answer, or only coming back. */ onSignIn: (keeping: boolean) => void; onLeave: () => void }) {
-  const opener = asked ?? "nobody";
+export function Mist({ invited, asked, onSignIn, onHost, onLeave }: { invited: boolean; /** What they were just asked, if they played the chapter. */ asked: OpenerId | undefined; /** `keeping` an answer, or only coming back. */ onSignIn: (keeping: boolean) => void; onHost: () => void; onLeave: () => void }) {
+  const [dockRef, dock] = useDock();
   // Unknown until we've looked: they may have come back from the sign-in page without signing in.
-  const [answered, setAnswered] = useState<boolean | null>(null);
+  const [held, setHeld] = useState<{ opener: OpenerId; answer: Answer } | null>();
   useEffect(() => {
-    void firstAnswer.held().then((held) => setAnswered(held !== null));
+    void firstAnswer.held().then(setHeld);
   }, []);
+  const opener = held?.opener ?? asked ?? "nobody";
 
   const throwAway = async () => {
     await firstAnswer.drop();
-    setAnswered(false);
+    setHeld(null);
   };
 
   return (
     <>
-      <CreationWalk id="nobody" creation={NOBODY} hue={0} entering={false} />
-      <Fog thickness={answered ? "thin" : "thick"} closing={!asked} />
-      <LogoBar />
-      {answered !== null && (
-        <Page style={{ paddingBottom: 150 }}>
-          <div className={asked ? undefined : "bc-in-the-mist"} key={String(answered)}>
-            {answered ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                <h1 style={{ ...styles.h1, fontSize: 30 }}>Ha. All right.</h1>
-                <Said>Come closer, so I know who to give this to.</Said>
-                <Sheet>
-                  <p style={styles.muted}>Sign in to keep your answer, and the character it turns into.</p>
-                  <div style={styles.row}>
-                    <Button look="candle" onClick={() => onSignIn(true)}>
-                      Continue
-                    </Button>
-                    <Button look="quiet" onClick={() => void throwAway()}>
-                      Answer again
-                    </Button>
-                  </div>
-                  <p style={styles.small}>Your answer is only on this device. Answering again, or going back to the fire, throws it away.</p>
-                </Sheet>
-              </div>
-            ) : (
-              <InTheMist opener={opener} invited={invited}>
-                <QuestionSheet
-                  asked={{ text: OPENERS[opener] }}
-                  answer={{
-                    sendLabel: "That's my answer",
-                    typing: {},
-                    onSend: async (answer) => {
-                      await firstAnswer.hold(answer, opener);
-                      setAnswered(true);
-                      window.scrollTo({ top: 0 });
-                    },
-                  }}
-                />
-                <p style={{ ...styles.small, color: on.text }}>Up to {MAX_AUDIO_DURATION_MS / 1000} seconds. It stays on this device until you sign in.</p>
-              </InTheMist>
-            )}
-            <div style={{ ...styles.row, alignItems: "center", marginTop: 20 }}>
-              {!answered && (
-                <Button look="paper" onClick={() => onSignIn(false)}>
-                  Been here before? Sign in
-                </Button>
-              )}
-              <Button look="link" href={path.home} onClick={onLeave} style={{ color: on.text }}>
-                Back to the fire
+      <Road leg={held ? "after" : "mist"} sight={held && opener === "road" ? ["mara"] : []} speaking={null} lantern={Boolean(held)} closing={!asked} lift={dock} />
+      <Stage
+        bar={<FrontBar onOpenLogin={() => onSignIn(Boolean(held))} onHost={onHost} onHome={onLeave} />}
+        dockRef={dockRef}
+        dock={
+          held === undefined ? null : held ? (
+            <>
+              <Aside>Sign in to keep your answer, and the character it turns into. It's only on this device: answering again, or going home, throws it away.</Aside>
+              <Button look="paper" onClick={() => void throwAway()}>
+                Answer again
               </Button>
-            </div>
+              <Button look="candle" onClick={() => onSignIn(true)}>
+                Continue
+              </Button>
+            </>
+          ) : (
+            <>
+              <QuestionSheet
+                asked={{ text: OPENERS[opener] }}
+                answer={{
+                  sendLabel: "That's my answer",
+                  typing: {},
+                  onSend: async (answer) => {
+                    await firstAnswer.hold(answer, opener);
+                    setHeld({ opener, answer });
+                  },
+                }}
+              />
+              <Aside>
+                Up to {MAX_AUDIO_DURATION_MS / 1000} seconds. It stays on this device until you{" "}
+                <Button look="link" style={{ color: color.chalk, display: "inline" }} onClick={() => onSignIn(false)}>
+                  sign in
+                </Button>
+                .
+              </Aside>
+            </>
+          )
+        }
+      >
+        {held === undefined ? null : held ? (
+          <div role="log" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <Speech who="you">{held.answer.text ? `“${held.answer.text}”` : "You answered out loud."}</Speech>
+            <Said opener={opener}>Ha. All right. Come closer, so I know who to give this to.</Said>
           </div>
-        </Page>
-      )}
+        ) : (
+          <InTheMist opener={opener} invited={invited} />
+        )}
+      </Stage>
     </>
   );
 }

@@ -122,14 +122,14 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
   return (
     <div style={stack}>
       <div style={row}>
-        <Button look="candle" onClick={() => void recorder.start()}>
-          <span aria-hidden>●</span> {label}
-        </Button>
         {typing && (
-          <Button look="quiet" onClick={() => setByHand(true)}>
+          <Button look="quiet" style={{ padding: "0 4px", height: 56 }} onClick={() => setByHand(true)}>
             Type instead
           </Button>
         )}
+        <Button look="candle" onClick={() => void recorder.start()}>
+          <span aria-hidden>●</span> {label}
+        </Button>
         {cancel}
       </div>
       {recorder.status === "error" && (

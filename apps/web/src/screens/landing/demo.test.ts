@@ -1,6 +1,6 @@
 import { OPENERS } from "@bardcast/domain";
 import { describe, expect, it } from "vitest";
-import { BONUS, CHOICES, COLD_OPEN, DC, lineAt, resultOf, throwDie } from "./demo.js";
+import { beatOf, BONUS, CHOICES, COLD_OPEN, DC, lineAt, resultOf, throwDie } from "./demo.js";
 
 const endings = CHOICES.flatMap((c) => [c.success, c.setback]);
 
@@ -20,6 +20,15 @@ describe("the chapter on the home page", () => {
 
   it("knows which line is being said", () => {
     expect([0, 5, 7.9, 19].map((s) => lineAt(COLD_OPEN, s))).toEqual([0, 1, 1, 4]);
+  });
+
+  it("clears away what was said when the narrator speaks again", () => {
+    const who = (now: number) => beatOf(COLD_OPEN, now).map((l) => l.who);
+    expect(who(2)).toEqual(["narrator", "mara", "tomas"]);
+    expect(who(3)).toEqual(["narrator"]);
+    expect(who(-1)).toEqual(["narrator", "voice"]);
+    // Nobody has narrated yet: everything so far.
+    expect(beatOf(CHOICES[1]!.success, 0).map((l) => l.who)).toEqual(["tomas"]);
   });
 
   it("throws a fair die, and can go either way", () => {
