@@ -7,18 +7,17 @@ campaign (answers to the DM, secrets) is still kept for them by Antiphony. This 
 
 ## The short version
 
-**Recommended: keep each campaign answer in the player's own private space**, the one their character-creation
-recordings already use. Bardcast plays it to whoever may hear it, as it does today. Don't create a shared space for
-the campaign until another app needs to read one.
+**Recommended: the DM's account owns a private space for each campaign, and Bardcast is let in to read it.** Players'
+answers are saved in their own accounts, as part of that space. The party hears them through Bardcast, as today.
 
 Two decisions to make:
 
-1. **Whose space do answers go in?** Recommended: the player's own (option A).
+1. **Whose space do answers go in?** Recommended: the DM's (option A), with only the DM and Bardcast able to read it.
 2. **What happens when a player leaves?** Recommended: the table can't hear their answers any more, the recordings stay
    in their account, and chapters already told stay with the campaign.
 
 Now is a cheap time to choose. A recording's address names the space it's in, so moving one later means saving it again.
-On 2026-12-24 Bardcast had one campaign, with no questions asked and no chapters.
+Bardcast's campaigns and unfinished characters were cleared on 2026-12-24, so there's nothing to move.
 
 ## Decision 1: whose space?
 
@@ -26,39 +25,41 @@ Every space has one owner, an account, whose server decides who gets in. In all 
 in the player's account, only the player can delete it there, and Antiphony keeps a working copy to transcribe and play.
 What changes is who can reach the original.
 
-| | A. The player | B. `@bardcast.app` | C. The DM | D. A group account per table |
+| | A. The DM | B. The player | C. `@bardcast.app` | D. A group account per table |
 | :--- | :--- | :--- | :--- | :--- |
-| Who can read the original | The player | The DM, the party and Bardcast | The DM and the party | Whoever the group's roles allow |
-| Can other apps show the party's answers? | No | Yes, for anyone in the party | Yes, for anyone in the party | Yes, for anyone in the group |
-| New permission for players | None | Yes, once: Bardcast's campaign spaces | Yes: campaign spaces owned by anyone, since DMs differ | Yes: the same, for any group |
-| What it depends on | The player's sign-in | Bardcast staying signed in to one account | The DM's sign-in, and the DM staying | A group host, and an admin's approval |
-| If the owner goes away | Only their own answers are affected | Every campaign is affected | The campaign's space goes with the DM | The group can move to another host |
-| How much is new | Little: it's live for creation recordings | A signed-in app account, a space per campaign, more spaces for secrets | The same, plus changing DMs | The most: creating groups isn't built |
+| Who can read the originals | The DM and Bardcast, and the party if we choose | The player | Bardcast, and whoever it lets in | Whoever the group's roles allow |
+| New permission for players | Yes: saving into campaign spaces, whoever owns them | None | Yes: saving into Bardcast's campaign spaces | Yes: the same as A, for any group |
+| New permission for DMs | Yes: making campaign spaces | None | None | An admin's approval of Bardcast |
+| What it depends on | The DM signing in to start the campaign | Each player's sign-in | Bardcast staying signed in to one account | A group host |
+| If the owner goes away | That campaign needs a new space | Only their own answers are affected | Every campaign is affected | The group can move to another host |
 
-### A. The player's own space (recommended)
+### A. The DM's account (recommended)
 
-- **It's proven.** Saving, transcribing and deleting all worked on a real Bluesky account on 2026-12-24.
-- **It protects voices best.** Bardcast clones voices from these recordings. In a shared space, any app that any party
-  member signs in to can download everyone's original audio. Here only the player's own apps can. Someone at the table can still
-  record what they hear, as they can today.
-- **Secrets need nothing extra.** What only the DM may hear is already somewhere the party can't reach. A shared
-  space would need another space for each player and the DM, as we have at Antiphony now.
-- **The cost:** no other app can show a campaign's answers, because there's no shared place to read them. Nobody has
-  asked for that yet. If they do, option B can be added then: new answers would go in the shared space, and older ones
-  would need saving again while their player is signed in.
-- **Another cost:** Bardcast needs the player's sign-in to notice that they deleted a recording themselves. With B it could
-  use its own.
+- **It matches the table.** The DM starts the campaign, invites people and already hears every answer, secrets included.
+- **Bardcast is let in as itself.** It has its own identity (`did:web:bardcast.app`) and key, which is enough to ask for a pass:
+  no account or sign-in needed. Checked on 2026-12-24 with the same kind of identity against the reference PDS: refused before being
+  let in, and able to read the record and the audio after.
+- **Bardcast can also be the doorkeeper.** The space names Bardcast as its managing app, so the DM's server asks
+  Bardcast's `checkAccess` who may come in. Joining and leaving then don't need the DM to be signed in. **Not yet tried on
+  a real account:** the check above used a plain member list. That's the first thing to test.
+- **Only the DM and Bardcast should be able to read it.** Bardcast clones voices from these recordings. If the whole party
+  could read the space, any app one of them signs in to could download everyone's original audio. This also means one space
+  holds everything: what only the DM may hear is never readable by the party, so no extra spaces for secrets.
+- **The cost:** a wider permission for players, because DMs differ. It should allow saving and deleting in Bardcast's campaign
+  spaces, whoever owns them, and nothing else.
+- **If the DM deletes the space or their account,** the recordings stay in the players' accounts, and Antiphony's copies keep
+  working until Bardcast has them removed. Handing the campaign to another DM would mean a new space for new answers.
 
-### B. A campaign space owned by `@bardcast.app`
+### B. The player's own space
 
-The best choice if a campaign should be readable in other apps. `@bardcast.app` is a normal Bluesky account that can own
-spaces, and Bardcast can already answer "may this person in?" (`checkAccess`), though it would have to accept this account as an
-owner. Someone would have to sign Bardcast in to that account and renew it when it lapses; while it's lapsed, no new campaign could get a space.
+Where character-creation recordings already go. It needs no new permission and is the least work, but nothing ties a player's
+answers to the campaign, and Bardcast can only read or recheck them while that player is signed in. It was recommended here
+before we knew Bardcast could be let in to a DM's space as itself.
 
-### C. The DM's account
+### C. A campaign space owned by `@bardcast.app`
 
-It matches "the DM's table", but the campaign then depends on one person's account. If they leave, delete it or sign
-out for good, the space goes with them. Players would also have to allow Bardcast into campaign spaces owned by anyone.
+Players would allow one known owner, but every campaign would hang on Bardcast staying signed in to one account, and the
+table's recordings would sit under the app and not under anyone at the table.
 
 ### D. A group account for each table
 
@@ -69,17 +70,17 @@ stay optional.
 ### Not offered: Bardcast running its own space server
 
 `integration-with-core.md` ("Who should host what") had Bardcast hosting campaign spaces itself. That's a server to write
-and keep running, and A and B both work without it. Recommended: drop it.
+and keep running, and none of these need it. Recommended: drop it.
 
 ## Decision 2: when a player leaves
 
 There's no way to leave a campaign in the app yet, so this also settles what that button does.
 
 **What Spaces can and can't do.** Checked on 2026-12-24 against Bluesky's own server software, run locally, with Antiphony's
-code doing the reading, in a shared space like B or C:
+code doing the reading, in a space with a member list:
 
 - A removed player can't get back in to read.
-- **Everyone else can still read what the removed player left there.** Removing someone doesn't take back their recordings.
+- **Everyone else let in can still read what the removed player left there.** Removing someone doesn't take back their recordings.
 - The space's owner can't delete a player's recording. Only the player can.
 - Deleting the whole space shuts everyone out, but the recordings stay in each player's account.
 
@@ -103,26 +104,27 @@ would delete the only one, so Bardcast should say so first.
 
 ## What building A involves
 
-Two pull requests, in this order:
-
-1. **Save answers and secrets in the player's space.**
-   - Reuse `keepInAccount`, `readFromAccount` and `removeFromAccount` (`use-cases/own-space.ts`). Anyone whose account can't
-     take a recording stays with Antiphony, as now.
+1. **Try it on real accounts first**, as we did for the player's own space: one account as DM, one as player, with Bardcast as
+   the managing app.
+2. **Save answers and secrets in the campaign's space.**
+   - Sign-in asks for the new permissions, and drops them if the provider doesn't know them. A campaign whose DM can't have a space,
+     and any player whose account can't save to it, stays with Antiphony, as now.
+   - Starting a campaign makes its space in the DM's account. Its owner is stored with the campaign, and `checkAccess` answers for it:
+     read for the DM and Bardcast, write for the party.
+   - Antiphony reads each answer on a pass Bardcast signs itself.
    - **Bardcast keeps its own list of which answer belongs to which question.** Today that comes from Antiphony's
-     threads, which don't show a recording kept in someone's account next to a question Antiphony hosts. The five places that
-     call `listReplies` for campaigns (ingest, chapters, secrets, private questions twice) would read answers from both.
-   - Who may hear an answer stays Bardcast's rule, in `use-cases/prompt-answers.ts`.
-   - Update "Your data" and the join page.
-2. **Leaving a campaign**, and removing a player, with the rules above. Chapters must skip a player who has left.
+     threads, which don't show a recording kept in someone's account next to a question Antiphony hosts.
+   - Update "Your data" and the join page. A player should be told that the DM's own apps can read what they save there.
+3. **Leaving a campaign**, and removing a player, with the rules above. Chapters must skip a player who has left.
 
-The DM's questions stay with Antiphony, under Bardcast. So do chapters, seats and the action log in Bardcast's own
+The DM's questions stay with Antiphony, under Bardcast, for now. So do chapters, seats and the action log in Bardcast's own
 database: those belong to the table, not to a player.
 
 ## What this would change
 
 On 2026-11-01 we decided that a player's replies would live in the campaign's space, under the table's own account
-(`integration-with-core.md`). Option A keeps the point of that decision, that members own what they write, but not the address.
-B, C and D keep both.
+(`integration-with-core.md`). Option A keeps that, with the DM's account standing in for the table's. A table that later wants
+a group account can have one for new campaigns.
 
 If A is agreed, also update "Who keeps what" and "Who should host what" in `integration-with-core.md`, "What's next" in
 `spaces-beta-readiness.md`, and the space rules in `CLAUDE.md`.
