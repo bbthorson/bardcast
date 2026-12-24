@@ -1,6 +1,6 @@
 {
   // The space test, online for running it from a phone (docs/spaces-beta-readiness.md).
-  // A Worker of its own, sharing nothing with the real one in wrangler.jsonc.
+  // A Worker of its own, with none of the data or keys of the real one in wrangler.jsonc.
   // Deployed by hand: `npm run deploy:space-test`. Delete it when the test is done.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "bardcast-space-test",
@@ -11,6 +11,9 @@
   "preview_urls": false,
   "durable_objects": { "bindings": [{ "name": "TEST", "class_name": "SpaceTestObject" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpaceTestObject"] }],
+  // Signs its calls to Antiphony with the live Worker's key, which stays there.
+  // Won't deploy until the live one has `SpaceTestSigner` (space-test/signer.ts).
+  "services": [{ "binding": "SIGNER", "service": "bardcast", "entrypoint": "SpaceTestSigner" }],
   "observability": { "logs": { "enabled": true, "invocation_logs": false } },
   "vars": { "PUBLIC_URL": "https://bardcast-space-test.bbthorson.workers.dev" }
   // Secrets: TEST_PASSWORD and SESSION_SECRET. Until both are set, nobody gets in.

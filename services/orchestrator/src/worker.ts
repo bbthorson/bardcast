@@ -8,6 +8,10 @@ import { freeStuckChapters, publishDueCharacters, reportFailure } from "./use-ca
 // The Durable Object behind sign-in's refresh lock (`AUTH_LOCK` in wrangler.jsonc).
 export { AuthLock } from "@bbthorson/atproto-cf-auth/server";
 
+// TODO(bardcast): remove once the space test has been run with Antiphony. Only another
+// Worker in this Cloudflare account can call it; nothing on the internet can.
+export { SpaceTestSigner } from "./space-test/signer.js";
+
 /**
  * Cloudflare Workers entry. The `bardcast` Worker serves the apps/web assets
  * and, for `/api/*`, `/atproto/*`, `/xrpc/*` and
