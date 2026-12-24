@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "dev:test-users": "tsx src/test-users/main.ts",
+    "dev:space-test": "tsx src/space-test/main.ts",
     "start": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

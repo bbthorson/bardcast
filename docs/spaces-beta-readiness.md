@@ -23,8 +23,9 @@ sign-in is asked again without. Read the granted scope before relying on it.
 ### What's next
 
 1. **The player's own space**, on their own PDS, with them as the authority: character-creation
-   recordings first. Try it with one test account. Its space type lexicon is written then, because
-   the type lists the collections it holds. Anyone whose PDS refuses the scope stays with Antiphony.
+   recordings first. Its space type lexicon is written then, because the type lists the collections it
+   holds. Anyone whose PDS refuses the scope stays with Antiphony. First try it on a spare account
+   ("Trying it on a real account" below).
 2. **Campaigns after that.** Players' replies would live in their own accounts, and Bardcast would decide
    who gets in through `checkAccess`. Still to decide: who the authority is. `@bardcast.app` is already an
    account on a PDS that serves spaces, separate from the app's own `did:web:bardcast.app`.
@@ -39,7 +40,28 @@ which is what step 1 has to prove. It also found that:
 
 - losing access shows up when you write, not when the session refreshes;
 - a policy that grants nobody `read` can't be opened later;
-- a group host doesn't need the space type published, but a member's PDS does to grant a scope for it.
+- a group host doesn't need the space type published, but a member's PDS does to grant a scope that
+  doesn't name its collections.
+
+### Trying it on a real account
+
+`npm run dev:space-test` opens a page on your machine (`services/orchestrator/src/space-test/`). Sign in with
+a spare account on its provider's own page and record a few words. It makes a private space in that account,
+saves the recording there, checks who can open it, and deletes it all. It uses its own space type,
+`app.bardcast.space.playerTest`, so nothing Bardcast keeps is touched.
+
+- **A second account** can try to open the recording: sign out before deleting it, and sign in as them.
+- **Antiphony** reads the recording from the account on a delegation token, and transcribes it, only if
+  `ANTIPHONY_SERVICE_AUTH_KEY` is set when you start it: the key the live Worker signs with.
+
+On 2026-12-24 every check but Antiphony's passed against the reference PDS (0.7.3), run locally. What that showed:
+
+- A space scope that names its collections is granted without the space type being published. Only a scope
+  that leaves them out needs the lexicon.
+- Uploading takes a `blob:audio/*` scope besides the space's.
+- The PDS works out the type of a blob itself: a browser's `audio/webm` recording comes back as `video/webm`.
+  Whether Antiphony takes that from a PDS is still to be seen.
+- Deleting the record deletes the recording. Deleting a space doesn't delete the records in it, so delete those first.
 
 ### Publishing our lexicons
 
