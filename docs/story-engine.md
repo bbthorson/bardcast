@@ -55,6 +55,16 @@ reliably produce in-voice, speaker-separated output):
 quest beat, location) plus **RAG over the OKF canon** for relevant lore — not the
 whole corpus (token budget).
 
+**Whose thoughts we hear** (decided 2026-12-24): each chapter has one point-of-view character, and the narrator
+tells only their thoughts. It goes round the party, skipping anyone who didn't answer this round
+(`chapterLead`), and the DM's note can ask for somebody else. It isn't a lead role: every player character speaks
+and changes something in every chapter. The narrator is the DM talking to them, so it's "Wren, the rope gives
+under your hand", in the present tense.
+
+**It's audio:** a character's physical tell has to be something a listener can hear (a sound, a breath, a pause), and a
+line's `direction` is only how it's said. The narrator's rules live once, in
+`adapters/anthropic/narrator-style.ts`, for the questions and the chapters alike.
+
 **Human-in-the-loop:** any stage may **pause** and emit an `awaiting_input` state —
 either "DM, decide X" or "we need <character>'s reaction, send this prompt." This
 makes the prompt loop and the generation loop the **same loop**: generation can

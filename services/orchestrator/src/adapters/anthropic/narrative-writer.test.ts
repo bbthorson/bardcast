@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ClaudeNarrativeWriter, NarrativeRefusedError } from "./narrative-writer.js";
+import { chapterLead, ClaudeNarrativeWriter, NarrativeRefusedError } from "./narrative-writer.js";
+import { NARRATOR_RULES } from "./narrator-style.js";
 
 interface Call {
   url: string;
@@ -66,6 +67,7 @@ describe("ClaudeNarrativeWriter", () => {
     const prompt = body.messages[0].content.map((c: { text: string }) => c.text).join("\n");
     expect(prompt).toContain("<player>A dwarf who keeps watch over the orphanage.</player>");
     expect(prompt).toContain("a holy warrior bound by a sacred oath");
+    expect(prompt).toContain("never a quiz");
   });
 
   it("writes a card, fitted to the domain's limits", async () => {
@@ -189,6 +191,7 @@ describe("ClaudeNarrativeWriter", () => {
     const promptText = calls[0]!.body.messages[0].content.map((c: { text: string }) => c.text).join("\n");
     expect(promptText).toContain("<player>I test the rope before anyone steps on.</player>");
     expect(promptText).toContain("End on a knocking sound under the planks.");
+    expect(promptText).toContain("Use char.wren: it goes round the party.");
   });
 
   it("runs Pinakes 2.6.0 end-to-end for Chapter 1 (0 prior) and Chapter 2 (prior prose), scores reactive NPC via DecisionModel, and normalizes speakers & music cues", async () => {
@@ -289,6 +292,9 @@ describe("ClaudeNarrativeWriter", () => {
     const drafterPrompt1 = String(calls[1]!.body.messages[0].content);
     expect(drafterPrompt1).toContain("read the hemp line");
     expect(drafterPrompt1).toContain("success");
+    // The script's guide has the narrator's own rules, and settles what Pinakes' point of view means here.
+    expect(drafterPrompt1).toContain(NARRATOR_RULES);
+    expect(drafterPrompt1).toContain("whose thoughts you may tell, not about grammar");
     // Verify the reactive NPC received Wren's observable move (`after:`) but NOT Wren's holdBack.
     const npcPrompt1 = String(calls[0]!.body.messages[0].content);
     expect(npcPrompt1).toContain("Nobody crosses until I hear the rope creak.");
@@ -395,5 +401,22 @@ describe("ClaudeNarrativeWriter", () => {
     expect(asked).toContain("Make them nervous.");
     expect(asked).toContain("- bar: the innkeeper");
     expect(asked).toContain("char.wren (we'd like to see them make a hard choice)");
+  });
+});
+
+describe("whose thoughts a chapter tells", () => {
+  const party = [{ id: "char.wren" }, { id: "char.bram" }, { id: "char.cara" }];
+  const answers = (...ids: string[]) => [
+    { title: "What do you do?", intent: "story" as const, replies: ids.map((id) => ({ characterId: id, characterName: id, transcript: "I wait." })) },
+  ];
+
+  it("goes round the party, a chapter each", () => {
+    expect([0, 1, 2, 3].map((told) => chapterLead(party, undefined, told))).toEqual(["char.wren", "char.bram", "char.cara", "char.wren"]);
+  });
+
+  it("passes over anyone who didn't answer this round", () => {
+    expect(chapterLead(party, answers("char.wren", "char.cara"), 1)).toBe("char.cara");
+    expect(chapterLead(party, answers("char.wren"), 2)).toBe("char.wren");
+    expect(chapterLead(party, answers(), 1)).toBe("char.bram");
   });
 });

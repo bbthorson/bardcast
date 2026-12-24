@@ -191,8 +191,8 @@ that attribute is settled.
 Narrator:  "What would make you draw steel?"
 Player:    "If someone hurt the kids at the orphanage, I'd... I don't know, I'd find them."
   Clef →   class: ranger .38, paladin .34, rogue .17 …   not settled
-Narrator:  "When you find them, do you want them judged, or just gone?"
-Player:    "Judged. Out loud, in front of everyone."
+Narrator:  "You find them asleep by their fire. What do you do?"
+Player:    "Wake them up. Make them say what they did, out loud, in front of everyone."
   Clef →   paladin .71, ranger .14 …                     settled: paladin
 ```
 
@@ -211,7 +211,9 @@ Player:    "Judged. Out loud, in front of everyone."
    character goes.
 4. The `NarrativeWriter` writes one question, in the narrator's voice, that would tell those two
    candidates apart, and picks up the player's own details ("the orphanage"). It only phrases the
-   question; it doesn't choose the topic, and it never sets an attribute.
+   question; it doesn't choose the topic, and it never sets an attribute. It asks what they'd do in a
+   moment of the story. It never asks why they are how they are, tells them what an answer meant, or
+   offers the two to choose from, so nobody feels quizzed.
 5. The `AudioRenderer` voices it in the stock narrator voice, and it's posted as the next prompt in
    the player's space.
 

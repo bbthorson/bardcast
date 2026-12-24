@@ -25,6 +25,7 @@ import type {
   ResolvedChapterCheck,
   RoundPromptInput,
 } from "../../ports/narrative-writer.js";
+import { NARRATOR_PERSONALITY, NARRATOR_RULES } from "./narrator-style.js";
 
 const STORY_DIR = "01_campaign";
 const WRITING_GUIDE_PATH = "codex/writing-guide.md";
@@ -244,14 +245,30 @@ function buildWritingGuide(campaign: Campaign, pcSpeakers: Array<{ id: string; n
     "",
     "You are writing one chapter of an actual-play RPG podcast made with friends.",
     "",
-    "## Narrator Voice",
-    "- Warm, wry, grounded—like the friend running the game leaning across the table.",
-    "- Everything is read aloud: vivid concrete detail, crisp rhythm, strong endings.",
-    "- Never mention game mechanics, dice formulas, DCs, classes, stats, prompts, or AI.",
-    "- No fantasy cliches (epic, embark, adventure awaits, realm, ye olde, thee/thou). No exclamation marks.",
+    "## Narrator voice",
+    NARRATOR_PERSONALITY,
     "",
-    "## Pacing & Arc",
-    "- Treat the players' replies as fixed anchors, then expand far past them into a full ~5-10 minute chapter (roughly 1,000-1,600 words of spoken narration and dialogue).",
+    NARRATOR_RULES,
+    "- Never cite a dice roll, a DC or a prompt.",
+    "",
+    "## Who \"you\" is",
+    "- The narrator is the DM, talking to the party in the present tense. Say who you mean, then speak to them: `Wren, the rope gives under your hand.` For everyone at once, `you all`.",
+    "- Never narrate a player character in the third person or the past tense. NPCs are `he`, `she` or `they`, still in the present.",
+    "- Where the request asks for a third-person-limited point of view, take it as a rule about whose thoughts you may tell, not about grammar.",
+    "",
+    "## Whose chapter it is",
+    "- The point-of-view character is the only one whose thoughts the narrator may tell. That's all it means. They aren't the main character, and they don't get the most lines.",
+    "- Every player character speaks, more than once, and does something that changes what happens.",
+    "- Everyone else's thoughts are theirs. Let what they say and what we hear them do carry it.",
+    "",
+    "## Make it audible",
+    "- Nobody can see this. Turn every physical tell into something a listener hears, or leave it out: a sound the narrator names in a few words, a line that breaks off, or a silence.",
+    "- For a silence, set `pauseAfterMs` on the line before it: 600 to 1500. An ordinary gap between lines is about 300.",
+    "- `direction` is only how a line sounds (`quietly`, `out of breath`). Never a gesture, a look or a stage direction.",
+    "- Don't describe looks, expressions or gestures nobody would hear.",
+    "",
+    "## Pacing and arc",
+    "- Treat the players' replies as fixed anchors, then expand far past them into a full chapter of 5–10 minutes (1,000–1,600 words of spoken narration and dialogue).",
     "- Build connective tissue, atmosphere, sensory grounding, and real consequences.",
     "- When there is a road journey or passage of time, insert one unspoken music cue line:",
     '  `{ "speaker": "narrator", "text": "[music: travel]", "spoken": false, "pauseAfterMs": 2500 }`',
@@ -388,7 +405,6 @@ export function buildCampaignUniverse(input: {
     "",
   ].join("\n");
 
-  const firstPcName = pcEntries[0]?.displayName;
   for (let i = 0; i < priorTrimmed.length; i++) {
     const chNum = i + 1;
     const padded = String(chNum).padStart(2, "0");
@@ -398,7 +414,6 @@ export function buildCampaignUniverse(input: {
       `chapter: ${chNum}`,
       `title: ${yamlStr(`Chapter ${chNum}`)}`,
       `date: ${yamlStr(syntheticStoryDate(chNum))}`,
-      ...(firstPcName ? [`pov: ${yamlStr(firstPcName)}`] : []),
       `characters_present: [${present}]`,
       "---",
       priorTrimmed[i]!.trim().slice(0, 8000),
@@ -426,7 +441,7 @@ function fallbackMoveFor(c: NarrativeCharacter, roundPrompts?: RoundPromptInput[
     notice: "The mood of the party and the nearest threat.",
     say: say.slice(0, 600),
     holdBack: "What they fear most about what lies ahead.",
-    physicalTell: "Shifts weight and checks their gear.",
+    physicalTell: "A buckle clinks as they check their gear.",
   };
 }
 
