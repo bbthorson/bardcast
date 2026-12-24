@@ -1,12 +1,15 @@
 import type { DurableObjectNamespaceLike } from "@bbthorson/atproto-cf-auth/server";
 import type { Hono } from "hono";
 import { buildServices, migrateD1, type D1Database, type R2Bucket, type WorkersAiBinding } from "./adapters/index.js";
+import { watching } from "./adapters/live-room.js";
 import { createApp } from "./app.js";
 import type { CoreServices } from "./ports/index.js";
 import { freeStuckChapters, publishDueCharacters, recheckSpaces, reportFailure } from "./use-cases/index.js";
 
 // The Durable Object behind sign-in's refresh lock (`AUTH_LOCK` in wrangler.jsonc).
 export { AuthLock } from "@bbthorson/atproto-cf-auth/server";
+// The one behind watching a character being made (`LIVE`).
+export { LiveRoom } from "./adapters/live-room.js";
 
 /**
  * Cloudflare Workers entry. The `bardcast` Worker serves the apps/web assets
@@ -48,6 +51,8 @@ export interface Env {
    * refresh token is single-use; the loser would be signed out).
    */
   AUTH_LOCK?: DurableObjectNamespaceLike;
+  /** Durable Object namespace for class `LiveRoom`: one per character being made, holding its watchers' sockets. */
+  LIVE?: { idFromName(name: string): unknown; get(id: never): { fetch(input: string | Request, init?: RequestInit): Promise<Response> } };
   /** The version answering (`version_metadata` in wrangler.jsonc). */
   VERSION?: { id: string };
   APP_NAME?: string;
@@ -104,6 +109,7 @@ function appFor(origin: string, env: Env): { svc: CoreServices; app: Hono } {
       ...(env.VAPID_PRIVATE_KEY !== undefined ? { vapidPrivateKey: env.VAPID_PRIVATE_KEY } : {}),
       ...(env.BARDCAST_OPERATORS !== undefined ? { operators: env.BARDCAST_OPERATORS } : {}),
       ...(env.AUTH_LOCK !== undefined ? { authLock: env.AUTH_LOCK } : {}),
+      ...(env.LIVE !== undefined ? { liveRooms: env.LIVE } : {}),
       ...(env.ANTIPHONY_SERVICE_AUTH_KEY !== undefined
         ? { antiphonyServiceAuthKey: env.ANTIPHONY_SERVICE_AUTH_KEY }
         : {}),
@@ -148,6 +154,9 @@ export function isApiPath(pathname: string): boolean {
   );
 }
 
+/** Have Antiphony tell us things. Every time, so it finds out by itself if we move or it forgets. */
+const subscribeToAntiphony = async (svc: CoreServices): Promise<void> => svc.antiphonyEvents?.subscribe();
+
 export default {
   async fetch(request: Request, env: Env, ctx: unknown): Promise<Response> {
     const url = new URL(request.url);
@@ -165,6 +174,9 @@ export default {
     }
     // Hono's fetch takes (request, env, executionCtx).
     const res = await app.fetch(request, env, ctx as never);
+    // The app has said whether they may watch; the socket itself goes to its room.
+    const room = res.ok && env.LIVE && watching(request);
+    if (room) return env.LIVE!.get(env.LIVE!.idFromName(room) as never).fetch(request);
     if (url.pathname !== "/healthz" || !env.VERSION) return res;
     // The check after a deploy (.github/scripts/check-live.sh) waits for the new version to answer.
     const headers = new Headers(res.headers);
@@ -179,7 +191,7 @@ export default {
     const { svc } = appFor(origin, env);
     // One failing doesn't stop the other.
     // It runs every 15 minutes, and rechecking spaces is hourly.
-    const jobs = [freeStuckChapters, publishDueCharacters, ...(new Date().getUTCMinutes() < 15 ? [recheckSpaces] : [])];
+    const jobs = [freeStuckChapters, publishDueCharacters, subscribeToAntiphony, ...(new Date().getUTCMinutes() < 15 ? [recheckSpaces] : [])];
     for (const job of jobs) await job(svc).catch((err: unknown) => reportFailure(svc, "server", job.name, err));
   },
 };

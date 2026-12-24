@@ -16,6 +16,7 @@ import {
   Creation,
   CREATION_ATTRIBUTES,
   type CreationAttribute,
+  type CreationQuestion,
   type CreationStep,
   type CreationTurn,
   type CreationView,
@@ -29,6 +30,7 @@ import {
   type OpenerId,
   openOptions,
   optionLabel,
+  parseSpaceRecordUri,
   placeStandardArray,
   playerQuoteFrom,
   playerSpace,
@@ -75,7 +77,12 @@ export class CreationError extends Error {
 
 type PlayerDid = `did:${string}`;
 
-const view = (id: string, creation: Creation): CreationView => ({ id, creation, next: nextStep(creation) });
+function view(id: string, creation: Creation): CreationView {
+  const next = nextStep(creation);
+  // They've since said something that makes it the wrong thing to ask.
+  const stale = creation.asking && !sameStep(creation.asking, next);
+  return { id, creation: stale ? withoutAsking(creation) : creation, next };
+}
 
 async function load(svc: CoreServices, id: string, did: string): Promise<Creation> {
   const creation = await svc.store.getCreation(id);
@@ -87,6 +94,8 @@ async function load(svc: CoreServices, id: string, did: string): Promise<Creatio
 async function save(svc: CoreServices, id: string, creation: Creation): Promise<Creation> {
   const valid = Creation.parse({ ...creation, updatedAt: svc.clock().toISOString() });
   await svc.store.putCreation(id, valid);
+  // Best effort: the app checks back too.
+  await svc.live?.changed(id).catch((err: unknown) => console.warn("[creation] couldn't tell whoever's watching:", err));
   return valid;
 }
 
@@ -111,7 +120,8 @@ export async function startCreation(svc: CoreServices, input: { did: PlayerDid; 
     createdAt: now,
     updatedAt: now,
   };
-  creation = await save(svc, id, await speak(svc, creation, { kind: "opener" }, input.opener));
+  const turn = await speak(svc, creation, { kind: "opener", question: OPENERS[input.opener ?? "nobody"] });
+  creation = await save(svc, id, { ...creation, turns: [turn] });
   return view(id, creation);
 }
 
@@ -172,7 +182,12 @@ export interface AnswerCreationInput {
  * reads it, then the conversation moves on as far as it can.
  */
 export async function answerCreation(svc: CoreServices, input: AnswerCreationInput): Promise<CreationView> {
-  const creation = await load(svc, input.id, input.did);
+  let creation = await load(svc, input.id, input.did);
+  if (creation.asking) {
+    // They read it and answered before it had a voice. It'll be a turn in a moment.
+    await advanceCreation(svc, input);
+    creation = await load(svc, input.id, input.did);
+  }
   if (creation.status !== "talking") throw new CreationError("the conversation is over", "conflict");
   const last = creation.turns.at(-1);
   // A recording nobody has the words of yet can be answered over, so a failed or
@@ -215,48 +230,96 @@ const TRANSCRIPT_LATE_MS = 60 * 1000;
 /**
  * Move the conversation on as far as it can go without the player: fetch a
  * pending transcript, have Clef read the latest answer, and ask the next
- * question. Safe to call any time; with nothing to do it does nothing.
+ * question. Safe to call any time; with nothing to do it does nothing. Each
+ * step is saved as it's done, so whoever's watching sees it happen. Antiphony's
+ * news and the app checking back both call it, so it's done one at a time.
  */
 export async function advanceCreation(svc: CoreServices, input: { id: string; did: string }): Promise<CreationView> {
-  let creation = await load(svc, input.id, input.did);
-  if (creation.status !== "talking") return view(input.id, creation);
+  const advance = async () => {
+    await hearAnswer(svc, input);
+    return view(input.id, await askNext(svc, input));
+  };
+  return svc.live ? svc.live.inTurn(input.id, advance) : advance();
+}
 
+/** Antiphony has finished with a recording. If it's the answer a creation is waiting for, carry on with it. */
+export async function replyHeard(svc: CoreServices, replyUri: string): Promise<void> {
+  // A player's recording has them as its author, whichever space it's in.
+  const did = parseSpaceRecordUri(replyUri)?.author;
+  if (!did) return;
+  const found = (await svc.store.listCreations(did)).find(({ creation }) => creation.status === "talking" && creation.turns.at(-1)?.reply?.uri === replyUri);
+  if (!found) return;
+  try {
+    await advanceCreation(svc, { id: found.id, did });
+  } catch (err) {
+    // They threw it away meanwhile.
+    if (!(err instanceof CreationError)) throw err;
+  }
+}
+
+/** Get the words of the latest answer, if they've come, and have Clef read them. */
+async function hearAnswer(svc: CoreServices, input: { id: string; did: string }): Promise<void> {
+  let creation = await load(svc, input.id, input.did);
+  if (creation.status !== "talking") return;
   const last = creation.turns.at(-1);
   if (last?.reply && !last.reply.transcript && last.reply.uri) {
-    if (last.reply.unheard) return view(input.id, creation); // Theirs to answer again.
+    if (last.reply.unheard) return; // Theirs to answer again.
     const heard = await hearReply(svc, last.prompt.uri, last.reply.uri, creation.player as PlayerDid);
     if (heard === "pending") {
       if (svc.clock().getTime() - Date.parse(last.reply.at) > TRANSCRIPT_LATE_MS) {
         await reportFailure(svc, "transcript", last.reply.uri, new Error("Still no transcript."));
       }
-      return view(input.id, creation);
+      return;
     }
     const reply = { ...last.reply, ...(heard === "unheard" ? { unheard: true } : { transcript: heard.transcript }) };
     creation = await save(svc, input.id, replaceLast(creation, { ...last, reply }));
-    if (heard === "unheard") return view(input.id, creation);
+    if (heard === "unheard") return;
   }
 
   const answered = creation.turns.at(-1);
-  if (answered?.reply?.transcript && !answered.reading) {
-    creation = await save(svc, input.id, await read(svc, creation));
-  }
+  if (answered?.reply?.transcript && !answered.reading) await save(svc, input.id, await read(svc, creation));
+}
 
-  const step = nextStep(creation);
-  switch (step.kind) {
-    case "opener":
-    case "name":
-    case "ask":
-    case "choose":
-      creation = await save(svc, input.id, await speak(svc, creation, step));
-      break;
-    case "done":
-      creation = await save(svc, input.id, { ...creation, status: "ready" });
-      break;
-    case "wait":
-    case "pick":
-      break;
+/** How often what to ask can change while it's being asked, before leaving it for the next check. */
+const ASK_TRIES = 3;
+
+/**
+ * Ask whatever comes next. Writing and voicing it take a while, and the player
+ * can settle things meanwhile ("that's not me"), so each result goes onto the
+ * creation as it is by then, and only if that's still what to ask.
+ */
+async function askNext(svc: CoreServices, input: { id: string; did: string }): Promise<Creation> {
+  let creation = await load(svc, input.id, input.did);
+  for (let i = 0; i < ASK_TRIES && creation.status === "talking"; i++) {
+    const step = nextStep(creation);
+    if (step.kind === "done") return save(svc, input.id, { ...withoutAsking(creation), status: "ready" });
+    if (step.kind === "wait" || step.kind === "pick") return creation;
+
+    // Written, but we stopped before it was voiced.
+    let asking = creation.asking && sameStep(creation.asking, step) ? creation.asking : undefined;
+    if (!asking) {
+      asking = await writeQuestion(svc, creation, step);
+      creation = await load(svc, input.id, input.did);
+      if (!sameStep(nextStep(creation), step)) continue;
+      creation = await save(svc, input.id, { ...creation, asking });
+    }
+    const turn = await speak(svc, creation, asking);
+    creation = await load(svc, input.id, input.did);
+    if (sameStep(nextStep(creation), step)) return save(svc, input.id, { ...withoutAsking(creation), turns: [...creation.turns, turn] });
+    creation = await save(svc, input.id, withoutAsking(creation));
   }
-  return view(input.id, creation);
+  return creation;
+}
+
+function withoutAsking({ asking: _, ...creation }: Creation): Creation {
+  return creation;
+}
+
+type Askable = Pick<CreationQuestion, "attribute" | "candidates"> & { kind: CreationStep["kind"] };
+
+/** Whether two are the same thing to ask. */
+function sameStep(a: Askable, b: Askable): boolean {
+  return a.kind === b.kind && a.attribute === b.attribute && a.candidates?.join() === b.candidates?.join();
 }
 
 /** The player picks an attribute's value: when asked to, or to change what Clef settled. */
@@ -472,17 +535,12 @@ async function hearReply(
   return "unheard";
 }
 
-/** Say the next thing: write it (or take the fixed line), voice it, and post it as a prompt in the player's space. */
-async function speak(
-  svc: CoreServices,
-  creation: Creation,
-  step: Extract<CreationStep, { kind: "opener" | "name" | "ask" | "choose" }>,
-  opener: OpenerId = "nobody",
-): Promise<Creation> {
+/** What the narrator says next: written for them, or a fixed line. */
+async function writeQuestion(svc: CoreServices, creation: Creation, step: Extract<CreationStep, { kind: "opener" | "name" | "ask" | "choose" }>): Promise<CreationQuestion> {
   let question: string;
   switch (step.kind) {
     case "opener":
-      question = OPENERS[opener];
+      question = OPENERS.nobody;
       break;
     case "name":
       question = NAME_QUESTION;
@@ -505,8 +563,12 @@ async function speak(
       break;
     }
   }
-  question = question.trim().slice(0, 1000);
+  return { ...step, question: question.trim().slice(0, 1000) };
+}
 
+/** Voice a question and post it as a prompt in the player's space. */
+async function speak(svc: CoreServices, creation: Creation, asking: CreationQuestion): Promise<CreationTurn> {
+  const { question } = asking;
   let audio: Blob | undefined;
   try {
     ({ audio } = await svc.audio.renderLine({ text: question }));
@@ -543,14 +605,7 @@ async function speak(
   } else {
     prompt = await svc.antiphony.createPrompt(basePrompt);
   }
-  const turn: CreationTurn = {
-    kind: step.kind,
-    ...(step.kind === "ask" || step.kind === "choose" ? { attribute: step.attribute, candidates: step.candidates } : {}),
-    question,
-    prompt: { uri: prompt.uri, cid: prompt.cid },
-    askedAt: svc.clock().toISOString(),
-  };
-  return { ...creation, turns: [...creation.turns, turn] };
+  return { ...asking, prompt: { uri: prompt.uri, cid: prompt.cid }, askedAt: svc.clock().toISOString() };
 }
 
 function isAudioAttachmentError(err: unknown): boolean {

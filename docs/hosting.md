@@ -122,6 +122,20 @@ the package Brad's Bluesky apps share. Its README covers how it works. In Bardca
   restore. If the Durable Object can't be reached, the restore goes ahead without it (logged),
   rather than signing anyone out. Local Node dev has no binding and uses the per-process lock.
 
+## Antiphony's news, and screens that update by themselves
+
+Antiphony signs and sends a webhook when it has finished with a recording's words. The Worker asks for
+them at `/api/antiphony/events` on every scheduled run (every 15 minutes), so there's nothing to set up, and a
+first deploy or a new address takes up to 15 minutes to start hearing. It checks each one against the key in
+Antiphony's DID document, and ignores any over five minutes old (`adapters/antiphony-events.ts`).
+
+A character being made has a `LiveRoom` Durable Object (`LIVE`, `adapters/live-room.ts`) holding the sockets of
+whoever's watching. It only says that something changed; the app then asks for it, signed in as itself. Work on one
+creation is done one at a time with the `AUTH_LOCK` lock, under `live:` names, so Antiphony's news and the app
+checking back never ask the same question twice.
+
+If any of it is down, the app still checks back every few seconds. Local Node dev has only that.
+
 ## Target for the pieces not yet deployed
 
 | Piece | Cloudflare target |

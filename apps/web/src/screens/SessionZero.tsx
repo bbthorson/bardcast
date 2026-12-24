@@ -10,6 +10,7 @@ import { PlaceScene } from "../components/place/PlaceScene.js";
 import { creations } from "../creations.js";
 import { firstAnswer } from "../firstAnswer.js";
 import { useMayHost } from "../hosting.js";
+import { useLive } from "../live.js";
 import { path } from "../routes.js";
 import { Dot, LoadFailed } from "../ui.js";
 import type { useVoiceClone } from "../voice.js";
@@ -20,7 +21,7 @@ import { stillToGo, walked } from "./walkProgress.js";
 import { voiceSoFar, walkVoice, type WalkVoice } from "./walkVoice.js";
 import { RevealCard } from "./RevealCard.js";
 
-/** How often to check back while the narrator listens to an answer. */
+/** How often to check back while the narrator listens to an answer, in case we aren't told (live.ts). */
 const POLL_MS = 4000;
 /** After this long, stop asking the player to just wait. */
 const SLOW_MS = 25_000;
@@ -61,7 +62,9 @@ export function SessionZero({
   onStartedOver: (id: string) => void;
   onSeated: (campaignId: string) => void;
 }) {
-  const [view, setView] = useState<CreationView | null>(null);
+  const [view, setShown] = useState<CreationView | null>(null);
+  // Several things ask at once, and an older answer can arrive after a newer one.
+  const setView = useCallback((next: CreationView) => setShown((now) => (now && next.creation.updatedAt < now.creation.updatedAt ? now : next)), []);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [inside, setInside] = useState(false);
@@ -80,7 +83,7 @@ export function SessionZero({
         setBusy(null);
       }
     },
-    [did, id],
+    [did, id, setView],
   );
 
   useEffect(() => {
@@ -101,7 +104,7 @@ export function SessionZero({
     return () => {
       cancelled = true;
     };
-  }, [did, id]);
+  }, [did, id, setView]);
 
   const creation = view?.creation;
 
@@ -125,7 +128,7 @@ export function SessionZero({
       await firstAnswer.drop();
     }
     setBringing("nothing");
-  }, [did, id]);
+  }, [did, id, setView]);
   useEffect(() => {
     if (!atStart || brought.current) return;
     brought.current = true;
@@ -142,28 +145,34 @@ export function SessionZero({
   }, [goingIn]);
   const last = creation?.turns.at(-1);
   const unheard = Boolean(last?.reply?.unheard);
-  // An answer is in but not read yet (transcribing, or the narrator thinking): check back.
-  const listening = creation?.status === "talking" && Boolean(last?.reply) && !last?.reading && !unheard;
+  // The next question can be read, and answered, before it has a voice.
+  const asking = creation?.status === "talking" ? creation.asking : undefined;
+  // An answer is in but not read yet, or the narrator is working out what comes next: check back.
+  const thinking = creation?.status === "talking" && view!.next.kind !== "wait" && view!.next.kind !== "pick";
+  const listening = thinking || (creation?.status === "talking" && Boolean(last?.reply) && !last?.reading && !unheard);
   const answeredAt = last?.reply?.at;
   // Which answer the checks are failing for, or have been slow for, or the player is replacing.
   const [troubled, setTroubled] = useState<string | null>(null);
   const [slow, setSlow] = useState<string | null>(null);
   const [replacing, setReplacing] = useState<string | null>(null);
-  const waiting = listening && busy === null;
+  // What comes next won't come by waiting: they can ask for it again.
+  const stopped = thinking && !asking && Boolean(last?.reply) && troubled === answeredAt;
+  const waiting = listening && !stopped && busy === null;
+  const look = useCallback(() => void creations.get(did, id).then(setView, () => undefined), [did, id, setView]);
+  useLive(creation?.status === "talking" ? id : null, look);
   useEffect(() => {
     if (!waiting || !answeredAt) return;
-    let stopped = false;
+    let left = false;
     let timer: ReturnType<typeof setTimeout>;
-    // One check at a time: moving on can take longer than POLL_MS, and two at
-    // once would ask the next question twice.
+    // One check at a time: moving on can take longer than POLL_MS.
     const check = async () => {
       try {
         const next = await creations.advance(did, id);
-        if (stopped) return;
+        if (left) return;
         setTroubled(null);
         setView(next);
       } catch {
-        if (stopped) return;
+        if (left) return;
         setTroubled(answeredAt);
       }
       timer = setTimeout(() => void check(), POLL_MS);
@@ -173,11 +182,11 @@ export function SessionZero({
     const waited = Date.now() - Date.parse(answeredAt);
     const slowTimer = setTimeout(() => setSlow(answeredAt), Math.max(0, SLOW_MS - waited));
     return () => {
-      stopped = true;
+      left = true;
       clearTimeout(timer);
       clearTimeout(slowTimer);
     };
-  }, [waiting, answeredAt, did, id]);
+  }, [waiting, answeredAt, did, id, setView]);
 
   const [notNow, setNotNow] = useState(false);
   const voiceStep: WalkVoice = creation && !voice.loading && !voice.loadFailed ? walkVoice(creation, voice.profile, notNow) : "none";
@@ -320,15 +329,23 @@ export function SessionZero({
                 busy={busy === "pick"}
                 onPick={(value) => void run("pick", () => creations.pick(did, id, picking!, value))}
               />
-            ) : listening && replacing !== answeredAt ? (
+            ) : listening && !asking && !stopped && replacing !== answeredAt ? (
               <Sheet>
-                <p className="type-muted flex items-center gap-2.5">
+                {last?.reply?.transcript && !impression && (
+                  <>
+                    <p className="type-meta">You said</p>
+                    <p className="type-muted wrap-anywhere text-ink">“{last.reply.transcript}”</p>
+                  </>
+                )}
+                <p role="status" className="type-muted flex items-center gap-2.5">
                   <Dot tone={color.inkDim} />
                   {troubled === answeredAt
                     ? "Your answer is saved, but we're having trouble reading it. We'll keep trying."
                     : slow === answeredAt
                       ? "This is taking longer than usual. Your answer is saved, so you can leave and come back."
-                      : "Listening to your answer. This can take a moment."}
+                      : last?.reply?.transcript
+                        ? "Working out what to ask you next."
+                        : "Listening to your answer. This can take a moment."}
                 </p>
                 {!last?.reply?.transcript && (slow === answeredAt || troubled === answeredAt) && (
                   <Button className="self-start" onClick={() => setReplacing(answeredAt ?? null)}>
@@ -336,15 +353,17 @@ export function SessionZero({
                   </Button>
                 )}
               </Sheet>
-            ) : last && (!last.reply || unheard || (listening && !last.reply.transcript)) ? (
+            ) : last && (asking || !last.reply || unheard || (listening && !last.reply.transcript)) ? (
               <QuestionSheet
                 // A fresh recorder and text box for every question, and for every try at one.
-                key={`${creation.turns.length}-${answeredAt ?? ""}`}
-                asked={askedByNarrator(last)}
+                // The same one before it has a voice as after, so an answer they've begun is kept.
+                key={asking ? `${creation.turns.length + 1}-` : `${creation.turns.length}-${answeredAt ?? ""}`}
+                asked={askedByNarrator(asking ?? last)}
                 note={unheard ? "We couldn't make out that recording. Try again, or type it." : undefined}
+                voicing={Boolean(asking)}
                 hear={() => creations.questionAudio(did, id, creation.turns.length - 1)}
                 busy={busy !== null}
-                onPick={(value) => void run("pick", () => creations.pick(did, id, last.attribute!, value))}
+                onPick={(value) => void run("pick", () => creations.pick(did, id, (asking ?? last).attribute!, value))}
                 answer={{
                   typing: { ink, ready: unheard, hint: voiceStep === "growing" ? "Typed answers count for who they are, but not for your voice." : undefined },
                   onSend: (answer) => run("answer", () => creations.answer(did, id, answer)),
@@ -353,7 +372,14 @@ export function SessionZero({
             ) : (
               <Sheet>
                 <p className="type-muted">We couldn't get the next question.</p>
-                <Button className="self-start" onClick={() => run("advance", () => creations.advance(did, id))}>
+                <Button
+                  className="self-start"
+                  disabled={busy !== null}
+                  onClick={() => {
+                    setTroubled(null);
+                    void run("advance", () => creations.advance(did, id));
+                  }}
+                >
                   Try again
                 </Button>
               </Sheet>

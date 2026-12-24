@@ -14,6 +14,7 @@ export function QuestionSheet({
   asked,
   note,
   hear,
+  voicing = false,
   onPick,
   busy = false,
   answer,
@@ -24,6 +25,8 @@ export function QuestionSheet({
   note?: string | undefined;
   /** A link to hear it asked. Fetched on each play, since links expire. */
   hear?: (() => Promise<string>) | undefined;
+  /** Its voice is still being made. Keeps the place where `hear` will be, so the wax doesn't move from under their finger. */
+  voicing?: boolean;
   /** They tapped one of `asked.options`. */
   onPick?: ((value: string) => void) | undefined;
   busy?: boolean;
@@ -37,7 +40,7 @@ export function QuestionSheet({
     <Sheet>
       {asked.scene && <p className="type-muted">{asked.scene}</p>}
       <div className="flex items-start gap-3.5">
-        {hear && <HearIt hear={hear} onPlaying={() => setHeard(true)} />}
+        {voicing ? <Voicing /> : hear && <HearIt hear={hear} onPlaying={() => setHeard(true)} />}
         <h2 className="font-display text-ask wrap-anywhere">{asked.text}</h2>
       </div>
       {/* A browser can't tell us how loud the phone is, so say it once there's something to hear. */}
@@ -63,6 +66,14 @@ export function QuestionSheet({
     </>
   ) : (
     card
+  );
+}
+
+function Voicing() {
+  return (
+    <span className="hex grid size-11 flex-none place-items-center bg-vellum-line" role="img" aria-label="Its voice is on the way">
+      <PlayGlyph size={40} fill={color.vellum} />
+    </span>
   );
 }
 

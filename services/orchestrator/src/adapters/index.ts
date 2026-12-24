@@ -10,7 +10,9 @@ import { isPushEndpoint, WebPushSender } from "./web-push.js";
 import { StubVoiceCloner } from "./stub-voice-cloner.js";
 import { StubDecisionModel } from "./stub-decision-model.js";
 import { WorkersAiDecisionModel, type WorkersAiBinding } from "./workers-ai-decision-model.js";
+import { AntiphonyWebhooks } from "./antiphony-events.js";
 import { buildAntiphonyClient, ClientAntiphonyGateway } from "./antiphony-gateway.js";
+import { durableObjectLive } from "./live-room.js";
 import { PostgresStore } from "./postgres/postgres-store.js";
 import { neonSqlClient, pgSqlClient } from "./postgres/client.js";
 import { D1Store } from "./d1/d1-store.js";
@@ -79,6 +81,8 @@ export interface BuildServicesConfig {
    * session refreshes queue at one place across isolates. Workers only.
    */
   authLock?: DurableObjectNamespaceLike;
+  /** The `LIVE` Durable Object namespace (class `LiveRoom`), for those watching a character being made. Workers only, with `authLock`. */
+  liveRooms?: DurableObjectNamespaceLike;
   /** ES256 P-256 private key (PEM or JWK) for AT Protocol signed service-auth JWTs to Antiphony. */
   antiphonyServiceAuthKey?: string;
   /** Target Antiphony service DID (`aud`, defaults to `did:web:api.antiphony.dev`). */
@@ -308,6 +312,18 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
     ...(playerRepo ? { playerRepo } : {}),
     ...(ownSpace ? { ownSpace } : {}),
     ...(campaignSpaces ? { campaignSpaces } : {}),
+    ...(config.liveRooms && config.authLock ? { live: durableObjectLive({ rooms: config.liveRooms, locks: config.authLock }) } : {}),
+    ...(config.appDid && config.antiphonyServiceAuthKey
+      ? {
+          antiphonyEvents: new AntiphonyWebhooks({
+            client: antiphony,
+            antiphonyBaseUrl: baseUrl,
+            appDid: config.appDid,
+            origin: config.orchestratorBaseUrl,
+            clock: () => new Date(),
+          }),
+        }
+      : {}),
     operators,
     hostsByInvitation: identity instanceof AtprotoIdentityProvider,
     clock: () => new Date(),

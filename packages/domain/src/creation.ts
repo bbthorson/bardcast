@@ -164,8 +164,8 @@ export function settles(reading: Reading): { value: string; confidence: number }
   return { value: top[0], confidence: top[1] };
 }
 
-/** One narrator prompt and the player's answer. */
-export const CreationTurn = z.object({
+/** A question the narrator has thought of, before it has a voice: there to read while that's made. */
+export const CreationQuestion = z.object({
   /** opener: the big question. name: asked straight. ask: a follow-up. choose: the player picks between two. */
   kind: z.enum(["opener", "name", "ask", "choose"]),
   /** The attribute an `ask` or `choose` turn is about. */
@@ -174,6 +174,11 @@ export const CreationTurn = z.object({
   candidates: z.array(z.string().max(60)).max(2).optional(),
   /** What the narrator said. */
   question: z.string().min(1).max(1000),
+});
+export type CreationQuestion = z.infer<typeof CreationQuestion>;
+
+/** One narrator prompt and the player's answer. */
+export const CreationTurn = CreationQuestion.extend({
   /** The Antiphony prompt in the player's space. */
   prompt: z.object({ uri: AtUri, cid: z.string().min(1).max(200) }),
   askedAt: IsoDateTime,
@@ -235,6 +240,8 @@ export const Creation = z.object({
   /** talking: the conversation is going. ready: everything is settled; the card can be written. confirmed: saved as a character. */
   status: z.enum(["talking", "ready", "confirmed"]),
   turns: z.array(CreationTurn).max(200),
+  /** The next turn's question, until it's been voiced and is a turn itself. */
+  asking: CreationQuestion.optional(),
   settled: z.partialRecord(CreationAttribute, SettledAttribute),
   /** What we read in their answers and they said wasn't them. Never read into them again; they can still pick it. */
   refused: z.partialRecord(CreationAttribute, z.array(z.string().max(60)).max(20)).optional(),

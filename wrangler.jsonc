@@ -66,9 +66,17 @@
   // signed out). Exported from services/orchestrator/src/worker.ts. It keeps
   // nothing in storage; SQLite-backed because the Free plan allows no other kind.
   "durable_objects": {
-    "bindings": [{ "name": "AUTH_LOCK", "class_name": "AuthLock" }]
+    "bindings": [
+      { "name": "AUTH_LOCK", "class_name": "AuthLock" },
+      // One LiveRoom per character being made: it holds the sockets of whoever is
+      // watching, and keeps nothing in storage (adapters/live-room.ts).
+      { "name": "LIVE", "class_name": "LiveRoom" }
+    ]
   },
-  "migrations": [{ "tag": "atproto-cf-auth-lock-v1", "new_sqlite_classes": ["AuthLock"] }],
+  "migrations": [
+    { "tag": "atproto-cf-auth-lock-v1", "new_sqlite_classes": ["AuthLock"] },
+    { "tag": "live-room-v1", "new_sqlite_classes": ["LiveRoom"] }
+  ],
   "vars": {
     "APP_NAME": "Bardcast",
     "BARDCAST_DID": "did:web:bardcast.app",
