@@ -7,14 +7,13 @@ import { type Account, type Check, OWNER_SCOPE, type Saved, SpaceTest, STRANGER_
 /**
  * A page that tries a player's own private space on a real account
  * (docs/spaces-beta-readiness.md). You sign in on your provider's own page, so
- * nothing here sees a password. Runs on your machine (`main.ts`) or as a small
- * Worker (`worker.ts`).
+ * nothing here sees a password. `main.ts` runs it on your machine.
  */
 export function spaceTestApp({ origin, store, secret, page, antiphony }: {
   origin: string;
   store: AuthStore;
   secret: string;
-  /** `page.html`, read however the runtime reads it. */
+  /** `page.html`. */
   page: string;
   antiphony?: AntiphonyClient | undefined;
 }): Hono {
@@ -32,7 +31,6 @@ export function spaceTestApp({ origin, store, secret, page, antiphony }: {
     extraScopes: [STRANGER_SCOPE],
   });
 
-  // Kept in the store: a Worker can forget what's in memory between two pages.
   const SAVED = "space-test:saved";
   const getSaved = async () => JSON.parse((await store.get(SAVED)) ?? "null") as Saved | null;
   const keep = (saved: Saved) => store.set(SAVED, JSON.stringify(saved), 30 * 24 * 60 * 60);

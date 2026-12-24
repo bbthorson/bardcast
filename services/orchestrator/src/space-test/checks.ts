@@ -274,9 +274,9 @@ export class SpaceTest {
       saved.registered = false;
       const still = await this.opts.antiphony.getRemotePost(saved.uri).then(
         () => "Antiphony still answers for it",
-        (err: { status?: number; message: string }) => (err.status === 404 ? null : err.message),
+        (err: { status?: number; message: string }) => (err.status === 404 || err.status === 410 ? null : err.message),
       );
-      tell({ name: "Antiphony no longer has it", ok: still === null, detail: still ?? "answered 404" });
+      tell({ name: "Antiphony no longer has it", ok: still === null, detail: still ?? "it says the recording was removed" });
     }
 
     await must(

@@ -1,7 +1,6 @@
-import type { D1Database } from "../adapters/d1/d1.js";
-import { objectD1, type ObjectState } from "../adapters/d1/object-d1.js";
+import type { D1Database, D1PreparedStatement } from "../adapters/d1/d1.js";
 import { testWorld, type TestWorld } from "./index.js";
-import { PASS_PAGE, passCookie, passPage, passMatches, hasPass } from "../password-gate.js";
+import { PASS_PAGE, passCookie, passPage, passMatches, hasPass } from "./pass.js";
 
 /**
  * The test copy: the whole app with the test users in it, on the internet for
@@ -43,13 +42,18 @@ export default {
   },
 };
 
+/** The bit of a Durable Object's SQLite this uses. */
+interface SqlStorage {
+  exec(query: string, ...values: unknown[]): { toArray(): Array<Record<string, unknown>> };
+}
+
 /** One object holds everything, so everybody trying it is in the same world. */
 export class TestCopy {
   private readonly db: D1Database;
   private world: Promise<TestWorld> | undefined;
 
   constructor(
-    state: ObjectState,
+    state: { storage: { sql: SqlStorage; transactionSync<T>(work: () => T): T } },
     private readonly env: Env,
   ) {
     this.db = objectD1(state.storage);
@@ -62,4 +66,22 @@ export class TestCopy {
     });
     return (await this.world).app.fetch(request);
   }
+}
+
+/** A Durable Object's SQLite, spoken to as D1. */
+function objectD1(storage: { sql: SqlStorage; transactionSync<T>(work: () => T): T }): D1Database {
+  interface Bound extends D1PreparedStatement {
+    now(): Array<Record<string, unknown>>;
+  }
+  const prepare = (query: string, values: unknown[] = []): Bound => {
+    const now = () => storage.sql.exec(query, ...values).toArray();
+    return {
+      now,
+      bind: (...next) => prepare(query, next),
+      first: async <T>() => (now()[0] as T | undefined) ?? null,
+      all: async <T>() => ({ results: now() as T[] }),
+      run: async () => now(),
+    };
+  };
+  return { prepare: (query) => prepare(query), batch: async (statements) => storage.transactionSync(() => statements.map((s) => (s as Bound).now())) };
 }
