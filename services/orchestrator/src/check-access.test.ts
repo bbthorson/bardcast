@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { P256Keypair } from "@atproto/crypto";
-import { campaignSpace, managingAppRef, playerSpace, spaceRefUri, whisperSpace, type SpaceKey } from "@bardcast/domain";
+import { campaignSpace, managingAppRef, playerSpace, spaceUri, whisperSpace, type SpaceKey } from "@bardcast/domain";
 import { PwaEngagementChannel } from "@bardcast/engagement";
 import { createApp } from "./app.js";
 import { InMemoryStore } from "./adapters/in-memory-store.js";
@@ -48,7 +48,7 @@ function services(store: InMemoryStore, opts: { managing?: boolean } = {}): Core
   };
 }
 
-const ref = (space: SpaceKey, authority: string = APP) => spaceRefUri({ authority, spaceType: space.type, skey: space.skey });
+const ref = (space: SpaceKey, authority: string = APP) => spaceUri({ authority, type: space.type, key: space.skey });
 
 async function check(
   svc: CoreServices,

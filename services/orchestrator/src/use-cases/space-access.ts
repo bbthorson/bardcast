@@ -1,4 +1,4 @@
-import { parseWhisperKey, SpaceTypes, type Campaign, type SpaceRefParts } from "@bardcast/domain";
+import { parseWhisperKey, SpaceTypes, type Campaign, type SpaceParts } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
 
 /** Who an account is in a campaign's space: its DM, a party member, or nobody. */
@@ -58,20 +58,20 @@ const hostsCampaign = (campaign: Campaign, authority: string, appDid: string) =>
  */
 export async function checkSpaceAccess(
   svc: CoreServices,
-  input: { space: SpaceRefParts; appDid: string; repo?: string; clientId?: string },
+  input: { space: SpaceParts; appDid: string; repo?: string; clientId?: string },
 ): Promise<SpaceAccess> {
   const { space, repo } = input;
   if (!repo) return NONE;
 
-  switch (space.spaceType) {
+  switch (space.type) {
     case SpaceTypes.campaign: {
-      const campaign = await svc.store.getCampaign(space.skey);
+      const campaign = await svc.store.getCampaign(space.key);
       if (!campaign) return NONE;
       if (!hostsCampaign(campaign, space.authority, input.appDid)) return NONE;
       return campaignRole(campaign, repo) ? MEMBER : NONE;
     }
     case SpaceTypes.whisper: {
-      const whisper = parseWhisperKey(space.skey);
+      const whisper = parseWhisperKey(space.key);
       const campaign = whisper && (await svc.store.getCampaign(whisper.campaignId));
       if (!campaign || !hostsCampaign(campaign, space.authority, input.appDid)) return NONE;
       const role = campaignRole(campaign, repo);
@@ -79,7 +79,7 @@ export async function checkSpaceAccess(
     }
     case SpaceTypes.player:
       if (space.authority !== input.appDid) return NONE;
-      return space.skey === repo ? MEMBER : NONE;
+      return space.key === repo ? MEMBER : NONE;
     default:
       return NONE;
   }

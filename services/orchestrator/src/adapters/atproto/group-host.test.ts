@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { AtgrpCollections, AtgrpMethods, AtgrpSpaces, spaceRefUri } from "@bardcast/domain";
+import { AtgrpCollections, AtgrpMethods, AtgrpSpaces, spaceUri } from "@bardcast/domain";
 import { AtprotoGroupHostGateway } from "./group-host.js";
 import { GroupHostError } from "../../ports/group-host.js";
 import type { OAuthSessionLike } from "./put-record.js";
@@ -29,7 +29,7 @@ describe("AtprotoGroupHostGateway", () => {
       if (url.startsWith(`${HOST}/xrpc/com.atproto.space.getRecord?`)) {
         const params = new URL(url).searchParams;
         expect(params.get("space")).toBe(
-          spaceRefUri({ authority: GROUP, spaceType: AtgrpSpaces.meta, skey: "self" }),
+          spaceUri({ authority: GROUP, type: AtgrpSpaces.meta, key: "self" }),
         );
         if (params.get("collection") === AtgrpCollections.about) {
           return jsonResponse({
@@ -113,7 +113,7 @@ describe("AtprotoGroupHostGateway", () => {
   });
 
   it("writes and deletes org.atgrp.confirmation in the group's members space", async () => {
-    const membersSpace = spaceRefUri({ authority: GROUP, spaceType: AtgrpSpaces.members, skey: "self" });
+    const membersSpace = spaceUri({ authority: GROUP, type: AtgrpSpaces.members, key: "self" });
     const fetchHandler = vi.fn(async (pathname: string, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
       expect(body.space).toBe(membersSpace);

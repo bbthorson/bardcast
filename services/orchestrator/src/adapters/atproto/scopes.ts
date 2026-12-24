@@ -5,7 +5,8 @@ import {
   Collections,
   RpgActorCollections,
 } from "@bardcast/domain";
-import { RepoPermission, RpcPermission, SpacePermission } from "@atproto/oauth-scopes";
+import { RepoPermission, RpcPermission } from "@atproto/oauth-scopes";
+import { spaceScope } from "@bbthorson/atproto-cf-auth/spaces";
 
 /**
  * What Bardcast asks a player's PDS for at sign-in.
@@ -67,13 +68,12 @@ export const BARDCAST_GROUP_SCOPE = [
   anyHost(AtgrpMethods.requestJoin),
   anyHost(AtgrpMethods.cancelJoinRequest),
   anyHost(AtgrpMethods.leaveGroup),
-  new SpacePermission("*", AtgrpSpaces.meta, "self", undefined, ["read"], undefined).toString(),
-  new SpacePermission(
-    "*",
-    AtgrpSpaces.members,
-    "self",
-    [AtgrpCollections.confirmation],
-    ["read", "create", "update", "delete"],
-    undefined,
-  ).toString(),
+  spaceScope({ type: AtgrpSpaces.meta, authority: "*", key: "self", actions: ["read"] }),
+  spaceScope({
+    type: AtgrpSpaces.members,
+    authority: "*",
+    key: "self",
+    collections: [AtgrpCollections.confirmation],
+    actions: ["read", "create", "update", "delete"],
+  }),
 ].join(" ");

@@ -1,4 +1,4 @@
-import { Did, managingAppRef, parseSpaceRef } from "@bardcast/domain";
+import { Did, managingAppRef, parseSpaceUri } from "@bardcast/domain";
 import { Hono, type Context } from "hono";
 import { AtprotoIdentityProvider } from "../adapters/atproto/identity-provider.js";
 import { type CoreServices, ServiceAuthError } from "../ports/index.js";
@@ -48,7 +48,7 @@ export function atprotoRoutes(app: Hono, svc: CoreServices): void {
       return couldNotDecide(c, err);
     }
 
-    const space = parseSpaceRef(c.req.query("space") ?? "");
+    const space = parseSpaceUri(c.req.query("space") ?? "");
     if (!space) return xrpcError(c, 400, "InvalidRequest", "space must be a space reference");
     const repo = c.req.query("repo");
     if (repo !== undefined && !Did.safeParse(repo).success) return xrpcError(c, 400, "InvalidRequest", "repo must be a DID");
