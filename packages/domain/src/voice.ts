@@ -6,8 +6,9 @@ export const VoiceStatus = z.enum(["unlinked", "ivc", "pvc"]);
 export type VoiceStatus = z.infer<typeof VoiceStatus>;
 
 /**
- * Zod mirror of app.bardcast.voice.profile. Holds a provider-side model handle
- * (ElevenLabs voiceId) and explicit, revocable consent.
+ * A provider-side model handle (ElevenLabs voiceId) and explicit, revocable
+ * consent. App state, never an AT Protocol record: a player's account is
+ * public, and this names their voice clone.
  */
 export const VoiceProfile = z.object({
   /** Opaque handle to the model held by the VoiceCloner provider (e.g. voice_id). */

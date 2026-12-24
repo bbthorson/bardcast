@@ -89,17 +89,15 @@ export async function bringProgressHome(
   svc: CoreServices,
   input: BringProgressHomeInput,
 ): Promise<HomeComing & { written?: StrongRef }> {
-  const [seat, current, profile] = await Promise.all([
+  const [seat, current] = await Promise.all([
     svc.store.getSeat(input.campaignId, input.characterId),
     currentSheet(svc, input.characterId),
-    svc.store.getCharacter(input.characterId),
   ]);
   if (!seat || !current) return { kind: "nothing-new" };
 
   const home = {
     current: current.sheet,
     currentRef: current.ref,
-    seatUri: `at://${input.campaignId}/${Collections.campaignSeat}/${profile?.player ?? input.characterId}`,
     now: svc.clock().toISOString(),
   };
   const result = bringHome(seat, home);

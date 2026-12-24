@@ -9,7 +9,7 @@ import {
 } from "@bbthorson/atproto-cf-auth/server";
 import { Hono } from "hono";
 import type { IdentityProvider } from "../../ports/identity-provider.js";
-import { BARDCAST_CONDITIONAL_SCOPES, BARDCAST_SCOPE } from "./scopes.js";
+import { BARDCAST_GROUP_SCOPE, BARDCAST_SCOPE } from "./scopes.js";
 
 export interface AtprotoConfig {
   appName: string;
@@ -58,7 +58,7 @@ export class AtprotoIdentityProvider implements IdentityProvider {
       basePath: "/atproto",
       redirectTo: "/",
       scope: BARDCAST_SCOPE,
-      conditionalScopes: BARDCAST_CONDITIONAL_SCOPES,
+      extraScopes: [BARDCAST_GROUP_SCOPE],
       ...(config.origin !== undefined ? { origin: config.origin } : {}),
       ...(config.privateKeys?.length ? { privateKeys: config.privateKeys } : {}),
       ...(config.requestLock !== undefined ? { requestLock: config.requestLock } : {}),

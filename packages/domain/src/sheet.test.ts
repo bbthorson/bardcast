@@ -110,8 +110,7 @@ describe("versions", () => {
 });
 
 describe("bringing progress home", () => {
-  const SEAT_URI = "at:space/did:web:bardcast.app/app.bardcast.space.campaign/campaign.thornwood/did:web:bardcast.app/app.bardcast.campaign.seat/did:plc:alice";
-  const home = (current: CharacterSheet) => ({ current, currentRef: REF, seatUri: SEAT_URI, now: NOW });
+  const home = (current: CharacterSheet) => ({ current, currentRef: REF, now: NOW });
   const sat = (sheet: CharacterSheet, startingLevel: number, earned: Advancement[], open = false): CampaignSeat => ({
     ...joinCampaign({ campaign: "at://campaign.thornwood", sheet, sheetRef: REF, startingLevel, createdAt: T }),
     advancements: earned,
@@ -131,7 +130,8 @@ describe("bringing progress home", () => {
     if (result.kind !== "update") return;
     expect(levelOf(result.sheet)).toBe(5);
     expect(result.sheet.prev).toEqual(REF);
-    expect(result.sheet.fromSeat).toBe(SEAT_URI);
+    // The new version is public once it's in their account, so it can't name the campaign.
+    expect(JSON.stringify(result.sheet)).not.toContain("thornwood");
     expect(result.sheet.quirks).toEqual(current.quirks);
     expect(current).toEqual(frozen);
   });

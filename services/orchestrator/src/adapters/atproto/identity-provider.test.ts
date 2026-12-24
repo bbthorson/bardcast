@@ -11,7 +11,7 @@ import { StubDecisionModel } from "../stub-decision-model.js";
 import { StubNarrativeWriter } from "../stub-narrative-writer.js";
 import { StubVoiceCloner } from "../stub-voice-cloner.js";
 import { AtprotoIdentityProvider } from "./identity-provider.js";
-import { BARDCAST_CONDITIONAL_SCOPES, BARDCAST_SCOPE } from "./scopes.js";
+import { BARDCAST_SCOPE } from "./scopes.js";
 
 const ORIGIN = "https://bardcast.example";
 
@@ -138,7 +138,6 @@ describe("what sign-in asks for", () => {
         "atproto",
         "repo:app.bardcast.character.profile",
         "repo:app.bardcast.character.sheet",
-        "repo:app.bardcast.voice.profile",
         "rpc:org.atgrp.requestJoin?aud=*",
         "rpc:org.atgrp.leaveGroup?aud=*",
       ]),
@@ -147,10 +146,7 @@ describe("what sign-in asks for", () => {
     expect(scope.some((s) => s.startsWith("space:app.bardcast"))).toBe(false);
   });
 
-  it("asks for the group scopes only from a PDS that serves spaces", async () => {
-    // Whether a PDS serves spaces is the package's check (and its tests');
-    // here it's stubbed, to see Bardcast asks for the group scopes on its say.
-    const when = vi.spyOn(BARDCAST_CONDITIONAL_SCOPES[0]!, "when");
+  it("doesn't ask for the group scopes at an ordinary sign-in", async () => {
     const authorize = vi.spyOn(OAuthClient.prototype, "authorize").mockResolvedValue(new URL("https://pds.example/oauth"));
     // `oauthResolver` is an instance field of a class the package doesn't
     // export, so its prototype is reached through a throwaway client.
@@ -182,14 +178,8 @@ describe("what sign-in asks for", () => {
         body: JSON.stringify({ handle: "alice.test" }),
       });
 
-    when.mockResolvedValueOnce(false);
     await login();
     expect(String(authorize.mock.calls[0]![1]?.scope)).toBe(BARDCAST_SCOPE);
-
-    when.mockResolvedValueOnce(true);
-    await login();
-    expect(String(authorize.mock.calls[1]![1]?.scope)).toContain("rpc:org.atgrp.requestJoin?aud=*");
-    expect(when).toHaveBeenCalledWith(expect.objectContaining({ pds: new URL("https://pds.example") }));
   });
 
   it("is a confidential client when given a key, and serves its public half", async () => {

@@ -107,7 +107,7 @@ describe("gear", () => {
       state: { hitPoints: 3, conditions: ["poisoned"], items: [item("green-girdle", { kind: "gear" })] },
       closedAt: NOW,
     };
-    const result = bringHome(seat, { current: own, currentRef: REF, seatUri: "at://c/seat", now: NOW });
+    const result = bringHome(seat, { current: own, currentRef: REF, now: NOW });
     expect(result.kind).toBe("update");
     if (result.kind !== "update") return;
     expect(result.sheet.equipment.map((i) => i.id)).toEqual(["green-girdle"]);

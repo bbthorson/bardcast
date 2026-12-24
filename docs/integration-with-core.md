@@ -41,16 +41,15 @@ table's DID.
 | A player's campaign replies | the table's DID, in the campaign's space | the player's DID | the player: if they delete one or leave, it goes |
 | Chapters, seats, the action log, state events | the table's DID, in the campaign's space | the table's DID | the table, including after a player leaves |
 | Character-creation recordings | the player's DID, in their personal space | the player's DID | the player |
-| The character: profile, sheet versions, voice profile | the player's own DID, in their own repo | — | the player |
+| The character: profile, sheet versions | the player's own DID, in their own repo | — | the player |
 
 - **Chapters belong to the table.** Bardcast writes and renders them in the players' cloned voices,
   and they stay when a player leaves. The join flow must say so before a player takes a seat.
-- **Hosting moves; URIs don't.** Most players' PDSes can't hold space records yet, so their replies
-  and creation recordings are hosted for them (by Antiphony, or Bardcast for its own collections)
-  and served only to Bardcast. Once a player's PDS supports spaces, Bardcast writes the same
-  records there with their OAuth session, and the URI and CID stay the same. (That assumes the
-  space URI format has settled first: it may change before the Spaces public beta, see
-  `docs/spaces-beta-readiness.md`.)
+- **Hosting hasn't moved yet.** Spaces went live on most players' PDSes, Bluesky's included, on
+  2026-12-01, but their replies and creation recordings are still hosted for them by Antiphony and
+  served only to Bardcast. The player's own space goes first (`docs/spaces-beta-readiness.md`, "What's
+  next"). A space's authority is sealed into its URIs, so recordings already under Bardcast's DID
+  keep their URIs and don't move.
 - **A deleted reply a chapter used** leaves a dangling reference in the action log; the chapter
   stays.
 
@@ -108,7 +107,9 @@ Bardcast content never appears in another app's surfaces: posts are isolated by 
 
 ## Who should host what
 
-Decided 2026-12-23, not built. **Antiphony should hold the audio, not the space.** Today Bardcast owns
+Decided 2026-12-23, not built, and **partly reopened on 2026-12-24**: whether Bardcast hosts campaign
+spaces itself or uses its account at `bardcast.app`, which is on a PDS that already hosts spaces. Settle it
+after the player's own space works (`docs/spaces-beta-readiness.md`, "What's next"). **Antiphony should hold the audio, not the space.** Today Bardcast owns
 each campaign's space and decides who gets in, but Antiphony hosts it, because recordings were the first
 thing to go in one. Don't build anything new that depends on Antiphony hosting it.
 
@@ -118,10 +119,9 @@ thing to go in one. Don't build anything new that depends on Antiphony hosting i
 | Hosting it | Antiphony | Bardcast |
 | Recordings and episode audio | Antiphony | Antiphony |
 | Records Bardcast writes (seats, actions, chapters, episode posts) | Bardcast's database; episode posts at Antiphony | Bardcast. One author's records in a space should come from one server, so the episode posts move with the rest |
-| Records members write | hosted for them at Antiphony | the member's own PDS, once it can hold them |
+| Records members write | hosted for them at Antiphony | the member's own PDS |
 
-What comes first is **a reader**. It changes nothing for players until another app reads campaigns, or
-their own providers can hold their replies. Nothing that a member may not hear is in a campaign's space
+Nothing that a member may not hear is in a campaign's space
 any more: since 2026-12-23, a question only the DM hears, and every answer to it, is kept in whisper
 spaces (`use-cases/private-questions.ts`).
 

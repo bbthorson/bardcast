@@ -49,18 +49,16 @@ the package Brad's Bluesky apps share. Its README covers how it works. In Bardca
   secret, the API answers `503 server_not_configured`. Changing it signs everyone out.
 - **What it asks for** (`services/orchestrator/src/adapters/atproto/scopes.ts`):
   - **At every sign-in:** `atproto`, plus `repo:` scopes for the character's profile and sheet versions,
-    which are written to the player's own repo once they agree, and the voice profile, which isn't yet.
-  - **Only on a PDS that serves spaces:** the Atmosphere Groups (`org.atgrp.*`) scopes, i.e. personal
-    member calls to a group host (`rpc:org.atgrp.{requestJoin,cancelJoinRequest,leaveGroup}?aud=*`),
-    reading `org.atgrp.meta/self`, and the player's `org.atgrp.confirmation` in `org.atgrp.members/self`.
-    A space scope asked of a PDS without spaces fails the whole sign-in, so the package asks for these
-    only after checking the PDS. The client metadata publishes all of them either way.
-  - **Not yet:** space scopes for campaign and player spaces. A PDS must resolve a space type's
-    lexicon to grant one, and the `app.bardcast.space.*` type lexicons aren't published yet.
-    When they're added, build them with `SpacePermission` from `@atproto/oauth-scopes`, as the
-    members scope is, and use `title` (not `name`) in the space type lexicon
-    (`docs/spaces-beta-readiness.md`). Every scope is built by that library and checked in
-    `scopes.test.ts`.
+    which are written to the player's own repo once they agree, and `actor.rpg.stats`, written only when
+    they press Sync to rpg.actor.
+  - **Declared, never asked at an ordinary sign-in:** the Atmosphere Groups (`org.atgrp.*`) scopes
+    (`BARDCAST_GROUP_SCOPE`), i.e. personal member calls to a group host
+    (`rpc:org.atgrp.{requestJoin,cancelJoinRequest,leaveGroup}?aud=*`), reading `org.atgrp.meta/self`, and
+    the player's `org.atgrp.confirmation` in `org.atgrp.members/self`. No screen uses groups yet. The client
+    metadata publishes them, so one can ask for them later.
+  - **Not yet:** a space scope for the player's own space (`docs/spaces-beta-readiness.md`, "What's next").
+    Build it with `SpacePermission` from `@atproto/oauth-scopes`, as the members scope is. Every scope is
+    built by that library and checked in `scopes.test.ts`.
 - **Managing app (`checkAccess`) and DID document (`/.well-known/did.json`).** `BARDCAST_DID` is set
   to `did:web:bardcast.app` in `wrangler.jsonc` `vars`. When configured, the Worker automatically
   serves `GET /.well-known/did.json` (deriving `#atproto` from `ANTIPHONY_SERVICE_AUTH_KEY` and
