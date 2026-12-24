@@ -24,8 +24,8 @@ sign-in is asked again without. Read the granted scope before relying on it.
 
 1. **The player's own space**, on their own PDS, with them as the authority: character-creation
    recordings first. Its space type lexicon is written then, because the type lists the collections it
-   holds. Anyone whose PDS refuses the scope stays with Antiphony. First try it on a spare account
-   ("Trying it on a real account" below).
+   holds. Anyone whose PDS refuses the scope stays with Antiphony. Tried on real Bluesky accounts on
+   2026-12-24 and it works ("Trying it on a real account" below).
 2. **Campaigns after that.** Players' replies would live in their own accounts, and Bardcast would decide
    who gets in through `checkAccess`. Still to decide: who the authority is. `@bardcast.app` is already an
    account on a PDS that serves spaces, separate from the app's own `did:web:bardcast.app`.
@@ -35,8 +35,8 @@ uploads the audio to Antiphony with `remoteSpace`, writes the record on its host
 `com.atproto.space.createRecord`, then calls `dev.antiphony.audio.registerPost` with
 `bytesFrom: "upload"`, so Antiphony transcribes audio whose record it doesn't hold
 (`apps/vox-pop-api/src/lib/atmosphere-groups/`). Its test against a real group host
-(`docs/atmosphere-groups-spike-2026-12.md`) didn't cover members' own PDSes or audio kept in a space,
-which is what step 1 has to prove. It also found that:
+(`docs/atmosphere-groups-spike-2026-12.md`) didn't cover members' own PDSes or audio kept in a space;
+ours below did. It also found that:
 
 - losing access shows up when you write, not when the session refreshes;
 - a policy that grants nobody `read` can't be opened later;
@@ -50,22 +50,14 @@ a spare account on its provider's own page and record a few words. It makes a pr
 saves the recording there, checks who can open it, and deletes it all. It uses its own space type,
 `app.bardcast.space.playerTest`, so nothing Bardcast keeps is touched.
 
-**From a phone:** the same page is online at `https://bardcast-space-test.bbthorson.workers.dev`, behind a
-password (`npm run deploy:space-test`, `wrangler.space-test.jsonc`). It's a Worker of its own with none of the
-real one's data or keys. To try Antiphony, the live Worker signs its calls through `SpaceTestSigner`
-(`space-test/signer.ts`), which only a Worker in the same Cloudflare account can reach and which signs only the
-four calls the test makes. Once the test is done, delete the test Worker first
-(`npx wrangler delete -c wrangler.space-test.jsonc`), then take `SpaceTestSigner` out of `worker.ts`.
-
 - **A second account** can try to open the recording: sign out before deleting it, and sign in as them.
 - **Antiphony** reads the recording from the account on a delegation token, and transcribes it, only if
-  `ANTIPHONY_SERVICE_AUTH_KEY` is set when you start it: the key the live Worker signs with. Online, the live
-  Worker signs instead.
+  `ANTIPHONY_SERVICE_AUTH_KEY` is set when you start it: the key the live Worker signs with.
 
-On 2026-12-24 every check but Antiphony's passed against the reference PDS (0.7.3), run locally. On real Bluesky
-accounts, from a phone, the same day: saving, reading back, refusing anyone not signed in, giving a pass to an app
-the account lets in, and deleting all passed. Refusing a second signed-in account has only been seen locally. What
-that showed:
+**It works.** On 2026-12-24, on real Bluesky accounts and from a phone: saving, reading back, refusing anyone not
+signed in, Antiphony reading and transcribing the recording from the account, and deleting. Refusing a second
+signed-in account has only been seen against the reference PDS (0.7.3), run locally. That day it ran online, as a
+Worker of its own that the live one signed for (#87); both are gone. What it showed:
 
 - A space scope that names its collections is granted without the space type being published. Only a scope
   that leaves them out needs the lexicon.
@@ -73,7 +65,10 @@ that showed:
   a space scope that leaves it out. Check a grant with `grantsScope` (`@bbthorson/atproto-cf-auth`), not by its text.
 - Uploading takes a `blob:audio/*` scope besides the space's.
 - The PDS works out the type of a blob itself: a browser's `audio/webm` recording comes back as `video/webm`.
-  Whether Antiphony takes that from a PDS is still to be seen.
+  Antiphony goes by the bytes, so it takes it.
+- Antiphony keeps its own copy of the audio while a recording is registered. Deleting one from the account isn't
+  enough: call `unregisterPost` too. The transcript goes at once and the audio at its next hourly cleanup, and
+  `getRemotePost` answers 410 from then on.
 - Deleting the record deletes the recording. Deleting a space doesn't delete the records in it, so delete those first.
 
 ### Publishing our lexicons
