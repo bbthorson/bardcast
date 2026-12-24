@@ -172,6 +172,8 @@ export function CharacterSheet({
     [characterId, liveData?.seat],
   );
 
+  // Never the bare DID: it means nothing to a person.
+  const playedBy = liveData?.handle ?? (c.player.startsWith("did:") ? "" : c.player);
   const hue = propHue ?? hueForCharacter(characterId);
   const chapterLabel = propChapterLabel ?? "Character sheet";
   const heroSeal = useMemo(() => playerSeal(c.player.startsWith("did:") ? c.player : c.id, liveData?.imprint, { hue, bars: 72, amp: 15 }), [c.player, c.id, liveData?.imprint, hue]);
@@ -218,9 +220,9 @@ export function CharacterSheet({
           )}
           {liveData?.sheet?.species && <span className="chip">{liveData.sheet.species}</span>}
           {liveData?.sheet?.background && <span className="chip">{liveData.sheet.background}</span>}
-          {c.player && (
+          {playedBy && (
             <span className="chip">
-              played by <span className="font-mono">{c.player}</span>
+              played by <span className="font-mono">{playedBy}</span>
             </span>
           )}
         </div>

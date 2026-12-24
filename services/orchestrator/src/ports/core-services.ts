@@ -1,8 +1,10 @@
 import type { EngagementChannel } from "@bardcast/engagement";
+import type { AntiphonyEvents } from "./antiphony-events.js";
 import type { AudioRenderer } from "./audio-renderer.js";
 import type { AudioStorage } from "./audio-storage.js";
 import type { DecisionModel } from "./decision-model.js";
 import type { IdentityProvider } from "./identity-provider.js";
+import type { Live } from "./live.js";
 import type { NarrativeWriter } from "./narrative-writer.js";
 import type { Store } from "./store.js";
 import type { VoiceCloner } from "./voice-cloner.js";
@@ -59,6 +61,10 @@ export interface CoreServices {
   operators?: Array<`did:${string}`>;
   /** Only operators, and whoever they've added, may host (use-cases/hosts.ts). Wherever sign-in is real. */
   hostsByInvitation?: boolean;
+  /** Taking turns, and telling whoever's watching. Absent off Workers, and then the app only checks back. */
+  live?: Live;
+  /** Antiphony telling us things. Absent without a DID and key of our own for it to know us by, and then we ask it. */
+  antiphonyEvents?: AntiphonyEvents;
   clock: () => Date;
   managingApp?: ManagingApp;
 }

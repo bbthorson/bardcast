@@ -116,7 +116,7 @@ export function CreateCampaign({
               />
             )}
           </Field>
-          <Field label="Calendar name" optional>
+          <Field label="In-world calendar" optional help="What people in your story call their calendar. Chapters are dated to suit it.">
             {(control) => <input {...control} className="field" placeholder="Reckoning of Ash" value={calendar} onChange={(e) => setCalendar(e.target.value)} disabled={loading} />}
           </Field>
           {error && <Notice tone="bad">{error}</Notice>}

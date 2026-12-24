@@ -3,6 +3,7 @@ import { cors } from "hono/cors";
 import { AntiphonyError } from "./ports/antiphony-gateway.js";
 import type { CoreServices } from "./ports/index.js";
 import { alertsRoutes } from "./routes/alerts.js";
+import { antiphonyRoutes } from "./routes/antiphony.js";
 import { answersRoutes } from "./routes/answers.js";
 import { atprotoRoutes } from "./routes/atproto.js";
 import { campaignsRoutes } from "./routes/campaigns.js";
@@ -62,6 +63,7 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
   });
 
   atprotoRoutes(app, svc);
+  antiphonyRoutes(app, svc);
   campaignsRoutes(app, svc);
   groupsRoutes(app, svc);
   alertsRoutes(app, svc);

@@ -33,6 +33,13 @@ export function afterAnswering(c: Context, work: Promise<void>): void {
   }
 }
 
+/** Keep going if they close the app or their phone locks: what they're waiting for will be there when they're back. */
+export function seeItThrough<T>(c: Context, work: Promise<T>): Promise<T> {
+  // Whoever awaits the work deals with it failing.
+  afterAnswering(c, work.then(() => undefined, () => undefined));
+  return work;
+}
+
 /** Validate an uploaded audio blob against the 90-second / 5 MiB bound and MIME allowlist. */
 export function validateAudioBlob(blob: Blob): string | null {
   if (blob.size <= 0) return "audio file must not be empty";

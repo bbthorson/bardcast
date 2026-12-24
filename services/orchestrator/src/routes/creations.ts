@@ -32,7 +32,7 @@ import {
   startCreation,
 } from "../use-cases/index.js";
 import { respond } from "./respond.js";
-import { afterAnswering, audioBodyLimit, validateAudioBlob, resolvePlayer } from "./shared.js";
+import { afterAnswering, audioBodyLimit, seeItThrough, validateAudioBlob, resolvePlayer } from "./shared.js";
 
 /** Nothing has to be sent. */
 const StartCreationSchema = z.object({ opener: OpenerId.optional() }).nullable();
@@ -97,6 +97,15 @@ export function creationsRoutes(app: Hono, svc: CoreServices): void {
     }),
   );
 
+  // Whether they may watch it. worker.ts asks before it opens the socket (ports/live.ts).
+  app.get(
+    "/api/creations/:id/live",
+    asPlayer(async (c, did) => {
+      await getCreation(svc, { id: c.req.param("id")!, did });
+      return c.body(null, 204);
+    }),
+  );
+
   // The answer to the current prompt: multipart `audio` (and optional `text`), or JSON { text } as the typed fallback.
   app.post(
     "/api/creations/:id/answer",
@@ -124,7 +133,8 @@ export function creationsRoutes(app: Hono, svc: CoreServices): void {
           return c.json({ error: status === 413 ? "payload_too_large" : "validation_failed", message: audioErr }, status);
         }
       }
-      return respond(c, CreationView, await answerCreation(svc, { id: c.req.param("id")!, did, ...(audio ? { audio } : {}), ...(text ? { text } : {}) }));
+      const answered = answerCreation(svc, { id: c.req.param("id")!, did, ...(audio ? { audio } : {}), ...(text ? { text } : {}) });
+      return respond(c, CreationView, await seeItThrough(c, answered));
     }),
   );
 
@@ -140,7 +150,7 @@ export function creationsRoutes(app: Hono, svc: CoreServices): void {
   );
 
   // Move on without the player: picks up a transcript Antiphony finished, or retries a failed step.
-  app.post("/api/creations/:id/advance", asPlayer(async (c, did) => respond(c, CreationView, await advanceCreation(svc, { id: c.req.param("id")!, did }))));
+  app.post("/api/creations/:id/advance", asPlayer(async (c, did) => respond(c, CreationView, await seeItThrough(c, advanceCreation(svc, { id: c.req.param("id")!, did })))));
 
   app.post(
     "/api/creations/:id/pick",

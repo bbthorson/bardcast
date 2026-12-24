@@ -81,6 +81,7 @@ real capability, write an adapter — do not reach into a use-case and call a ve
 Ports: `AntiphonyGateway`, `PlayerRepo` (writes to a player's own account), `PlayerSpace` and `SpaceRecordings`
 (the recordings there, and Antiphony's copies), `CampaignSpaces` (a campaign's space in its DM's account), `GroupHostGateway` (Atmosphere Groups `org.atgrp.*`), `NarrativeWriter`,
 `VoiceCloner`, `AudioRenderer`, `IdentityProvider`, `EngagementChannel`, `DecisionModel`, `Store`,
+`AntiphonyEvents` (Antiphony's signed webhooks), `Live` (one at a time, and telling whoever's watching; `docs/hosting.md`),
 `ServiceAuthVerifier` (atproto service auth a space host sends Bardcast as managing app). Unimplemented
 adapters are stubs marked `TODO(bardcast)`.
 

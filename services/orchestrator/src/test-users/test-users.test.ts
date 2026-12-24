@@ -46,6 +46,9 @@ describe("the test users", () => {
     const open = (who: { did: string }) => get<{ dmHandle?: string; party: Array<{ player: string; handle?: string }>; error?: string }>(who, `/api/campaigns/${world.campaignId}`);
     expect((await open(dana)).party.map((p) => p.handle)).toEqual(["wren.bardcast.test", "bram.bardcast.test"]);
     expect((await open(wren)).dmHandle).toBe("dana.bardcast.test");
+    const { party } = await get<{ party: Array<{ id: string; handle: string }> }>(dana, `/api/campaigns/${world.campaignId}`);
+    const wrens = party.find((p) => p.handle === "wren.bardcast.test")!;
+    expect(await get(dana, `/api/campaigns/${world.campaignId}/characters/${wrens.id}`)).toMatchObject({ handle: "wren.bardcast.test" });
     expect(await open(noor)).toMatchObject({ error: "forbidden" });
   });
 
