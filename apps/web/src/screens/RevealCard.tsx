@@ -103,7 +103,7 @@ export function RevealCard({
             Their character sheet
           </Button>
         ) : (
-          <Button look="quiet" style={{ color: on.text, textShadow: shadow.text }} onClick={() => turnTo("front")}>
+          <Button look="quietWoods" onClick={() => turnTo("front")}>
             ‹ Back to their story
           </Button>
         )}

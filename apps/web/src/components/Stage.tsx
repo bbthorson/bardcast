@@ -1,7 +1,5 @@
-import { color, font, on, shadow, shape, texture, ground, voiceColor, wash } from "@bardcast/brand";
-import { useCallback, useState, type CSSProperties, type ReactNode, type Ref } from "react";
-import { pageWidth } from "@bardcast/app-kit";
-import { styles } from "../ui.js";
+import { voiceColor } from "@bardcast/brand";
+import { useCallback, useState, type ReactNode, type Ref } from "react";
 
 /**
  * A screen the story plays out on (docs/ui.md, "The stage"): a see-through bar,
@@ -10,12 +8,12 @@ import { styles } from "../ui.js";
  */
 export function Stage({ bar, dock, dockRef, storyRef, children }: { bar: ReactNode; dock: ReactNode; /** From `useDock`, so whoever's standing there can stand above it. */ dockRef: Ref<HTMLDivElement>; storyRef?: Ref<HTMLDivElement>; children: ReactNode }) {
   return (
-    <div className="bc-stage" style={{ display: "flex", flexDirection: "column", width: "100%", maxWidth: pageWidth.reading, margin: "0 auto", boxSizing: "border-box", textShadow: shadow.text }}>
+    <div className="bc-stage mx-auto flex w-full max-w-reading flex-col text-shadow-woods">
       {bar}
-      <div ref={storyRef} tabIndex={-1} className="bc-story" style={{ outline: "none", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 14 }}>
+      <div ref={storyRef} tabIndex={-1} className="bc-story flex flex-col gap-3.5 outline-none">
         {children}
       </div>
-      <div ref={dockRef} className="bc-dock" style={{ flex: "none", display: "flex", flexDirection: "column" }}>
+      <div ref={dockRef} className="bc-dock flex flex-none flex-col">
         {dock}
       </div>
     </div>
@@ -35,12 +33,12 @@ export function useDock(): [(el: HTMLDivElement | null) => (() => void) | undefi
 }
 
 /** Under what's said by nobody in particular: dark enough to lift it off the woods, and not a card. */
-export const smoked: CSSProperties = { background: wash.room, borderRadius: shape.radius.card, padding: "12px 16px" };
+export const smoked = "rounded-card bg-wash-room px-4 py-3";
 
 /** The world talking: down the middle, on smoked glass, and it comes down from above. */
 export function Narration({ children }: { children: ReactNode }) {
   return (
-    <p className="bc-from-above" style={{ fontFamily: font.display, fontSize: 19, lineHeight: 1.4, margin: 0, ...smoked, textAlign: "center", color: on.text, textWrap: "pretty" }}>
+    <p className={`bc-from-above ${smoked} text-center font-display text-told text-pretty text-on`}>
       {children}
     </p>
   );
@@ -51,24 +49,15 @@ export function Speech({ who, hue, children }: { who: "you" | (string & {}); /**
   const you = who === "you";
   return (
     <div
-      className={you ? "bc-from-right" : "bc-from-left"}
-      style={{
-        alignSelf: you ? "flex-end" : "flex-start",
-        maxWidth: "84%",
-        boxSizing: "border-box",
-        padding: "10px 14px 12px",
-        borderRadius: shape.radius.card,
-        boxShadow: shadow.card,
-        ...(you ? { background: color.feltRaised, border: `1px solid ${color.feltWorn}`, color: color.chalk, textShadow: "none" } : { ...texture.vellum, ...ground.vellum }),
-      }}
+      className={`max-w-[84%] rounded-card px-3.5 pt-2.5 pb-3 shadow-card ${you ? "bc-from-right self-end border border-felt-worn bg-felt-raised text-chalk text-shadow-none" : "bc-from-left self-start surface-vellum"}`}
     >
-      <p style={{ fontSize: 13, fontWeight: 600, margin: "0 0 2px", color: hue !== undefined ? voiceColor(hue, you ? "felt" : "vellum") : on.dim }}>{you ? "You" : who}</p>
-      <p style={{ fontFamily: font.display, fontSize: 18, lineHeight: 1.35, margin: 0, overflowWrap: "anywhere", textWrap: "pretty" }}>{children}</p>
+      <p className="mb-0.5 text-note font-semibold text-on-dim" style={{ color: hue === undefined ? undefined : voiceColor(hue, you ? "felt" : "vellum") }}>{you ? "You" : who}</p>
+      <p className="font-display text-said text-pretty wrap-anywhere">{children}</p>
     </div>
   );
 }
 
 /** A quiet word about how the game works, or what happens to something. */
 export function Aside({ children }: { children: ReactNode }) {
-  return <p style={{ ...styles.small, color: on.text, textAlign: "center", textWrap: "pretty" }}>{children}</p>;
+  return <p className="text-center type-small text-pretty text-on">{children}</p>;
 }

@@ -78,11 +78,22 @@ campaign's page sets it to the character they play there. A screen doesn't have 
 - `compact` (what you get if you don't say): anything else on a sheet.
 - `paper`: anything else straight on the woods, where a dark green button is lost among the trees.
 - `quiet`: words only. Cancel, not now.
+- `quietWoods`: the same straight on the woods, where dim words are lost.
 - `danger`: deletes something. Ask twice first.
 - `tiny`, `tinyQuiet`: several beside a thing in a list.
 - `link`: underlined words in a sentence.
 - `icon`: a drawing or a ×. It needs an `aria-label`.
 - `bare`: a row, a card or a marker that can be pressed but isn't drawn as a button.
+
+A button's `className` only places it (`self-start`, `mt-3`). What it looks like is its `look`, in
+`packages/app-kit/base.css`. If you're about to recolour one, it needs a look of its own.
+
+## Words, fields and surfaces in classes
+
+`type-h1`, `type-h2`, `type-h3`, `type-lede`, `type-muted`, `type-small`, `type-meta` and `type-eyebrow` are the type scale;
+`field` is something to fill in; `surface-vellum` and `surface-felt` are what they're on. Any other class wins over the
+first two, so `type-muted text-on` is muted words at full strength. `styles.*` is the older way of saying the same, going
+as screens are moved over.
 
 ## Going somewhere
 

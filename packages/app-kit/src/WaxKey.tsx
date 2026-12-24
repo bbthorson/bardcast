@@ -2,7 +2,6 @@ import { color, on, pressInto, seal, type Seal } from "@bardcast/brand";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "./Button.js";
 import { SealMark } from "./Seal.js";
-import { text } from "./text.js";
 
 /** Spokes in one lap of the wax, one every tenth of a second. */
 const LAP = 72;
@@ -121,10 +120,11 @@ export function WaxKey({
         pointed.current = false;
       }}
       onContextMenu={(e) => e.preventDefault()}
-      style={{ display: "flex", alignItems: "center", maxWidth: "100%", ...(apart ? { flexDirection: "column", alignSelf: "center", gap: 4, textAlign: "center", borderRadius: 16, padding: "0 12px 4px", textShadow: "inherit" } : { gap: 14, textAlign: "left", borderRadius: 48, paddingRight: 12 }), touchAction: "none", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}
+      className={`flex max-w-full touch-none items-center select-none [text-shadow:inherit] ${apart ? "flex-col gap-1 self-center rounded-card px-3 pb-1 text-center" : "gap-3.5 rounded-full pr-3 text-left"}`}
+      style={{ WebkitTouchCallout: "none" }}
     >
-      <span style={{ position: "relative", flex: "none", width: size, height: size, display: "grid", placeItems: "center" }}>
-        <svg viewBox="0 0 100 100" aria-hidden style={{ position: "absolute", inset: 0, transform: "rotate(-90deg)" }}>
+      <span className="relative grid flex-none place-items-center" style={{ width: size, height: size }}>
+        <svg viewBox="0 0 100 100" aria-hidden className="absolute inset-0 -rotate-90">
           <circle cx="50" cy="50" r="46" fill="none" stroke={recording ? on.line : color.candle} strokeWidth="4" />
           {recording && <circle cx="50" cy="50" r="46" fill="none" stroke={color.hearth} strokeWidth="4" strokeDasharray={around} strokeDashoffset={around * (1 - Math.min(1, elapsedMs / maxMs))} />}
         </svg>
@@ -132,9 +132,9 @@ export function WaxKey({
           <SealMark seal={pressInto(wax ?? PLAIN, recording ? cut(levels) : [])} size={size * 0.8} rotate={-7} />
         </span>
       </span>
-      <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-        <span style={{ fontSize: 17, fontWeight: 600 }}>{recording ? time : label}</span>
-        <span style={{ ...text.small, ...(apart ? { color: on.text } : {}) }}>{recording ? (held ? "Let go when you're done" : "Tap the wax when you're done") : apart ? "Hold the wax, or tap it" : "Hold the wax while you talk, or tap it"}</span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-button font-semibold">{recording ? time : label}</span>
+        <span className={`type-small ${apart ? "text-on" : ""}`}>{recording ? (held ? "Let go when you're done" : "Tap the wax when you're done") : apart ? "Hold the wax, or tap it" : "Hold the wax while you talk, or tap it"}</span>
       </span>
     </Button>
   );

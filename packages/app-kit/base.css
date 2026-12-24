@@ -63,6 +63,149 @@
 }
 
 @layer components {
+  /* The type scale. Colours follow the surface, so each works on felt, on the woods and on vellum. */
+  .type-eyebrow {
+    @apply font-mono text-meta font-normal tracking-widest text-on-dim uppercase;
+  }
+  .type-h1 {
+    @apply font-display text-h1 font-normal text-pretty wrap-anywhere;
+  }
+  .type-h2 {
+    @apply font-display text-h2 font-normal;
+  }
+  .type-h3 {
+    @apply font-display text-h3 font-normal;
+  }
+  .type-lede {
+    @apply text-lede text-pretty text-on-dim;
+  }
+  .type-muted {
+    @apply text-body text-on-dim;
+  }
+  /* The small print under or beside something. */
+  .type-small {
+    @apply text-small text-on-dim;
+  }
+  .type-meta {
+    @apply font-mono text-meta text-on-dim;
+  }
+
+  /* Something to fill in, set into whatever it's on. */
+  .field {
+    @apply h-13 w-full rounded-well border border-on-line bg-on-well px-4 font-ui text-button text-on;
+  }
+
+  /*
+   * Every look a button has (docs/ui.md says when to use which). The filled ones
+   * are the side of a d6. contrast.test.ts reads the colours from here.
+   */
+  .look-candle,
+  .look-candleSmall,
+  .look-secondary,
+  .look-compact,
+  .look-paper,
+  .look-quiet,
+  .look-quietWoods,
+  .look-danger,
+  .look-tiny,
+  .look-tinyQuiet {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2.5 font-ui no-underline text-shadow-none;
+  }
+  .look-candle,
+  .look-secondary {
+    @apply h-14 px-8 text-button bevel-16;
+  }
+  .look-candleSmall,
+  .look-compact,
+  .look-paper,
+  .look-quiet,
+  .look-quietWoods,
+  .look-danger {
+    @apply h-11 px-5.5 text-button-small bevel-13;
+  }
+  .look-tiny,
+  .look-tinyQuiet {
+    @apply h-9 px-4 text-button-tiny bevel-10;
+  }
+  /* No shape of their own, so their words are in whatever reads on the surface under them. */
+  .look-link,
+  .look-icon,
+  .look-bare {
+    @apply cursor-pointer no-underline;
+    text-align: inherit;
+  }
+
+  /* The one next action on a screen. */
+  .look-candle {
+    @apply bg-candle font-semibold text-felt;
+  }
+  /* The candle where there's only room for a small one. */
+  .look-candleSmall {
+    @apply bg-candle font-semibold text-felt;
+  }
+  /* The same size, beside or instead of the candle. */
+  .look-secondary {
+    @apply bg-felt-line font-medium text-chalk;
+  }
+  /* Any other button on a sheet. */
+  .look-compact {
+    @apply bg-felt-line font-medium text-chalk;
+  }
+  /* Any other button straight on the woods, where a felt one is lost among the trees. */
+  .look-paper {
+    @apply bg-vellum font-medium text-ink;
+  }
+  /* Words only: cancel, not now. */
+  .look-quiet {
+    @apply bg-transparent text-on-dim;
+    text-shadow: inherit;
+  }
+  /* The same straight on the woods, where dim words are lost too. */
+  .look-quietWoods {
+    @apply bg-transparent text-on;
+    text-shadow: inherit;
+  }
+  .look-danger {
+    @apply bg-wash-hearth text-on-bad;
+  }
+  /* One of several beside a thing in a list; `tinyQuiet` for all but the first. */
+  .look-tiny {
+    @apply bg-felt-line font-medium text-chalk;
+  }
+  .look-tinyQuiet {
+    @apply bg-transparent px-2.5 text-on-dim;
+    clip-path: none;
+    text-shadow: inherit;
+  }
+  /* Underlined words, in a sentence or on their own. */
+  .look-link {
+    @apply bg-transparent text-on underline underline-offset-3;
+  }
+  /* A 44px square for a drawing or a ×. Give it an `aria-label`. */
+  .look-icon {
+    @apply inline-flex size-11 flex-none items-center justify-center bg-transparent text-on;
+  }
+
+  .look-candle:disabled,
+  .look-candleSmall:disabled,
+  .look-secondary:disabled,
+  .look-compact:disabled,
+  .look-paper:disabled,
+  .look-tiny:disabled {
+    @apply bg-felt-line text-chalk-dim;
+  }
+  .look-quiet:disabled,
+  .look-quietWoods:disabled,
+  .look-danger:disabled,
+  .look-tinyQuiet:disabled,
+  .look-link:disabled,
+  .look-icon:disabled {
+    @apply opacity-60;
+  }
+  [class*="look-"]:disabled {
+    @apply cursor-not-allowed;
+  }
+
   /* The wax you speak into (WaxKey.tsx), pushed down while it's listening. */
   .bc-wax {
     display: flex;
