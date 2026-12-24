@@ -127,7 +127,9 @@ export function playersRoutes(app: Hono, svc: CoreServices): void {
         };
       });
 
-    return respond(c, CharacterDetail, { characterId, profile, sheet, seat, played, behavior, voice, actions, imprint: await svc.store.getSealImprint(owner) });
+    const [imprint, handles] = await Promise.all([svc.store.getSealImprint(owner), svc.store.getHandles([owner])]);
+    const handle = handles.get(owner);
+    return respond(c, CharacterDetail, { characterId, profile, ...(handle ? { handle } : {}), sheet, seat, played, behavior, voice, actions, imprint });
   });
 
   app.get("/api/seal", async (c) => {

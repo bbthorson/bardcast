@@ -102,6 +102,8 @@ export type CharacterActionEntry = z.infer<typeof CharacterActionEntry>;
 export const CharacterDetail = z.object({
   characterId: z.string(),
   profile: CharacterProfile,
+  /** The handle their player last signed in with. Missing if they haven't opened a campaign since. */
+  handle: z.string().optional(),
   /** The player's own sheet, the same in every campaign. */
   sheet: CharacterSheet.nullable(),
   /** This campaign's seat: the sheet as played here, and what replies here taught us. */
