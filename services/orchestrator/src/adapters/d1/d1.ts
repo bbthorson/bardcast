@@ -173,6 +173,15 @@ export const D1_SCHEMA: readonly string[] = [
     created_at TEXT NOT NULL,
     PRIMARY KEY (campaign_id, player_did)
   )`,
+  // Answers and secrets saved in players' own accounts, by the question ('' for a secret) (use-cases/campaign-space.ts).
+  `CREATE TABLE IF NOT EXISTS kept_answers (
+    uri TEXT PRIMARY KEY,
+    campaign_id TEXT NOT NULL,
+    prompt_uri TEXT NOT NULL,
+    data TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_kept_answers_prompt ON kept_answers (campaign_id, prompt_uri, created_at)`,
   `CREATE TABLE IF NOT EXISTS campaign_invites (
     code TEXT PRIMARY KEY,
     campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,

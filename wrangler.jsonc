@@ -17,7 +17,9 @@
   "main": "./services/orchestrator/src/worker.ts",
   "compatibility_date": "2026-07-11",
   // @atproto/oauth-client-node needs node:crypto; Workers provides it here.
-  "compatibility_flags": ["nodejs_compat"],
+  // fetch_redirect_error: @atproto-labs/did-resolver looks up a DID with `redirect: "error"`, which Workers
+  // refuses without it, and then checkAccess can't tell who's asking.
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
   "assets": {
     // `npm run build` (the Cloudflare build command) builds every workspace;
     // this points at the front door's output specifically.

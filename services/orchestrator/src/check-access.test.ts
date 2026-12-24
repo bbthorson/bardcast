@@ -40,7 +40,7 @@ function services(store: InMemoryStore, opts: { managing?: boolean } = {}): Core
             appDid: APP,
             serviceAuth: new AtprotoServiceAuthVerifier({
               // Bardcast's spaces are hosted under its own DID: the host signs as it.
-              resolver: resolver({ [APP]: didDoc(APP, host), [otherAuthority]: didDoc(otherAuthority, host) }),
+              resolver: resolver({ [APP]: didDoc(APP, host), [DM]: didDoc(DM, host), [otherAuthority]: didDoc(otherAuthority, host) }),
               now: () => NOW * 1000,
             }),
           },
@@ -84,6 +84,19 @@ describe("com.atproto.managedspace.checkAccess", () => {
       body: { read: true, write: true },
     });
     expect(await check(svc, { space, repo: STRANGER })).toEqual({ status: 200, body: { read: false, write: false } });
+  });
+
+  it("lets a DM and Bardcast read the space in the DM's account, and the party only save in it", async () => {
+    const auth = await serviceJwt(host, { iss: DM, aud: managingAppRef(APP) });
+    const mine = ref(campaignSpace(CAMPAIGN), DM);
+    const may = async (repo: string, space = mine) => (await check(svc, { space, repo }, auth)).body;
+    expect(await may(DM)).toEqual({ read: true, write: true });
+    expect(await may(APP)).toEqual({ read: true, write: false });
+    expect(await may(ALICE)).toEqual({ read: false, write: true });
+    expect(await may(STRANGER)).toEqual({ read: false, write: false });
+    // Somebody else's account claiming the same campaign.
+    const theirs = await serviceJwt(host, { iss: otherAuthority, aud: managingAppRef(APP) });
+    expect((await check(svc, { space: ref(campaignSpace(CAMPAIGN), otherAuthority), repo: APP }, theirs)).body).toEqual({ read: false, write: false });
   });
 
   it("lets a player alone into their own space", async () => {

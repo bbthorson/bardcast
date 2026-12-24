@@ -1,22 +1,23 @@
 # Where campaign recordings live: options
 
-**Status:** proposal, 2026-12-24. Nothing here is decided or built.
+**Status:** both recommendations agreed on 2026-12-24. Saving answers and secrets in the campaign's space is built (steps 1
+and 2 of "What building A involves"). Leaving a campaign isn't.
 
-What a player says while making a character is now saved privately in their own account. What they say in a
-campaign (answers to the DM, secrets) is still kept for them by Antiphony. This page is about moving those too.
+What a player says while making a character is saved privately in their own account. This page is how what they say in a
+campaign (answers to the DM, secrets) came to be too, and what happens to it when they leave.
 
 ## The short version
 
-**Recommended: the DM's account owns a private space for each campaign, and Bardcast is let in to read it.** Players'
+**Decided: the DM's account owns a private space for each campaign, and Bardcast is let in to read it.** Players'
 answers are saved in their own accounts, as part of that space. The party hears them through Bardcast, as today.
 
-Two decisions to make:
+The two decisions:
 
-1. **Whose space do answers go in?** Recommended: the DM's (option A), with only the DM and Bardcast able to read it.
-2. **What happens when a player leaves?** Recommended: the table can't hear their answers any more, the recordings stay
+1. **Whose space do answers go in?** The DM's (option A), with only the DM and Bardcast able to read it.
+2. **What happens when a player leaves?** The table can't hear their answers any more, the recordings stay
    in their account, and chapters already told stay with the campaign.
 
-Now is a cheap time to choose. A recording's address names the space it's in, so moving one later means saving it again.
+It was a cheap time to choose. A recording's address names the space it's in, so moving one later means saving it again.
 Bardcast's campaigns and unfinished characters were cleared on 2026-12-24, so there's nothing to move.
 
 ## Decision 1: whose space?
@@ -33,7 +34,7 @@ What changes is who can reach the original.
 | What it depends on | The DM signing in to start the campaign | Each player's sign-in | Bardcast staying signed in to one account | A group host |
 | If the owner goes away | That campaign needs a new space | Only their own answers are affected | Every campaign is affected | The group can move to another host |
 
-### A. The DM's account (recommended)
+### A. The DM's account (chosen)
 
 - **It matches the table.** The DM starts the campaign, invites people and already hears every answer, secrets included.
 - **Bardcast is let in as itself.** It has its own identity (`did:web:bardcast.app`) and key, which is enough to ask for a pass:
@@ -47,8 +48,8 @@ What changes is who can reach the original.
   holds everything: what only the DM may hear is never readable by the party, so no extra spaces for secrets.
 - **The cost:** a wider permission for players, because DMs differ. It should allow saving and deleting in Bardcast's campaign
   spaces, whoever owns them, and nothing else.
-- **If the DM deletes the space or their account,** the recordings stay in the players' accounts, and Antiphony's copies keep
-  working until Bardcast has them removed. Handing the campaign to another DM would mean a new space for new answers.
+- **If the DM deletes the space or their account,** the recordings stay in the players' accounts, but Antiphony drops its copies
+  once it has seen the space gone twice, an hour apart, and then the table can't hear them. New answers stay with Antiphony. Handing the campaign to another DM would mean a new space for new answers.
 
 ### B. The player's own space
 
@@ -104,19 +105,18 @@ would delete the only one, so Bardcast should say so first.
 
 ## What building A involves
 
-1. **Turn on the `fetch_redirect_error` compatibility flag** in `wrangler.jsonc`. Without it, looking up an account's DID
-   fails on Cloudflare (`AtprotoServiceAuthVerifier`), so the live `checkAccess` would answer 500 to every real request. Nothing
-   calls it yet.
-2. **Save answers and secrets in the campaign's space.**
-   - Sign-in asks for the new permissions, and drops them if the provider doesn't know them. A campaign whose DM can't have a space,
-     and any player whose account can't save to it, stays with Antiphony, as now.
-   - Starting a campaign makes its space in the DM's account. Its owner is stored with the campaign, and `checkAccess` answers for it:
-     read for the DM and Bardcast, write for the party.
+1. **Built: the `fetch_redirect_error` compatibility flag** in `wrangler.jsonc`. Without it, looking up an account's DID
+   fails on Cloudflare (`AtprotoServiceAuthVerifier`), so the live `checkAccess` would answer 500 to every real request.
+2. **Built: answers and secrets saved in the campaign's space** (`use-cases/campaign-space.ts`).
+   - Sign-in asks everyone for one new permission, and whoever may host for another, and drops them if the provider doesn't
+     know them. A campaign whose DM can't have a space, and any player whose account can't save to it, stays with Antiphony.
+   - Starting a campaign makes its space in the DM's account, keyed by the campaign (`campaign.space`). If it can't yet, asking a
+     question tries again. `checkAccess` answers for it: read for the DM and Bardcast, write for the party.
    - Antiphony reads each answer on a pass Bardcast signs itself.
-   - **Bardcast keeps its own list of which answer belongs to which question.** Today that comes from Antiphony's
+   - **Bardcast keeps its own list of which answer belongs to which question** (`kept_answers`). For the rest, that comes from Antiphony's
      threads, which don't show a recording kept in someone's account next to a question Antiphony hosts.
-   - Update "Your data" and the join page. A player should be told that the DM's own apps can read what they save there.
-3. **Leaving a campaign**, and removing a player, with the rules above. Chapters must skip a player who has left.
+   - "Your data" and the join page tell players that the DM's own apps can read what they save there.
+3. **Next: leaving a campaign**, and removing a player, with the rules above. Chapters must skip a player who has left.
 
 The DM's questions stay with Antiphony, under Bardcast, for now. So do chapters, seats and the action log in Bardcast's own
 database: those belong to the table, not to a player.
@@ -139,12 +139,10 @@ Two things to know when building it:
 - **A player's provider doesn't ask before saving into someone else's space.** The DM's provider asks afterwards whether
   the player may write. Bardcast has to check the party itself, as it does now.
 - **Antiphony wasn't part of this.** It has read a recording from a real account before, but not on a pass signed by Bardcast.
+  Its own code has, against the reference PDS run locally, with the finished feature.
 
-## What this would change
+## What this changed
 
 On 2026-11-01 we decided that a player's replies would live in the campaign's space, under the table's own account
 (`integration-with-core.md`). Option A keeps that, with the DM's account standing in for the table's. A table that later wants
 a group account can have one for new campaigns.
-
-If A is agreed, also update "Who keeps what" and "Who should host what" in `integration-with-core.md`, "What's next" in
-`spaces-beta-readiness.md`, and the space rules in `CLAUDE.md`.

@@ -26,7 +26,7 @@ export interface SpaceAccess {
 const NONE: SpaceAccess = { read: false, write: false };
 const MEMBER: SpaceAccess = { read: true, write: true };
 
-/** A campaign's spaces are hosted under Bardcast's DID or its linked Atmosphere Group's. */
+/** A campaign's spaces at Antiphony are under Bardcast's DID or its linked Atmosphere Group's. */
 const hostsCampaign = (campaign: Campaign, authority: string, appDid: string) =>
   authority === appDid || (campaign.groupDid !== undefined && authority === campaign.groupDid);
 
@@ -34,8 +34,12 @@ const hostsCampaign = (campaign: Campaign, authority: string, appDid: string) =>
  * Bardcast's answer, as the managing app of its spaces, to "may this account
  * read or write this space?" (`com.atproto.managedspace.checkAccess`).
  *
- *  - A campaign's space: its DM and its party, both read and write (the DM
- *    posts prompts; players post replies).
+ *  - A campaign's space in its DM's account: the DM and Bardcast itself read,
+ *    and the party writes. The party doesn't read: they hear answers through
+ *    Bardcast, and any app one of them signs in to could otherwise download
+ *    everyone's voice.
+ *  - A campaign's space at Antiphony: its DM and its party, both read and write
+ *    (the DM posts prompts; players post replies).
  *  - A player's space: that player alone.
  *  - A whisper space: that player, while they're in the campaign, and its DM.
  *  - Without `repo`, the host is asking about public reads. None of Bardcast's
@@ -46,14 +50,14 @@ const hostsCampaign = (campaign: Campaign, authority: string, appDid: string) =>
  * failure (the store is down) throws, and the host reports that as
  * `UpstreamFailure`, which nobody takes for a loss of access.
  *
- * The space's authority itself never reaches here: hosts authorize it under
+ * The space's authority itself never needs to ask here: hosts authorize it under
  * every policy. Bardcast writes as the authority (chapters, the narrator).
  *
  * `clientId` (the OAuth client the account is using) is not checked: any app a
  * member uses may read what the member may read. TODO(bardcast): decide whether
  * campaign audio is readable only through Bardcast's own client.
  *
- * What only the DM may hear is never in the campaign's space
+ * At Antiphony, what only the DM may hear is never in the campaign's space
  * (`private-questions.ts`), so this rule can't let a member's own client read it.
  */
 export async function checkSpaceAccess(
@@ -67,6 +71,10 @@ export async function checkSpaceAccess(
     case SpaceTypes.campaign: {
       const campaign = await svc.store.getCampaign(space.key);
       if (!campaign) return NONE;
+      if (space.authority === campaign.dm) {
+        const role = campaignRole(campaign, repo);
+        return { read: role === "dm" || repo === input.appDid, write: role !== null };
+      }
       if (!hostsCampaign(campaign, space.authority, input.appDid)) return NONE;
       return campaignRole(campaign, repo) ? MEMBER : NONE;
     }

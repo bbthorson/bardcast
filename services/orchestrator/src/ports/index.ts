@@ -14,3 +14,4 @@ export * from "./rpg-actor-writer.js";
 export * from "./group-host.js";
 export * from "./player-repo.js";
 export * from "./player-space.js";
+export * from "./campaign-space.js";

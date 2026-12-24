@@ -1,5 +1,6 @@
 import { campaignPath, campaignSpace, questionKey, whisperSpace, type Prompt } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
+import { openCampaignSpace } from "./campaign-space.js";
 import { asks } from "./prompt-answers.js";
 import { partyOf } from "./seats.js";
 import { reportFailure } from "./failures.js";
@@ -34,6 +35,9 @@ export async function publishPrompt(svc: CoreServices, input: PublishPromptInput
   const asked = party.filter((m) => asks({ audience }, m));
   // What only the DM hears never goes in the campaign's space (private-questions.ts).
   const whisperTo = heardBy === "party" ? undefined : audience.length === 1 && asked.length === 1 ? asked[0]!.player : input.dmDid;
+
+  // If their DM couldn't have the campaign's space before, they may since.
+  if (!campaign?.space) await openCampaignSpace(svc, input.campaignId);
 
   const vp = await svc.antiphony.createPrompt({
     title: input.title,

@@ -44,9 +44,12 @@ kit, not the private repo.
 - **A player's own account is public, except their private space there.** Characters are copied there only
   after their player says yes (`use-cases/publish-character.ts`, the one place that writes public records).
   Never put anything public there that came from a campaign, a recording or a voice clone.
-- **Every recording goes into a space.** A campaign's prompts and replies live in
-  `campaignSpace(campaignId)`, what one player and the DM say alone (secrets, private questions) in
-  `whisperSpace(campaignId, did)`, both at Antiphony. A player's creation recordings go in a private space in
+- **Every recording goes into a space.** What a player says in a campaign (answers, secrets) is saved in
+  their own account, in the campaign's space, which the DM's account owns (`campaign.space`,
+  `use-cases/campaign-space.ts`). Only the DM and Bardcast may read it; the party hears through Bardcast, so
+  Bardcast checks who may hear what. If either account can't, it stays at Antiphony, where the DM's prompts
+  always are: `campaignSpace(campaignId)`, or `whisperSpace(campaignId, did)` for what one player and the DM
+  say alone. Read answers with `repliesFrom` or `repliesTo`, never `listReplies` alone. A player's creation recordings go in a private space in
   their own account (`use-cases/own-space.ts`), or in `playerSpace(did)` at Antiphony if their account can't
   take them; the narrator's questions are always there. Antiphony keeps a copy of the ones in accounts, so
   delete from both, with `removeFromAccount`. Never post audio flat. Audio in a space plays only from
@@ -56,13 +59,13 @@ kit, not the private repo.
   `startsWith("at://")`, no hand-split paths. Bardcast uses the Spaces beta `at:space/…` format
   (see `docs/spaces-beta-readiness.md`).
 - **Members own what they write; the table owns what Bardcast generates.** Decided 2026-11-01
-  (`docs/integration-with-core.md`). A standalone campaign needs only a space under `BARDCAST_DID`
-  (`did:web:bardcast.app`). When a table wants to share identity and membership across multiple
+  (`docs/integration-with-core.md`). A standalone campaign has a space in its DM's account, and one under
+  `BARDCAST_DID` (`did:web:bardcast.app`) at Antiphony. When a table wants to share identity and membership across multiple
   campaigns (or carry the group across apps), it can optionally link an **Atmosphere Group**
   (`org.atgrp.*`, `https://tangled.org/atmospheregroups.org/spec`) via `campaign.groupDid`. A player's
   replies and creation recordings are authored under the player's DID; chapters, seats and the action
   log belong to the table. Every Antiphony post names its author with `spaceAuthor` (`actor` for a
-  member's own record, `authority` for Bardcast's). The authority is still Bardcast's DID until
+  member's own record, `authority` for Bardcast's). The authority there is still Bardcast's DID until
   group-account OAuth is wired (`docs/build-log.md`, M3b).
 - **Fantasy time vs. real time.** In-world dates (fantasy calendars) are a plain **string** field. Each
   record's `createdAt` carries a real ISO timestamp for ordering, so a timeline can be scrubbed. Never
@@ -76,7 +79,7 @@ The orchestrator's `src/use-cases/*` express the loop in terms of **ports** (int
 real capability, write an adapter — do not reach into a use-case and call a vendor SDK directly.
 
 Ports: `AntiphonyGateway`, `PlayerRepo` (writes to a player's own account), `PlayerSpace` and `SpaceRecordings`
-(their private space there, and Antiphony's copy of it), `GroupHostGateway` (Atmosphere Groups `org.atgrp.*`), `NarrativeWriter`,
+(the recordings there, and Antiphony's copies), `CampaignSpaces` (a campaign's space in its DM's account), `GroupHostGateway` (Atmosphere Groups `org.atgrp.*`), `NarrativeWriter`,
 `VoiceCloner`, `AudioRenderer`, `IdentityProvider`, `EngagementChannel`, `DecisionModel`, `Store`,
 `ServiceAuthVerifier` (atproto service auth a space host sends Bardcast as managing app). Unimplemented
 adapters are stubs marked `TODO(bardcast)`.

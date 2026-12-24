@@ -38,16 +38,17 @@ table's DID.
 | Records | `at://` authority | Author segment (in a space) | Kept by |
 | :--- | :--- | :--- | :--- |
 | A DM's campaign prompts | the table's DID, in the campaign's space | the DM's DID | the DM |
-| A player's campaign replies | the table's DID, in the campaign's space | the player's DID | the player: if they delete one or leave, it goes |
+| A player's campaign replies and secrets | the DM's DID, in the campaign's space in their account | the player's DID | the player: if they delete one or leave, it goes |
 | Chapters, seats, the action log, state events | the table's DID, in the campaign's space | the table's DID | the table, including after a player leaves |
 | Character-creation recordings | the player's DID, in their personal space | the player's DID | the player |
 | The character: profile, sheet versions | the player's own DID, in their own repo | — | the player |
 
 - **Chapters belong to the table.** Bardcast writes and renders them in the players' cloned voices,
   and they stay when a player leaves. The join flow must say so before a player takes a seat.
-- **Hosting has moved only for creation recordings.** Spaces went live on most players' PDSes, Bluesky's included, on
+- **Hosting has moved for what players record.** Spaces went live on most players' PDSes, Bluesky's included, on
   2026-12-01. Creation recordings are saved in the player's own (`docs/spaces-beta-readiness.md`, "The
-  player's own space"); campaign replies are still hosted for them by Antiphony and served only to Bardcast. A space's authority is sealed into its URIs, so recordings already under Bardcast's DID
+  player's own space"). Since 2026-12-24 so are campaign replies and secrets, in a space the DM's account owns
+  ([`campaign-recordings.md`](campaign-recordings.md)). Anyone whose account can't has theirs hosted by Antiphony, as before, and served only to Bardcast. A space's authority is sealed into its URIs, so recordings already under Bardcast's DID
   keep their URIs and don't move.
 - **A deleted reply a chapter used** leaves a dangling reference in the action log; the chapter
   stays.
@@ -59,7 +60,7 @@ choose:
 | Post | `spaceAuthor` | Author segment |
 | :--- | :--- | :--- |
 | A DM's campaign prompt (`use-cases/publish-prompt.ts`) | `actor` | the DM's DID |
-| A player's campaign reply (`app.ts`) | `actor` | the player's DID |
+| A player's campaign reply, if their account can't keep it (`use-cases/private-questions.ts`) | `actor` | the player's DID |
 | A player's answer in character creation, if their account can't keep it (`use-cases/creation.ts`) | `actor` | the player's DID |
 | The narrator's question in character creation | `authority` | Bardcast's DID |
 
@@ -76,8 +77,9 @@ instead, so the client reads every member's post back and refuses one without th
 
 ## Visibility
 
-Every recording goes into a space (`packages/domain/src/spaces.ts`): a campaign's prompts and
-replies in `campaignSpace(campaignId)`, a player's creation recordings in a space in their own account, or
+Every recording goes into a space (`packages/domain/src/spaces.ts`): a player's answers in the campaign's space in
+the DM's account, which only the DM and Bardcast may read; a campaign's prompts, and any answers that couldn't go there, in
+`campaignSpace(campaignId)` or a whisper space at Antiphony; a player's creation recordings in a space in their own account, or
 `playerSpace(did)` if it can't hold them.
 Bardcast creates each space with `managing-app` read and write policies: it is the managing app,
 and decides who hears what. A space on a PDS or group host names it in
@@ -106,21 +108,22 @@ Bardcast content never appears in another app's surfaces: posts are isolated by 
 
 ## Who should host what
 
-Decided 2026-12-23, not built, and **partly reopened on 2026-12-24**: whether Bardcast hosts campaign
-spaces itself or uses its account at `bardcast.app`, which is on a PDS that already hosts spaces. Settle it
-with [`campaign-recordings.md`](campaign-recordings.md), which proposes the DM's account instead. **Antiphony should hold the audio, not the space.** Today Bardcast owns
-each campaign's space and decides who gets in, but Antiphony hosts it, because recordings were the first
-thing to go in one. Don't build anything new that depends on Antiphony hosting it.
+Decided 2026-12-24 ([`campaign-recordings.md`](campaign-recordings.md)): **the DM's account owns a campaign's space, and
+their PDS hosts it.** Bardcast is its managing app, so it decides who gets in. Bardcast runs no space server of its own.
+Antiphony still hosts a second space for each campaign, under Bardcast's DID, with the DM's questions, the episodes, and the answers of
+anyone whose account can't keep them. Don't build anything new that depends on it.
 
 | | Today | Where it's going |
 | :--- | :--- | :--- |
-| Owning the space, deciding who gets in | Bardcast | Bardcast |
-| Hosting it | Antiphony | Bardcast |
-| Recordings and episode audio | Antiphony | Antiphony |
-| Records Bardcast writes (seats, actions, chapters, episode posts) | Bardcast's database; episode posts at Antiphony | Bardcast. One author's records in a space should come from one server, so the episode posts move with the rest |
-| Records members write | hosted for them at Antiphony | the member's own PDS |
+| Owning the space | the DM; Bardcast for the one at Antiphony | the DM |
+| Deciding who gets in | Bardcast | Bardcast |
+| Hosting it | the DM's PDS; Antiphony | the DM's PDS |
+| Recordings | the player's PDS, with a working copy at Antiphony | the same |
+| Episode audio | Antiphony | Antiphony |
+| Records Bardcast writes (seats, actions, chapters, episode posts) | Bardcast's database; episode posts at Antiphony | the same, until another app needs to read them |
+| Records members write | the player's own PDS; the DM's questions hosted at Antiphony | the member's own PDS |
 
-Nothing that a member may not hear is in a campaign's space
+Nothing that a member may not hear is in a campaign's space at Antiphony
 any more: since 2026-12-23, a question only the DM hears, and every answer to it, is kept in whisper
 spaces (`use-cases/private-questions.ts`).
 

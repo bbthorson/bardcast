@@ -6,7 +6,7 @@
   "name": "bardcast-test",
   "main": "./services/orchestrator/src/test-users/worker.ts",
   "compatibility_date": "2026-07-11",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
   "workers_dev": true,
   "preview_urls": false,
   "assets": {

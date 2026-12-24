@@ -1,10 +1,12 @@
-import { campaignSpace, whisperSpace, type Prompt, type SpaceKey, type Whisper } from "@bardcast/domain";
-import type { AntiphonyReply } from "../ports/antiphony-gateway.js";
+import { campaignSpace, whisperSpace, type Campaign, type Prompt, type SpaceKey, type Whisper } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
+import { keepInCampaign, keptReplies, type Reply } from "./campaign-space.js";
 import type { PartyMember } from "./seats.js";
 
 /**
- * Where a question and its answers live. A recording has to be in the same
+ * Where a question and its answers live. An answer is saved in the player's own
+ * account when it can be (campaign-space.ts), and otherwise with Antiphony, as
+ * below, where every question is. There, a recording has to be in the same
  * space as the prompt it replies to, and nobody may be able to read a space
  * that holds something they weren't told:
  *
@@ -18,8 +20,34 @@ import type { PartyMember } from "./seats.js";
 /** Asked of several, or of whoever joins: each answers their own copy. */
 const isCopied = (prompt: Prompt, dm: string) => prompt.whisperTo === dm;
 
-/** The prompt this player's answer replies to, and its space. Null if the question isn't theirs to answer. */
-export async function whereToAnswer(
+/** A player's answer to a question, saved. Returns its uri, or null if the question isn't theirs to answer. */
+export async function saveAnswer(
+  svc: CoreServices,
+  input: { campaignId: string; campaign: Campaign; prompt: Prompt; did: `did:${string}`; audio: Blob; text?: string },
+): Promise<string | null> {
+  const { campaignId, campaign, prompt, did, audio } = input;
+  const { antiphonyPromptUri: promptUri, whisperTo } = prompt;
+  if (!promptUri || (whisperTo && whisperTo !== did && !isCopied(prompt, campaign.dm))) return null;
+  const text = input.text ? { text: input.text } : {};
+  const kept = await keepInCampaign(svc, { campaignId, campaign, did, audio, title: prompt.title, promptUri, ...text });
+  if (kept) return kept;
+
+  const at = await whereToAnswer(svc, { campaignId, dm: campaign.dm, prompt, did });
+  if (!at) return null;
+  return svc.antiphony.createReply({
+    promptUri: at.uri,
+    promptCid: at.cid,
+    space: at.space,
+    audioBlob: audio,
+    actingDid: did,
+    // A player's reply is their own record at the table.
+    spaceAuthor: "actor",
+    ...text,
+  });
+}
+
+/** At Antiphony: the prompt this player's answer replies to, and its space. Null if the question isn't theirs to answer. */
+async function whereToAnswer(
   svc: CoreServices,
   input: { campaignId: string; dm: string; prompt: Prompt; did: `did:${string}` },
 ): Promise<{ uri: string; cid: string; space: SpaceKey } | null> {
@@ -50,10 +78,30 @@ async function makeCopy(svc: CoreServices, input: { dm: `did:${string}`; prompt:
 }
 
 /** What these players recorded in answer to a question, wherever it's kept. */
-export async function repliesFrom(svc: CoreServices, prompt: Prompt, dm: string, members: Array<Pick<PartyMember, "player">>): Promise<AntiphonyReply[]> {
-  const uri = prompt.antiphonyPromptUri;
+export async function repliesFrom(svc: CoreServices, at: AskedIn, members: Array<Pick<PartyMember, "player">>): Promise<Reply[]> {
+  const uri = at.prompt.antiphonyPromptUri;
   if (!uri || members.length === 0) return [];
-  const by = (r: AntiphonyReply) => r.authorDid ?? r.author;
+  const [kept, others] = await Promise.all([keptReplies(svc, at.campaignId, uri), repliesAtAntiphony(svc, at, uri, members)]);
+  return [...kept.filter((r) => members.some((m) => m.player === by(r))), ...others];
+}
+
+/** Who has answered, without looking up what they said. */
+export async function whoAnswered(svc: CoreServices, at: AskedIn, members: Array<Pick<PartyMember, "player">>): Promise<Set<string>> {
+  const uri = at.prompt.antiphonyPromptUri;
+  if (!uri || members.length === 0) return new Set();
+  const [kept, others] = await Promise.all([svc.store.listKeptAnswers(at.campaignId, uri), repliesAtAntiphony(svc, at, uri, members)]);
+  return new Set([...kept.map((k) => k.player), ...others.map(by)]);
+}
+
+interface AskedIn {
+  campaignId: string;
+  prompt: Prompt;
+  dm: string;
+}
+
+const by = (r: Reply) => r.authorDid ?? r.author;
+
+async function repliesAtAntiphony(svc: CoreServices, { prompt, dm }: AskedIn, uri: string, members: Array<Pick<PartyMember, "player">>): Promise<Reply[]> {
   if (!isCopied(prompt, dm)) {
     const players = new Set<string>(members.map((m) => m.player));
     return (await svc.antiphony.listReplies(uri)).filter((r) => players.has(by(r)));

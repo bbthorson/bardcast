@@ -17,6 +17,7 @@ import type {
   SealImprint,
   StrongRef,
   VoiceProfile,
+  KeptAnswer,
   Whisper,
 } from "@bardcast/domain";
 import type { SqlClient } from "../../ports/sql-client.js";
@@ -445,5 +446,27 @@ export class PostgresStore implements Store {
       [campaignId, playerDid, JSON.stringify(whisper), whisper.createdAt],
     );
     return (await this.getWhisper(campaignId, playerDid)) ?? whisper;
+  }
+
+  async listKeptAnswers(campaignId: string, promptUri = ""): Promise<KeptAnswer[]> {
+    const rows = await this.sql.query<{ data: KeptAnswer }>(
+      "SELECT data FROM kept_answers WHERE campaign_id = $1 AND prompt_uri = $2 ORDER BY created_at, uri",
+      [campaignId, promptUri],
+    );
+    return rows.map((r) => r.data);
+  }
+
+  async putKeptAnswer(campaignId: string, promptUri: string | undefined, answer: KeptAnswer): Promise<void> {
+    await this.sql.query("INSERT INTO kept_answers (uri, campaign_id, prompt_uri, data, created_at) VALUES ($1, $2, $3, $4::jsonb, $5)", [
+      answer.uri,
+      campaignId,
+      promptUri ?? "",
+      JSON.stringify(answer),
+      answer.createdAt,
+    ]);
+  }
+
+  async deleteKeptAnswer(uri: string): Promise<void> {
+    await this.sql.query("DELETE FROM kept_answers WHERE uri = $1", [uri]);
   }
 }

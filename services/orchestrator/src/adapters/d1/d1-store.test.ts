@@ -313,6 +313,18 @@ describe("D1Store (node:sqlite stand-in)", () => {
     expect(await store.listPrompts("camp.w")).toEqual([]);
   });
 
+  it("lists the answers in players' accounts by question, and secrets apart, oldest first", async () => {
+    const answer = (n: number) => ({ uri: `at:space/x/${n}`, cid: "c", player: "did:plc:a", createdAt: `2026-12-24T00:00:0${n}Z` });
+    await store.putKeptAnswer("camp.k", "at://p/1", answer(2));
+    await store.putKeptAnswer("camp.k", "at://p/1", answer(1));
+    await store.putKeptAnswer("camp.k", undefined, answer(3));
+    await store.putKeptAnswer("camp.other", "at://p/1", answer(4));
+    expect(await store.listKeptAnswers("camp.k", "at://p/1")).toEqual([answer(1), answer(2)]);
+    expect(await store.listKeptAnswers("camp.k")).toEqual([answer(3)]);
+    await store.deleteKeptAnswer(answer(1).uri);
+    expect(await store.listKeptAnswers("camp.k", "at://p/1")).toEqual([answer(2)]);
+  });
+
   it("persists chapters and prompts", async () => {
     const campaignId = "camp.chapters";
     const now = new Date().toISOString();

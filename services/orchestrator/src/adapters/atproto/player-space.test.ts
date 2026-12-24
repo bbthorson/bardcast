@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AtprotoPlayerSpace } from "./player-space.js";
-import { PLAYER_SPACE_SCOPE } from "./scopes.js";
+import { CAMPAIGN_PLAYER_SCOPE, PLAYER_SPACE_SCOPE } from "./scopes.js";
 
 const ALICE = "did:plc:alice";
 const SPACE = `at:space/${ALICE}/app.bardcast.space.player/3kspace`;
@@ -47,6 +47,21 @@ describe("a player's own space", () => {
     expect(asked.map((a) => a.method)).not.toContain("createSpace");
   });
 
+  it("saves an answer in the campaign's space, and deletes it there, if they've agreed to that", async () => {
+    const space = "at:space/did:plc:dm/app.bardcast.space.campaign/campaign.1a2b";
+    const uri = `${space}/${ALICE}/dev.antiphony.audio.post/3k`;
+    const answers = { uploadBlob: { blob: {} }, createRecord: { uri, cid: "bafy" } };
+    const { account, asked } = pds(answers, `atproto ${CAMPAIGN_PLAYER_SCOPE}`);
+    expect(await account.save({ did: ALICE, audio, title: "Q", campaignSpace: space })).toEqual({ uri, cid: "bafy" });
+    await account.remove({ did: ALICE, uri });
+    expect(asked.map((a) => a.method)).toEqual(["uploadBlob", "createRecord", "deleteRecord"]);
+    for (const { body } of asked.slice(1)) expect(body).toMatchObject({ space, repo: ALICE });
+
+    const before = pds(answers);
+    expect(await before.account.save({ did: ALICE, audio, title: "Q", campaignSpace: space })).toBeNull();
+    expect(before.asked).toEqual([]);
+  });
+
   it("leaves an account that hasn't agreed alone", async () => {
     const { account, asked } = pds({}, "atproto");
     expect(await account.save({ did: ALICE, audio, title: "Q" })).toBeNull();
@@ -58,7 +73,7 @@ describe("a player's own space", () => {
     const { account, asked } = pds({ deleteRecord: refusal(400, "SpaceNotFound") });
     await account.remove({ did: ALICE, uri: URI });
     expect(asked).toMatchObject([{ method: "deleteRecord", body: { space: SPACE, repo: ALICE, collection: "dev.antiphony.audio.post", rkey: "3k" } }]);
-    await expect(account.remove({ did: "did:plc:bob", uri: URI })).rejects.toThrow("not a recording in their own space");
+    await expect(account.remove({ did: "did:plc:bob", uri: URI })).rejects.toThrow("not a recording of theirs");
   });
 
   it("says who can fix it, and never repeats what the PDS said", async () => {

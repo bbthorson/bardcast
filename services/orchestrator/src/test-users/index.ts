@@ -8,7 +8,7 @@ import { StubNarrativeWriter } from "../adapters/stub-narrative-writer.js";
 import { StubVoiceCloner } from "../adapters/stub-voice-cloner.js";
 import { createApp } from "../app.js";
 import type { CoreServices } from "../ports/index.js";
-import { HummingRenderer, hum, KeywordDecisionModel, signInCookie, signOutCookie, TestAccounts, TestAntiphony, TestIdentity, RECORDINGS_PATH } from "./stand-ins.js";
+import { HummingRenderer, hum, KeywordDecisionModel, signInCookie, signOutCookie, TestAccounts, TestAntiphony, TestCampaignSpaces, TestIdentity, RECORDINGS_PATH } from "./stand-ins.js";
 import { Shelf } from "./shelf.js";
 
 /**
@@ -92,6 +92,7 @@ export async function testWorld(opts: TestUsersOptions): Promise<TestWorld> {
     engagement: new PwaEngagementChannel({ apiBaseUrl: opts.baseUrl, sendPush: async () => {} }),
     playerRepo: accounts,
     ownSpace: { account: accounts, antiphony },
+    campaignSpaces: new TestCampaignSpaces(),
     operators: [TEST_USERS.dana.did],
     hostsByInvitation: true,
     clock,

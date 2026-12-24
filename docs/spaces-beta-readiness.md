@@ -25,10 +25,9 @@ sign-in is asked again without. Read the granted scope before relying on it.
 
 1. **Publish the space type** (`lexicons/app/bardcast/space/player.json`), so the sign-in page names it "Your
    Bardcast recordings" instead of `app.bardcast.space.player`. It works without ("Publishing our lexicons").
-2. **Campaigns.** Players' replies would live in their own accounts, and Bardcast would decide
-   who gets in through `checkAccess`. Still to decide: who the authority is. The options, and a
-   recommendation, are in [`campaign-recordings.md`](campaign-recordings.md). `@bardcast.app` is already an
-   account on a PDS that serves spaces, separate from the app's own `did:web:bardcast.app`.
+   The same goes for `space/campaign.json`.
+2. **Leaving a campaign.** What players say in one is saved in their own accounts since 2026-12-24, in a space the DM's
+   account owns. What happens to it when they leave is decided, not built: [`campaign-recordings.md`](campaign-recordings.md).
 
 Vox Pop (`bbthorson/vox-pop-open`) is ahead of us and worth copying. For a group-hosted reply it:
 uploads the audio to Antiphony with `remoteSpace`, writes the record on its host with
@@ -47,7 +46,7 @@ ours below did. It also found that:
 
 What a player says while making a character goes in a private space (`app.bardcast.space.player`) in their own
 account, with them as its authority and nobody else let in (`com.atproto.personalspace.policy`). The narrator's
-questions, and campaigns, are still at Antiphony.
+questions are still at Antiphony. What players say in campaigns goes in a different space (`campaign-recordings.md`).
 
 - **Asking:** `PLAYER_SPACE_SCOPE`, at every sign-in, dropped if the provider refuses it.
 - **Saving** (`use-cases/own-space.ts`): the audio is uploaded, a `dev.antiphony.audio.post` record is made with the
@@ -58,7 +57,7 @@ questions, and campaigns, are still at Antiphony.
 - **Which is which:** a recording's URI says whose space it's in (`inSpaceOf`). Earlier ones stay where they are.
 - **Deleting:** throwing away an unfinished character deletes its recordings from the account and from Antiphony. If a
   player deletes one themselves, Antiphony's copy goes once it has seen it gone twice, an hour apart: the Worker
-  hands it a fresh token for each space hourly (`recheckOwnSpaces`). That needs the player's sign-in, so after
+  hands it a fresh token for each space hourly (`recheckSpaces`). That needs the player's sign-in, so after
   they sign out, the copy stays until they're back.
 - **The space is found by its type, never a fixed key.** A deleted space leaves a tombstone, and its key can't be used again.
 

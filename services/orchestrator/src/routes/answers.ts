@@ -13,7 +13,7 @@ import type { CoreServices } from "../ports/index.js";
 import {
   asks,
   reportFailure,
-  whereToAnswer,
+  saveAnswer,
   listAnswers,
   listSecrets,
   tellSecret,
@@ -172,22 +172,10 @@ export function answersRoutes(app: Hono, svc: CoreServices): void {
     const did = access.player.did as `did:${string}`;
     // A question asked privately of someone else doesn't exist for this player.
     const mine = prompt && (prompt.heardBy === "party" || asks(prompt, { id: characterId, player: did }));
-    const at = mine ? await whereToAnswer(svc, { campaignId, dm: access.campaign.dm, prompt, did }) : null;
-    if (!at) {
+    const replyUri = mine ? await saveAnswer(svc, { campaignId, campaign: access.campaign, prompt, did, audio: audioBlob, ...(text ? { text } : {}) }) : null;
+    if (!replyUri) {
       return c.json({ error: "not_found", message: "No published prompt with that promptUri in this campaign." }, 404);
     }
-
-    // Post to Antiphony via gateway
-    const replyUri = await svc.antiphony.createReply({
-      promptUri: at.uri,
-      promptCid: at.cid,
-      space: at.space,
-      audioBlob,
-      actingDid: did,
-      // A player's reply is their own record at the table.
-      spaceAuthor: "actor",
-      ...(text ? { text } : {}),
-    });
 
     // Ingest into character signal. The answer is already saved, so a failure here
     // must not read as "not sent" and have the player record it again: the DM's

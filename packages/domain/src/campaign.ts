@@ -25,6 +25,11 @@ export const Campaign = z.object({
    * campaign. When set, the campaign's modality space lives under this DID.
    */
   groupDid: Did.optional(),
+  /**
+   * The campaign's private space in its DM's account, where answers and secrets are saved.
+   * Absent while their account has none, and then those stay with Antiphony. App state, not in the record.
+   */
+  space: AtUri.optional(),
   createdAt: IsoDateTime,
 });
 export type Campaign = z.infer<typeof Campaign>;
@@ -221,6 +226,18 @@ export type PromptAnswer = z.infer<typeof PromptAnswer>;
 export interface Whisper {
   promptUri: string;
   promptCid: string;
+  createdAt: string;
+}
+
+/**
+ * An answer or secret saved in the player's own account, in the campaign's
+ * space. Antiphony's threads don't show these beside a question it hosts, so
+ * Bardcast keeps the list of what each one answers. App state.
+ */
+export interface KeptAnswer {
+  uri: string;
+  cid: string;
+  player: string;
   createdAt: string;
 }
 

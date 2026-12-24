@@ -275,6 +275,17 @@ describe("PostgresStore & AT-Proto Stores (PGlite in-process)", () => {
     expect(prompts[0]?.title).toBe("Where did your scar come from?");
   });
 
+  it("lists the answers in players' accounts by question, and secrets apart, oldest first", async () => {
+    const answer = (n: number) => ({ uri: `at:space/x/${n}`, cid: "c", player: "did:plc:a", createdAt: `2026-12-24T00:00:0${n}Z` });
+    await store.putKeptAnswer("camp.k", "at://p/1", answer(2));
+    await store.putKeptAnswer("camp.k", "at://p/1", answer(1));
+    await store.putKeptAnswer("camp.k", undefined, answer(3));
+    expect(await store.listKeptAnswers("camp.k", "at://p/1")).toEqual([answer(1), answer(2)]);
+    expect(await store.listKeptAnswers("camp.k")).toEqual([answer(3)]);
+    await store.deleteKeptAnswer(answer(1).uri);
+    expect(await store.listKeptAnswers("camp.k", "at://p/1")).toEqual([answer(2)]);
+  });
+
   it("keeps who may host", async () => {
     const host = { did: "did:plc:b", handle: "b.example", addedAt: "2026-12-23T10:00:00Z" };
     await store.putHost(host);

@@ -26,6 +26,7 @@ interface EcJwk {
   crv?: string;
   x?: string;
   y?: string;
+  d?: string;
 }
 
 function base64UrlToBytes(input: string): Uint8Array {
@@ -77,10 +78,20 @@ function multibaseFromEcJwk(jwk: EcJwk): string {
  * Workers and Node without leaking or committing private key material.
  */
 export async function deriveP256PublicKeyMultibase(rawPrivateKey: string): Promise<string> {
+  return multibaseFromEcJwk(await privateJwk(rawPrivateKey));
+}
+
+/** The private key itself, for signing as Bardcast. */
+export async function privateKeyBytes(rawPrivateKey: string): Promise<Uint8Array> {
+  const { d } = await privateJwk(rawPrivateKey);
+  if (!d) throw new Error("Expected a private P-256 EC JWK");
+  return base64UrlToBytes(d);
+}
+
+async function privateJwk(rawPrivateKey: string): Promise<EcJwk> {
   const trimmed = rawPrivateKey.trim();
   if (trimmed.startsWith("{")) {
-    const jwk = JSON.parse(trimmed) as EcJwk;
-    return multibaseFromEcJwk(jwk);
+    return JSON.parse(trimmed) as EcJwk;
   }
 
   const der = pemToDerBytes(trimmed);
@@ -94,8 +105,7 @@ export async function deriveP256PublicKeyMultibase(rawPrivateKey: string): Promi
     true,
     ["sign"],
   );
-  const jwk = (await crypto.subtle.exportKey("jwk", key)) as EcJwk;
-  return multibaseFromEcJwk(jwk);
+  return (await crypto.subtle.exportKey("jwk", key)) as EcJwk;
 }
 
 export interface BuildDidDocumentInput {

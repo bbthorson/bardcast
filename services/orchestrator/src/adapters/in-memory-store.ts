@@ -17,6 +17,7 @@ import type {
   SealImprint,
   StrongRef,
   VoiceProfile,
+  KeptAnswer,
   Whisper,
 } from "@bardcast/domain";
 import { PROCESSING_STATUSES } from "@bardcast/domain";
@@ -39,6 +40,7 @@ export class InMemoryStore implements Store {
   private prompts = new Map<string, Prompt>();
   private places = new Map<string, Place>();
   private whispers = new Map<string, Whisper>();
+  private keptAnswers: Array<{ campaignId: string; promptUri: string | undefined; answer: KeptAnswer }> = [];
   private imprints = new Map<string, SealImprint>();
   private handles = new Map<string, { handle: string; signedInAt: string }>();
   private heard = new Map<string, number>();
@@ -271,5 +273,15 @@ export class InMemoryStore implements Store {
     const kept = this.whispers.get(key) ?? whisper;
     this.whispers.set(key, kept);
     return kept;
+  }
+
+  async listKeptAnswers(campaignId: string, promptUri?: string) {
+    return this.keptAnswers.filter((k) => k.campaignId === campaignId && k.promptUri === promptUri).map((k) => k.answer);
+  }
+  async putKeptAnswer(campaignId: string, promptUri: string | undefined, answer: KeptAnswer) {
+    this.keptAnswers.push({ campaignId, promptUri, answer });
+  }
+  async deleteKeptAnswer(uri: string) {
+    this.keptAnswers = this.keptAnswers.filter((k) => k.answer.uri !== uri);
   }
 }

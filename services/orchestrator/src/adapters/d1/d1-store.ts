@@ -17,6 +17,7 @@ import type {
   SealImprint,
   StrongRef,
   VoiceProfile,
+  KeptAnswer,
   Whisper,
 } from "@bardcast/domain";
 import type { CampaignInvite, SheetVersion, Store, StoredCreation } from "../../ports/store.js";
@@ -484,5 +485,24 @@ export class D1Store implements Store {
       whisper.createdAt,
     );
     return (await this.getWhisper(campaignId, playerDid)) ?? whisper;
+  }
+
+  async listKeptAnswers(campaignId: string, promptUri = ""): Promise<KeptAnswer[]> {
+    return this.many<KeptAnswer>("SELECT data FROM kept_answers WHERE campaign_id = ?1 AND prompt_uri = ?2 ORDER BY created_at, uri", campaignId, promptUri);
+  }
+
+  async putKeptAnswer(campaignId: string, promptUri: string | undefined, answer: KeptAnswer): Promise<void> {
+    await this.exec(
+      "INSERT INTO kept_answers (uri, campaign_id, prompt_uri, data, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+      answer.uri,
+      campaignId,
+      promptUri ?? "",
+      JSON.stringify(answer),
+      answer.createdAt,
+    );
+  }
+
+  async deleteKeptAnswer(uri: string): Promise<void> {
+    await this.exec("DELETE FROM kept_answers WHERE uri = ?1", uri);
   }
 }

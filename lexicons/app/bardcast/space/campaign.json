@@ -1,0 +1,15 @@
+{
+    "lexicon": 1,
+    "id": "app.bardcast.space.campaign",
+    "defs": {
+        "main": {
+            "type": "space",
+            "description": "One campaign's private space, under its DM's account. Holds the answers and secrets its players record, each saved in that player's own account. Only the DM and Bardcast may read it.",
+            "key": "any",
+            "title": "Your Bardcast campaigns",
+            "collections": [
+                "dev.antiphony.audio.post"
+            ]
+        }
+    }
+}
