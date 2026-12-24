@@ -54,11 +54,11 @@ export function WoodsLayer({ ground, half = ground.half, className, opacity, chi
   return (
     <svg
       aria-hidden
-      className={className}
+      className={`pointer-events-none absolute left-1/2 block ${className ?? ""}`}
       width={half * 2}
       height={height}
       viewBox={`${-half} ${top} ${half * 2} ${height}`}
-      style={{ position: "absolute", left: "50%", marginLeft: -half, top, display: "block", opacity, pointerEvents: "none" }}
+      style={{ marginLeft: -half, top, opacity }}
     >
       {children}
     </svg>
@@ -130,8 +130,8 @@ export const WoodsBackdrop = memo(function WoodsBackdrop({ clearing, walked = 0,
     [vw, vh, clearing],
   );
   return (
-    <div aria-hidden style={{ position: "fixed", inset: 0, zIndex: -1, overflow: "hidden", background: walkScene.ground }}>
-      <div style={{ position: "absolute", inset: 0, transform: `translateY(${Math.min(walked, ABOVE)}px)`, transition }}>
+    <div aria-hidden className="fixed inset-0 -z-1 overflow-hidden" style={{ background: walkScene.ground }}>
+      <div className="absolute inset-0" style={{ transform: `translateY(${Math.min(walked, ABOVE)}px)`, transition }}>
         <Woods ground={ground} />
       </div>
       {children}

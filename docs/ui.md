@@ -17,7 +17,6 @@ together and says what's on it; it shouldn't need to know a height, a font or a 
 | `Notice` | What just happened, read out by a screen reader: `good` or `bad`. Give it `sheet` when it's straight on the woods. |
 | `Dialog` | Render it to open it. Escape, a click beside it, focus in and focus back are handled. |
 | `QuestionSheet`, `AnswerRecorder` | Asking a player something (`packages/domain/src/questions.ts`). |
-| `text` | The type scale. All margins are 0: the stack around them makes the space. |
 
 In `apps/web`: `LoadFailed` for something that didn't load, `SrdCredit` wherever SRD material shows,
 `Gate` for a page someone has to sign in to see, and `Panel` for a section of the DM console.
@@ -27,7 +26,7 @@ In `apps/web`: `LoadFailed` for something that didn't load, `SrdCredit` wherever
   <form onSubmit={submit}>
     <Sheet>
       <Field label="Invite code">
-        {(control) => <input {...control} style={styles.input} value={code} onChange={(e) => setCode(e.target.value)} />}
+        {(control) => <input {...control} className="field" value={code} onChange={(e) => setCode(e.target.value)} />}
       </Field>
       {error && <Notice tone="bad">{error}</Notice>}
       <Button type="submit" look="candle">Find campaign</Button>
@@ -90,10 +89,19 @@ A button's `className` only places it (`self-start`, `mt-3`). What it looks like
 
 ## Words, fields and surfaces in classes
 
-`type-h1`, `type-h2`, `type-h3`, `type-lede`, `type-muted`, `type-small`, `type-meta` and `type-eyebrow` are the type scale;
-`field` is something to fill in; `surface-vellum` and `surface-felt` are what they're on. Any other class wins over the
-first two, so `type-muted text-on` is muted words at full strength. `styles.*` is the older way of saying the same, going
-as screens are moved over.
+These are in `packages/app-kit/base.css`:
+
+- **Words:** `type-h1`, `type-h2`, `type-h3`, `type-lede`, `type-muted`, `type-small`, `type-meta`, `type-eyebrow`,
+  `type-label`. None has a margin: the stack around them makes the space.
+- **To fill in:** `field`; in the DM console `field-dense`, and `field-tall` beside it for several lines.
+- **Surfaces:** `card`, `sheet` (what `Sheet` is), `well` (set into one), `chip`, `tag`. A surface of its own is
+  `surface-vellum` or `surface-felt`.
+
+Any other class wins over all of these, whatever order they're written in: `type-muted text-on` is muted words at
+full strength, and `<Sheet className="gap-3">` is a tighter sheet. Two ordinary classes for the same thing don't work
+like that (`gap-3 gap-4`), so choose one: `${tight ? "gap-3" : "gap-4"}`.
+
+`style` is only for what's worked out as it runs: where somebody stands, whose colour it is.
 
 ## Going somewhere
 
@@ -106,6 +114,6 @@ To add a page: an address in `path`, a case in `Place` and `placeOf`, and a case
 
 ## What checks this
 
-- The linter rejects a raw colour, `<button>` or `<dialog>` outside app-kit's own.
+- The linter rejects a fixed value in `style`, a raw colour, `<button>` or `<dialog>` outside app-kit's own.
 - `apps/web/src/contrast.test.ts` holds every text role and button look to 4.5:1 on felt and vellum. It
   can't see a colour a screen picks for itself, so use `on.*` for words.

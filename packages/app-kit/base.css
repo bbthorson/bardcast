@@ -63,6 +63,33 @@
 }
 
 @layer components {
+  /* Surfaces come first, so words set on one (`card type-muted`) keep their own colour. */
+
+  /* A page's column (Page), a heading and what's under it (Section). */
+  .page {
+    @apply relative mx-auto w-full px-6 pt-3 pb-12 text-shadow-woods;
+  }
+  .section {
+    @apply relative flex flex-col;
+  }
+  /* Vellum set down on the page. A `sheet` (Sheet) is for a stack of things. */
+  .card {
+    @apply rounded-card surface-vellum p-5 shadow-card;
+  }
+  .sheet {
+    @apply relative flex flex-col gap-4 rounded-card surface-vellum p-5 shadow-sheet;
+  }
+  /* Set into a sheet. */
+  .well {
+    @apply rounded-card border border-on-line bg-on-well p-4;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-chip bg-felt-raised px-3 py-1.5 text-note text-chalk text-shadow-none;
+  }
+  .tag {
+    @apply flex-none rounded-chip bg-on-line px-1.75 py-0.5 font-mono text-meta text-on;
+  }
+
   /* The type scale. Colours follow the surface, so each works on felt, on the woods and on vellum. */
   .type-eyebrow {
     @apply font-mono text-meta font-normal tracking-widest text-on-dim uppercase;
@@ -90,9 +117,22 @@
     @apply font-mono text-meta text-on-dim;
   }
 
+  .type-label {
+    @apply block text-label text-on-dim;
+  }
+
   /* Something to fill in, set into whatever it's on. */
-  .field {
+  .field,
+  .field-dense {
     @apply h-13 w-full rounded-well border border-on-line bg-on-well px-4 font-ui text-button text-on;
+  }
+
+  /* The DM console is denser than the rest of the app: fields are a button tall. */
+  .field-dense {
+    @apply h-11 px-3 text-button-small;
+  }
+  .field-tall {
+    @apply h-auto resize-y px-3 py-2.5 leading-[1.4];
   }
 
   /*

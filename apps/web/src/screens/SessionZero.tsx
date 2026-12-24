@@ -1,5 +1,5 @@
 import { Button, Field, Notice, Page, QuestionSheet, Section, Sheet } from "@bardcast/app-kit";
-import { color, font, on, voice as lines, voiceColor } from "@bardcast/brand";
+import { color, voice as lines, voiceColor } from "@bardcast/brand";
 import { askedByNarrator, firstImpression, openerOf, isPersonality, optionLabel, placeTemplate, playOwnSheet, type CharacterSheet, type Creation, type CreationAttribute, type CreationView, type FirstImpression } from "@bardcast/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchMyCharacters, joinCampaignApi } from "../api.js";
@@ -11,7 +11,7 @@ import { creations } from "../creations.js";
 import { firstAnswer } from "../firstAnswer.js";
 import { useMayHost } from "../hosting.js";
 import { path } from "../routes.js";
-import { Dot, LoadFailed, styles } from "../ui.js";
+import { Dot, LoadFailed } from "../ui.js";
 import type { useVoiceClone } from "../voice.js";
 import { CreationWalk, lookOf } from "./CreationWalk.js";
 import { InTheMist, Said } from "./Mist.js";
@@ -198,7 +198,7 @@ export function SessionZero({
             {error}
           </Notice>
         ) : (
-          <p style={styles.muted}>Loading…</p>
+          <p className="type-muted">Loading…</p>
         )}
       </Page>
     );
@@ -217,7 +217,7 @@ export function SessionZero({
   }
 
   return (
-    <Page style={{ paddingTop: 0, paddingBottom: 130 }}>
+    <Page className="pt-0 pb-32.5">
       <CreationWalk id={id} creation={creation} hue={hue} entering={goingIn} />
       <Fog thickness={inMist && bringing !== "sending" ? "thick" : creation.turns.length === 1 ? "thin" : "gone"} />
       {inMist ? (
@@ -227,9 +227,9 @@ export function SessionZero({
           </div>
         ) : bringing === "stuck" ? (
           <Sheet>
-            <h2 style={styles.h2}>Your answer hasn't reached us yet</h2>
-            <p style={styles.muted}>It's still safe on this device. Try sending it again, or answer afresh.</p>
-            <div style={styles.row}>
+            <h2 className="type-h2">Your answer hasn't reached us yet</h2>
+            <p className="type-muted">It's still safe on this device. Try sending it again, or answer afresh.</p>
+            <div className="flex flex-wrap gap-3">
               <Button look="candle" onClick={() => void bring()}>
                 Send it again
               </Button>
@@ -260,30 +260,30 @@ export function SessionZero({
         )
       ) : (
         <>
-          <h1 style={{ ...styles.h1, marginBottom: 4 }}>{name ?? (impression ? "There you are." : "Someone new")}</h1>
-          <p role="status" style={{ ...styles.muted, color: on.text, marginBottom: 8 }}>
+          <h1 className="type-h1 mb-1">{name ?? (impression ? "There you are." : "Someone new")}</h1>
+          <p role="status" className="type-muted mb-2 text-on">
             {goingIn ? "In they go." : stillToGo(walked(creation))}
           </p>
           {!impression && <Settled creation={creation} />}
-          {voiceStep === "growing" && <p style={{ ...styles.small, color: on.text, marginTop: 10 }}>{voiceSoFar(creation.turns)}</p>}
+          {voiceStep === "growing" && <p className="type-small mt-2.5 text-on">{voiceSoFar(creation.turns)}</p>}
 
           {impression && <Impression impression={impression} busy={busy !== null} onRefuse={(attribute) => run("refuse", () => creations.refuse(did, id, attribute))} />}
 
           {done.length > 0 && !impression && creation.status === "talking" && (
-            <details style={{ ...styles.card, padding: "10px 14px", marginTop: 14 }}>
-              <summary style={{ ...styles.meta, cursor: "pointer" }}>So far · {done.length} {done.length === 1 ? "answer" : "answers"}</summary>
-              <ol style={{ listStyle: "none", padding: 0, margin: "12px 0 0", display: "flex", flexDirection: "column", gap: 14 }}>
+            <details className="card mt-3.5 px-3.5 py-2.5">
+              <summary className="type-meta cursor-pointer">So far · {done.length} {done.length === 1 ? "answer" : "answers"}</summary>
+              <ol className="mt-3 flex list-none flex-col gap-3.5">
                 {done.map((t, i) => (
-                  <li key={i} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                    <span style={styles.small}>{t.question}</span>
-                    {t.reply?.transcript && <span style={{ fontSize: 15, color: ink }}>“{t.reply.transcript}”</span>}
+                  <li key={i} className="flex flex-col gap-1">
+                    <span className="type-small">{t.question}</span>
+                    {t.reply?.transcript && <span className="text-button-small" style={{ color: ink }}>“{t.reply.transcript}”</span>}
                   </li>
                 ))}
               </ol>
             </details>
           )}
 
-          <div style={{ marginTop: 16, display: goingIn ? "none" : "flex", flexDirection: "column", gap: 16 }}>
+          <div className={`mt-4 flex-col gap-4 ${goingIn ? "hidden" : "flex"}`}>
             {creation.name.heard && !name && creation.status !== "confirmed" && (
               <NameCheck heard={creation.name.heard} busy={busy === "name"} onConfirm={(n) => run("name", () => creations.name(did, id, n))} />
             )}
@@ -302,14 +302,14 @@ export function SessionZero({
                 />
               ) : name ? (
                 <Sheet>
-                  <h2 style={styles.h2}>So that's who you are.</h2>
-                  <p style={styles.muted}>Have a look at {name} before you go in, and change anything that's off.</p>
-                  <Button look="candle" style={{ alignSelf: "flex-start" }} disabled={busy === "propose"} onClick={() => run("propose", () => creations.propose(did, id))}>
+                  <h2 className="type-h2">So that's who you are.</h2>
+                  <p className="type-muted">Have a look at {name} before you go in, and change anything that's off.</p>
+                  <Button look="candle" className="self-start" disabled={busy === "propose"} onClick={() => run("propose", () => creations.propose(did, id))}>
                     {busy === "propose" ? "Writing their card…" : `Meet ${name}`}
                   </Button>
                 </Sheet>
               ) : (
-                <p style={{ ...styles.muted, color: on.text }}>One last thing: confirm their name above.</p>
+                <p className="type-muted text-on">One last thing: confirm their name above.</p>
               )
             ) : voiceStep === "ask" ? (
               <AskForVoice name={name ?? "them"} voice={voice} onNotNow={() => setNotNow(true)} />
@@ -322,7 +322,7 @@ export function SessionZero({
               />
             ) : listening && replacing !== answeredAt ? (
               <Sheet>
-                <p style={{ ...styles.muted, display: "flex", alignItems: "center", gap: 10 }}>
+                <p className="type-muted flex items-center gap-2.5">
                   <Dot tone={color.inkDim} />
                   {troubled === answeredAt
                     ? "Your answer is saved, but we're having trouble reading it. We'll keep trying."
@@ -331,7 +331,7 @@ export function SessionZero({
                       : "Listening to your answer. This can take a moment."}
                 </p>
                 {!last?.reply?.transcript && (slow === answeredAt || troubled === answeredAt) && (
-                  <Button style={{ alignSelf: "flex-start" }} onClick={() => setReplacing(answeredAt ?? null)}>
+                  <Button className="self-start" onClick={() => setReplacing(answeredAt ?? null)}>
                     Answer again instead
                   </Button>
                 )}
@@ -352,8 +352,8 @@ export function SessionZero({
               />
             ) : (
               <Sheet>
-                <p style={styles.muted}>We couldn't get the next question.</p>
-                <Button style={{ alignSelf: "flex-start" }} onClick={() => run("advance", () => creations.advance(did, id))}>
+                <p className="type-muted">We couldn't get the next question.</p>
+                <Button className="self-start" onClick={() => run("advance", () => creations.advance(did, id))}>
                   Try again
                 </Button>
               </Sheet>
@@ -379,15 +379,15 @@ export function SessionZero({
 /** The first thing the voice says once it can see them: their own words, and what it makes of them. */
 function Impression({ impression: { quote, trait }, busy, onRefuse }: { impression: FirstImpression; busy: boolean; onRefuse: (attribute: CreationAttribute) => void }) {
   return (
-    <Sheet style={{ marginTop: 14, gap: 10 }}>
-      <p style={styles.meta}>You said</p>
-      <p style={{ ...styles.muted, color: color.ink, overflowWrap: "anywhere" }}>“{quote}”</p>
+    <Sheet className="mt-3.5 gap-2.5">
+      <p className="type-meta">You said</p>
+      <p className="type-muted wrap-anywhere text-ink">“{quote}”</p>
       {trait ? (
         <>
-          <p style={{ fontFamily: font.display, fontSize: 21, lineHeight: 1.3, margin: 0 }}>“{trait.line}”</p>
-          <div style={{ ...styles.row, alignItems: "center" }}>
-            <span style={styles.muted}>
-              So far: <strong style={{ color: color.ink }}>{chipLabel(trait.attribute, trait.value)}</strong>
+          <p className="font-display text-wordmark leading-[1.3]">“{trait.line}”</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="type-muted">
+              So far: <strong className="text-ink">{chipLabel(trait.attribute, trait.value)}</strong>
             </span>
             <Button look="tinyQuiet" disabled={busy} onClick={() => onRefuse(trait.attribute)}>
               That's not me
@@ -395,7 +395,7 @@ function Impression({ impression: { quote, trait }, busy, onRefuse }: { impressi
           </div>
         </>
       ) : (
-        <p style={{ fontFamily: font.display, fontSize: 21, lineHeight: 1.3, margin: 0 }}>“I can't make you out yet. That's all right. Neither can you.”</p>
+        <p className="font-display text-wordmark leading-[1.3]">“I can't make you out yet. That's all right. Neither can you.”</p>
       )}
     </Sheet>
   );
@@ -452,9 +452,9 @@ function StartOver({
     );
   }
   return (
-    <Sheet style={{ marginTop: 24, gap: 12 }}>
-      <p style={{ margin: 0 }}>Throw away {name}? You can't get them back.</p>
-      <div style={styles.row}>
+    <Sheet className="mt-6 gap-3">
+      <p>Throw away {name}? You can't get them back.</p>
+      <div className="flex flex-wrap gap-3">
         <Button look="danger" disabled={busy || disabled} onClick={() => void again()}>
           {busy ? "One moment…" : "Start someone new"}
         </Button>
@@ -475,9 +475,9 @@ function Settled({ creation }: { creation: CreationView["creation"] }) {
   const entries = Object.entries(creation.settled);
   if (!entries.length) return null;
   return (
-    <div style={{ ...styles.row, gap: 6, marginTop: 6 }}>
+    <div className="mt-1.5 flex flex-wrap gap-1.5">
       {entries.map(([attribute, s]) => (
-        <span key={attribute} style={styles.chip}>
+        <span key={attribute} className="chip">
           {chipLabel(attribute as CreationAttribute, s!.value)}
         </span>
       ))}
@@ -495,8 +495,8 @@ function NameCheck({ heard, busy, onConfirm }: { heard: string; busy: boolean; o
   const [name, setName] = useState(heard.replace(/[.!?]+$/, ""));
   return (
     <Sheet>
-      <Field label="Did we hear that right?">{(control) => <input {...control} value={name} onChange={(e) => setName(e.target.value)} style={styles.input} />}</Field>
-      <div style={styles.row}>
+      <Field label="Did we hear that right?">{(control) => <input {...control} value={name} onChange={(e) => setName(e.target.value)} className="field" />}</Field>
+      <div className="flex flex-wrap gap-3">
         <Button disabled={busy || !name.trim()} onClick={() => onConfirm(name.trim())}>
           {busy ? "Saving…" : "That's their name"}
         </Button>
@@ -513,18 +513,18 @@ function NameCheck({ heard, busy, onConfirm }: { heard: string; busy: boolean; o
 function AskForVoice({ name, voice, onNotNow }: { name: string; voice: Voice; onNotNow: () => void }) {
   return (
     <Sheet>
-      <h2 style={styles.h2}>Should {name} sound like you?</h2>
-      <p style={styles.muted}>
+      <h2 className="type-h2">Should {name} sound like you?</h2>
+      <p className="type-muted">
         Your answers can do two jobs: they tell us who {name} is, and they can teach {name} your voice for the episodes. If you say yes, we send the answers
         you record to ElevenLabs, which builds a voice clone from them. You can delete it whenever you like.
       </p>
       <details>
-        <summary style={{ ...styles.muted, cursor: "pointer" }}>Exactly what it takes</summary>
-        <div style={{ marginTop: 12 }}>
+        <summary className="type-muted cursor-pointer">Exactly what it takes</summary>
+        <div className="mt-3">
           <ConsentTerms />
         </div>
       </details>
-      <div style={styles.row}>
+      <div className="flex flex-wrap gap-3">
         <Button look="candle" disabled={voice.busy} onClick={() => void voice.startClone()}>
           {voice.busy ? "Saving…" : "Yes, clone my voice"}
         </Button>
@@ -559,19 +559,19 @@ function InTheTavern({
   const consented = Boolean(voice.profile?.consent);
   const voiceUnknown = voice.loading || voice.loadFailed;
   return (
-    <Page style={{ paddingTop: 0 }}>
+    <Page className="pt-0">
       <Backdrop />
-      <div style={{ margin: "0 -24px" }}>
+      <div className="-mx-6">
         <PlaceScene template="tavern" characters={[{ id, name, hue, isMe: true, look: lookOf(id) }]} markers={[]} onPick={() => undefined} />
       </div>
-      <h1 style={{ ...styles.h1, margin: "8px 0" }}>{name} is in.</h1>
-      <p style={{ ...styles.lede, marginBottom: 20 }}>
+      <h1 className="type-h1 my-2">{name} is in.</h1>
+      <p className="type-lede mb-5">
         This is {placeTemplate("tavern").name}, where every campaign starts. When a DM sends you an invite, open it and bring {name}.
       </p>
       {asking && !consented ? (
         <AskForVoice name={name} voice={voice} onNotNow={() => setAsking(false)} />
       ) : (
-        <div style={styles.row}>
+        <div className="flex flex-wrap gap-3">
           {!consented && !voiceUnknown && (
             <Button look="candle" onClick={() => setAsking(true)}>
               Set up my voice
@@ -604,8 +604,8 @@ function VoiceNews({ name, voice, step }: { name: string; voice: Voice; step: Wa
   if (step === "none") return null;
   if (step === "build" && voice.error && !voice.busy) {
     return (
-      <div role="alert" style={{ ...styles.row, marginTop: 14 }}>
-        <span style={styles.muted}>We couldn't build your voice.</span>
+      <div role="alert" className="mt-3.5 flex flex-wrap gap-3">
+        <span className="type-muted">We couldn't build your voice.</span>
         <Button look="paper" onClick={() => void voice.trainIvc()}>
           Try again
         </Button>
@@ -613,7 +613,7 @@ function VoiceNews({ name, voice, step }: { name: string; voice: Voice; step: Wa
     );
   }
   return (
-    <p role="status" style={{ ...styles.muted, display: "flex", alignItems: "center", gap: 10, marginTop: 14 }}>
+    <p role="status" className="type-muted mt-3.5 flex items-center gap-2.5">
       <Dot tone={step === "built" ? color.moss : color.chalkDim} />
       {step === "built"
         ? `Your voice is ready. ${name} will sound like you in the episodes.`
@@ -650,17 +650,17 @@ function OwnSheet({ did, name, creation }: { did: string; name: string; creation
 
   const card = creation.card;
   return (
-    <section aria-label={`${name}'s character sheet`} style={{ marginTop: 28 }}>
+    <section aria-label={`${name}'s character sheet`} className="mt-7">
       {failed ? (
         <LoadFailed what={`${name}'s sheet`} onRetry={() => setAttempt((n) => n + 1)} />
       ) : !sheet ? (
-        <p style={styles.muted}>Getting {name}'s sheet…</p>
+        <p className="type-muted">Getting {name}'s sheet…</p>
       ) : (
         <Sheet>
-          <h2 style={styles.h2}>{name}'s character sheet</h2>
+          <h2 className="type-h2">{name}'s character sheet</h2>
           {card && (
             <>
-              <p style={{ margin: 0, fontFamily: font.display, fontSize: 19, lineHeight: 1.3 }}>{card.concept}</p>
+              <p className="font-display text-name leading-[1.3]">{card.concept}</p>
               <SheetLines title="Quirks" lines={card.quirks} />
               <SheetLines title="What drives them" lines={card.drives} />
             </>
@@ -676,7 +676,7 @@ function SheetLines({ title, lines }: { title: string; lines: string[] }) {
   return (
     <Section title={title}>
       {lines.map((line) => (
-        <span key={line} style={{ fontSize: 15, lineHeight: 1.45 }}>
+        <span key={line} className="text-body">
           {line}
         </span>
       ))}
@@ -712,9 +712,9 @@ function TakeSeat({
   }
   return (
     <Sheet>
-      <h2 style={styles.h2}>This is the place.</h2>
-      <p style={styles.muted}>{name} is yours to keep. Go in, and you've joined your DM's campaign.</p>
-      <Button look="candle" style={{ alignSelf: "flex-start" }} disabled={busy} onClick={sit}>
+      <h2 className="type-h2">This is the place.</h2>
+      <p className="type-muted">{name} is yours to keep. Go in, and you've joined your DM's campaign.</p>
+      <Button look="candle" className="self-start" disabled={busy} onClick={sit}>
         {busy ? "Going in…" : `Go in as ${name}`}
       </Button>
       {error && <Notice tone="bad">{error}</Notice>}

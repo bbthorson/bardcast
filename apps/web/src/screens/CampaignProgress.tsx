@@ -1,5 +1,5 @@
 import { Button, HearAnswers, Page, SealMark, ShareButton, Sheet, SpeakingAs } from "@bardcast/app-kit";
-import { color, font, on, voice, voiceHues, type SpeakerSegment } from "@bardcast/brand";
+import { voice, voiceHues, type SpeakerSegment } from "@bardcast/brand";
 import { answersOf, HEARD_BY_LINE, isAnswered, myQuestions, promptIsFor, toldSince, PROCESSING_STATUSES, episodeMessage, questionKey, questionMessage, placeTemplate, type CampaignDetail, type PartyReadiness, type PlaceForPlayer, type Player, type PromptWithAnswers, type RollLogEntry, type RpgActorSpriteView, type ScriptLine } from "@bardcast/domain";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -18,7 +18,7 @@ import { PlaceScene, type SceneCharacter } from "../components/place/PlaceScene.
 import { campaign, dm, party, type Beat, type ChapterView, type PartyMember, type Roll } from "../fixtures/gawain.js";
 import { imprintFrom, playerSeal, type MySeal } from "../seal.js";
 import { path } from "../routes.js";
-import { LoadFailed, Stop, styles } from "../ui.js";
+import { LoadFailed, Stop } from "../ui.js";
 import { memberName, memberShortName } from "../names.js";
 
 const ABILITY_SHORT: Record<string, string> = {
@@ -449,7 +449,7 @@ export function CampaignProgress({
             }}
           />
         ) : (
-          <p style={styles.muted}>{load === "loading" ? "Loading campaign…" : "We couldn't find that campaign, or you're not in it. If you should be, ask your DM for an invite link."}</p>
+          <p className="type-muted">{load === "loading" ? "Loading campaign…" : "We couldn't find that campaign, or you're not in it. If you should be, ask your DM for an invite link."}</p>
         )}
       </Page>
     );
@@ -458,23 +458,23 @@ export function CampaignProgress({
   return (
     // Here they speak as their character, in its colour.
     <SpeakingAs value={(mySeat && seals[mySeat.id]) ?? null}>
-    <Page style={{ padding: 0 }}>
-      <div style={{ padding: "8px 24px 0", display: "flex", flexDirection: "column", gap: 10 }}>
-        <span style={styles.eyebrow}>{eyebrow}</span>
-        <h1 style={{ ...styles.h1, fontSize: 32 }}>{title}</h1>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 4, flexWrap: "wrap" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div style={{ display: "flex" }}>
+    <Page className="p-0">
+      <div className="flex flex-col gap-2.5 px-6 pt-2 pb-0">
+        <span className="type-eyebrow">{eyebrow}</span>
+        <h1 className="type-h1 text-campaign">{title}</h1>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <div className="flex">
               {partyList.map((p) => (
-                <SealMark key={p.id} seal={seals[p.id]!} size={34} label={p.name} style={{ marginRight: -4 }} />
+                <SealMark key={p.id} seal={seals[p.id]!} size={34} label={p.name} className="-mr-1" />
               ))}
             </div>
-            <span style={{ fontSize: 14, color: on.dim, marginLeft: 8 }}>
+            <span className="ml-2 text-label text-on-dim">
               {partyList.length} {partyList.length === 1 ? "player" : "players"}
               {dmHandle && (
                 <>
                   {" "}
-                  · DM <span style={{ fontFamily: font.mono, overflowWrap: "anywhere" }}>{dmHandle}</span>
+                  · DM <span className="font-mono wrap-anywhere">{dmHandle}</span>
                 </>
               )}
             </span>
@@ -488,46 +488,46 @@ export function CampaignProgress({
       </div>
 
       {partyList.length === 0 && (
-        <p style={{ ...styles.card, ...styles.muted, margin: "22px 16px 0" }}>
+        <p className="card type-muted mx-4 mt-5.5">
           No one has joined yet. Your players will show up here once they do.
         </p>
       )}
 
       {room && (
-        <section aria-label={room.name} style={{ marginTop: 18 }}>
+        <section aria-label={room.name} className="mt-4.5">
           <PlaceScene template={room.template} characters={room.characters} markers={room.markers} onPick={goTo} disabled={answering || telling} />
-          <div style={{ padding: "12px 24px 0", display: "flex", flexDirection: "column", gap: 2 }}>
-            <h2 style={styles.h2}>{room.name}</h2>
-            <p style={styles.muted}>{room.line}</p>
+          <div className="flex flex-col gap-0.5 px-6 pt-3 pb-0">
+            <h2 className="type-h2">{room.name}</h2>
+            <p className="type-muted">{room.line}</p>
           </div>
         </section>
       )}
 
       {/* The DM's question, on paper. */}
       {activePrompt && (
-        <Sheet style={{ gap: 14, margin: "22px 16px 0" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <Sheet className="mx-4 mt-5.5 gap-3.5">
+          <div className="flex items-center gap-2.5">
             <SealMark seal={dmSeal} size={36} />
-            <div style={{ display: "flex", flexDirection: "column" }}>
-              <span style={{ fontSize: 14, fontWeight: 600 }}>{whereAsked && !activePrompt.done ? whereAsked : activePrompt.heading}</span>
-              <span style={styles.meta}>{whereAsked && activePrompt.done ? whereAsked.toLowerCase() : activePrompt.asked}</span>
+            <div className="flex flex-col">
+              <span className="text-label font-semibold">{whereAsked && !activePrompt.done ? whereAsked : activePrompt.heading}</span>
+              <span className="type-meta">{whereAsked && activePrompt.done ? whereAsked.toLowerCase() : activePrompt.asked}</span>
             </div>
           </div>
           {/* In a place, you find something before you're asked about it. */}
-          {whereAsked && activePrompt.scene && <p style={styles.muted}>{activePrompt.scene}</p>}
-          <p style={{ fontFamily: font.display, fontSize: 20, lineHeight: 1.35, margin: 0, textWrap: "pretty" }}>
+          {whereAsked && activePrompt.scene && <p className="type-muted">{activePrompt.scene}</p>}
+          <p className="font-display text-prompt leading-[1.35] text-pretty">
             {activePrompt.text}
           </p>
-          {!whereAsked && activePrompt.scene && <p style={styles.muted}>{activePrompt.scene}</p>}
+          {!whereAsked && activePrompt.scene && <p className="type-muted">{activePrompt.scene}</p>}
 
           {(activePrompt.done || !answerAs) && !answering && (
             <AnswerStatus answers={activePrompt.answers} mine={activePrompt.done} seals={seals} partyList={partyList} />
           )}
 
           {sealPressed && activePrompt.done && !answering && mySeat && seals[mySeat.id] && (
-            <div role="status" style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <div role="status" className="flex items-center gap-3.5">
               <SealMark seal={seals[mySeat.id]!} size={64} />
-              <p style={styles.small}>
+              <p className="type-small">
                 That answer pressed your seal: the shape of your voice, and nothing you said. You can make a new one under You.
               </p>
             </div>
@@ -541,7 +541,7 @@ export function CampaignProgress({
 
           {/* Said before recording, not after: who will hear this. */}
           {answerAs && activePrompt.heardBy && (answering || !activePrompt.done) && (
-            <p style={styles.small}>
+            <p className="type-small">
               {HEARD_BY_LINE[activePrompt.heardBy]}
             </p>
           )}
@@ -580,13 +580,13 @@ export function CampaignProgress({
               }}
             />
           ) : activePrompt.done ? (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <div className="flex flex-wrap gap-2">
               {activePrompt.more > 0 && (
                 <Button look={telling ? "secondary" : "candle"} onClick={() => { setJustSent(null); setPicked(null); }}>
                   {activePrompt.more === 1 ? "One more question" : `${activePrompt.more} more questions`}
                 </Button>
               )}
-              <Button look="quiet" style={{ marginLeft: activePrompt.more > 0 ? 0 : -10 }} onClick={() => { setTelling(false); setAnswering(true); }}>
+              <Button look="quiet" className={activePrompt.more > 0 ? "ml-0" : "-ml-2.5"} onClick={() => { setTelling(false); setAnswering(true); }}>
                 Record another answer
               </Button>
             </div>
@@ -596,7 +596,7 @@ export function CampaignProgress({
               look={telling ? "secondary" : "candle"}
               onClick={() => { setTelling(false); setAnswering(true); }}
             >
-              <span style={{ width: 12, height: 12, borderRadius: 999, background: telling ? color.chalk : color.felt }} />
+              <span className={`size-3 rounded-full ${telling ? "bg-chalk" : "bg-felt"}`} />
               {voice.answerAs(answerAs.name)}
             </Button>
           )}
@@ -604,14 +604,14 @@ export function CampaignProgress({
       )}
 
       {overheard.length > 0 && (
-        <Sheet style={{ margin: "26px 16px 0", gap: 16 }}>
-          <h2 style={styles.h2}>Said in front of everyone</h2>
+        <Sheet className="mx-4 mt-6.5 gap-4">
+          <h2 className="type-h2">Said in front of everyone</h2>
           {overheard.map((p) => (
-            <div key={p.antiphonyPromptUri} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
-              <span style={styles.meta}>
+            <div key={p.antiphonyPromptUri} className="flex flex-col items-start gap-1.5">
+              <span className="type-meta">
                 {p.answers!.answered.map((id) => partyList.find((m) => m.id === id)?.shortName ?? "a new player").join(" and ")} answered
               </span>
-              <p style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1.35, margin: 0 }}>{p.title}</p>
+              <p className="font-display text-button leading-[1.35]">{p.title}</p>
               <HearAnswers label="Hear the answer" load={() => fetchAnswers(liveCampaignId, p.antiphonyPromptUri!)} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} />
             </div>
           ))}
@@ -633,11 +633,11 @@ export function CampaignProgress({
       )}
 
       {/* Up is forward: what's next is at the top, and the start of the story at the foot of the trail. */}
-      <ol style={{ listStyle: "none", margin: 0, padding: "40px 16px 64px", display: "flex", flexDirection: "column", gap: 44 }}>
+      <ol className="flex list-none flex-col gap-11 px-4 pt-10 pb-16">
         {[...chapterList].reverse().map((ch) => (
-          <li key={ch.numeral} id={ch.index ? `chapter-${ch.index}` : undefined} style={{ scrollMarginTop: 24, position: "relative" }}>
-            <Stop numeral={ch.numeral} state={ch.state} style={{ position: "absolute", left: "50%", top: -22, marginLeft: -22, zIndex: 1 }} />
-            <Sheet style={{ paddingTop: 32 }}>
+          <li key={ch.numeral} id={ch.index ? `chapter-${ch.index}` : undefined} className="relative scroll-mt-6">
+            <Stop numeral={ch.numeral} state={ch.state} className="absolute -top-5.5 left-1/2 z-1 -ml-5.5" />
+            <Sheet className="pt-8">
               {ch.state === "told" ? (
                 <ToldChapter
                   ch={ch}

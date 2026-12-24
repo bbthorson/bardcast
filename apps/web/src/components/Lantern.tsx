@@ -2,7 +2,7 @@ import { placeScene, scene } from "@bardcast/brand";
 
 export function Lantern({ lit, width = 26 }: { lit: boolean; width?: number }) {
   return (
-    <svg aria-hidden width={width} height={(width * 40) / 26} viewBox="0 0 26 40" style={{ flex: "none", display: "block" }}>
+    <svg aria-hidden width={width} height={(width * 40) / 26} viewBox="0 0 26 40" className="block flex-none">
       <path d="M8 9a5 6 0 0 1 10 0" fill="none" stroke={placeScene.wood.dark} strokeWidth={2} />
       <path d="M5 9h16v4H5zM4 33h18v4H4z" fill={placeScene.wood.dark} />
       <path d="M6 13h14v20H6z" fill={lit ? scene.ember : placeScene.glass} stroke={placeScene.wood.dark} strokeWidth={2} />

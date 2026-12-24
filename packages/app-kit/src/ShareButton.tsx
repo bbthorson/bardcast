@@ -1,12 +1,12 @@
 import type { GroupMessage } from "@bardcast/domain";
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { Button, type ButtonLook } from "./Button.js";
 
 /**
  * Sends a link to wherever the party already talks: the device's own share
  * sheet, or the clipboard without one.
  */
-export function ShareButton({ message, look, style }: { message: GroupMessage; look?: ButtonLook; style?: CSSProperties }) {
+export function ShareButton({ message, look, className = "" }: { message: GroupMessage; look?: ButtonLook; className?: string }) {
   const [state, setState] = useState<"idle" | "copied" | "manual">("idle");
   const url = window.location.origin + message.path;
   const canShare = typeof navigator.share === "function";
@@ -30,7 +30,7 @@ export function ShareButton({ message, look, style }: { message: GroupMessage; l
   }
 
   return (
-    <div className="flex flex-col items-start gap-2" style={style}>
+    <div className={`flex flex-col items-start gap-2 ${className}`}>
       <Button {...(look ? { look } : {})} onClick={() => void share()}>
         {canShare ? "Share to your group" : "Copy for your group chat"}
       </Button>

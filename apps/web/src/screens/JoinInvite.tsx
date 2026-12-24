@@ -1,9 +1,9 @@
 import { Button, Field, Notice, Page, RowText, Sheet } from "@bardcast/app-kit";
-import { color, font } from "@bardcast/brand";
+import { color } from "@bardcast/brand";
 import type { InvitePreview, OwnCharacter, Player } from "@bardcast/domain";
 import { useEffect, useState } from "react";
 import { fetchInvite, fetchMyCharacters, joinCampaignApi } from "../api.js";
-import { HandNote, styles } from "../ui.js";
+import { HandNote } from "../ui.js";
 
 /**
  * Joining with an invite (docs/character-creation.md, "Entry points"): the
@@ -119,8 +119,8 @@ export function JoinInvite({
         {invite.characterGuidance && <HandNote ground="felt">“{invite.characterGuidance}” — your DM</HandNote>}
 
         {mine.length > 0 && (
-          <div role="radiogroup" aria-label="Who are you bringing?" style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 20 }}>
-            <p style={styles.label}>Who are you bringing?</p>
+          <div role="radiogroup" aria-label="Who are you bringing?" className="mt-5 flex flex-col gap-2.5">
+            <p className="type-label">Who are you bringing?</p>
             {mine.map((c) => (
               <Button
                 key={c.id}
@@ -128,7 +128,8 @@ export function JoinInvite({
                 role="radio"
                 aria-checked={c.id === chosen}
                 onClick={() => setChosen(c.id)}
-                style={{ ...styles.card, display: "flex", textAlign: "left", border: `2px solid ${c.id === chosen ? color.ink : "transparent"}` }}
+                className="card flex text-left"
+                style={{ border: `2px solid ${c.id === chosen ? color.ink : "transparent"}` }}
               >
                 <RowText title={c.profile.displayName} note={`level ${c.level}${c.profile.concept ? ` · ${c.profile.concept}` : ""}`} />
               </Button>
@@ -136,7 +137,7 @@ export function JoinInvite({
           </div>
         )}
 
-        <div style={{ ...styles.row, alignItems: "center", marginTop: 18 }}>
+        <div className="mt-4.5 flex flex-wrap items-center gap-3">
           {mine.length > 0 && (
             <Button look="candle" disabled={!chosen || loading !== null} onClick={join}>
               {loading === "join" ? "Joining…" : `Join as ${name ?? "them"}`}
@@ -147,7 +148,7 @@ export function JoinInvite({
           </Button>
         </div>
         {error && (
-          <Notice tone="bad" sheet style={{ marginTop: 16 }}>
+          <Notice tone="bad" sheet className="mt-4">
             {error}
           </Notice>
         )}
@@ -168,7 +169,7 @@ export function JoinInvite({
             {(control) => (
               <input
                 {...control}
-                style={{ ...styles.input, fontFamily: font.mono, letterSpacing: "0.14em", textTransform: "uppercase" }}
+                className="field font-mono tracking-typed uppercase"
                 placeholder="A1B2C3"
                 autoCapitalize="characters"
                 autoCorrect="off"

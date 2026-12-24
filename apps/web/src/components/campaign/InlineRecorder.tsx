@@ -1,6 +1,4 @@
 import { AnswerRecorder, Button } from "@bardcast/app-kit";
-import { on } from "@bardcast/brand";
-import { styles } from "../../ui.js";
 
 /** Answering in the middle of a campaign's page. */
 export function InlineRecorder({
@@ -22,8 +20,8 @@ export function InlineRecorder({
 }) {
   if (!submit) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <p style={styles.muted}>This is a sample campaign. Join or start your own to record an answer.</p>
+      <div className="flex flex-col gap-2.5">
+        <p className="type-muted">This is a sample campaign. Join or start your own to record an answer.</p>
         <Button look="secondary" onClick={onCancel}>
           Close
         </Button>
@@ -31,7 +29,7 @@ export function InlineRecorder({
     );
   }
   return (
-    <div style={{ borderTop: `1px solid ${on.line}`, paddingTop: 12 }}>
+    <div className="border-t border-t-on-line pt-3">
       <AnswerRecorder
         label={label}
         sendLabel={sendLabel}

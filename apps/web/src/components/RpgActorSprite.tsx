@@ -3,7 +3,7 @@ import {
   type RpgActorEmoteState,
   type RpgActorSpriteView,
 } from "@bardcast/domain";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
 
 export type SpriteDirection = "down" | "left" | "right" | "up";
 
@@ -30,7 +30,6 @@ export function RpgActorSprite({
   emote,
   talking = false,
   alt = "rpg.actor character sprite",
-  style,
 }: {
   sprite: RpgActorSpriteView;
   size?: number;
@@ -39,7 +38,6 @@ export function RpgActorSprite({
   emote?: RpgActorEmoteState;
   talking?: boolean;
   alt?: string;
-  style?: CSSProperties;
 }) {
   const [stepIndex, setStepIndex] = useState(0);
 
@@ -73,18 +71,8 @@ export function RpgActorSprite({
     <span
       role="img"
       aria-label={alt}
-      style={{
-        display: "inline-block",
-        flex: "none",
-        width,
-        height,
-        backgroundImage: `url(${activeUrl})`,
-        backgroundRepeat: "no-repeat",
-        backgroundSize: `${bgWidth}px ${bgHeight}px`,
-        backgroundPosition: `${-col * width}px ${-row * height}px`,
-        imageRendering: "pixelated",
-        ...style,
-      }}
+      className="inline-block flex-none bg-no-repeat [image-rendering:pixelated]"
+      style={{ width, height, backgroundImage: `url(${activeUrl})`, backgroundSize: `${bgWidth}px ${bgHeight}px`, backgroundPosition: `${-col * width}px ${-row * height}px` }}
     />
   );
 }

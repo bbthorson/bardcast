@@ -120,8 +120,7 @@ export function WaxKey({
         pointed.current = false;
       }}
       onContextMenu={(e) => e.preventDefault()}
-      className={`flex max-w-full touch-none items-center select-none [text-shadow:inherit] ${apart ? "flex-col gap-1 self-center rounded-card px-3 pb-1 text-center" : "gap-3.5 rounded-full pr-3 text-left"}`}
-      style={{ WebkitTouchCallout: "none" }}
+      className={`flex max-w-full touch-none items-center select-none [-webkit-touch-callout:none] [text-shadow:inherit] ${apart ? "flex-col gap-1 self-center rounded-card px-3 pb-1 text-center" : "gap-3.5 rounded-full pr-3 text-left"}`}
     >
       <span className="relative grid flex-none place-items-center" style={{ width: size, height: size }}>
         <svg viewBox="0 0 100 100" aria-hidden className="absolute inset-0 -rotate-90">

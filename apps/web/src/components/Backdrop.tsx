@@ -22,7 +22,7 @@ function Camp() {
   return (
     <WoodsBackdrop clearing={fireY}>
       <VoiceSmoke ground={ground} lane={0} tint={scene.smokeBone} from={150} heard />
-      <div style={{ position: "absolute", left: "50%", top: fireY - 128, width: 164, height: 180, transform: "translateX(-50%) scale(0.72)" }}>
+      <div className="absolute left-1/2 h-45 w-41 -translate-x-1/2 scale-72" style={{ top: fireY - 128 }}>
         <Fire motion={!still} />
       </div>
     </WoodsBackdrop>

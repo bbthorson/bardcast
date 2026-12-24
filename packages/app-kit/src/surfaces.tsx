@@ -1,4 +1,3 @@
-import { font, ground, on, shadow as shadows, shape, texture } from "@bardcast/brand";
 import type { CSSProperties, ReactNode } from "react";
 import { Button } from "./Button.js";
 
@@ -13,26 +12,9 @@ export const shell = [
   "isolate",
 ].join(" ");
 
-/** A sheet of vellum set down on the page. `Sheet` is the same, for a stack of things. For screens still using inline styles. */
-export const card: CSSProperties = { ...texture.vellum, ...ground.vellum, borderRadius: shape.radius.card, boxShadow: shadows.card, padding: 20 };
-
-/** For screens still using inline styles. In a class it's `field` (base.css). */
-export const input: CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  height: 52,
-  padding: "0 16px",
-  fontSize: 17,
-  fontFamily: font.ui,
-  background: on.well,
-  color: on.text,
-  border: `1px solid ${on.line}`,
-  borderRadius: shape.radius.well,
-};
-
 /** Something handed to you to read or act on: a sheet of vellum, lying straight. */
-export function Sheet({ style, children }: { style?: CSSProperties; children: ReactNode }) {
-  return <article className="relative flex flex-col gap-4 rounded-card surface-vellum p-5 shadow-sheet" style={style}>{children}</article>;
+export function Sheet({ className = "", children }: { className?: string; children: ReactNode }) {
+  return <article className={`sheet ${className}`}>{children}</article>;
 }
 
 /** Play/record keys are hexagons — a die set down on the table. */
@@ -52,7 +34,7 @@ export function HexKey({
   style?: CSSProperties;
 }) {
   return (
-    <Button look="icon" aria-label={label} onClick={onClick} className="hex text-chalk" style={{ width: size, height: size, background, ...style }}>
+    <Button look="icon" aria-label={label} onClick={onClick} className="text-chalk hex" style={{ width: size, height: size, background, ...style }}>
       {children}
     </Button>
   );

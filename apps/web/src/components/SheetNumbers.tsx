@@ -1,9 +1,7 @@
 import { Section } from "@bardcast/app-kit";
-import { color, font, shape } from "@bardcast/brand";
 import { ABILITY_SCORES, optionLabel, type AbilityScore, type PlayedSeat } from "@bardcast/domain";
 import { getFeat } from "@bardcast/srd";
 import type { ReactNode } from "react";
-import { styles } from "../ui.js";
 import { SrdCredit } from "./SrdCredit.js";
 import { AttacksAndGear } from "./AttacksAndGear.js";
 
@@ -46,27 +44,27 @@ export function SheetNumbers({
   return (
     <>
       <div>
-        <p style={styles.eyebrow}>Level {played.level}</p>
-        <p style={{ fontFamily: font.display, fontSize: 22, margin: "4px 0 0" }}>
+        <p className="type-eyebrow">Level {played.level}</p>
+        <p className="mt-1 font-display text-figure">
           {[species && optionLabel("species", species), optionLabel("class", played.class)].filter(Boolean).join(" ")}
         </p>
-        {background && <p style={{ margin: "2px 0 0", color: color.inkDim }}>{optionLabel("background", background)}</p>}
+        {background && <p className="mt-0.5 text-ink-dim">{optionLabel("background", background)}</p>}
       </div>
 
-      <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+      <dl className="grid grid-cols-3 gap-2">
         <Figure label="Hit points" value={played.maxHitPoints} />
         <Figure label="Armor class" value={played.armorClass} />
         <Figure label="Proficiency" value={`+${played.proficiencyBonus}`} />
       </dl>
 
       <Section title="Abilities">
-        {abilitiesNote && <p style={styles.small}>{abilitiesNote}</p>}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+        {abilitiesNote && <p className="type-small">{abilitiesNote}</p>}
+        <div className="grid grid-cols-3 gap-2">
           {ABILITY_SCORES.map((a) => (
-            <div key={a} style={{ border: `1px solid ${color.vellumLine}`, borderRadius: shape.radius.well, padding: "8px 8px 10px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
-              <span style={{ fontFamily: font.mono, fontSize: 11, letterSpacing: "0.06em", color: color.inkDim }}>{SHORT[a]}</span>
-              <span style={{ fontFamily: font.display, fontSize: 22 }}>{modifier(played.abilities[a])}</span>
-              {score ? score(a) : <span style={{ fontFamily: font.mono, fontSize: 12, color: color.inkDim }}>{played.abilities[a]}</span>}
+            <div key={a} className="flex flex-col items-center gap-1 rounded-well border border-vellum-line px-2 pt-2 pb-2.5">
+              <span className="font-mono text-tick tracking-figure text-ink-dim">{SHORT[a]}</span>
+              <span className="font-display text-figure">{modifier(played.abilities[a])}</span>
+              {score ? score(a) : <span className="font-mono text-meta text-ink-dim">{played.abilities[a]}</span>}
             </div>
           ))}
         </div>
@@ -77,7 +75,7 @@ export function SheetNumbers({
 
       {played.features.length > 0 && (
         <Section title="What they can do">
-          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5 }}>{played.features.map((f) => getFeat(f)?.name ?? f).join(" · ")}</p>
+          <p className="text-button-small leading-normal">{played.features.map((f) => getFeat(f)?.name ?? f).join(" · ")}</p>
         </Section>
       )}
       <SrdCredit />
@@ -87,9 +85,9 @@ export function SheetNumbers({
 
 function Figure({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column-reverse", alignItems: "center", gap: 2, background: color.vellumRaised, borderRadius: shape.radius.well, padding: "8px 4px" }}>
-      <dt style={{ fontSize: 12, color: color.inkDim }}>{label}</dt>
-      <dd style={{ margin: 0, fontFamily: font.display, fontSize: 26, lineHeight: 1.1 }}>{value}</dd>
+    <div className="flex flex-col-reverse items-center gap-0.5 rounded-well bg-vellum-raised px-1 py-2">
+      <dt className="text-meta text-ink-dim">{label}</dt>
+      <dd className="font-display text-figure-big leading-[1.1]">{value}</dd>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { Button, Dialog, Field, Notice } from "@bardcast/app-kit";
-import { color, font, shadow, shape, voice } from "@bardcast/brand";
+import { voice } from "@bardcast/brand";
 import {
   createSignInController,
   type AuthError,
@@ -9,7 +9,6 @@ import {
 } from "@bbthorson/atproto-cf-auth/client";
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { recentAccounts } from "../session.js";
-import { styles } from "../ui.js";
 
 /**
  * The sign-in dialog. Sign-in lives behind a header button now (not a full-page
@@ -80,17 +79,17 @@ function SignIn({ controller, title = "Sign in", error, onClose }: LoginDialogPr
   const canSubmit = state.query.trim().length > 0 && !loading;
 
   return (
-    <Dialog label="Sign in to Bardcast" onClose={onClose} style={{ width: "min(420px, calc(100vw - 48px))", fontFamily: font.ui, overflow: "visible" }}>
-      <div style={{ ...styles.card, position: "relative" }}>
-        <Button look="icon" aria-label="Close" onClick={onClose} style={{ ...cross, position: "absolute", top: 6, right: 6 }}>
+    <Dialog label="Sign in to Bardcast" onClose={onClose} className="w-dialog overflow-visible font-ui">
+      <div className="card relative">
+        <Button look="icon" aria-label="Close" onClick={onClose} className={`absolute top-1.5 right-1.5 ${cross}`}>
           ×
         </Button>
-        <h2 style={{ ...styles.h2, marginRight: 36 }}>{title}</h2>
-        <p style={{ ...styles.muted, marginTop: 4 }}>Use your Bluesky handle, or any AT Protocol handle. We look it up on Bluesky as you type.</p>
+        <h2 className="type-h2 mr-9">{title}</h2>
+        <p className="type-muted mt-1">Use your Bluesky handle, or any AT Protocol handle. We look it up on Bluesky as you type.</p>
 
         {hasAccounts && (
           <>
-            <ul aria-label="Accounts on this device" style={accountList}>
+            <ul aria-label="Accounts on this device" className={accountList}>
               {state.accounts.map((account, i) => (
                 <AccountCard
                   key={account.did}
@@ -104,7 +103,7 @@ function SignIn({ controller, title = "Sign in", error, onClose }: LoginDialogPr
                 />
               ))}
             </ul>
-            <p style={divider}>or use another handle</p>
+            <p className={divider}>or use another handle</p>
           </>
         )}
 
@@ -114,10 +113,10 @@ function SignIn({ controller, title = "Sign in", error, onClose }: LoginDialogPr
             if (canSubmit) void controller.submit();
           }}
         >
-          <Field label="Your handle" style={{ marginTop: 16 }}>
+          <Field label="Your handle" className="mt-4">
             {(control) => (
               // The package's HANDLE_INPUT_ATTRIBUTES, in React's spelling.
-              <div style={{ position: "relative" }}>
+              <div className="relative">
               <input
                 {...control}
                 role="combobox"
@@ -141,7 +140,7 @@ function SignIn({ controller, title = "Sign in", error, onClose }: LoginDialogPr
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
-                style={styles.input}
+                className="field"
                 placeholder="you.bsky.social"
                 value={state.query}
                 onChange={(e) => controller.setQuery(e.target.value)}
@@ -151,17 +150,17 @@ function SignIn({ controller, title = "Sign in", error, onClose }: LoginDialogPr
             )}
           </Field>
           {state.error && (
-            <Notice tone="bad" style={{ marginTop: 8 }}>
+            <Notice tone="bad" className="mt-2">
               {state.error.message}
             </Notice>
           )}
           {/* The candle when no account is remembered; otherwise the card above has it. */}
-          <Button type="submit" look={hasAccounts ? "secondary" : "candle"} style={{ width: "100%", marginTop: 16 }} disabled={!canSubmit}>
+          <Button type="submit" look={hasAccounts ? "secondary" : "candle"} className="mt-4 w-full" disabled={!canSubmit}>
             {loading && state.action === "sign-in" && !isAccount(state.pending, state.accounts) ? "Opening sign-in…" : "Sign in with your handle"}
           </Button>
         </form>
 
-        <p style={{ ...styles.muted, marginTop: 16, textAlign: "center" }}>
+        <p className="type-muted mt-4 text-center">
           No handle yet?{" "}
           <Button
             look="link"
@@ -177,7 +176,7 @@ function SignIn({ controller, title = "Sign in", error, onClose }: LoginDialogPr
             {loading && state.action === "sign-up" ? "Opening Bluesky…" : "Create one on Bluesky"}
           </Button>
         </p>
-        <p style={{ ...styles.small, marginTop: 12 }}>
+        <p className="type-small mt-3">
           You'll sign in on Bluesky (or your own host). Bardcast never sees your password. {voice.savingIsPublic}
         </p>
       </div>
@@ -195,7 +194,7 @@ const optionId = (i: number) => `${SUGGESTIONS}-${i}`;
 /** Accounts that match what's typed so far, laid over the rest of the dialog. */
 function Suggestions({ found, active, onHover, onChoose }: { found: readonly HandleSuggestion[]; active: number; onHover: (i: number) => void; onChoose: (account: HandleSuggestion) => void }) {
   return (
-    <ul id={SUGGESTIONS} role="listbox" aria-label="Matching accounts" hidden={!found.length} style={{ listStyle: "none", margin: 0, padding: 4, position: "absolute", top: "100%", left: 0, right: 0, zIndex: 1, background: color.vellumRaised, border: `1px solid ${color.vellumLine}`, borderRadius: shape.radius.well, boxShadow: shadow.sheet }}>
+    <ul id={SUGGESTIONS} role="listbox" aria-label="Matching accounts" hidden={!found.length} className="absolute inset-x-0 top-full z-1 list-none rounded-well border border-vellum-line bg-vellum-raised p-1 shadow-sheet">
       {found.map((account, i) => (
         <li
           key={account.did}
@@ -206,16 +205,16 @@ function Suggestions({ found, active, onHover, onChoose }: { found: readonly Han
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => onChoose(account)}
           onMouseEnter={() => onHover(i)}
-          style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 48, padding: "4px 10px", boxSizing: "border-box", cursor: "pointer", borderRadius: shape.radius.chip, background: i === active ? color.vellumLine : "transparent" }}
+          className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-chip px-2.5 py-1 ${i === active ? "bg-vellum-line" : "bg-transparent"}`}
         >
           {account.avatar ? (
-            <img src={account.avatar} alt="" width={32} height={32} style={avatar} referrerPolicy="no-referrer" />
+            <img src={account.avatar} alt="" width={32} height={32} className={avatar} referrerPolicy="no-referrer" />
           ) : (
-            <span aria-hidden style={{ ...avatar, background: color.learning }} />
+            <span aria-hidden className={`bg-learning ${avatar}`} />
           )}
-          <span style={{ display: "flex", flexDirection: "column", minWidth: 0, lineHeight: 1.25 }}>
-            <span style={{ ...ellipsis, fontWeight: 600 }}>{account.displayName ?? account.handle}</span>
-            <span style={{ ...ellipsis, fontSize: 13, color: color.inkDim }}>@{account.handle}</span>
+          <span className="flex min-w-0 flex-col leading-tight">
+            <span className={`font-semibold ${ellipsis}`}>{account.displayName ?? account.handle}</span>
+            <span className={`text-note text-ink-dim ${ellipsis}`}>@{account.handle}</span>
           </span>
         </li>
       ))}
@@ -243,42 +242,42 @@ function AccountCard({
 }) {
   const name = account.displayName?.trim() || `@${account.handle}`;
   return (
-    <li style={{ display: "flex", alignItems: "center", gap: 6 }}>
+    <li className="flex items-center gap-1.5">
       <Button
         ref={focusRef}
         look={lit ? "candle" : "secondary"}
         disabled={disabled}
         onClick={onChoose}
         aria-label={`Continue as @${account.handle}`}
-        style={{ flex: 1, minWidth: 0, justifyContent: "flex-start", padding: "0 28px", gap: 12 }}
+        className="min-w-0 flex-1 justify-start gap-3 px-7 py-0"
       >
         {account.avatar ? (
-          <img src={account.avatar} alt="" width={32} height={32} style={avatar} referrerPolicy="no-referrer" />
+          <img src={account.avatar} alt="" width={32} height={32} className={avatar} referrerPolicy="no-referrer" />
         ) : (
-          <span aria-hidden style={{ ...avatar, background: lit ? color.felt : color.feltRaised, color: color.chalk, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 14 }}>
+          <span aria-hidden className={`inline-flex items-center justify-center text-label text-chalk ${avatar} ${lit ? "bg-felt" : "bg-felt-raised"}`}>
             {account.handle.charAt(0).toUpperCase()}
           </span>
         )}
-        <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", minWidth: 0, lineHeight: 1.2 }}>
-          <span style={ellipsis}>{pending ? "Opening sign-in…" : `Continue as ${name}`}</span>
+        <span className="flex min-w-0 flex-col items-start leading-[1.2]">
+          <span className={ellipsis}>{pending ? "Opening sign-in…" : `Continue as ${name}`}</span>
           {account.displayName && (
-            <span style={{ ...ellipsis, fontSize: 13, fontWeight: 400, opacity: 0.8 }}>@{account.handle}</span>
+            <span className={`text-note font-normal opacity-80 ${ellipsis}`}>@{account.handle}</span>
           )}
         </span>
       </Button>
-      <Button look="icon" aria-label={`Forget @${account.handle} on this device`} onClick={onForget} disabled={disabled} style={cross}>
+      <Button look="icon" aria-label={`Forget @${account.handle} on this device`} onClick={onForget} disabled={disabled} className={cross}>
         ×
       </Button>
     </li>
   );
 }
 
-const cross: React.CSSProperties = { fontSize: 24, lineHeight: 1 };
+const cross = "text-headline leading-none";
 
-const accountList: React.CSSProperties = { listStyle: "none", margin: "1rem 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 8 };
+const accountList = "mt-4 flex list-none flex-col gap-2";
 
-const avatar: React.CSSProperties = { width: 32, height: 32, flex: "none", borderRadius: shape.radius.chip, objectFit: "cover" };
+const avatar = "size-8 flex-none rounded-chip object-cover";
 
-const ellipsis: React.CSSProperties = { maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
+const ellipsis = "max-w-full overflow-hidden text-ellipsis whitespace-nowrap";
 
-const divider: React.CSSProperties = { ...styles.meta, textAlign: "center", margin: "1rem 0 0.75rem" };
+const divider = "type-meta mt-4 mb-3 text-center";

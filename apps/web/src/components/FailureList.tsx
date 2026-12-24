@@ -1,9 +1,7 @@
 import { Button, Notice } from "@bardcast/app-kit";
-import { on } from "@bardcast/brand";
 import { FAILURE_KINDS, type Failure, type FailureKind } from "@bardcast/domain";
 import { useEffect, useState } from "react";
 import { clearFailureApi, fetchFailures } from "../api.js";
-import { styles } from "../ui.js";
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -34,23 +32,23 @@ export function FailureList() {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+    <div className="flex flex-col gap-4.5">
       {error ? (
         <Notice tone="bad">{error}</Notice>
       ) : (
-        !failures?.length && <p style={styles.muted}>{failures ? "Nothing has gone wrong since you last cleared this." : "Loading…"}</p>
+        !failures?.length && <p className="type-muted">{failures ? "Nothing has gone wrong since you last cleared this." : "Loading…"}</p>
       )}
       {failures?.map((f) => (
-        <div key={f.kind} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
-          <p style={{ margin: 0, fontWeight: 600 }}>
+        <div key={f.kind} className="flex flex-col items-start gap-1.5">
+          <p className="font-semibold">
             {FAILURE_KINDS[f.kind].label}
             {f.count > 1 && ` (${f.count})`}
           </p>
-          <p style={{ ...styles.muted, fontSize: 14 }}>Last on {when(f.lastAt)}</p>
-          <p style={{ ...styles.muted, fontSize: 14, overflowWrap: "anywhere" }}>{f.detail}</p>
-          <details style={{ fontSize: 13, color: on.dim, maxWidth: "100%" }}>
-            <summary style={{ cursor: "pointer" }}>What it happened to</summary>
-            <ul style={{ listStyle: "disc", margin: "6px 0 0", paddingLeft: 18, overflowWrap: "anywhere" }}>
+          <p className="type-muted text-label">Last on {when(f.lastAt)}</p>
+          <p className="type-muted text-label wrap-anywhere">{f.detail}</p>
+          <details className="max-w-full text-note text-on-dim">
+            <summary className="cursor-pointer">What it happened to</summary>
+            <ul className="mt-1.5 list-disc pl-4.5 wrap-anywhere">
               {f.refs.map((ref) => (
                 <li key={ref}>{ref}</li>
               ))}

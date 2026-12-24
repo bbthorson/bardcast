@@ -1,5 +1,5 @@
 import { useReducedMotion } from "@bardcast/app-kit";
-import { color, font, placeScene, scene, shadow } from "@bardcast/brand";
+import { placeScene, scene } from "@bardcast/brand";
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { Pose } from "./components/place/Figure.js";
 import { party } from "./fixtures/gawain.js";
@@ -24,25 +24,13 @@ export function SmokeVeil() {
   if (smoke === "clear") return null;
   return (
     <div ref={onTop} popover="manual" className="bc-veil" data-smoke={smoke}>
-      <div aria-hidden className="bc-veil-ground" style={{ position: "absolute", inset: 0, background: scene.smokeVeil }} />
+      <div aria-hidden className="bc-veil-ground absolute inset-0" style={{ background: scene.smokeVeil }} />
       {BANKS.map((b, i) => (
         <div
           key={i}
           aria-hidden
-          className="bc-veil-bank"
-          style={
-            {
-              position: "absolute",
-              left: `calc(${b.left} - ${b.size} / 2)`,
-              top: `calc(${b.top} - ${b.size} / 2)`,
-              width: b.size,
-              height: b.size,
-              borderRadius: "50%",
-              background: `radial-gradient(circle, ${b.tint} 0%, transparent 68%)`,
-              opacity: 0.75,
-              "--late": b.late,
-            } as CSSProperties
-          }
+          className="bc-veil-bank absolute rounded-full opacity-75"
+          style={{ left: `calc(${b.left} - ${b.size} / 2)`, top: `calc(${b.top} - ${b.size} / 2)`, width: b.size, height: b.size, background: `radial-gradient(circle, ${b.tint} 0%, transparent 68%)`, "--late": b.late } as CSSProperties}
         />
       ))}
       {smoke === "rising" && <Leaving />}
@@ -66,10 +54,10 @@ function Leaving() {
   }, [still]);
   return (
     <>
-      <p role="status" style={{ position: "absolute", left: 24, right: 24, top: "26%", margin: 0, textAlign: "center", textWrap: "balance", fontFamily: font.display, fontSize: 24, lineHeight: 1.25, color: color.chalk, textShadow: shadow.text }}>
+      <p role="status" className="absolute inset-x-6 top-[26%] text-center font-display text-headline leading-tight text-balance text-chalk text-shadow-woods">
         Off to check it's you
       </p>
-      <svg aria-hidden width={1} height={1} style={{ position: "absolute", left: "50%", top: "76%", overflow: "visible", transform: `translateY(${(-190 * k).toFixed(1)}px)`, opacity: 1 - Math.max(0, (k - 0.6) / 0.4) }}>
+      <svg aria-hidden width={1} height={1} className="absolute top-[76%] left-1/2 overflow-visible" style={{ transform: `translateY(${(-190 * k).toFixed(1)}px)`, opacity: 1 - Math.max(0, (k - 0.6) / 0.4) }}>
         <Pose look="ghost" edge={placeScene.cutout.me} back={!still} step={Math.floor(k * 11)} />
       </svg>
     </>

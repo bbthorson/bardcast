@@ -62,16 +62,16 @@ export function CreationWalk({ id, creation, hue, entering }: { id: string; crea
   };
 
   return (
-    <div aria-hidden style={{ position: "fixed", inset: 0, zIndex: -1, overflow: "hidden", background: walkScene.ground }}>
-      <div style={{ position: "absolute", inset: 0, transform: `translate3d(0,${view.toFixed(1)}px,0)`, willChange: "transform" }}>
+    <div aria-hidden className="fixed inset-0 -z-1 overflow-hidden" style={{ background: walkScene.ground }}>
+      <div className="absolute inset-0 will-change-transform" style={{ transform: `translate3d(0,${view.toFixed(1)}px,0)` }}>
         <Woods ground={ground} />
         <VoiceSmoke ground={ground} lane={-0.35} tint={scene.smokeBone} from={90} heard />
         <VoiceSmoke ground={ground} lane={0.7} tint={scene.smoke(hue)} from={150} heard={spoken} />
-        <svg width={1} height={1} style={{ position: "absolute", left: "50%", top: lead - TRAIL.length - TO_DOOR, overflow: "visible" }}>
+        <svg width={1} height={1} className="absolute left-1/2 overflow-visible" style={{ top: lead - TRAIL.length - TO_DOOR }}>
           <TavernOutside open={creation.status !== "talking"} />
         </svg>
         {view < vh && (
-          <div style={{ position: "absolute", left: "50%", top: lead - 130, width: 164, height: 180, transform: "translateX(-190px) scale(0.8)" }}>
+          <div className="absolute left-1/2 h-45 w-41 -translate-x-47.5 scale-80" style={{ top: lead - 130 }}>
             <Fire motion={!still} />
           </div>
         )}
@@ -79,7 +79,8 @@ export function CreationWalk({ id, creation, hue, entering }: { id: string; crea
       <svg
         width={1}
         height={1}
-        style={{ position: "absolute", left: "50%", top: 0, overflow: "visible", transform: `translate(${trailX(TRAIL, view).toFixed(1)}px,${(lead - past).toFixed(1)}px)`, opacity: 1 - clamp((past - TO_DOOR * 0.75) / (TO_DOOR * 0.25)) }}
+        className="absolute top-0 left-1/2 overflow-visible"
+        style={{ transform: `translate(${trailX(TRAIL, view).toFixed(1)}px,${(lead - past).toFixed(1)}px)`, opacity: 1 - clamp((past - TO_DOOR * 0.75) / (TO_DOOR * 0.25)) }}
       >
         <Pose look={lookOf(id)} made={made} cloak={voiceColor(hue)} edge={placeScene.cutout.me} step={walking ? Math.floor(up / 13) : 0} back={walking || entering} />
       </svg>
@@ -113,7 +114,7 @@ function TavernOutside({ open }: { open: boolean }) {
         </g>
       ))}
       <path d="M-27 0V-62q27 -26 54 0V0z" fill={wood.post} />
-      <path d="M-21 0V-58q21 -21 42 0V0z" fill={open ? lit : soot} style={{ transition: "fill 700ms ease" }} />
+      <path d="M-21 0V-58q21 -21 42 0V0z" fill={open ? lit : soot} className="transition-[fill] duration-700 ease-[ease]" />
       {!open && <circle cx={13} cy={-28} r={2.5} fill={brass} />}
       <path d="M-52 -108H52V-88H-52z" fill={wood.light} />
       <text y={-93} textAnchor="middle" fontFamily={font.display} fontSize={14} fill={color.ink}>

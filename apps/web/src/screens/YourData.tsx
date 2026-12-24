@@ -1,9 +1,8 @@
 import { Button, Page, Sheet } from "@bardcast/app-kit";
-import { on, voice } from "@bardcast/brand";
+import { voice } from "@bardcast/brand";
 import type { ReactNode } from "react";
 import { SrdCredit } from "../components/SrdCredit.js";
 import { SUPPORT_EMAIL } from "../operator.js";
-import { styles } from "../ui.js";
 
 /**
  * The data-ownership page: what lives in the player's own AT Protocol account,
@@ -23,9 +22,9 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
       title="What's yours, and what's shared."
       lede="Bardcast is built on the AT Protocol, the open network behind Bluesky. Some of what you make here lives in your own account and goes wherever you go. Some of it belongs to the campaign you made it in. Here's the whole map."
     >
-      <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+      <div className="flex flex-col gap-6">
       <Topic title="Signing in">
-        <p style={para}>
+        <p className={para}>
           You sign in with your Bluesky or AT Protocol handle. Your password stays with your own provider; Bardcast never sees it. As you type your handle, your browser looks it up in Bluesky's public search to suggest accounts. There's no new account
           to make and nothing to forget. We remember your handle, and the people in your campaigns can see it.
         </p>
@@ -44,14 +43,14 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
           What Bardcast learns from your answers about how your character talks and acts. We keep it with your character rather than with any one campaign,
           so it follows you to every campaign.
         </Item>
-        <p style={para}>
+        <p className={para}>
           One thing to know: what's in your AT Protocol account is public, like a Bluesky post. Anyone can look up your characters and their sheets. What
           happens in a campaign stays private.
         </p>
       </Topic>
 
       <Topic title="Shared with your campaign">
-        <p style={para}>Each campaign has its own private space on the AT Protocol. It's for your DM and your party. Nobody else can see it.</p>
+        <p className={para}>Each campaign has its own private space on the AT Protocol. It's for your DM and your party. Nobody else can see it.</p>
         <Item name="Your recordings">
           Every answer you record is stored by Antiphony, the audio service Bardcast is built on, in the campaign's space. They stay with the campaign.
           Your DM can hear them all. If you answer the first question before you sign in, it waits on your device, and is only sent if you do. For each question, they choose whether the rest of the party can hear the answers too, and we tell you which before
@@ -79,14 +78,14 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
           What you say out loud while making a character. Stored by Antiphony in a private space only you can hear, not in your public account. Bardcast
           keeps them, and they're where your voice clone starts.
         </Item>
-        <p style={para}>
+        <p className={para}>
           Bardcast only clones your voice if you say yes. When you do, we send your recordings to ElevenLabs, which builds the clone. We keep a reference to it,
           never a copy.
         </p>
         <Item name="Your voice profile">
           Whether you've agreed to a clone, and that reference. Bardcast keeps it, not your account, because anything there is public.
         </Item>
-        <p style={para}>
+        <p className={para}>
           You can take it back whenever you like. We delete the clone at ElevenLabs and stop using your voice in new chapters. Chapters already told stay as
           they are, and your recordings stay where they are.
         </p>
@@ -116,11 +115,11 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
 
       </div>
 
-      <SrdCredit style={{ marginTop: 40 }} />
+      <SrdCredit className="mt-10" />
 
       {!signedIn && (
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12, marginTop: 40 }}>
-          <h2 style={styles.h2}>Who will you play?</h2>
+        <div className="mt-10 flex flex-col items-start gap-3">
+          <h2 className="type-h2">Who will you play?</h2>
           <Button look="candle" onClick={onOpenLogin}>
             {voice.cta}
           </Button>
@@ -130,13 +129,13 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
   );
 }
 
-const para = { ...styles.muted, fontSize: 16 } as const;
+const para = "type-muted text-plain";
 
 /** One sheet of the map. */
 function Topic({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Sheet>
-      <h2 style={{ ...styles.h2, paddingBottom: 10, borderBottom: `1px solid ${on.line}` }}>{title}</h2>
+      <h2 className="type-h2 border-b border-b-on-line pb-2.5">{title}</h2>
       {children}
     </Sheet>
   );
@@ -145,8 +144,8 @@ function Topic({ title, children }: { title: string; children: ReactNode }) {
 function Item({ name, children }: { name: string; children: ReactNode }) {
   return (
     <div>
-      <p style={{ fontWeight: 600, fontSize: 16, margin: 0 }}>{name}</p>
-      <p style={{ ...para, marginTop: 4 }}>{children}</p>
+      <p className="text-plain font-semibold">{name}</p>
+      <p className={`mt-1 ${para}`}>{children}</p>
     </div>
   );
 }

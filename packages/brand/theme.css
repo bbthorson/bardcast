@@ -56,7 +56,7 @@
   --default-font-family: var(--font-ui);
   --default-mono-font-family: var(--font-mono);
 
-  /* Named for what they're for, as in app-kit's `text`. */
+  /* Named for what they're for. */
   --text-h1: 36px;
   --text-h1--line-height: 1.08;
   --text-h2: 22px;
@@ -82,17 +82,34 @@
   --text-hand--line-height: 1.3;
   /* One line each, so as tall as wherever they are. */
   --text-title: 28px;
+  --text-hero: clamp(26px, 7.2vw, 36px);
+  --text-hero--line-height: 1.16;
+  --text-campaign: 32px;
+  --text-figure-big: 26px;
+  --text-headline: 24px;
+  --text-figure: 22px;
   --text-wordmark: 21px;
+  --text-prompt: 20px;
+  --text-name: 19px;
+  --text-quote: 18px;
   --text-button: 17px;
+  --text-plain: 16px;
   --text-button-small: 15px;
   --text-button-tiny: 14px;
   --text-label: 14px;
   --text-note: 13px;
   --text-tick: 11px;
+  --text-mini: 10px;
+
+  /* Letters to be read one at a time: an invite code, and one being typed. */
+  --tracking-code: 0.12em;
+  --tracking-typed: 0.14em;
+  --tracking-figure: 0.06em;
 
   --radius-card: 6px;
   --radius-well: 4px;
   --radius-chip: 3px;
+  --radius-bar: 2px;
 
   --shadow-mark: 0 2px 2px rgba(0, 0, 0, 0.45);
   --shadow-scrap: 0 3px 8px rgba(60, 45, 25, 0.18);
@@ -108,6 +125,10 @@
   --container-phone: 520px;
   --container-reading: 640px;
   --container-console: 960px;
+  /* Over the page, with some of it still showing beside them: `w-dialog`. */
+  --container-dialog: min(420px, calc(100vw - 48px));
+  --container-log: min(460px, calc(100vw - 32px));
+  --container-drawer: min(336px, 90vw);
 }
 
 /* Words, lines and fields in whatever reads on the surface they're on. Felt, unless something set them. */

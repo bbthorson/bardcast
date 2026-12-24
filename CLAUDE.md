@@ -102,7 +102,7 @@ into the loop. `apps/web` is the live PWA; `packages/engagement/src/adapters/blu
 
 - npm workspaces, Node ≥ 26 (`.nvmrc`), TypeScript strict.
 - `services/orchestrator`: **Hono** (matches Antiphony — lean JSON service, no framework magic).
-- Styling: **Tailwind 4**, with only our own tokens (`packages/brand/theme.css`). Inline styles are older, and going.
+- Styling: **Tailwind 4**, with only our own tokens (`packages/brand/theme.css`). `style` only holds what's worked out as it runs; the linter rejects a fixed value there.
 - `apps/web`: **Vite + React**, the only app: players and DMs both use it, and it installs as a PWA. The DM
   console is its `/dm` page (`src/dm`), loaded only when opened. Decided 2026-12-22: no second app.
 - Rules data: `@bardcast/srd`, a generated, typed subset of the D&D SRD 5.2.

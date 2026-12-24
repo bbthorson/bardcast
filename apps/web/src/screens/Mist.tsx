@@ -1,11 +1,9 @@
 import { Button, QuestionSheet, type Answer } from "@bardcast/app-kit";
-import { color } from "@bardcast/brand";
 import { OPENERS, type OpenerId } from "@bardcast/domain";
 import { useEffect, useState, type ReactNode } from "react";
 import { FrontBar } from "../components/FrontBar.js";
 import { Aside, Speech, Stage, useDock } from "../components/Stage.js";
 import { answeredVia, firstAnswer } from "../firstAnswer.js";
-import { styles } from "../ui.js";
 import { CAST } from "./landing/demo.js";
 import { Road } from "./landing/Road.js";
 
@@ -42,15 +40,15 @@ export function InTheMist({ opener, invited = false, children }: { opener: Opene
     return () => window.clearTimeout(timer);
   }, []);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <h1 className="bc-from-above" style={{ ...styles.h1, fontSize: 28, textAlign: "center" }}>
+    <div className="flex flex-col gap-3.5">
+      <h1 className="bc-from-above type-h1 text-center text-title">
         {ASKERS[opener].title}
       </h1>
       <Said opener={opener}>
         {invited && "They're waiting for you. "}Hold on. {ASKERS[opener].says}
       </Said>
       {children}
-      <div role="status" style={{ display: "flex", flexDirection: "column" }}>
+      <div role="status" className="flex flex-col">
         {stuck && <Said opener={opener}>Doesn't have to be true yet. Say the first thing.</Said>}
       </div>
     </div>
@@ -109,7 +107,7 @@ export function Mist({ invited, asked, onSignIn, onHost, onLeave }: { invited: b
               />
               <Aside>
                 It stays on this device until you{" "}
-                <Button look="link" style={{ color: color.chalk, display: "inline" }} onClick={() => onSignIn(false)}>
+                <Button look="link" className="inline text-chalk" onClick={() => onSignIn(false)}>
                   sign in
                 </Button>
                 .
@@ -119,7 +117,7 @@ export function Mist({ invited, asked, onSignIn, onHost, onLeave }: { invited: b
         }
       >
         {held === undefined ? null : held ? (
-          <div role="log" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div role="log" className="flex flex-col gap-3.5">
             <Speech who="you">{held.answer.text ? `“${held.answer.text}”` : "You answered out loud."}</Speech>
             <Said opener={opener}>{REPLIES[answeredVia(held.answer)]}</Said>
           </div>

@@ -1,5 +1,5 @@
 import { Button, Field, HearAnswers, Page, Sheet } from "@bardcast/app-kit";
-import { font, on, voice } from "@bardcast/brand";
+import { voice } from "@bardcast/brand";
 import {
   DEFAULT_READINESS,
   READINESS_PRESETS,
@@ -23,7 +23,6 @@ import { useMayHost } from "../hosting.js";
 import { path } from "../routes.js";
 import { LoadFailed } from "../ui.js";
 import { draftChapterScriptApi, fetchSuggestedPrompts, setReadinessApi, syncCampaignApi } from "./api.js";
-import { styles } from "./styles.js";
 
 /** The longest chapter note the server takes. */
 const MAX_NOTE = 2000;
@@ -228,24 +227,24 @@ export default function DmConsole({
   if (loading && tables.length === 0) {
     return (
       <Page width="console">
-        <p style={styles.muted}>Loading…</p>
+        <p className="type-muted">Loading…</p>
       </Page>
     );
   }
 
   return (
       <Page width="console">
-        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16 }}>
-          <div style={{ flex: "1 1 320px", minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-            <p style={styles.eyebrow}>DM console</p>
-            <h1 style={styles.h1}>{campaignDetail?.campaign.title ?? (selectedCampaignId ? "Your campaign" : "No campaigns yet")}</h1>
-            {campaignDetail?.campaign.premise && <p style={styles.muted}>{campaignDetail.campaign.premise}</p>}
-            {campaignDetail && !isOwner && <p style={{ ...styles.muted, color: on.text }}>You're a player in this campaign, so you can look but not change anything here.</p>}
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex min-w-0 grow basis-80 flex-col gap-2">
+            <p className="type-eyebrow">DM console</p>
+            <h1 className="type-h1">{campaignDetail?.campaign.title ?? (selectedCampaignId ? "Your campaign" : "No campaigns yet")}</h1>
+            {campaignDetail?.campaign.premise && <p className="type-muted">{campaignDetail.campaign.premise}</p>}
+            {campaignDetail && !isOwner && <p className="type-muted text-on">You're a player in this campaign, so you can look but not change anything here.</p>}
           </div>
           {campaigns.length > 1 && (
-            <Field label="Campaign" style={{ maxWidth: "100%" }}>
+            <Field label="Campaign" className="max-w-full">
               {(control) => (
-                <select {...control} value={selectedCampaignId} onChange={(e) => setPicked(e.target.value)} style={styles.input}>
+                <select {...control} value={selectedCampaignId} onChange={(e) => setPicked(e.target.value)} className="field-dense">
                   {campaigns.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.campaign.title}
@@ -258,8 +257,8 @@ export default function DmConsole({
         </header>
 
         {!selectedCampaignId && (
-          <Sheet style={{ marginTop: 24, alignItems: "flex-start" }}>
-            <p style={styles.muted}>{mayHost ? "Host one, then come back here to invite your players." : "You don't run a campaign. Hosting is by invitation for now."}</p>
+          <Sheet className="mt-6 items-start">
+            <p className="type-muted">{mayHost ? "Host one, then come back here to invite your players." : "You don't run a campaign. Hosting is by invitation for now."}</p>
             {mayHost && (
               <Button look="candle" href={path.create}>
                 {voice.host}
@@ -269,10 +268,10 @@ export default function DmConsole({
         )}
 
         {selectedCampaignId && (
-          <div style={{ ...styles.row, marginTop: 14 }}>
+          <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
             {campaignDetail && isOwner && inviteCode ? (
               <>
-                <span style={{ fontFamily: font.mono, fontSize: 17, letterSpacing: "0.12em" }}>{inviteCode}</span>
+                <span className="font-mono text-button tracking-code">{inviteCode}</span>
                 <Button look="paper" onClick={() => void handleCopyInvite()}>
                   {copiedInvite ? "Copied link" : "Copy invite link"}
                 </Button>
@@ -292,8 +291,8 @@ export default function DmConsole({
         )}
 
         {status && (
-          <div role="status" style={styles.statusBar}>
-            <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{status}</span>
+          <div role="status" className="sticky top-3 z-2 mt-5 flex items-center justify-between gap-3 rounded-card border border-felt-worn surface-felt py-1.5 pr-2 pl-4 text-button-small shadow-sheet">
+            <span className="min-w-0 wrap-anywhere">{status}</span>
             <Button look="tinyQuiet" onClick={() => setStatus("")}>
               Close
             </Button>
@@ -305,7 +304,7 @@ export default function DmConsole({
           title="Next chapter"
           note={readiness?.ready ? "Everyone's ready. You can make the next chapter." : "Waiting on answers from the party."}
           aside={
-            <div style={styles.row}>
+            <div className="flex flex-wrap items-center gap-2.5">
               <Button
                 disabled={!selectedCampaignId || isSyncing || !isOwner}
                 onClick={() => void handleSyncReplies()}
@@ -323,10 +322,10 @@ export default function DmConsole({
             </div>
           }
         >
-          <div style={{ ...styles.formRow, marginBottom: 18 }}>
-            <Field label="How well to know them first" help={READINESS_PRESETS[level].about} style={{ flex: "1 1 240px" }}>
+          <div className="mb-4.5 flex flex-wrap gap-4">
+            <Field label="How well to know them first" help={READINESS_PRESETS[level].about} className="grow basis-60">
               {(control) => (
-                <select {...control} value={level} disabled={!isOwner || !campaignDetail} onChange={(e) => void handleReadinessLevel(e.target.value as ReadinessPreset)} style={styles.input}>
+                <select {...control} value={level} disabled={!isOwner || !campaignDetail} onChange={(e) => void handleReadinessLevel(e.target.value as ReadinessPreset)} className="field-dense">
                   {ReadinessPreset.options.map((preset) => (
                     <option key={preset} value={preset}>
                       {READINESS_PRESETS[preset].label}
@@ -336,7 +335,7 @@ export default function DmConsole({
               )}
             </Field>
             {isOwner && selectedCampaignId && (
-              <Field label="Note for this chapter" optional style={{ flex: "2 1 280px" }}>
+              <Field label="Note for this chapter" optional className="grow-2 basis-70">
                 {(control) => (
                   <input
                     {...control}
@@ -347,7 +346,7 @@ export default function DmConsole({
                     value={directorNote}
                     onChange={(e) => setDirectorNote(e.target.value)}
                     disabled={isGenerating}
-                    style={styles.input}
+                    className="field-dense"
                   />
                 )}
               </Field>
@@ -355,9 +354,9 @@ export default function DmConsole({
           </div>
 
           {characterIds.length === 0 ? (
-            <p style={styles.muted}>No players yet. Make an invite link above and send it to them.</p>
+            <p className="type-muted">No players yet. Make an invite link above and send it to them.</p>
           ) : readiness ? (
-            <div style={styles.grid}>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(--spacing(62.5),100%),1fr))] gap-3.5">
               {Object.entries(readiness.perCharacter).map(([id, r]) => (
                 <CharacterCard
                   key={id}
@@ -369,7 +368,7 @@ export default function DmConsole({
               ))}
             </div>
           ) : (
-            <p style={styles.muted}>Loading the party…</p>
+            <p className="type-muted">Loading the party…</p>
           )}
         </Panel>
 
@@ -416,7 +415,7 @@ export default function DmConsole({
                 nameOf={(id) => nameById[id]}
                 extra={({ transcript }, name) =>
                   transcript && (
-                    <Button style={{ marginTop: 4 }} onClick={() => addSecretToNote(name, transcript)}>
+                    <Button className="mt-1" onClick={() => addSecretToNote(name, transcript)}>
                       Add to the chapter note
                     </Button>
                   )

@@ -1,7 +1,6 @@
 import { Button } from "@bardcast/app-kit";
-import { color, font, shadow } from "@bardcast/brand";
 import type { PlacedPiece, Point } from "@bardcast/domain";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useMayHost } from "../../hosting.js";
 import { path } from "../../routes.js";
 import { Badge } from "../SideMenu.js";
@@ -99,7 +98,7 @@ export function HomeRoom({
           You
         </Spot>
         {unfinished && (
-          <Spot area={CORNER_AREA} href={path.creation(unfinished)} style={{ alignItems: "flex-end" }}>
+          <Spot area={CORNER_AREA} href={path.creation(unfinished)} className="items-end">
             Unfinished
           </Spot>
         )}
@@ -109,29 +108,17 @@ export function HomeRoom({
 }
 
 /** Somewhere to go: the whole area is the link, with its name at the foot. A `card` is pinned to the board. */
-function Spot({ area: [x, y, width, height], href, card = false, badge = false, style, children }: { area: Area; href: string; card?: boolean; badge?: boolean; style?: CSSProperties; children: ReactNode }) {
-  const label: CSSProperties = { position: "relative", whiteSpace: "nowrap", background: color.vellum, color: color.ink, fontFamily: font.ui, fontSize: 13, fontWeight: 600, lineHeight: "18px", textShadow: "none" };
+function Spot({ area: [x, y, width, height], href, card = false, badge = false, className = "items-center", children }: { area: Area; href: string; card?: boolean; badge?: boolean; className?: string; children: ReactNode }) {
   return (
     <Button
       look="bare"
       href={href}
-      style={{
-        position: "absolute",
-        left: `${(x / WIDTH) * 100}%`,
-        top: `${(y / HEIGHT) * 100}%`,
-        width: `${(width / WIDTH) * 100}%`,
-        height: `${(height / HEIGHT) * 100}%`,
-        zIndex: HEIGHT + 2,
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: card ? "stretch" : "flex-end",
-        alignItems: "center",
-        ...style,
-      }}
+      className={`absolute flex flex-col ${card ? "justify-stretch" : "justify-end"} ${className}`}
+      style={{ left: `${(x / WIDTH) * 100}%`, top: `${(y / HEIGHT) * 100}%`, width: `${(width / WIDTH) * 100}%`, height: `${(height / HEIGHT) * 100}%`, zIndex: HEIGHT + 2 }}
     >
-      <span style={{ ...label, ...(card ? { flex: 1, alignSelf: "stretch", display: "grid", placeItems: "center" } : { padding: "1px 8px", borderRadius: 4, boxShadow: shadow.sheet }) }}>
+      <span className={`relative bg-vellum font-ui text-note leading-4.5 font-semibold whitespace-nowrap text-ink text-shadow-none ${card ? "grid flex-1 place-items-center self-stretch" : "rounded-well px-2 py-px shadow-sheet"}`}>
         {children}
-        {badge && <Badge style={{ position: "absolute", top: -4, right: -4 }} />}
+        {badge && <Badge className="absolute -top-1 -right-1" />}
       </span>
     </Button>
   );

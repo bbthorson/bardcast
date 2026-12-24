@@ -1,11 +1,11 @@
 import { Button, Logo } from "@bardcast/app-kit";
-import { color, font, voice } from "@bardcast/brand";
-import type { CSSProperties, ReactNode } from "react";
+import { voice } from "@bardcast/brand";
+import type { ReactNode } from "react";
 import { campaign } from "../fixtures/gawain.js";
 import { useMayHost } from "../hosting.js";
 import { path } from "../routes.js";
 import { whereYouAre, type Table } from "../tables.js";
-import { LoadFailed, styles } from "../ui.js";
+import { LoadFailed } from "../ui.js";
 import { Entry, SidePanel } from "./SidePanel.js";
 
 /**
@@ -39,9 +39,9 @@ export function SideMenu({
     <SidePanel side="left" label="Menu" heading={<Logo />} onClose={onClose}>
       <Entry on={here === "home"} title="The Lantern" note={pending > 0 ? "Home · your turn" : "Home · nothing waiting"} badge={pending > 0 && <Badge>{pending}</Badge>} href={path.home} />
 
-      <h2 style={{ ...styles.eyebrow, padding: "20px 12px 6px" }}>Your campaigns</h2>
+      <h2 className="type-eyebrow px-3 pt-5 pb-1.5">Your campaigns</h2>
       {loading ? (
-        <p style={{ ...styles.muted, padding: "0 12px" }}>Loading your campaigns…</p>
+        <p className="type-muted px-3 py-0">Loading your campaigns…</p>
       ) : failed ? (
         <LoadFailed what="your campaigns" onRetry={onRetry} />
       ) : tables.length > 0 ? (
@@ -59,7 +59,7 @@ export function SideMenu({
         <Entry on={here === campaign.id} title={campaign.title} note="A sample campaign, to look around" href={path.campaign(campaign.id)} />
       )}
 
-      <div style={{ ...styles.row, padding: "20px 0 0 4px", marginTop: "auto" }}>
+      <div className="mt-auto flex flex-wrap gap-3 pt-5 pr-0 pb-0 pl-1">
         {mayHost && <Button href={path.create}>{voice.host}</Button>}
         <Button look="quiet" href={path.join}>
           Join with a code
@@ -70,13 +70,13 @@ export function SideMenu({
 }
 
 /** Something's waiting: how many, or just a dot. */
-export function Badge({ children, style }: { children?: ReactNode; style?: CSSProperties }) {
+export function Badge({ children, className = "" }: { children?: ReactNode; className?: string }) {
   const dot = children === null || children === undefined;
   return (
     <span
       role={dot ? "img" : undefined}
       aria-label={dot ? "Something's waiting" : `${String(children)} waiting`}
-      style={{ flex: "none", boxSizing: "border-box", minWidth: dot ? 10 : 18, height: dot ? 10 : 18, padding: dot ? 0 : "0 5px", borderRadius: 9, background: color.hearthInk, color: color.chalk, fontFamily: font.mono, fontSize: 11, lineHeight: "18px", textAlign: "center", ...style }}
+      className={`flex-none rounded-full bg-hearth-ink text-center font-mono text-tick leading-4.5 text-chalk ${dot ? "h-2.5 min-w-2.5" : "h-4.5 min-w-4.5 px-1.25"} ${className}`}
     >
       {children}
     </span>

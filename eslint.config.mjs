@@ -19,7 +19,7 @@ import globals from "globals";
  *  - The apps follow the rules of hooks, and take every colour from
  *    `@bardcast/brand` (docs/brand.md), and every button and dialog from
  *    `@bardcast/app-kit` (docs/ui.md). A class names a size from the theme, not
- *    a number of its own.
+ *    a number of its own, and `style` only holds what's worked out as it runs.
  *  - The app talks to the orchestrator only through `apps/web/src/request.ts`.
  */
 const uriRule = {
@@ -40,6 +40,11 @@ const sizeRules = [
   { selector: `Literal[value=${OWN_SIZE}]`, message: sizeMessage },
   { selector: `TemplateElement[value.raw=${OWN_SIZE}]`, message: sizeMessage },
 ];
+/** `style` is for what's worked out as it runs: where somebody stands, whose colour it is. */
+const styleRule = {
+  selector: "JSXAttribute[name.name='style'] ObjectExpression > Property[value.type='Literal']",
+  message: "A value that never changes is a class (docs/ui.md). `style` is for what's worked out as it runs.",
+};
 /** One implementation of each, so every button has a type and a look, every link is a link, and every dialog traps focus. */
 const elementRules = [
   { selector: "JSXOpeningElement[name.name='button']", message: "Use Button from @bardcast/app-kit (docs/ui.md)." },
@@ -84,7 +89,7 @@ export default tseslint.config(
   },
   {
     files: ["apps/*/src/**/*.{ts,tsx}", "packages/app-kit/src/**/*.{ts,tsx}"],
-    rules: { "no-restricted-syntax": ["error", uriRule, ...colorRules, ...sizeRules, ...elementRules] },
+    rules: { "no-restricted-syntax": ["error", uriRule, ...colorRules, ...sizeRules, styleRule, ...elementRules] },
   },
   {
     // Every call the app makes to the orchestrator goes through one place, which checks it.
@@ -97,7 +102,7 @@ export default tseslint.config(
   {
     // Where those two are made.
     files: ["packages/app-kit/src/{Button,Dialog}.tsx"],
-    rules: { "no-restricted-syntax": ["error", uriRule, ...colorRules, ...sizeRules] },
+    rules: { "no-restricted-syntax": ["error", uriRule, ...colorRules, ...sizeRules, styleRule] },
   },
   {
     files: ["services/orchestrator/src/use-cases/**/*.ts"],

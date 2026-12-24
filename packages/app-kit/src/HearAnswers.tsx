@@ -1,5 +1,5 @@
 import type { PromptAnswer } from "@bardcast/domain";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "./Button.js";
 import { Notice } from "./Notice.js";
 
@@ -8,14 +8,14 @@ export function HearAnswers({
   label,
   load,
   nameOf,
-  style,
+  className = "",
   extra,
 }: {
   label: string;
   load: () => Promise<PromptAnswer[]>;
   /** Undefined for someone who hasn't made a character yet. */
   nameOf: (characterId: string) => string | undefined;
-  style?: CSSProperties;
+  className?: string;
   /** Anything more an app offers with an answer. */
   extra?: (answer: PromptAnswer, name: string) => ReactNode;
 }) {
@@ -29,7 +29,7 @@ export function HearAnswers({
   }
 
   return (
-    <div className="flex w-full flex-col items-start gap-3" style={style}>
+    <div className={`flex w-full flex-col items-start gap-3 ${className}`}>
       <Button aria-expanded={open} disabled={state === "loading"} onClick={() => void toggle()}>
         {open ? "Close" : state === "loading" ? "Loading…" : label}
       </Button>
