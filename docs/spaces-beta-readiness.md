@@ -3,8 +3,9 @@
 ## Where it stands (2026-12-24)
 
 [Spaces went live](https://atproto.com/blog/the-spaces-public-beta-is-now-live) on 2026-12-01, on
-Bluesky's PDSes and most others. **Bardcast doesn't use real Spaces yet.** Its spaces are private
-storage at Antiphony with space-shaped URIs under Bardcast's DID:
+Bluesky's PDSes and most others. **Bardcast uses real ones for character-creation recordings** ("The
+player's own space" below). Its other spaces are private storage at Antiphony with space-shaped URIs under
+Bardcast's DID:
 
 - `https://bardcast.app/.well-known/did.json` names Antiphony as Bardcast's space host, but Antiphony
   answers 404 to every `com.atproto.space.*` method tried (`getSpace`, `listWriters`,
@@ -22,11 +23,9 @@ sign-in is asked again without. Read the granted scope before relying on it.
 
 ### What's next
 
-1. **The player's own space**, on their own PDS, with them as the authority: character-creation
-   recordings first. Its space type lexicon is written then, because the type lists the collections it
-   holds. Anyone whose PDS refuses the scope stays with Antiphony. Tried on real Bluesky accounts on
-   2026-12-24 and it works ("Trying it on a real account" below).
-2. **Campaigns after that.** Players' replies would live in their own accounts, and Bardcast would decide
+1. **Publish the space type** (`lexicons/app/bardcast/space/player.json`), so the sign-in page names it "Your
+   Bardcast recordings" instead of `app.bardcast.space.player`. It works without ("Publishing our lexicons").
+2. **Campaigns.** Players' replies would live in their own accounts, and Bardcast would decide
    who gets in through `checkAccess`. Still to decide: who the authority is. `@bardcast.app` is already an
    account on a PDS that serves spaces, separate from the app's own `did:web:bardcast.app`.
 
@@ -42,6 +41,25 @@ ours below did. It also found that:
 - a policy that grants nobody `read` can't be opened later;
 - a group host doesn't need the space type published, but a member's PDS does to grant a scope that
   doesn't name its collections.
+
+### The player's own space
+
+What a player says while making a character goes in a private space (`app.bardcast.space.player`) in their own
+account, with them as its authority and nobody else let in (`com.atproto.personalspace.policy`). The narrator's
+questions, and campaigns, are still at Antiphony.
+
+- **Asking:** `PLAYER_SPACE_SCOPE`, at every sign-in, dropped if the provider refuses it.
+- **Saving** (`use-cases/own-space.ts`): the audio is uploaded, a `dev.antiphony.audio.post` record is made with the
+  question as its title, and Antiphony reads and transcribes it on a one-minute delegation token
+  (`dev.antiphony.audio.registerPost`).
+- **If it can't:** no permission, no session or no spaces, and the recording is kept with Antiphony as before. If
+  something breaks partway, the same, after taking it back out of the account; whoever runs Bardcast is told.
+- **Which is which:** a recording's URI says whose space it's in (`inSpaceOf`). Earlier ones stay where they are.
+- **Deleting:** throwing away an unfinished character deletes its recordings from the account and from Antiphony. If a
+  player deletes one themselves, Antiphony's copy goes once it has seen it gone twice, an hour apart: the Worker
+  hands it a fresh token for each space hourly (`recheckOwnSpaces`). That needs the player's sign-in, so after
+  they sign out, the copy stays until they're back.
+- **The space is found by its type, never a fixed key.** A deleted space leaves a tombstone, and its key can't be used again.
 
 ### Trying it on a real account
 
@@ -86,6 +104,9 @@ can only change in compatible ways, so check with `goat lex breaking` before edi
    goat lex publish lexicons/app/bardcast/character/profile.json lexicons/app/bardcast/character/sheet.json
    goat lex resolve app.bardcast.character.sheet
    ```
+
+The player's space type, `lexicons/app/bardcast/space/player.json`, is published the same way, after a
+`_lexicon.space` TXT record with the same value.
 
 ## Getting ready for the beta (November 2026)
 
@@ -190,6 +211,7 @@ retired `at://{authority}/space/…` spelling. Where each use stands:
 
 ## Remote posts (step 4 of the migration brief)
 
+*Since 2026-12-24 it does, by the first path below, for character-creation recordings.* At the time:
 Bardcast doesn't register remote posts: nothing calls `PUT /api/v1/remote-posts`, mints
 `com.atproto.space.getDelegationToken`, or uploads with `remoteSpace`. Every Bardcast recording
 is a post Antiphony hosts, so there's no fallback to add yet. When members' records move to

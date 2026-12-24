@@ -466,3 +466,53 @@ describe("ClientAntiphonyGateway (XRPC via @antiphony/client + ES256 service-aut
     }
   });
 });
+
+describe("recordings kept in players' own accounts", () => {
+  const SPACE_URI = "at:space/did:plc:alice/app.bardcast.space.player/3kspace";
+  const REMOTE = `${SPACE_URI}/did:plc:alice/dev.antiphony.audio.post/3k`;
+  const answering = (answer: (method: string, body: unknown, query: URLSearchParams) => Response) => {
+    const asked: [string, unknown][] = [];
+    const client = buildAntiphonyClient({
+      baseUrl: BASE_URL,
+      auth: {},
+      fetch: async (input, init = {}) => {
+        const url = new URL(String(input));
+        const method = url.pathname.split(".").at(-1)!;
+        const body = typeof init.body === "string" ? (JSON.parse(init.body) as unknown) : undefined;
+        asked.push([method, body]);
+        return answer(method, body, url.searchParams);
+      },
+    });
+    return { gateway: new ClientAntiphonyGateway(client), asked };
+  };
+
+  it("has Antiphony read and transcribe one on the player's pass", async () => {
+    const { gateway, asked } = answering(() => Response.json({}));
+    await gateway.take({ uri: REMOTE, cid: "bafy", pass: "a.b.c" });
+    await gateway.recheck({ space: SPACE_URI, pass: "d.e.f" });
+    await gateway.forget(REMOTE);
+    expect(asked).toEqual([
+      ["registerPost", { uri: REMOTE, cid: "bafy", delegationToken: "a.b.c", processing: { transcribe: true } }],
+      ["recheckRemoteSpace", { space: SPACE_URI, delegationToken: "d.e.f" }],
+      ["unregisterPost", { uri: REMOTE }],
+    ]);
+  });
+
+  it("reads what Antiphony has, or nothing once it's gone", async () => {
+    const embed = { url: "https://signed/1", transcript: { text: "Hello." }, processing: { transcribe: "ready" } };
+    expect(await answering(() => Response.json({ uri: REMOTE, embed })).gateway.read(REMOTE)).toEqual({ audioUrl: "https://signed/1", transcript: "Hello.", transcription: "ready" });
+    for (const status of [404, 410]) {
+      expect(await answering(() => Response.json({ error: "Gone", message: "removed" }, { status })).gateway.read(REMOTE)).toBeNull();
+    }
+    await expect(answering(() => Response.json({ error: "Oops" }, { status: 500 })).gateway.read(REMOTE)).rejects.toMatchObject({ status: 500 });
+  });
+
+  it("lists each player's space once, and no other app's or kind", async () => {
+    const { gateway } = answering((_, __, query) =>
+      query.get("cursor")
+        ? Response.json({ posts: [{ uri: REMOTE.replace(/3k$/, "3m") }, { uri: "at://did:plc:bob/dev.antiphony.audio.post/3k" }] })
+        : Response.json({ posts: [{ uri: REMOTE }, { uri: REMOTE.replace("space.player", "space.playerTest") }], cursor: "next" }),
+    );
+    expect(await gateway.spaces()).toEqual([SPACE_URI]);
+  });
+});

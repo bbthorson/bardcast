@@ -49,8 +49,8 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
           can read them. It holds one character at a time, and only changes when you press it again.
         </Item>
         <p className={para}>
-          One thing to know: what's in your AT Protocol account is public, like a Bluesky post. Anyone can look up your characters and their sheets. What
-          happens in a campaign stays private.
+          One thing to know: your characters and their sheets are public there, like a Bluesky post. Anyone can look them up. What happens in a campaign
+          stays private.
         </p>
       </Topic>
 
@@ -80,15 +80,24 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
 
       <Topic title="Your voice">
         <Item name="Your character-building answers">
-          What you say out loud while making a character. Stored by Antiphony in a private space only you can hear, not in your public account. Bardcast
-          keeps them, with what you said written down in our own database, and they're where your voice clone starts.
+          What you say out loud while making a character. If you've let us, and your account can do it, they're saved in a private space in your own
+          account. It isn't public, but your provider can read it, and so can any app you let in. Antiphony keeps a private working copy, to write down
+          what you said and to play it back to build your voice.
+        </Item>
+        <Item name="If your account can't keep them">
+          Then Antiphony stores them for you, in a private space only you can hear. That's also where they are if you recorded them before we could use
+          your account. Either way, what you said is written down in our own database, and they're where your voice clone starts.
+        </Item>
+        <Item name="Deleting them">
+          Throw away a character you haven't finished, and we delete its recordings from your account and from Antiphony. If you delete one from your
+          account yourself, Antiphony's copy goes within a few hours, as long as you're still signed in here. For any others, write to us.
         </Item>
         <p className={para}>
           Bardcast only clones your voice if you say yes. When you do, we send your recordings to ElevenLabs, which builds the clone. We keep a reference to it,
           never a copy.
         </p>
         <Item name="Your voice profile">
-          Whether you've agreed to a clone, and that reference. Bardcast keeps it, not your account, because anything there is public.
+          Whether you've agreed to a clone, and that reference. Bardcast keeps it, not your account.
         </Item>
         <p className={para}>
           You can take it back whenever you like. We delete the clone at ElevenLabs and stop using your voice in new chapters. Chapters already told stay as
@@ -97,7 +106,7 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
       </Topic>
 
       <Topic title="Who else handles your data">
-        <Item name="Antiphony">Stores the DM's questions and your recorded answers, and writes down what you said.</Item>
+        <Item name="Antiphony">Stores the DM's questions and your recorded answers, or a copy of the ones in your account, and writes down what you said.</Item>
         <Item name="Anthropic">
           Its AI, Claude, writes with us. While you make a character it reads your answers, to ask the next question and write your card. For a chapter it
           reads your character and the answers your whole party can hear. It isn't sent what you tell your DM alone, unless your DM puts it in a note for the chapter.

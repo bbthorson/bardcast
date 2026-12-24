@@ -56,9 +56,11 @@ the package Brad's Bluesky apps share. Its README covers how it works. In Bardca
     (`rpc:org.atgrp.{requestJoin,cancelJoinRequest,leaveGroup}?aud=*`), reading `org.atgrp.meta/self`, and
     the player's `org.atgrp.confirmation` in `org.atgrp.members/self`. No screen uses groups yet. The client
     metadata publishes them, so one can ask for them later.
-  - **Not yet:** a space scope for the player's own space (`docs/spaces-beta-readiness.md`, "What's next").
-    Build it with `SpacePermission` from `@atproto/oauth-scopes`, as the members scope is. Every scope is
-    built by that library and checked in `scopes.test.ts`.
+  - **At every sign-in, where the provider knows it** (`PLAYER_SPACE_SCOPE`): the player's own private space,
+    for their character-creation recordings, and uploading audio. A provider without spaces refuses, and the
+    sign-in is asked again without; those players' recordings stay with Antiphony. Someone already signed in
+    is asked the next time they sign in.
+  - Every scope is built by `@atproto/oauth-scopes` and checked in `scopes.test.ts`.
 - **Managing app (`checkAccess`) and DID document (`/.well-known/did.json`).** `BARDCAST_DID` is set
   to `did:web:bardcast.app` in `wrangler.jsonc` `vars`. When configured, the Worker automatically
   serves `GET /.well-known/did.json` (deriving `#atproto` from `ANTIPHONY_SERVICE_AUTH_KEY` and

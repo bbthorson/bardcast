@@ -12,6 +12,7 @@ import type { RpgActorReader } from "./rpg-actor-reader.js";
 import type { RpgActorWriter } from "./rpg-actor-writer.js";
 import type { GroupHostGateway } from "./group-host.js";
 import type { PlayerRepo } from "./player-repo.js";
+import type { PlayerSpace, SpaceRecordings } from "./player-space.js";
 
 /**
  * Bardcast as the managing app of its spaces: the DID it manages them under,
@@ -47,6 +48,8 @@ export interface CoreServices {
   groupHost?: GroupHostGateway;
   /** Players' own accounts. Absent without real sign-in, and then characters stay with Bardcast. */
   playerRepo?: PlayerRepo;
+  /** Players' private spaces in their own accounts. Absent without real sign-in, and then their recordings stay with Antiphony. */
+  ownSpace?: { account: PlayerSpace; antiphony: SpaceRecordings };
   /** Alerts on players' devices. Absent without a `VAPID_PRIVATE_KEY`, and then nobody is offered them. */
   alerts?: { publicKey(): string; accepts(endpoint: string): boolean };
   /** DIDs of whoever runs Bardcast: told when something fails, and nobody else is. */

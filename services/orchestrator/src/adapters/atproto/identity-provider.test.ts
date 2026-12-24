@@ -11,7 +11,7 @@ import { StubDecisionModel } from "../stub-decision-model.js";
 import { StubNarrativeWriter } from "../stub-narrative-writer.js";
 import { StubVoiceCloner } from "../stub-voice-cloner.js";
 import { AtprotoIdentityProvider } from "./identity-provider.js";
-import { BARDCAST_SCOPE } from "./scopes.js";
+import { BARDCAST_SCOPE, PLAYER_SPACE_SCOPE } from "./scopes.js";
 
 const ORIGIN = "https://bardcast.example";
 
@@ -131,7 +131,7 @@ describe("what sign-in asks for", () => {
       ...over,
     });
 
-  it("publishes the character's repo scopes and the group scopes", () => {
+  it("publishes the character's repo scopes, the player's own space and the group scopes", () => {
     const scope = String(provider().auth.clientMetadata(ORIGIN).scope).split(" ");
     expect(scope).toEqual(
       expect.arrayContaining([
@@ -140,13 +140,12 @@ describe("what sign-in asks for", () => {
         "repo:app.bardcast.character.sheet",
         "rpc:org.atgrp.requestJoin?aud=*",
         "rpc:org.atgrp.leaveGroup?aud=*",
+        ...PLAYER_SPACE_SCOPE.split(" "),
       ]),
     );
-    // No space scope under the placeholder root: no PDS could resolve its lexicon.
-    expect(scope.some((s) => s.startsWith("space:app.bardcast"))).toBe(false);
   });
 
-  it("doesn't ask for the group scopes at an ordinary sign-in", async () => {
+  it("asks for the player's own space at an ordinary sign-in, and not for the group scopes", async () => {
     const authorize = vi.spyOn(OAuthClient.prototype, "authorize").mockResolvedValue(new URL("https://pds.example/oauth"));
     // `oauthResolver` is an instance field of a class the package doesn't
     // export, so its prototype is reached through a throwaway client.
@@ -179,7 +178,7 @@ describe("what sign-in asks for", () => {
       });
 
     await login();
-    expect(String(authorize.mock.calls[0]![1]?.scope)).toBe(BARDCAST_SCOPE);
+    expect(String(authorize.mock.calls[0]![1]?.scope)).toBe(`${BARDCAST_SCOPE} ${PLAYER_SPACE_SCOPE}`);
   });
 
   it("is a confidential client when given a key, and serves its public half", async () => {

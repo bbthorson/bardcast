@@ -67,6 +67,10 @@ export class Shelf implements AudioStorage {
     ]);
   }
 
+  async discard(key: string): Promise<void> {
+    await this.db.prepare("DELETE FROM test_sounds WHERE key = ?1").bind(key).run();
+  }
+
   async get(key: string): Promise<{ body: Uint8Array<ArrayBuffer>; contentType: string } | null> {
     const { results } = await this.db.prepare("SELECT type, bytes FROM test_sounds WHERE key = ?1 ORDER BY part").bind(key).all<{ type: string; bytes: Uint8Array | ArrayBuffer }>();
     if (!results[0]) return null;

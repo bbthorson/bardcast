@@ -19,6 +19,7 @@ import {
   type CreationStep,
   type CreationTurn,
   type CreationView,
+  inSpaceOf,
   isPersonality,
   isPlayerQuote,
   isStandardArray,
@@ -48,6 +49,7 @@ import type { CreationConversation } from "../ports/narrative-writer.js";
 import { agreeToPublish } from "./publish-character.js";
 import { writeSheetVersion } from "./sheets.js";
 import { reportFailure } from "./failures.js";
+import { keepInAccount, needsSignIn, readFromAccount, removeFromAccount } from "./own-space.js";
 
 /**
  * Session zero (docs/character-creation.md, "Session zero, out loud"). The
@@ -123,12 +125,22 @@ export async function listCreations(svc: CoreServices, input: { did: string }): 
 
 /**
  * The player throws away a character they haven't finished. Only the unfinished
- * one goes: a saved character is theirs, with records behind it. The recordings
- * they made stay in their space, and nothing uses them again.
+ * one goes: a saved character is theirs, with records behind it. Recordings
+ * kept in their own account go too; ones Antiphony keeps stay in Bardcast's
+ * space for them, and nothing uses them again.
  */
 export async function discardCreation(svc: CoreServices, input: { id: string; did: string }): Promise<void> {
   const creation = await load(svc, input.id, input.did);
   if (creation.status === "confirmed") throw new CreationError("this character is already saved", "conflict");
+  try {
+    await removeFromAccount(svc, input.did, creation.turns.flatMap((t) => t.reply?.uri ?? []));
+  } catch (err) {
+    // Kept, so they can try again: once it's gone, so is the only list of what to delete.
+    if (needsSignIn(err)) {
+      throw new CreationError("Your recordings are in your own account. Sign out and in again so we can delete them, then try once more.", "conflict");
+    }
+    throw err;
+  }
   await svc.store.deleteCreation(input.id);
 }
 
@@ -171,7 +183,8 @@ export async function answerCreation(svc: CoreServices, input: AnswerCreationInp
 
   let uri: string | undefined;
   if (input.audio) {
-    uri = await svc.antiphony.createReply({
+    uri = await keepInAccount(svc, { did: input.did, audio: input.audio, title: last.question, ...(text ? { text } : {}) });
+    uri ??= await svc.antiphony.createReply({
       promptUri: last.prompt.uri,
       promptCid: last.prompt.cid,
       space: playerSpace(input.did),
@@ -189,6 +202,10 @@ export async function answerCreation(svc: CoreServices, input: AnswerCreationInp
     at: svc.clock().toISOString(),
   };
   await save(svc, input.id, replaceLast(creation, { ...last, reply }));
+  if (last.reply?.uri) {
+    // The one they've answered over: nothing points at it any more.
+    await removeFromAccount(svc, input.did, [last.reply.uri]).catch((err: unknown) => reportFailure(svc, "recording", input.id, err));
+  }
   return advanceCreation(svc, input);
 }
 
@@ -438,11 +455,14 @@ async function hearReply(
   replyUri: string,
   player: PlayerDid,
 ): Promise<{ transcript: string } | "pending" | "unheard"> {
-  const reply = (await svc.antiphony.listReplies(promptUri)).find((r) => r.uri === replyUri);
+  const own = inSpaceOf(replyUri, player);
+  const reply = own ? await readFromAccount(svc, replyUri) : (await svc.antiphony.listReplies(promptUri)).find((r) => r.uri === replyUri);
   const transcript = reply?.transcript?.trim();
   if (transcript) return { transcript };
+  // They deleted it from their account before we'd heard it.
+  if (own && !reply) return "unheard";
   if (!reply || reply.transcription === "pending") return "pending";
-  if (!reply.transcription) {
+  if (!reply.transcription && !own) {
     // Recorded before Bardcast asked for transcripts: ask now.
     await svc.antiphony.requestTranscript({ replyUri, actingDid: player });
     return "pending";

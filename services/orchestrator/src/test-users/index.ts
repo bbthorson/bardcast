@@ -91,6 +91,7 @@ export async function testWorld(opts: TestUsersOptions): Promise<TestWorld> {
     decisions: new KeywordDecisionModel(),
     engagement: new PwaEngagementChannel({ apiBaseUrl: opts.baseUrl, sendPush: async () => {} }),
     playerRepo: accounts,
+    ownSpace: { account: accounts, antiphony },
     operators: [TEST_USERS.dana.did],
     hostsByInvitation: true,
     clock,
