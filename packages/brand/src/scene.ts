@@ -51,6 +51,18 @@ export const placeScene = {
   ],
 } as const;
 
+/**
+ * The day over the home page's road (components/Daylight.tsx): midnight to
+ * midnight, each colour with how far through the day it comes.
+ */
+export const daylight = {
+  sky: [["#1B2740", 0], ["#33375A", 0.2], ["#C4743F", 0.27], ["#8FA9B5", 0.38], ["#B7CBCF", 0.5], ["#8FA9B5", 0.64], ["#C4743F", 0.77], ["#33375A", 0.86], ["#1B2740", 1]],
+  moon: "#DCE3E6",
+  sun: "#F2D9A0",
+  /** What first light does to the woods. */
+  dawn: "#C4743F",
+} as const;
+
 /** The home page's trail, in the same woods as `placeScene.outdoor`. */
 export const walkScene = {
   ground: "#17231C",

@@ -1,5 +1,5 @@
 import { Button, Dialog, Field, Notice } from "@bardcast/app-kit";
-import { color, font, shadow, shape } from "@bardcast/brand";
+import { color, font, shadow, shape, voice } from "@bardcast/brand";
 import {
   createSignInController,
   type AuthError,
@@ -178,8 +178,7 @@ function SignIn({ controller, title = "Sign in", error, onClose }: LoginDialogPr
           </Button>
         </p>
         <p style={{ ...styles.small, marginTop: 12 }}>
-          You'll sign in on Bluesky (or your own host). Bardcast never sees your password. Your character is only public if you choose to
-          save it to your own account. Recordings and episodes stay with you and your campaign.
+          You'll sign in on Bluesky (or your own host). Bardcast never sees your password. {voice.savingIsPublic}
         </p>
       </div>
     </Dialog>

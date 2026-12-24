@@ -12,10 +12,10 @@ export function Stage({ bar, dock, dockRef, storyRef, children }: { bar: ReactNo
   return (
     <div className="bc-stage" style={{ display: "flex", flexDirection: "column", width: "100%", maxWidth: pageWidth.reading, margin: "0 auto", boxSizing: "border-box", textShadow: shadow.text }}>
       {bar}
-      <div ref={storyRef} tabIndex={-1} className="bc-story" style={{ flex: "1 0 0", outline: "none", padding: "16px 20px 32px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 14 }}>
+      <div ref={storyRef} tabIndex={-1} className="bc-story" style={{ outline: "none", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 14 }}>
         {children}
       </div>
-      <div ref={dockRef} style={{ flex: "none", padding: "0 20px calc(16px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 10 }}>
+      <div ref={dockRef} className="bc-dock" style={{ flex: "none", display: "flex", flexDirection: "column" }}>
         {dock}
       </div>
     </div>

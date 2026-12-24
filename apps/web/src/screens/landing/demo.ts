@@ -57,27 +57,74 @@ export interface Choice {
 export const DC = 12;
 export const BONUS = 2;
 
+/** Before anything happens: all there is to read, and the one thing to do. */
+export const CAMP = {
+  line: "A campfire burns down the road. Three travelers are resting.",
+  action: "Hide behind some rocks",
+} as const;
+
 export const CHAPTERS = [
-  { numeral: "I", title: "Break camp", recap: "The party packed up at dawn and argued their way onto the tavern road." },
+  { numeral: "I", title: "Campfire ahead", recap: "Three travelers were resting by a fire on the tavern road. You saw them before they saw you, and hid behind some rocks." },
   { numeral: "II", title: "Into the mist" },
 ] as const;
 
 export const COLD_OPEN: Scene = {
-  seconds: 20,
+  seconds: 17,
   lines: [
-    { who: "narrator", at: 0, line: "Ahead of you, three travelers trade barbs over the last of the trail bread, heading straight for the lantern glow of the tavern." },
-    { who: "mara", at: 5, line: "I'm telling you, the innkeeper didn't lock the cellar because of rats." },
-    { who: "tomas", at: 8, line: "Then let's just drink on the porch and keep walking." },
-    { who: "narrator", at: 10.5, line: "A bank of white mist swallows the road. One by one, they step in and vanish. You follow, a dozen paces back. Then a low voice speaks right beside your ear." },
-    { who: "voice", at: 16.5, line: "Leave your lantern dark, stranger. They don't know it's watching the road." },
+    { who: "narrator", at: 0, line: "They wake, stamp out the fire and head north. You keep well back." },
+    { who: "mara", at: 3.5, line: "I'm telling you, the innkeeper didn't lock the cellar because of rats." },
+    { who: "tomas", at: 6, line: "Then let's just drink on the porch and keep walking." },
+    { who: "narrator", at: 9, line: "White mist comes in off the trees, and the three of them are gone. Then somebody speaks, for you alone." },
+    { who: "voice", at: 13, line: "Leave your lantern dark, stranger. They don't know it's watching the road." },
   ],
 };
+/** The line they set off on. Until then they're waking up. */
+export const WALK_FROM = 1;
+/** The line that's gone on long enough to offer skipping the rest. */
+export const SKIP_FROM = 2;
 /** The line the mist comes down on. */
 export const MIST_FROM = 3;
 
+/**
+ * Where the story has got to, from the fire to signing in. The home page is
+ * `idle_camp` to `roll_result` (Landing.tsx); the last two are Mist.tsx.
+ */
+export type Moment = "idle_camp" | "break_camp" | "follow_party" | "mist_roll" | "mist_turn" | "roll_result" | "mist_voice" | "mist_held";
+
+/** What the opening is up to while line `now` is said. */
+export const openingMoment = (now: number): Moment => (now >= MIST_FROM ? "mist_roll" : now >= WALK_FROM ? "follow_party" : "break_camp");
+
+/** It's the voice in the mist that asks, unless they called out to the party: then it's Mara. */
 const { nobody, road } = OPENERS;
 
 export const CHOICES: Choice[] = [
+  {
+    id: "answer",
+    label: "Answer the voice",
+    skill: "Insight",
+    success: {
+      seconds: 14,
+      opener: "nobody",
+      sight: [],
+      lines: [
+        { who: "voice", at: 0, line: "You heard me. Most don't. This road is empty because everyone who walked it carried a light." },
+        { who: "narrator", at: 6.5, line: "Up ahead, the party's footsteps are getting quieter." },
+        { who: "voice", at: 10, line: nobody },
+      ],
+      plainly: "You can talk to anyone in the story. Your DM decides who's listening.",
+    },
+    setback: {
+      seconds: 13,
+      opener: "nobody",
+      sight: [],
+      lines: [
+        { who: "narrator", at: 0, line: "You ask what it wants. It laughs, and the laugh goes all the way around you." },
+        { who: "narrator", at: 5.5, line: "Then there's only fog, and a chill, and the last thing it said." },
+        { who: "voice", at: 9.5, line: nobody },
+      ],
+      plainly: "The dice can go against you. The story carries on from there, and it's often better for it.",
+    },
+  },
   {
     id: "hide",
     label: "Snuff the lantern and stay hidden",
@@ -94,13 +141,14 @@ export const CHOICES: Choice[] = [
       plainly: "Only you heard that. In a campaign, your DM can ask you things the rest of the party never hears.",
     },
     setback: {
-      seconds: 13,
-      opener: "road",
-      sight: ["mara"],
+      seconds: 14,
+      opener: "nobody",
+      sight: [],
       lines: [
-        { who: "narrator", at: 0, line: "The flame goes out. Then a branch snaps under your boot, loud as a dropped plate. Mara spins back into the fog." },
-        { who: "mara", at: 6, line: "Somebody's there. Come out, stray." },
-        { who: "mara", at: 9, line: road },
+        { who: "narrator", at: 0, line: "The flame goes out. Then a branch snaps under your boot, loud as a dropped plate. Up ahead, the footsteps stop." },
+        { who: "mara", at: 6, line: "Somebody's back there." },
+        { who: "voice", at: 8, line: "Keep still. She'll give up." },
+        { who: "voice", at: 11, line: nobody },
       ],
       plainly: "The dice can go against you. The story carries on from there, and it's often better for it.",
     },
@@ -128,33 +176,6 @@ export const CHOICES: Choice[] = [
         { who: "narrator", at: 0, line: "Your voice comes back from three sides at once. The footsteps stop, then hurry." },
         { who: "tomas", at: 5, line: "That's not a person. Don't answer it." },
         { who: "mara", at: 8, line: `If you are one, prove it. ${road}` },
-      ],
-      plainly: "The dice can go against you. The story carries on from there, and it's often better for it.",
-    },
-  },
-  {
-    id: "answer",
-    label: "Answer the voice",
-    skill: "Insight",
-    success: {
-      seconds: 14,
-      opener: "nobody",
-      sight: [],
-      lines: [
-        { who: "voice", at: 0, line: "You heard me. Most don't. This road is empty because everyone who walked it carried a light." },
-        { who: "narrator", at: 6.5, line: "Up ahead, the party's footsteps are getting quieter." },
-        { who: "voice", at: 10, line: nobody },
-      ],
-      plainly: "You can talk to anyone in the story. Your DM decides who's listening.",
-    },
-    setback: {
-      seconds: 13,
-      opener: "nobody",
-      sight: [],
-      lines: [
-        { who: "narrator", at: 0, line: "You ask what it wants. It laughs, and the laugh goes all the way around you." },
-        { who: "narrator", at: 5.5, line: "Then there's only fog, and a chill, and the last thing it said." },
-        { who: "voice", at: 9.5, line: nobody },
       ],
       plainly: "The dice can go against you. The story carries on from there, and it's often better for it.",
     },

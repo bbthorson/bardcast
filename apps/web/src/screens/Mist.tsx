@@ -4,7 +4,7 @@ import { OPENERS, type OpenerId } from "@bardcast/domain";
 import { useEffect, useState, type ReactNode } from "react";
 import { FrontBar } from "../components/FrontBar.js";
 import { Aside, Speech, Stage, useDock } from "../components/Stage.js";
-import { firstAnswer } from "../firstAnswer.js";
+import { answeredVia, firstAnswer } from "../firstAnswer.js";
 import { styles } from "../ui.js";
 import { CAST } from "./landing/demo.js";
 import { Road } from "./landing/Road.js";
@@ -17,6 +17,12 @@ const ASKERS = {
   nobody: { ...CAST.voice, title: "Someone is out here with you.", says: "I can hear you, but I can't see you." },
   road: { ...CAST.mara, title: "Mara is out here with you.", says: "I can hear you, stray, but I can't see you." },
 } satisfies Record<OpenerId, { name: string; hue: number; title: string; says: string }>;
+
+/** What they say to an answer, by how it was given. */
+const REPLIES = {
+  voice: "Ha. All right. Come closer, so I know who to give this to.",
+  text: "Got it. Come closer, so I know who to give this to.",
+} as const;
 
 /** Something said to you in the mist. */
 export function Said({ opener, children }: { opener: OpenerId; children: ReactNode }) {
@@ -72,7 +78,7 @@ export function Mist({ invited, asked, onSignIn, onHost, onLeave }: { invited: b
 
   return (
     <>
-      <Road leg={held ? "after" : "mist"} sight={held && opener === "road" ? ["mara"] : []} speaking={null} lantern={Boolean(held)} closing={!asked} lift={dock} />
+      <Road moment={held ? "mist_held" : "mist_voice"} sight={held && opener === "road" ? ["mara"] : []} speaking={null} lantern={Boolean(held)} closing={!asked} lift={dock} />
       <Stage
         bar={<FrontBar onOpenLogin={() => onSignIn(Boolean(held))} onHost={onHost} onHome={onLeave} />}
         dockRef={dockRef}
@@ -115,7 +121,7 @@ export function Mist({ invited, asked, onSignIn, onHost, onLeave }: { invited: b
         {held === undefined ? null : held ? (
           <div role="log" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <Speech who="you">{held.answer.text ? `“${held.answer.text}”` : "You answered out loud."}</Speech>
-            <Said opener={opener}>Ha. All right. Come closer, so I know who to give this to.</Said>
+            <Said opener={opener}>{REPLIES[answeredVia(held.answer)]}</Said>
           </div>
         ) : (
           <InTheMist opener={opener} invited={invited} />

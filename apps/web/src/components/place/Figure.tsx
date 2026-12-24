@@ -25,6 +25,8 @@ const BODY = [
 const BACK = [...BODY.slice(0, 4), ...Array<string>(5).fill("...ohhhhhhhho..."), "..ooaaaaaaaaoo..", ...Array<string>(4).fill(".oaaaaaaaaaaaao.")];
 const STAND = ["..oollloollloo..", "...offfoofffo...", "...oooo..oooo..."];
 const STEP = ["..oollloollloo..", "...oooo.offfo...", "........ooooo..."];
+/** Sitting on the ground with their eyes shut. */
+const REST = ["................", "................", ...BODY.map((row) => row.replaceAll("e", "s")), ".oolllllllllloo."];
 const mirror = (rows: string[]) => rows.map((r) => [...r].reverse().join(""));
 
 /** One path per colour, so a figure is a handful of shapes rather than 200 squares. */
@@ -45,6 +47,7 @@ function pathsOf(rows: string[]): { all: string; by: Array<[string, string]> } {
 const strides = (body: string[]) => [STAND, STEP, STAND, mirror(STEP)].map((legs) => pathsOf([...body, ...legs]));
 const FRAMES = strides(BODY);
 const FRAMES_BACK = strides(BACK);
+const FRAMES_REST = [pathsOf(REST)];
 const SIZE = 3.5;
 
 interface Looks {
@@ -58,7 +61,7 @@ interface Looks {
 }
 
 /** Drawn around its foot at (0, 0), like every other piece. Walks on the spot while `walking`. */
-export function Figure({ walking = false, ...looks }: Looks & { walking?: boolean; back?: boolean }) {
+export function Figure({ walking = false, ...looks }: Looks & { walking?: boolean; back?: boolean; resting?: boolean }) {
   const [step, setStep] = useState(0);
   useEffect(() => {
     if (!walking) return;
@@ -69,8 +72,9 @@ export function Figure({ walking = false, ...looks }: Looks & { walking?: boolea
 }
 
 /** A figure held in one step, for a scene that moves them itself. Any whole number is a step. */
-export function Pose({ look, cloak, made, edge = paint.cutout.stranger, edgeWidth = 1.8, step = 0, back = false }: Looks & { edgeWidth?: number; step?: number; back?: boolean }) {
-  const frame = (back ? FRAMES_BACK : FRAMES)[step % FRAMES.length]!;
+export function Pose({ look, cloak, made, edge = paint.cutout.stranger, edgeWidth = 1.8, step = 0, back = false, resting = false }: Looks & { edgeWidth?: number; step?: number; back?: boolean; resting?: boolean }) {
+  const frames = resting ? FRAMES_REST : back ? FRAMES_BACK : FRAMES;
+  const frame = frames[step % frames.length]!;
   const fill = colorsOf(look, cloak, made);
   return (
     <g transform={`translate(${-8 * SIZE} ${-17 * SIZE}) scale(${SIZE})`}>

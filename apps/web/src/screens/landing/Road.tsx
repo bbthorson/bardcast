@@ -1,33 +1,42 @@
 import { useReducedMotion, useViewport, WoodsBackdrop } from "@bardcast/app-kit";
 import { placeScene, voiceColor } from "@bardcast/brand";
+import { Daylight } from "../../components/Daylight.js";
 import { Fire } from "../../components/Fire.js";
 import { Fog } from "../../components/Fog.js";
 import { Figure } from "../../components/place/Figure.js";
-import { CAST, type Who } from "./demo.js";
-
-/** Where the story has got to: by the fire, on the road, in the mist, or after the roll. */
-export type Leg = "camp" | "road" | "mist" | "after";
+import { CAST, type Moment, type Who } from "./demo.js";
 
 type Spot = [x: number, fromBottom: number];
 /** From the middle of the page and up from whatever is at its foot. */
 const SPOTS: Record<"mara" | "tomas" | "third", { camp: Spot; ahead: Spot; after: Spot }> = {
-  third: { camp: [132, 18], ahead: [10, 250], after: [-46, 110] },
-  mara: { camp: [48, 20], ahead: [-12, 215], after: [58, 54] },
-  tomas: { camp: [90, 32], ahead: [14, 180], after: [104, 88] },
+  third: { camp: [68, 218], ahead: [12, 300], after: [-46, 110] },
+  mara: { camp: [-22, 200], ahead: [-14, 268], after: [58, 54] },
+  tomas: { camp: [118, 190], ahead: [14, 234], after: [104, 88] },
 };
-const YOU: Spot = [0, 40];
-const WALK_MS = 5000;
+/** On your own, a good way short of the fire; behind the rocks; and on the road after them. */
+const YOU: Record<"camp" | "hidden" | "road", Spot> = { camp: [-34, 44], hidden: [-92, 44], road: [0, 40] };
+const FIRE: Spot = [50, 176];
+const ROCKS: Spot = [-94, 30];
+/** On a phone held sideways the camp is off to one side, or it would be behind the words. */
+const SHORT = 480;
+const aside = ([x, up]: Spot): Spot => [x + 100, up * 0.5];
+/** How long they walk, how far the camp falls behind, and how long you take to hide. */
+const WALK_MS = 7000;
+const WALKED = 120;
+const HIDE_MS = 600;
+/** The story's time of day, before and after the walk. */
+const HOURS = { camp: 5, road: 6.6 };
 
-/** The road behind the demo: three people leave the fire for the tavern, and you go after them. */
+/** The road behind the home page: three people leave their fire, and you go after them into the mist. */
 export function Road({
-  leg,
+  moment,
   sight,
   speaking,
   lantern = sight.length > 0,
   closing = false,
   lift,
 }: {
-  leg: Leg;
+  moment: Moment;
   /** Who you can still see, after the roll. */
   sight: readonly Who[];
   speaking: Who | null;
@@ -40,36 +49,66 @@ export function Road({
 }) {
   const still = useReducedMotion();
   const { vh } = useViewport();
-  const fireY = vh - 40;
+  const camp = (spot: Spot) => (vh < SHORT ? aside(spot) : spot);
+  const fire = camp(FIRE);
+  const atCamp = moment === "idle_camp" || moment === "break_camp";
+  const walking = moment === "follow_party" || moment === "mist_roll";
+  const after = moment === "roll_result" || moment === "mist_held";
+  const clear = atCamp || moment === "follow_party";
+
   const above = { position: "absolute", inset: 0, transform: `translateY(${-lift}px)`, transition: still || !lift ? "none" : "transform 700ms ease" } as const;
-  const place = ([x, up]: Spot, ms: number) => ({ transform: `translate(${x}px,${vh - up}px)`, transition: still ? "none" : `transform ${ms}ms linear, opacity 1200ms ease` });
+  const passing = still ? "none" : `transform ${WALK_MS}ms linear`;
+  // Whoever comes back after the roll does it out of the fog, not down the road.
+  const place = ([x, up]: Spot, ms: number) => ({ transform: `translate(${x}px,${vh - up}px)`, transition: still ? "none" : `transform ${after ? 0 : ms}ms linear, opacity 1200ms ease` });
+  // The camp stays where it was, so it slides away as you leave it.
+  const behind = { transform: `translateY(${atCamp ? 0 : WALKED}px)`, transition: passing };
 
   return (
     <>
-      <WoodsBackdrop clearing={vh - 200}>
+      <WoodsBackdrop clearing={vh - 300} walked={atCamp ? 0 : WALKED} transition={passing}>
         <div style={above}>
-        <div style={{ position: "absolute", left: "50%", top: fireY - 130, width: 164, height: 180, transform: "translateX(-190px) scale(0.8)" }}>
-          <Fire motion={!still} />
-        </div>
-        <svg width={1} height={1} style={{ position: "absolute", left: "50%", top: 0, overflow: "visible" }}>
-          {(["third", "mara", "tomas"] as const).map((who) => {
-            const { hue, look } = CAST[who];
-            const spot = SPOTS[who][leg === "camp" ? "camp" : leg === "after" ? "after" : "ahead"];
-            const seen = leg === "camp" || leg === "road" || (leg === "after" && sight.includes(who));
-            return (
-              // Whoever comes back does it out of the fog, not down the road.
-              <g key={who} style={{ ...place(spot, leg === "road" ? WALK_MS : 0), opacity: seen ? 1 : 0 }}>
-                <Figure look={look} cloak={voiceColor(hue)} edge={speaking === who ? voiceColor(hue) : placeScene.cutout.party} walking={leg === "road" && !still} back={leg === "road"} />
-              </g>
-            );
-          })}
-          <g style={place(YOU, 0)}>
-            <Figure look="ghost" edge={placeScene.cutout.me} walking={leg === "road" && !still} back={leg === "road"} />
-          </g>
-        </svg>
+          {/* Stamped out as they get up. */}
+          <div style={{ position: "absolute", inset: 0, ...behind, opacity: moment === "idle_camp" ? 1 : 0, transition: still ? "none" : `${passing}, opacity 1600ms ease` }}>
+            <div style={{ position: "absolute", left: `calc(50% + ${fire[0]}px)`, top: vh - fire[1] - 152, width: 164, height: 180, transform: "translateX(-50%) scale(0.5)", transformOrigin: "50% 84%" }}>
+              <Fire motion={!still} />
+            </div>
+          </div>
+          <svg width={1} height={1} style={{ position: "absolute", left: "50%", top: 0, overflow: "visible" }}>
+            {(["third", "mara", "tomas"] as const).map((who) => {
+              const { hue, look } = CAST[who];
+              const seen = clear || (after && sight.includes(who));
+              return (
+                <g key={who} style={{ ...place(atCamp ? camp(SPOTS[who].camp) : SPOTS[who][after ? "after" : "ahead"], WALK_MS), opacity: seen ? 1 : 0 }}>
+                  <Figure look={look} cloak={voiceColor(hue)} edge={speaking === who ? voiceColor(hue) : placeScene.cutout.party} resting={moment === "idle_camp"} walking={walking && !still} back={walking} />
+                </g>
+              );
+            })}
+            {/* You catch your breath behind the rocks, then follow. */}
+            <g style={place(YOU[moment === "idle_camp" ? "camp" : moment === "break_camp" ? "hidden" : "road"], moment === "break_camp" ? HIDE_MS : 1400)}>
+              <Figure look="ghost" edge={placeScene.cutout.me} walking={walking && !still} back={!after} />
+            </g>
+            <g style={{ ...behind, opacity: clear ? 1 : 0, transition: still ? "none" : `${passing}, opacity 1200ms ease` }}>
+              <Rocks at={[ROCKS[0], vh - ROCKS[1]]} />
+            </g>
+          </svg>
         </div>
       </WoodsBackdrop>
-      <Fog thickness={leg === "mist" ? "thick" : leg === "after" ? (lantern ? "thin" : "thick") : "gone"} closing={closing} lift={lift} />
+      <Daylight hour={atCamp ? HOURS.camp : HOURS.road} gone={!clear} ms={WALK_MS} />
+      <Fog thickness={clear ? "gone" : after && lantern ? "thin" : "thick"} rolling closing={closing} lift={lift} />
     </>
+  );
+}
+
+/** Big enough to hide behind, if you duck. */
+function Rocks({ at: [x, y] }: { at: Spot }) {
+  const { stone, soot } = placeScene;
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <ellipse cx={0} cy={0} rx={52} ry={7} fill={soot} fillOpacity={0.4} />
+      <path d="M-48 0l5 -22l14 -14l20 3l8 14l4 19z" fill={stone} />
+      <path d="M-14 0l6 -26l18 -12l22 8l12 18l3 12z" fill={stone} />
+      <path d="M-43 -22l14 -14l20 3l-12 9zM-8 -26l18 -12l22 8l-20 8z" fill={placeScene.glass} />
+      <path d="M12 -22l-2 22h-8l-1 -14z" fill={soot} fillOpacity={0.3} />
+    </g>
   );
 }

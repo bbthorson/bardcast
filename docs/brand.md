@@ -101,13 +101,21 @@ presses in bone.
 ## Home: a chapter you can play
 
 The signed-out home page (`apps/web/src/screens/Landing.tsx`, with its parts in `screens/landing/`)
-gives you a turn before it asks you for anything. Three people leave the fire for the tavern, the mist
-takes them, a voice speaks to you, and you choose what to do. A real d20 decides how it goes. However it
+gives you a turn before it asks you for anything. Three people are resting by a fire up the road, and you
+hide behind some rocks. They wake and head north, you follow, the mist takes them, a voice speaks to you
+alone, and you choose what to do. A real d20 decides how it goes. However it
 goes, it ends on a question about you, and answering that out loud is how your character begins
 (`docs/arrival.md`).
 
 - **The chapter is data** (`screens/landing/demo.ts`): lines, choices, rolls and endings. Every ending
   finishes on one of the `OPENERS` in `@bardcast/domain`, and the mist asks that same question.
+- **One line and one thing to do.** The first screen says what you can see and offers "Hide behind some rocks".
+  How long a turn takes, and what Bardcast makes of it, waits until you've rolled.
+- **You're never one of the party.** You stand apart from them by the fire and well behind them on the road.
+- **The voice in the mist asks the question**, unless you called out to the party. Then it's Mara.
+- **The day is a sliver of sky along the top** (`components/Daylight.tsx`), with the moon or the sun at the story's
+  hour. It isn't a progress bar: no marks, no labels. The mist rolls in from the edges, over it, and you lose
+  track of time. Nothing says so.
 - **It asks no server for anything.** Nothing is generated and nothing is sent or kept.
 - **It works without sound.** Every word is on the page. With no recording the words go by at reading
   pace, and nothing offers to play. `docs/home-recordings.md` says what to record.
@@ -116,8 +124,10 @@ goes, it ends on a question about you, and answering that out loud is how your c
   they count.
 - **It's laid out as a stage** (`docs/ui.md`): you on the right, others on the left, the world between.
 - **The DM's way in** is "Host a campaign", in the menu, with a line saying what a DM does.
-- The candle lights once: play, skip to my turn, then answer. While you're choosing, nothing is lit.
-- With reduced motion the lines still arrive at reading pace, but nobody walks and nothing slides.
+- The candle lights for hiding, then for answering. While you're choosing, nothing is lit. "Skip" is quiet, and only
+  comes once the walk has gone on for about six seconds.
+- With reduced motion there's no walk: the fire fades straight to the mist and it's your turn. What was said on the way
+  is in "the story so far".
 
 ### Signing in through the smoke
 
