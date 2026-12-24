@@ -45,10 +45,9 @@ table's DID.
 
 - **Chapters belong to the table.** Bardcast writes and renders them in the players' cloned voices,
   and they stay when a player leaves. The join flow must say so before a player takes a seat.
-- **Hosting hasn't moved yet.** Spaces went live on most players' PDSes, Bluesky's included, on
-  2026-12-01, but their replies and creation recordings are still hosted for them by Antiphony and
-  served only to Bardcast. The player's own space goes first (`docs/spaces-beta-readiness.md`, "What's
-  next"). A space's authority is sealed into its URIs, so recordings already under Bardcast's DID
+- **Hosting has moved only for creation recordings.** Spaces went live on most players' PDSes, Bluesky's included, on
+  2026-12-01. Creation recordings are saved in the player's own (`docs/spaces-beta-readiness.md`, "The
+  player's own space"); campaign replies are still hosted for them by Antiphony and served only to Bardcast. A space's authority is sealed into its URIs, so recordings already under Bardcast's DID
   keep their URIs and don't move.
 - **A deleted reply a chapter used** leaves a dangling reference in the action log; the chapter
   stays.
@@ -61,25 +60,25 @@ choose:
 | :--- | :--- | :--- |
 | A DM's campaign prompt (`use-cases/publish-prompt.ts`) | `actor` | the DM's DID |
 | A player's campaign reply (`app.ts`) | `actor` | the player's DID |
-| A player's answer in character creation (`use-cases/creation.ts`) | `actor` | the player's DID |
+| A player's answer in character creation, if their account can't keep it (`use-cases/creation.ts`) | `actor` | the player's DID |
 | The narrator's question in character creation | `authority` | Bardcast's DID |
 
 This needs Antiphony 0.10.1. An older one ignores the field and would seal Bardcast's DID in the URI
 instead, so the client reads every member's post back and refuses one without the member's DID
 (`SPACE_AUTHOR_IGNORED`). Not built yet:
 
-- **The authority is still Bardcast's DID** in every Antiphony URI. Standalone campaigns run
+- **The authority is still Bardcast's DID** for every post Antiphony hosts. Standalone campaigns run
   directly under `BARDCAST_DID` (`did:web:bardcast.app`). Tables running multiple campaigns (or
   wanting portable cross-app identity) can optionally link an Atmosphere Group DID
   (`campaign.groupDid`, `org.atgrp.*`, `https://tangled.org/atmospheregroups.org/spec`) and
   resolve/join/leave/confirm membership through `GroupHostGateway`; creating groups (`prompt=create`)
   and provisioning campaign modality spaces under the group DID wait on group-account OAuth support.
-- **Creation recordings are still in a space under Bardcast's DID**, not one under the player's.
 
 ## Visibility
 
 Every recording goes into a space (`packages/domain/src/spaces.ts`): a campaign's prompts and
-replies in `campaignSpace(campaignId)`, a player's creation recordings in `playerSpace(did)`.
+replies in `campaignSpace(campaignId)`, a player's creation recordings in a space in their own account, or
+`playerSpace(did)` if it can't hold them.
 Bardcast creates each space with `managing-app` read and write policies: it is the managing app,
 and decides who hears what. A space on a PDS or group host names it in
 `com.atproto.managedspace.policy` (`managingApp: {BARDCAST_DID}#bardcast_spaces`), and its host

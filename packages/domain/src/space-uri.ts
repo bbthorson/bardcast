@@ -1,5 +1,5 @@
 import { AtUri } from "@atproto/syntax";
-import { parseSpaceRecordUri, parseSpaceUri } from "@bbthorson/atproto-cf-auth/spaces";
+import { parseSpaceRecordUri, parseSpaceUri, spaceUri } from "@bbthorson/atproto-cf-auth/spaces";
 
 export { parseSpaceRecordUri, parseSpaceUri, spaceRecordUri, spaceUri, type SpaceParts } from "@bbthorson/atproto-cf-auth/spaces";
 
@@ -63,4 +63,15 @@ export function parseRepoRecordUri(uri: string): { repo: string; collection: str
   const u = parse(uri);
   if (!u || u.isSpace || !u.host.startsWith("did:") || !u.collection || !u.rkey) return null;
   return { repo: u.host, collection: u.collection, rkey: u.rkey };
+}
+
+/** Whether a recording is in a space of this person's own, rather than one Bardcast runs. */
+export function inSpaceOf(uri: string, did: string): boolean {
+  return parseSpaceRecordUri(uri)?.authority === did;
+}
+
+/** The URI of the space a record is in, or null if it isn't in one. */
+export function spaceOfRecordUri(uri: string): string | null {
+  const at = parseSpaceRecordUri(uri);
+  return at && spaceUri({ authority: at.authority, type: at.type, key: at.key });
 }

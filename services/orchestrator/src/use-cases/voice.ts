@@ -1,6 +1,7 @@
-import type { TrainVoiceResponse, VoiceProfile } from "@bardcast/domain";
+import { inSpaceOf, type TrainVoiceResponse, type VoiceProfile } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
 import { reportFailure } from "./failures.js";
+import { readFromAccount } from "./own-space.js";
 
 /**
  * Voice clone lifecycle (docs/character-creation.md, docs/hosting.md).
@@ -37,7 +38,8 @@ export async function creationSamples(svc: CoreServices, did: string): Promise<s
     .flatMap((t) => (t.reply?.uri && !t.reply.unheard ? [{ uri: t.reply.uri, length: t.reply.transcript?.length ?? 0 }] : []))
     .sort((a, b) => b.length - a.length);
   const uris = [...new Set(spoken.map((s) => s.uri))].slice(0, MAX_VOICE_SAMPLES);
-  const urls = await Promise.all(uris.map((uri) => svc.antiphony.playbackUrl(uri).catch(() => undefined)));
+  const link = async (uri: string) => (inSpaceOf(uri, did) ? (await readFromAccount(svc, uri))?.audioUrl : svc.antiphony.playbackUrl(uri));
+  const urls = await Promise.all(uris.map((uri) => link(uri).catch(() => undefined)));
   return urls.filter((u): u is string => Boolean(u));
 }
 

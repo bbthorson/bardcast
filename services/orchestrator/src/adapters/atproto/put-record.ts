@@ -34,6 +34,11 @@ export async function putRecord(
   });
   if (res.ok) return (await res.json()) as StrongRef;
   const { error, message } = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
-  const code = res.status === 401 ? "unauthorized" : res.status === 403 || error === "InvalidScope" || error === "InsufficientScope" ? "scope_missing" : "upstream";
-  throw new PutRecordError(code, res.status, error, message);
+  throw new PutRecordError(refusalCode(res.status, error), res.status, error, message);
+}
+
+/** Whether the player has to sign in again (the first two), or it may work by itself later. */
+export function refusalCode(status: number, error: string | undefined): PutRecordError["code"] {
+  if (status === 401) return "unauthorized";
+  return status === 403 || error === "InvalidScope" || error === "InsufficientScope" ? "scope_missing" : "upstream";
 }

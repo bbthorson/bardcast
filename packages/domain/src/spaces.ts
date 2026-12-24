@@ -22,7 +22,10 @@ export function campaignSpace(campaignId: string): SpaceKey {
   return { type: SpaceTypes.campaign, skey: campaignId };
 }
 
-/** A player's own space: their character-creation recordings. Keyed by their DID. */
+/**
+ * Session zero with one player, at Antiphony: the narrator's questions, and
+ * their recordings if their own account can't keep them. Keyed by their DID.
+ */
 export function playerSpace(did: `did:${string}`): SpaceKey {
   return { type: SpaceTypes.player, skey: did };
 }

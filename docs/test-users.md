@@ -47,6 +47,7 @@ back) are real. These are stand-ins (`services/orchestrator/src/test-users/stand
 - **Transcripts.** Nobody hears your words: a spoken answer gets a ready-made line. Type to choose them.
 - **Reading a character** looks for the words themselves, so "an elf ranger" settles both.
 - **Chapters** use the stub writer, and the voices are a hum.
+- **Recordings "in their own account"** are kept with the rest. Someone whose account needs them to sign in again has theirs kept by Antiphony.
 - **Alerts** aren't sent. The "account" a character is saved to is a list at `/test-users/accounts/{did}`.
 
 After you sign in, the app looks up the made-up account's picture on Bluesky and is told there isn't one. That

@@ -8,13 +8,13 @@ import {
   nsid,
   RpgActorCollections,
 } from "@bardcast/domain";
-import { BARDCAST_GROUP_SCOPE, BARDCAST_SCOPE } from "./scopes.js";
+import { AUDIO_POST, BARDCAST_GROUP_SCOPE, BARDCAST_SCOPE, PLAYER_SPACE_SCOPE } from "./scopes.js";
 
 const TABLE = "did:plc:table";
 
 describe("sign-in scopes", () => {
   it("are all scopes @atproto/oauth-scopes parses", () => {
-    for (const token of `${BARDCAST_SCOPE} ${BARDCAST_GROUP_SCOPE}`.split(" ")) {
+    for (const token of `${BARDCAST_SCOPE} ${PLAYER_SPACE_SCOPE} ${BARDCAST_GROUP_SCOPE}`.split(" ")) {
       if (token === "atproto") continue;
       expect(new ScopePermissions(token).scopes.size, token).toBe(1);
     }
@@ -35,6 +35,22 @@ describe("sign-in scopes", () => {
     expect(granted.allowsRepo({ collection: nsid("voice.profile"), action: "create" })).toBe(false);
     expect(granted.allowsRepo({ collection: Collections.campaign, action: "create" })).toBe(false);
     expect(granted.allowsRepo({ collection: RpgActorCollections.sprite, action: "create" })).toBe(false);
+  });
+
+  it("let a player keep recordings in their own private space, and nothing else in any other", () => {
+    expect(PLAYER_SPACE_SCOPE).not.toContain("authority=");
+    // Which their PDS grants as their own.
+    const granted = new ScopePermissions(PLAYER_SPACE_SCOPE.replace(/^(space:\S+)/, "$1&authority=did:plc:alice"));
+    const theirs = { spaceType: "app.bardcast.space.player", spaceDid: "did:plc:alice", skey: "3k" } as const;
+    expect(granted.allowsSpace(theirs, { action: "read" })).toBe(true);
+    expect(granted.allowsSpace(theirs, { action: "create", collection: Collections.campaign as typeof AUDIO_POST })).toBe(false);
+    expect(granted.allowsSpace({ ...theirs, spaceType: "app.bardcast.space.campaign" }, { action: "read" })).toBe(false);
+    expect(granted.allowsSpace({ ...theirs, spaceDid: TABLE }, { action: "read" })).toBe(false);
+    expect(PLAYER_SPACE_SCOPE).toContain(`collection=${AUDIO_POST}`);
+    expect(granted.allowsBlob({ mime: "audio/webm" })).toBe(true);
+    expect(granted.allowsBlob({ mime: "image/png" })).toBe(false);
+    // Never public.
+    expect(granted.allowsRepo({ collection: AUDIO_POST, action: "create" })).toBe(false);
   });
 
   it("let a player request to join, cancel, and leave an Atmosphere Group on any group host", () => {

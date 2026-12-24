@@ -3,7 +3,7 @@ import type { Hono } from "hono";
 import { buildServices, migrateD1, type D1Database, type R2Bucket, type WorkersAiBinding } from "./adapters/index.js";
 import { createApp } from "./app.js";
 import type { CoreServices } from "./ports/index.js";
-import { freeStuckChapters, publishDueCharacters, reportFailure } from "./use-cases/index.js";
+import { freeStuckChapters, publishDueCharacters, recheckOwnSpaces, reportFailure } from "./use-cases/index.js";
 
 // The Durable Object behind sign-in's refresh lock (`AUTH_LOCK` in wrangler.jsonc).
 export { AuthLock } from "@bbthorson/atproto-cf-auth/server";
@@ -178,6 +178,8 @@ export default {
     const origin = env.BARDCAST_DID?.startsWith("did:web:") ? `https://${env.BARDCAST_DID.slice("did:web:".length)}` : "https://bardcast.app";
     const { svc } = appFor(origin, env);
     // One failing doesn't stop the other.
-    for (const job of [freeStuckChapters, publishDueCharacters]) await job(svc).catch((err: unknown) => reportFailure(svc, "server", job.name, err));
+    // It runs every 15 minutes, and rechecking spaces is hourly.
+    const jobs = [freeStuckChapters, publishDueCharacters, ...(new Date().getUTCMinutes() < 15 ? [recheckOwnSpaces] : [])];
+    for (const job of jobs) await job(svc).catch((err: unknown) => reportFailure(svc, "server", job.name, err));
   },
 };

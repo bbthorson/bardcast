@@ -1,0 +1,86 @@
+import { parseSpaceRecordUri, spaceOfRecordUri, SpaceTypes, type StrongRef } from "@bardcast/domain";
+import { grantsScope } from "@bbthorson/atproto-cf-auth/spaces";
+import { PlayerRepoError } from "../../ports/player-repo.js";
+import type { PlayerSpace } from "../../ports/player-space.js";
+import { refusalCode, type OAuthSessionLike } from "./put-record.js";
+import { AUDIO_POST, PLAYER_SPACE_SCOPE } from "./scopes.js";
+
+export interface SpaceSession extends OAuthSessionLike {
+  getTokenInfo(): Promise<{ scope: string }>;
+}
+
+const TIMEOUT_MS = 10_000;
+const UPLOAD_TIMEOUT_MS = 30_000;
+/** Their PDS saying there's nothing left to delete. */
+const GONE = ["RecordNotFound", "RepoNotFound", "SpaceNotFound", "SpaceDeleted"];
+
+const query = (method: string, params: Record<string, string>) => `/xrpc/${method}?${new URLSearchParams(params)}`;
+const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+/** The player's space on their own PDS, reached with their sign-in session (docs/spaces-beta-readiness.md). */
+export class AtprotoPlayerSpace implements PlayerSpace {
+  constructor(private readonly config: { restoreSession: (did: string) => Promise<SpaceSession | null> }) {}
+
+  async save({ did, audio, title, text }: Parameters<PlayerSpace["save"]>[0]): Promise<StrongRef | null> {
+    const session = await this.config.restoreSession(did);
+    if (!session || !grantsScope((await session.getTokenInfo()).scope, PLAYER_SPACE_SCOPE, did)) return null;
+
+    const space = await this.spaceOf(session, did);
+    const { blob } = await call<{ blob: unknown }>(session, "/xrpc/com.atproto.repo.uploadBlob", {
+      method: "POST",
+      // Without its codecs, which the PDS doesn't match against `audio/*`.
+      headers: { "content-type": audio.type.split(";")[0] || "audio/webm" },
+      body: await audio.arrayBuffer(),
+      signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+    });
+    const record = { $type: AUDIO_POST, title, text: text ?? "", embed: { $type: "dev.antiphony.embed.audio", audio: blob }, createdAt: new Date().toISOString() };
+    const { uri, cid } = await call<StrongRef>(session, "/xrpc/com.atproto.space.createRecord", json({ space, repo: did, collection: AUDIO_POST, record }));
+    return { uri, cid };
+  }
+
+  async remove({ did, uri }: { did: string; uri: string }): Promise<void> {
+    const at = parseSpaceRecordUri(uri);
+    const space = spaceOfRecordUri(uri);
+    if (at?.authority !== did || at.author !== did || !space) throw new Error("not a recording in their own space");
+    const { collection, rkey } = at;
+    const session = await this.session(did);
+    await call(session, "/xrpc/com.atproto.space.deleteRecord", json({ space, repo: did, collection, rkey }), GONE);
+  }
+
+  async pass({ did, space }: { did: string; space: string }): Promise<string> {
+    const { token } = await call<{ token: string }>(await this.session(did), query("com.atproto.space.getDelegationToken", { space }));
+    return token;
+  }
+
+  private async session(did: string): Promise<SpaceSession> {
+    const session = await this.config.restoreSession(did);
+    if (!session) throw new PlayerRepoError("unauthorized", "no session to reach their space with");
+    return session;
+  }
+
+  /**
+   * Found by its type, never by a fixed key: a space the player deletes leaves
+   * its key unusable, so the next one needs another.
+   */
+  private async spaceOf(session: SpaceSession, did: string): Promise<string> {
+    const spaceType = SpaceTypes.player;
+    const { spaces } = await call<{ spaces: { space: string }[] }>(session, query("com.atproto.space.listSpaces", { spaceDid: did, spaceType }));
+    if (spaces[0]) return spaces[0].space;
+    const made = await call<{ space: string }>(session, "/xrpc/com.atproto.space.createSpace", json({ spaceType, policy: { $type: "com.atproto.personalspace.policy" } }));
+    return made.space;
+  }
+}
+
+async function call<T>(session: OAuthSessionLike, path: string, init: RequestInit = {}, fine: string[] = []): Promise<T> {
+  let res: Response;
+  try {
+    res = await session.fetchHandler(path, { signal: AbortSignal.timeout(TIMEOUT_MS), ...init });
+  } catch (err) {
+    throw new PlayerRepoError("upstream", `couldn't reach the PDS (${err instanceof Error ? err.name : "unknown"})`);
+  }
+  const body = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (res.ok || (body.error && fine.includes(body.error))) return body;
+  // The method, never the PDS's message: it can quote what was sent.
+  const method = path.slice("/xrpc/".length).split("?")[0];
+  throw new PlayerRepoError(refusalCode(res.status, body.error), `${method}: the PDS answered ${res.status} ${body.error ?? ""}`.trim());
+}

@@ -10,7 +10,7 @@ import {
   type ServiceAuthSigner,
 } from "@antiphony/client/service-auth";
 import { EMBED_NSID } from "@antiphony/shared";
-import { parseSpaceRecordUri, rkeyOfRecordUri, type AtUri, type SpaceKey } from "@bardcast/domain";
+import { parseSpaceRecordUri, parseSpaceUri, rkeyOfRecordUri, spaceOfRecordUri, SpaceTypes, type AtUri, type SpaceKey } from "@bardcast/domain";
 import {
   AntiphonyError,
   type AntiphonyGateway,
@@ -18,6 +18,7 @@ import {
   type AntiphonyReply,
   type SpaceAuthor,
 } from "../ports/antiphony-gateway.js";
+import type { SpaceRecording, SpaceRecordings } from "../ports/player-space.js";
 
 /** postId (rkey) is the last segment of a post's record URI. */
 export function postIdFromUri(uri: string): string {
@@ -139,7 +140,7 @@ export function buildAntiphonyClient(config: {
  * XRPC client with AT Protocol ES256 service-auth and Bardcast's space/author
  * placement guards.
  */
-export class ClientAntiphonyGateway implements AntiphonyGateway {
+export class ClientAntiphonyGateway implements AntiphonyGateway, SpaceRecordings {
   /** Spaces already put by this instance; the PUT is idempotent, so this only saves round trips. */
   private readonly ensured = new Set<string>();
   private registering: Promise<void> | undefined;
@@ -359,6 +360,65 @@ export class ClientAntiphonyGateway implements AntiphonyGateway {
       );
       assertAuthorSegment(created.uri, input.spaceAuthor, input.actingDid);
       return created.uri;
+    } catch (err) {
+      toAntiphonyError(err);
+    }
+  }
+
+  // --- SpaceRecordings: recordings kept in players' own accounts ---------------
+
+  async take({ uri, cid, pass }: { uri: string; cid: string; pass: string }): Promise<void> {
+    try {
+      await this.withTenantRegistration(() => this.client.registerPost({ uri, cid, delegationToken: pass, processing: { transcribe: true } }));
+    } catch (err) {
+      toAntiphonyError(err);
+    }
+  }
+
+  async read(uri: string): Promise<SpaceRecording | null> {
+    try {
+      const { embed } = await this.withTenantRegistration(() => this.client.getRemotePost(uri));
+      return {
+        ...(embed?.url ? { audioUrl: embed.url } : {}),
+        ...(embed?.transcript?.text ? { transcript: embed.transcript.text } : {}),
+        ...(embed?.processing?.transcribe ? { transcription: embed.processing.transcribe } : {}),
+      };
+    } catch (err) {
+      if (err instanceof AntiphonyClientError && (err.status === 404 || err.status === 410)) return null;
+      toAntiphonyError(err);
+    }
+  }
+
+  async forget(uri: string): Promise<void> {
+    try {
+      await this.withTenantRegistration(() => this.client.unregisterPost({ uri }));
+    } catch (err) {
+      toAntiphonyError(err);
+    }
+  }
+
+  async spaces(): Promise<string[]> {
+    const found = new Set<string>();
+    let cursor: string | undefined;
+    try {
+      for (let guard = 0; guard < 50; guard++) {
+        const page = await this.withTenantRegistration(() => this.client.listRemotePosts({ limit: 100, ...(cursor ? { cursor } : {}) }));
+        for (const { uri } of page.posts) {
+          const space = spaceOfRecordUri(uri);
+          if (space && parseSpaceUri(space)?.type === SpaceTypes.player) found.add(space);
+        }
+        if (!page.cursor) break;
+        cursor = page.cursor;
+      }
+      return [...found];
+    } catch (err) {
+      toAntiphonyError(err);
+    }
+  }
+
+  async recheck({ space, pass }: { space: string; pass: string }): Promise<void> {
+    try {
+      await this.withTenantRegistration(() => this.client.recheckRemoteSpace({ space, delegationToken: pass }));
     } catch (err) {
       toAntiphonyError(err);
     }

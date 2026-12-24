@@ -4,8 +4,9 @@ import {
   AtgrpSpaces,
   Collections,
   RpgActorCollections,
+  SpaceTypes,
 } from "@bardcast/domain";
-import { RepoPermission, RpcPermission } from "@atproto/oauth-scopes";
+import { BlobPermission, RepoPermission, RpcPermission } from "@atproto/oauth-scopes";
 import { spaceScope } from "@bbthorson/atproto-cf-auth/spaces";
 
 /**
@@ -37,6 +38,22 @@ export const BARDCAST_SCOPE = [
   ownRepo(RpgActorCollections.stats),
 ].join(" ");
 
+/** What a recording is saved as: Antiphony's record, which it can read and transcribe. */
+export const AUDIO_POST = "dev.antiphony.audio.post";
+
+/**
+ * The player's own private space, for what they say while making a character:
+ * making it, and saving, reading and deleting recordings there. Asked at every
+ * sign-in with no `when` test: a provider without spaces refuses with
+ * `invalid_scope`, and the sign-in is asked again without. Don't gate it on
+ * `pdsServesMethod`, which Bluesky's PDS always fails. Naming the collection
+ * means the space type needn't be published first.
+ */
+export const PLAYER_SPACE_SCOPE = [
+  spaceScope({ type: SpaceTypes.player, collections: [AUDIO_POST], actions: ["read", "create", "delete"], manage: ["create"] }),
+  new BlobPermission(["audio/*"]).toString(),
+].join(" ");
+
 /**
  * Tables as Atmosphere Groups (`org.atgrp.*`, https://tangled.org/atmospheregroups.org/spec).
  * Never asked at an ordinary sign-in: no screen uses groups yet, and nobody
@@ -57,12 +74,6 @@ export const BARDCAST_SCOPE = [
  * TODO(bardcast): when a screen for groups is built, send the player through
  * `auth.authorize(request, { handle, extraScope: BARDCAST_GROUP_SCOPE })` first.
  * Until then the group routes answer `scope_missing`.
- *
- * TODO(bardcast): the player's own space (`SpaceTypes.player`) will be asked for
- * at every sign-in as a conditional scope with no `when` test: a server that
- * doesn't know it refuses with `invalid_scope` and the sign-in is asked again
- * without. Don't gate it on `pdsServesMethod`, which Bluesky's PDS always
- * fails (docs/spaces-beta-readiness.md).
  */
 export const BARDCAST_GROUP_SCOPE = [
   anyHost(AtgrpMethods.requestJoin),

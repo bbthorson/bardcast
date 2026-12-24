@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { AtprotoPlayerSpace } from "./player-space.js";
+import { PLAYER_SPACE_SCOPE } from "./scopes.js";
+
+const ALICE = "did:plc:alice";
+const SPACE = `at:space/${ALICE}/app.bardcast.space.player/3kspace`;
+const URI = `${SPACE}/${ALICE}/dev.antiphony.audio.post/3k`;
+const audio = new Blob(["voice"], { type: "audio/webm;codecs=opus" });
+
+/** A PDS that answers each method with what it's given, and keeps what it was asked. */
+function pds(answers: Record<string, unknown | Response>, scope = `atproto ${PLAYER_SPACE_SCOPE}`) {
+  const asked: { method: string; query: Record<string, string>; type: string | null; body?: unknown }[] = [];
+  const account = new AtprotoPlayerSpace({
+    restoreSession: async () => ({
+      getTokenInfo: async () => ({ scope }),
+      fetchHandler: async (path, init = {}) => {
+        const url = new URL(path, "https://pds.test");
+        const method = url.pathname.split(".").at(-1)!;
+        asked.push({
+          method,
+          query: Object.fromEntries(url.searchParams),
+          type: new Headers(init.headers).get("content-type"),
+          ...(typeof init.body === "string" ? { body: JSON.parse(init.body) } : {}),
+        });
+        const answer = answers[method];
+        return answer instanceof Response ? answer : Response.json(answer ?? {});
+      },
+    }),
+  });
+  return { account, asked };
+}
+const refusal = (status: number, error: string) => Response.json({ error, message: "their words" }, { status });
+
+describe("a player's own space", () => {
+  it("makes a personal space the first time, and saves the recording in it", async () => {
+    const { account, asked } = pds({ listSpaces: { spaces: [] }, createSpace: { space: SPACE }, uploadBlob: { blob: { size: 5 } }, createRecord: { uri: URI, cid: "bafy" } });
+    expect(await account.save({ did: ALICE, audio, title: "Who are you?" })).toEqual({ uri: URI, cid: "bafy" });
+    expect(asked.map((a) => a.method)).toEqual(["listSpaces", "createSpace", "uploadBlob", "createRecord"]);
+    expect(asked[1]!.body).toEqual({ spaceType: "app.bardcast.space.player", policy: { $type: "com.atproto.personalspace.policy" } });
+    expect(asked[2]!.type).toBe("audio/webm");
+    expect(asked[3]!.body).toMatchObject({ space: SPACE, repo: ALICE, record: { title: "Who are you?", text: "", embed: { audio: { size: 5 } } } });
+  });
+
+  it("uses the space they have", async () => {
+    const { account, asked } = pds({ listSpaces: { spaces: [{ space: SPACE }] }, uploadBlob: { blob: {} }, createRecord: { uri: URI, cid: "bafy" } });
+    await account.save({ did: ALICE, audio, title: "Q" });
+    expect(asked.map((a) => a.method)).not.toContain("createSpace");
+  });
+
+  it("leaves an account that hasn't agreed alone", async () => {
+    const { account, asked } = pds({}, "atproto");
+    expect(await account.save({ did: ALICE, audio, title: "Q" })).toBeNull();
+    expect(asked).toEqual([]);
+    expect(await new AtprotoPlayerSpace({ restoreSession: async () => null }).save({ did: ALICE, audio, title: "Q" })).toBeNull();
+  });
+
+  it("deletes a recording, and doesn't mind if it's gone already", async () => {
+    const { account, asked } = pds({ deleteRecord: refusal(400, "SpaceNotFound") });
+    await account.remove({ did: ALICE, uri: URI });
+    expect(asked).toMatchObject([{ method: "deleteRecord", body: { space: SPACE, repo: ALICE, collection: "dev.antiphony.audio.post", rkey: "3k" } }]);
+    await expect(account.remove({ did: "did:plc:bob", uri: URI })).rejects.toThrow("not a recording in their own space");
+  });
+
+  it("says who can fix it, and never repeats what the PDS said", async () => {
+    await expect(pds({ getDelegationToken: refusal(403, "ScopeMissing") }).account.pass({ did: ALICE, space: SPACE })).rejects.toMatchObject({ code: "scope_missing" });
+    await expect(pds({ deleteRecord: refusal(500, "Oops") }).account.remove({ did: ALICE, uri: URI })).rejects.toMatchObject({
+      code: "upstream",
+      message: "com.atproto.space.deleteRecord: the PDS answered 500 Oops",
+    });
+    await expect(new AtprotoPlayerSpace({ restoreSession: async () => null }).pass({ did: ALICE, space: SPACE })).rejects.toMatchObject({ code: "unauthorized" });
+  });
+});

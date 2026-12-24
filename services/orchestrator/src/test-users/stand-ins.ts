@@ -1,4 +1,4 @@
-import { rkeyOfRecordUri, UNCLEAR_TRAIT_VALUE, spaceRecordUri, type SpaceKey, type StrongRef } from "@bardcast/domain";
+import { rkeyOfRecordUri, UNCLEAR_TRAIT_VALUE, spaceOfRecordUri, spaceRecordUri, SpaceTypes, type SpaceKey, type StrongRef } from "@bardcast/domain";
 import { TID } from "@atproto/common-web";
 import { cidForLex, type LexValue } from "@atproto/lex-cbor";
 import type { AntiphonyGateway, AntiphonyReply, SpaceAuthor } from "../ports/antiphony-gateway.js";
@@ -6,6 +6,7 @@ import type { AudioRenderer, RenderChapterInput } from "../ports/audio-renderer.
 import type { DecideInput, DecideResult, DecisionAnswer, DecisionModel, DecisionQuestion } from "../ports/decision-model.js";
 import type { IdentityProvider } from "../ports/identity-provider.js";
 import { PlayerRepoError, type PlayerRepo } from "../ports/player-repo.js";
+import type { PlayerSpace, SpaceRecording, SpaceRecordings } from "../ports/player-space.js";
 import { chapterAudioKey } from "../adapters/r2-audio-storage.js";
 import type { Shelf } from "./shelf.js";
 
@@ -18,7 +19,7 @@ const BARDCAST = "did:web:bardcast.test";
 export const RECORDINGS_PATH = "/test-users/recordings";
 
 /** Recordings, really kept and played back. Nobody hears the words: a spoken answer gets a ready-made transcript. */
-export class TestAntiphony implements AntiphonyGateway {
+export class TestAntiphony implements AntiphonyGateway, SpaceRecordings {
   constructor(
     private readonly shelf: Shelf,
     private readonly baseUrl: string,
@@ -82,6 +83,34 @@ export class TestAntiphony implements AntiphonyGateway {
     const rkey = rkeyOfRecordUri(postUri);
     return (await this.recording(rkey)) ? `${this.baseUrl}${RECORDINGS_PATH}/${rkey}` : undefined;
   }
+
+  // --- Recordings kept in the test users' own accounts (TestAccounts). ---
+  async take({ uri }: { uri: string }) {
+    const kept = await this.shelf.find<OwnRecording>("own recording", uri);
+    if (!kept) throw new Error("REMOTE_RECORD_NOT_FOUND");
+    await this.shelf.set("own copy", uri, { uri, transcript: kept.text ?? readyMade(kept.title) });
+  }
+  async read(uri: string): Promise<SpaceRecording | null> {
+    const copy = await this.shelf.find<{ transcript: string }>("own copy", uri);
+    const audioUrl = await this.playbackUrl(uri);
+    return copy && { transcript: copy.transcript, transcription: "ready", ...(audioUrl ? { audioUrl } : {}) };
+  }
+  async forget(uri: string) {
+    await this.shelf.remove("own copy", uri);
+  }
+  async spaces() {
+    return [...new Set((await this.shelf.all<{ uri: string }>("own copy")).flatMap(({ uri }) => spaceOfRecordUri(uri) ?? []))];
+  }
+  async recheck({ space }: { space: string }) {
+    for (const { uri } of await this.shelf.all<{ uri: string }>("own copy")) {
+      if (spaceOfRecordUri(uri) === space && !(await this.shelf.find("own recording", uri))) await this.forget(uri);
+    }
+  }
+}
+
+interface OwnRecording {
+  title: string;
+  text?: string;
 }
 
 const SPOKEN = [
@@ -157,7 +186,7 @@ export function hum(seconds: number): Uint8Array<ArrayBuffer> {
 }
 
 /** The players' own accounts, where a saved character is public. */
-export class TestAccounts implements PlayerRepo {
+export class TestAccounts implements PlayerRepo, PlayerSpace {
   constructor(private readonly shelf: Shelf) {}
 
   /** Their sign-in runs out, until they sign in again. */
@@ -178,6 +207,24 @@ export class TestAccounts implements PlayerRepo {
     const uri = `at://${input.did}/${input.collection}/${input.rkey}`;
     await this.shelf.set(`account ${input.did}`, uri, { uri, record: input.record });
     return { uri, cid: (await cidForLex(input.record as LexValue)).toString() };
+  }
+
+  async save({ did, audio, title, text }: Parameters<PlayerSpace["save"]>[0]): Promise<StrongRef | null> {
+    if (await this.shelf.find("signed out", did)) return null;
+    const rkey = TID.nextStr();
+    const uri = spaceRecordUri({ authority: did, type: SpaceTypes.player, key: "self", author: did, collection: "dev.antiphony.audio.post", rkey });
+    await this.shelf.put(`recordings/${rkey}`, new Uint8Array(await audio.arrayBuffer()), audio.type || "audio/webm");
+    await this.shelf.set("own recording", uri, { title, ...(text ? { text } : {}) });
+    return { uri, cid: `bafytest${rkey}` };
+  }
+  async remove({ did, uri }: { did: string; uri: string }): Promise<void> {
+    await this.pass({ did });
+    await this.shelf.remove("own recording", uri);
+    await this.shelf.discard(`recordings/${rkeyOfRecordUri(uri)}`);
+  }
+  async pass({ did }: { did: string }): Promise<string> {
+    if (await this.shelf.find("signed out", did)) throw new PlayerRepoError("unauthorized", "This test user's sign-in has run out.");
+    return "a pass";
   }
 }
 

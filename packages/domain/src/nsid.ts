@@ -34,9 +34,10 @@ export const SpaceTypes = {
   /** One per campaign; skey: the campaign's stable local id (`campaign.thornwood`). Semi-private: the party. */
   campaign: nsid("space.campaign"),
   /**
-   * One per player; skey: the player's DID. Private: that player only. Holds
-   * their character-creation recordings, and is created when they start their
-   * first character (antiphony atproto-authority-model.md D6).
+   * One per player. Private: that player only. In their own account, where they
+   * are its authority and it holds what they say while making a character. Also
+   * at Antiphony under Bardcast's DID (skey: the player's DID), which holds the
+   * narrator's questions, and the recordings of anyone whose account can't.
    */
   player: nsid("space.player"),
   /**

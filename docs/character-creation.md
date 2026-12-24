@@ -318,9 +318,11 @@ So each player gets a **private space** under Bardcast's DID:
 
 **Revised 2026-11-01** (Antiphony's `specs/audio-service-and-groups.md`): the space becomes the
 player's own personal space, under **the player's DID** as both authority and author, and the
-raw audio is the player's, not Bardcast's. Until the player's PDS can hold space records, it's
-hosted for them and served only to Bardcast. Whether Bardcast's narrator prompts can be written
-into a space whose only member is the player is an open protocol question there.
+raw audio is the player's, not Bardcast's.
+
+**Built 2026-12-24.** The player's answers are saved in a private space in their own account
+([`spaces-beta-readiness.md`](spaces-beta-readiness.md), "The player's own space"). Anyone whose account
+can't, and everything recorded before, stays in the space above. So do the narrator's questions.
 
 ## Prerequisites (true today)
 
@@ -478,8 +480,8 @@ starting or joining one. **Your characters** lists each with its name and concep
 **Your seal**, top right, opens You: your voice, seal, alerts and account.
 
 A character that isn't finished can be thrown away from its own page with "Start over", which asks
-first. The recordings already made stay in the player's space, unused. A saved character can't be
-thrown away this way.
+first. Its recordings are deleted from the player's account and from Antiphony; ones kept only at Antiphony
+stay there, unused. A saved character can't be thrown away this way.
 
 ## Still open
 
