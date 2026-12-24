@@ -18,7 +18,8 @@ import globals from "globals";
  *    Pure atproto libraries (`TID`, `cidForLex`) are fine there.
  *  - The apps follow the rules of hooks, and take every colour from
  *    `@bardcast/brand` (docs/brand.md), and every button and dialog from
- *    `@bardcast/app-kit` (docs/ui.md).
+ *    `@bardcast/app-kit` (docs/ui.md). A class names a size from the theme, not
+ *    a number of its own.
  *  - The app talks to the orchestrator only through `apps/web/src/request.ts`.
  */
 const uriRule = {
@@ -31,6 +32,13 @@ const colorMessage = "Colours come from @bardcast/brand (color, shadow, wash, sc
 const colorRules = [
   { selector: `Literal[value=${RAW_COLOR}]`, message: colorMessage },
   { selector: `TemplateElement[value.raw=${RAW_COLOR}]`, message: colorMessage },
+];
+/** `p-[13px]` is a size nobody else knows about. `p-3` is one of ours. */
+const OWN_SIZE = "/-\\[[^\\]]*\\d(px|rem|em)\\b[^\\]]*\\]/";
+const sizeMessage = "Use a size from the theme (packages/brand/theme.css): `p-3`, `text-body`, `rounded-card`. Add one there if nothing fits.";
+const sizeRules = [
+  { selector: `Literal[value=${OWN_SIZE}]`, message: sizeMessage },
+  { selector: `TemplateElement[value.raw=${OWN_SIZE}]`, message: sizeMessage },
 ];
 /** One implementation of each, so every button has a type and a look, every link is a link, and every dialog traps focus. */
 const elementRules = [
@@ -76,7 +84,7 @@ export default tseslint.config(
   },
   {
     files: ["apps/*/src/**/*.{ts,tsx}", "packages/app-kit/src/**/*.{ts,tsx}"],
-    rules: { "no-restricted-syntax": ["error", uriRule, ...colorRules, ...elementRules] },
+    rules: { "no-restricted-syntax": ["error", uriRule, ...colorRules, ...sizeRules, ...elementRules] },
   },
   {
     // Every call the app makes to the orchestrator goes through one place, which checks it.
@@ -89,7 +97,7 @@ export default tseslint.config(
   {
     // Where those two are made.
     files: ["packages/app-kit/src/{Button,Dialog}.tsx"],
-    rules: { "no-restricted-syntax": ["error", uriRule, ...colorRules] },
+    rules: { "no-restricted-syntax": ["error", uriRule, ...colorRules, ...sizeRules] },
   },
   {
     files: ["services/orchestrator/src/use-cases/**/*.ts"],

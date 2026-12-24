@@ -1,81 +1,90 @@
 /*
- * Global reset + felt canvas, for every app. Without this the browser's
- * default 8px body margin and light canvas frame the app in a pale border, and
- * form controls render a bright default focus ring. Colors come from
- * @bardcast/brand/tokens.css (import it first) — never hard-code a
- * hex here (docs/brand.md).
+ * What every app starts from: the felt canvas, on top of Tailwind's reset. Import
+ * it after @bardcast/brand/theme.css. Everything is in a layer, so a class always
+ * wins over what's here.
  */
-:root {
-  color-scheme: dark;
-}
+@source "./src";
 
-html,
-body {
-  margin: 0;
-  background: var(--bc-felt);
-  -webkit-font-smoothing: antialiased;
-}
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
 
-/* Whatever isn't given a face or a colour still gets ours. */
-body {
-  color: var(--bc-chalk);
-  font-family: var(--bc-font-ui);
-}
+  html,
+  body {
+    margin: 0;
+    background: var(--color-felt);
+    -webkit-font-smoothing: antialiased;
+  }
 
-/* Inputs read as an inset well via depth, not a bright border. */
-input,
-textarea {
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
-}
+  /* Lines are as tall as their face asks, unless a type size says otherwise. */
+  html {
+    line-height: normal;
+  }
 
-input::placeholder,
-textarea::placeholder {
-  color: var(--bc-felt-worn);
-}
+  /* Whatever isn't given a face or a colour still gets ours. */
+  body {
+    color: var(--color-chalk);
+    font-family: var(--font-ui);
+  }
 
-/* Focus is a chalk ring, not the browser's pale default. An outline (not set
-   inline like the border is) avoids an inline-style specificity clash. */
-input:focus,
-textarea:focus {
-  outline: 2px solid var(--bc-chalk-dim);
-  outline-offset: 1px;
-}
+  /* Inputs read as an inset well via depth, not a bright border. */
+  input,
+  textarea {
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+  }
 
-/* Buttons are clipped to d6 bevels and hexagons, which clip any outline. The
-   focus ring is drawn inside the shape instead, plus a lift in brightness. It's
-   in the colour of the words, which always reads on what's behind them. */
-button:focus-visible,
-a:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px currentColor;
-  filter: brightness(1.15);
-}
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-felt-worn);
+  }
 
-button:disabled {
-  cursor: not-allowed;
-}
+  /* Focus is a chalk ring, not the browser's pale default. An outline (not set
+     inline like the border is) avoids an inline-style specificity clash. */
+  input:focus,
+  textarea:focus {
+    outline: 2px solid var(--color-chalk-dim);
+    outline-offset: 1px;
+  }
 
+  /* Buttons are clipped to d6 bevels and hexagons, which clip any outline. The
+     focus ring is drawn inside the shape instead, plus a lift in brightness. It's
+     in the colour of the words, which always reads on what's behind them. */
+  button:focus-visible,
+  a:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px currentColor;
+    filter: brightness(1.15);
+  }
 
-/* The wax you speak into (WaxKey.tsx), pushed down while it's listening. */
-.bc-wax {
-  display: flex;
-}
-.bc-wax[data-pressed="true"] {
-  transform: scale(0.92);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .bc-wax {
-    transition: transform 140ms ease-out;
+  button:disabled {
+    cursor: not-allowed;
   }
 }
 
-/* Dialog.tsx. Each one brings its own size and surface. */
-.bc-dialog {
-  padding: 0;
-  border: none;
-  background: none;
-  color: inherit;
-}
-.bc-dialog::backdrop {
-  background: var(--bc-scrim);
+@layer components {
+  /* The wax you speak into (WaxKey.tsx), pushed down while it's listening. */
+  .bc-wax {
+    display: flex;
+  }
+  .bc-wax[data-pressed="true"] {
+    transform: scale(0.92);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .bc-wax {
+      transition: transform 140ms ease-out;
+    }
+  }
+
+  /* Dialog.tsx. Each one brings its own size and surface. */
+  .bc-dialog {
+    margin: auto;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+  }
+  .bc-dialog::backdrop {
+    background: var(--bc-scrim);
+  }
 }

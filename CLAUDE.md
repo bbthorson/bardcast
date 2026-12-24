@@ -102,6 +102,7 @@ into the loop. `apps/web` is the live PWA; `packages/engagement/src/adapters/blu
 
 - npm workspaces, Node ≥ 26 (`.nvmrc`), TypeScript strict.
 - `services/orchestrator`: **Hono** (matches Antiphony — lean JSON service, no framework magic).
+- Styling: **Tailwind 4**, with only our own tokens (`packages/brand/theme.css`). Inline styles are older, and going.
 - `apps/web`: **Vite + React**, the only app: players and DMs both use it, and it installs as a PWA. The DM
   console is its `/dm` page (`src/dm`), loaded only when opened. Decided 2026-12-22: no second app.
 - Rules data: `@bardcast/srd`, a generated, typed subset of the D&D SRD 5.2.
@@ -134,9 +135,9 @@ into the loop. `apps/web` is the live PWA; `packages/engagement/src/adapters/blu
   is what runtime code validates against.
 - Mark every unimplemented seam with `TODO(bardcast): ...` so they're greppable.
 - The visual identity is "Felt & Vellum", `docs/brand.md` (it replaced the placeholder "Tavern
-  Table" in September 2026). Colors, fonts, and voice lines come from `@bardcast/brand` (tokens +
-  assets); never write a raw colour in an app (the linter rejects them; add a named one to the brand
-  package). The candle accent marks the single next action on a
+  Table" in September 2026). Colors, fonts, and voice lines come from `@bardcast/brand` (`theme.css`
+  for classes, `src/index.ts` for code, tested to match); never write a raw colour, or a size like `p-[13px]`, in an app
+  (the linter rejects them; add a named one to the brand package). The candle accent marks the single next action on a
   screen — one per screen, always.
 - This is a sibling of `../antiphony` (the engine) and `../universe-starter-kit` (the
   canonical home of the canon/records conventions this repo follows — extracted from

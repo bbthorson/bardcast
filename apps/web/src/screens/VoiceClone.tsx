@@ -162,7 +162,7 @@ function DmOrientation({
       <p style={styles.muted}>
         You narrate every chapter, so your voice gets the most airtime. A professional voice clone from ElevenLabs works best:
       </p>
-      <ol style={{ ...styles.muted, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 6 }}>
+      <ol style={{ ...styles.muted, listStyle: "decimal", paddingLeft: 20, display: "flex", flexDirection: "column", gap: 6 }}>
         <li>Sign up for a Creator account at ElevenLabs.</li>
         <li>Upload at least 30 minutes of clear recordings.</li>
         <li>Verify your voice there.</li>

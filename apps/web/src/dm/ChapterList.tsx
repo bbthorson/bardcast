@@ -236,7 +236,7 @@ export function ChapterList({
 
               {/* Audio player if audio is rendered */}
               {ch.audioRef ? (
-                <div style={{ margin: "10px 0" }}>
+                <div style={{ margin: "10px 0 14px" }}>
                   <audio controls src={ch.audioRef} style={{ width: "100%" }} />
                 </div>
               ) : (
@@ -385,7 +385,7 @@ export function ChapterList({
               {((ch.beats && ch.beats.length > 0) || unpairedRolls.length > 0) && (
                 <div style={{ marginTop: 8 }}>
                   <span style={{ ...styles.muted, fontSize: 13 }}>What happened</span>
-                  <ul style={{ margin: "6px 0 0", paddingLeft: 18, color: on.dim, fontSize: 15, display: "flex", flexDirection: "column", gap: 6 }}>
+                  <ul style={{ listStyle: "disc", margin: "6px 0 0", paddingLeft: 18, color: on.dim, fontSize: 15, display: "flex", flexDirection: "column", gap: 6 }}>
                     {(ch.beats ?? []).map((b, bi) => {
                       const roll = ch.rollLog?.[bi];
                       const formatted = formatBeatLabel(b.summary, nameById);
@@ -417,7 +417,7 @@ export function ChapterList({
                   <summary style={styles.muted}>
                     Read script ({ch.script.length} lines)
                   </summary>
-                  <div style={{ marginTop: 8, paddingTop: 12, borderTop: `1px solid ${on.line}`, maxHeight: 240, overflowY: "auto", fontSize: 15, lineHeight: 1.45 }}>
+                  <div style={{ marginTop: 8, paddingTop: 12, borderTop: `1px solid ${on.line}`, maxHeight: 253, overflowY: "auto", fontSize: 15, lineHeight: 1.45 }}>
                     {ch.script.map((line, li) =>
                       line.spoken === false ? (
                         <div
