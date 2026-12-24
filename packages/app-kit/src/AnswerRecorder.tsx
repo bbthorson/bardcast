@@ -1,19 +1,18 @@
 import { useAudioRecorder } from "@antiphony/capture-kit";
-import { on, pressInto } from "@bardcast/brand";
+import { pressInto } from "@bardcast/brand";
 import { MAX_AUDIO_DURATION_MS } from "@bardcast/domain";
-import { useContext, useState, type CSSProperties } from "react";
+import { useContext, useState } from "react";
 import { Button } from "./Button.js";
 import { useReportMicrophone } from "./failures.js";
 import { Notice } from "./Notice.js";
 import { SealMark, SpeakingAs } from "./Seal.js";
-import { input, Sheet } from "./surfaces.js";
-import { text as type } from "./text.js";
+import { Sheet } from "./surfaces.js";
 import { finishedCut, useLevels, WaxKey } from "./WaxKey.js";
 
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
-const row: CSSProperties = { display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" };
-const stack: CSSProperties = { display: "flex", flexDirection: "column", gap: 10 };
+const row = "flex flex-wrap items-center gap-3";
+const stack = "flex flex-col gap-2.5";
 
 /** What a player gives back: a recording (perhaps with a line of text), or words they typed. */
 export type Answer = { audio: Blob; text?: string } | { audio?: undefined; text: string };
@@ -80,18 +79,19 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
 
   if (byHand && typing) {
     const words = (
-      <div style={stack}>
+      <div className={stack}>
         <textarea
           aria-label="Your answer"
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={4}
           placeholder="Say it how they'd say it."
-          style={{ ...input, height: "auto", padding: 12, resize: "vertical", ...(typing.ink ? { color: typing.ink } : {}) }}
+          className="field h-auto resize-y p-3"
+          style={{ color: typing.ink }}
         />
-        {typing.hint && <p style={type.small}>{typing.hint}</p>}
+        {typing.hint && <p className="type-small">{typing.hint}</p>}
         {problem}
-        <div style={row}>
+        <div className={row}>
           <Button look="candle" disabled={sending || !text.trim()} onClick={() => void send({ text: text.trim() })}>
             {sending ? "Sending…" : sendLabel}
           </Button>
@@ -109,20 +109,20 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
     // Only ever on this screen: what's said to the DM alone makes one too (docs/brand.md, "Voice seals").
     const shape = finishedCut(levels);
     return (
-      <div style={stack}>
-        <div style={{ display: "flex", flexDirection: apart ? "column" : "row", alignItems: "center", gap: 12 }}>
+      <div className={stack}>
+        <div className={`flex items-center gap-3 ${apart ? "flex-col" : ""}`}>
           {speaking && shape && <SealMark seal={pressInto(speaking, shape)} size={apart ? 92 : 64} rotate={-7} label="The seal this answer made" />}
-          <audio src={previewUrl} controls aria-label="Your answer" style={apart ? { width: "100%" } : { flex: "1 1 0", minWidth: 0 }} />
+          <audio src={previewUrl} controls aria-label="Your answer" className={apart ? "w-full" : "min-w-0 flex-1"} />
         </div>
         {withNote && (
-          <input type="text" aria-label="Note to go with your answer (optional)" placeholder="Add a note (optional)" value={note} onChange={(e) => setNote(e.target.value)} disabled={sending} style={input} />
+          <input type="text" aria-label="Note to go with your answer (optional)" placeholder="Add a note (optional)" value={note} onChange={(e) => setNote(e.target.value)} disabled={sending} className="field" />
         )}
         {problem}
-        <div style={apart ? stack : row}>
+        <div className={apart ? stack : row}>
           <Button look="candle" disabled={sending} onClick={() => void send({ audio: blob, ...(note.trim() ? { text: note.trim() } : {}) })}>
             {sending ? "Sending…" : sendLabel}
           </Button>
-          <Button look="quiet" style={apart ? { color: on.text } : undefined} disabled={sending} onClick={recorder.reset}>
+          <Button look={apart ? "quietWoods" : "quiet"} disabled={sending} onClick={recorder.reset}>
             Record again
           </Button>
           {cancel}
@@ -135,12 +135,12 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
   const broken = recorder.status === "error";
   const or = typing ? "type this one" : "try on your phone";
   const typeThis = (
-    <Button look={apart ? "paper" : "compact"} style={{ alignSelf: apart ? "center" : "flex-start" }} onClick={() => setByHand(true)}>
+    <Button look={apart ? "paper" : "compact"} className={apart ? "self-center" : "self-start"} onClick={() => setByHand(true)}>
       Type this one
     </Button>
   );
   return (
-    <div style={stack}>
+    <div className={stack}>
       {/* The same element throughout, or letting go of it would never be heard. */}
       <WaxKey
         wax={speaking}
@@ -164,16 +164,16 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
         </Notice>
       )}
       {quiet && !broken && !typing?.ready && !recording && (
-        <p style={{ ...type.small, ...(apart ? { color: on.text, textAlign: "center" } : {}) }}>
+        <p className={`type-small ${apart ? "text-center text-on" : ""}`}>
           Out loud is best: it's how your character gets your voice. If you can't right now, type this one.
         </p>
       )}
       {typing && (broken || typing.ready || quiet) && !recording && typeThis}
       {((typing && !broken && !typing.ready && !quiet) || cancel) && (
         // Holds its place while they talk, so nothing moves under their thumb.
-        <div style={{ ...row, justifyContent: apart ? "center" : undefined, margin: "-6px 0 -10px", visibility: recording ? "hidden" : undefined }}>
+        <div className={`${row} -mt-1.5 -mb-2.5 ${apart ? "justify-center" : ""} ${recording ? "invisible" : ""}`}>
           {typing && !broken && !typing.ready && !quiet && (
-            <Button look="quiet" style={{ padding: "0 4px", fontSize: 14, ...(apart ? { color: on.text } : {}) }} onClick={() => setQuiet(true)}>
+            <Button look={apart ? "quietWoods" : "quiet"} className="px-1 text-label" onClick={() => setQuiet(true)}>
               Can't talk right now?
             </Button>
           )}

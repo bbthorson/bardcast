@@ -1,4 +1,3 @@
-import { color, font } from "@bardcast/brand";
 import { Component, type ReactNode } from "react";
 import { Button } from "./Button.js";
 import { reportAppFailure } from "./failures.js";
@@ -18,9 +17,9 @@ export class CrashScreen extends Component<{ children: ReactNode }, { crashed: b
   override render() {
     if (!this.state.crashed) return this.props.children;
     return (
-      <main role="alert" style={{ minHeight: "100dvh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 24, textAlign: "center", background: color.felt, color: color.chalk, fontFamily: font.ui }}>
-        <h1 style={{ fontFamily: font.display, fontWeight: 400, fontSize: 28, margin: 0 }}>Something went wrong</h1>
-        <p style={{ color: color.chalkDim, margin: 0, maxWidth: 380, lineHeight: 1.5 }}>This page stopped working. Anything you already sent is saved. Reload to carry on.</p>
+      <main role="alert" className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-felt p-6 text-center font-ui text-chalk">
+        <h1 className="font-display text-title">Something went wrong</h1>
+        <p className="max-w-95 leading-normal text-chalk-dim">This page stopped working. Anything you already sent is saved. Reload to carry on.</p>
         <Button look="candle" onClick={() => window.location.reload()}>
           Reload
         </Button>

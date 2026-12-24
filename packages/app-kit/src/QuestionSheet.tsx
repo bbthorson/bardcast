@@ -1,11 +1,10 @@
-import { color, font } from "@bardcast/brand";
+import { color } from "@bardcast/brand";
 import { HEARD_BY_LINE, type Asked } from "@bardcast/domain";
 import { useEffect, useRef, useState } from "react";
 import { AnswerRecorder, type AnswerRecorderProps } from "./AnswerRecorder.js";
 import { Button } from "./Button.js";
 import { Notice } from "./Notice.js";
 import { HexKey, PlayGlyph, Sheet } from "./surfaces.js";
-import { text } from "./text.js";
 
 /**
  * One question, and answering it. Everything it says comes from `asked`: give it
@@ -36,16 +35,16 @@ export function QuestionSheet({
   const [heard, setHeard] = useState(false);
   const card = (
     <Sheet>
-      {asked.scene && <p style={text.muted}>{asked.scene}</p>}
-      <div style={{ display: "flex", flexWrap: "nowrap", gap: 14, alignItems: "flex-start" }}>
+      {asked.scene && <p className="type-muted">{asked.scene}</p>}
+      <div className="flex items-start gap-3.5">
         {hear && <HearIt hear={hear} onPlaying={() => setHeard(true)} />}
-        <h2 style={{ fontFamily: font.display, fontWeight: 400, fontSize: 22, lineHeight: 1.3, margin: 0, overflowWrap: "anywhere" }}>{asked.text}</h2>
+        <h2 className="font-display text-ask wrap-anywhere">{asked.text}</h2>
       </div>
       {/* A browser can't tell us how loud the phone is, so say it once there's something to hear. */}
-      {heard && <p style={text.small}>Can't hear it? Turn your volume up.</p>}
+      {heard && <p className="type-small">Can't hear it? Turn your volume up.</p>}
       {note && <Notice tone="bad">{note}</Notice>}
       {asked.options && onPick && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+        <div className="flex flex-wrap gap-3">
           {asked.options.map((o) => (
             <Button key={o.value} disabled={busy} onClick={() => onPick(o.value)}>
               {o.label}
@@ -53,7 +52,7 @@ export function QuestionSheet({
           ))}
         </div>
       )}
-      {asked.heardBy && <p style={text.small}>{HEARD_BY_LINE[asked.heardBy]}</p>}
+      {asked.heardBy && <p className="type-small">{HEARD_BY_LINE[asked.heardBy]}</p>}
       {!apart && answer && <AnswerRecorder {...answer} />}
     </Sheet>
   );
@@ -85,7 +84,7 @@ function HearIt({ hear, onPlaying }: { hear: () => Promise<string>; onPlaying: (
     }
   }
 
-  if (silent) return <p style={{ ...text.small, flex: "0 0 84px" }}>No audio for this one yet.</p>;
+  if (silent) return <p className="w-21 flex-none type-small">No audio for this one yet.</p>;
   return (
     <HexKey size={44} background={color.ink} label="Hear the question" onClick={() => void play()}>
       <PlayGlyph size={40} fill={color.vellum} />

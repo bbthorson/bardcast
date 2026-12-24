@@ -1,5 +1,5 @@
 import { Button, Dialog, useReducedMotion } from "@bardcast/app-kit";
-import { color, font, shadow, shape } from "@bardcast/brand";
+import { color, font, shape } from "@bardcast/brand";
 import type { OpenerId } from "@bardcast/domain";
 import { useEffect, useRef, useState, type Ref } from "react";
 import { FrontBar } from "../components/FrontBar.js";
@@ -71,7 +71,7 @@ export function Landing({ onAnswer, onOpenLogin, onHost }: { /** Into the mist, 
         bar={
           <FrontBar onOpenLogin={onOpenLogin} onHost={onHost}>
             {at === "camp" && (
-              <Button look="quiet" style={{ height: 48, padding: "0 10px", color: color.chalk, textShadow: shadow.text }} onClick={onOpenLogin}>
+              <Button look="quietWoods" className="h-12 px-2.5" onClick={onOpenLogin}>
                 Sign in
               </Button>
             )}
@@ -86,7 +86,7 @@ export function Landing({ onAnswer, onOpenLogin, onHost }: { /** Into the mist, 
             </Button>
           ) : at === "open" ? (
             // Holds its place until then, so nobody on the road moves when it comes.
-            <Button look="quiet" style={{ alignSelf: "center", height: 48, color: color.chalk, textShadow: shadow.text, visibility: scene.now < SKIP_FROM ? "hidden" : undefined }} onClick={scene.skip}>
+            <Button look="quietWoods" className={`h-12 self-center ${scene.now < SKIP_FROM ? "invisible" : ""}`} onClick={scene.skip}>
               Skip
             </Button>
           ) : at === "turn" ? (
@@ -204,7 +204,7 @@ function Choices({ first, onChoose }: { first: Ref<HTMLButtonElement>; onChoose:
 function Result({ choice, die }: { choice: Choice; die: number }) {
   const { total, made } = resultOf(die);
   return (
-    <div className="bc-from-above" style={{ ...smoked, alignSelf: "center", display: "flex", alignItems: "center", gap: 10 }}>
+    <div className={`bc-from-above ${smoked} flex items-center gap-2.5 self-center`}>
       <Die value={die} tone={made ? (die === 20 ? "crit" : "success") : "fail"} label="" rotate={-6} />
       <p style={{ ...styles.meta, color: color.chalk }}>
         <strong style={{ fontFamily: font.display, fontWeight: 400, fontSize: 18 }}>{made ? "Success" : "Setback"}</strong> · {choice.skill} {die} + {BONUS} = {total}, needed {DC}

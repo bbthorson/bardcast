@@ -1,7 +1,7 @@
 import { font, on } from "@bardcast/brand";
 import type { CSSProperties } from "react";
 
-/** The type scale. Colours follow the surface, so each works on felt, on the woods and on vellum. */
+/** The type scale for screens still using inline styles. In a class it's `type-h2` and so on (base.css). */
 export const text = {
   eyebrow: { fontFamily: font.mono, fontWeight: 400, fontSize: 12, letterSpacing: "0.1em", textTransform: "uppercase", color: on.dim, margin: 0 },
   h1: { fontFamily: font.display, fontWeight: 400, fontSize: 36, lineHeight: 1.08, margin: 0, textWrap: "pretty", overflowWrap: "anywhere" },

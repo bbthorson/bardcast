@@ -446,7 +446,7 @@ function StartOver({
 
   if (!asking) {
     return (
-      <Button look="quiet" style={{ color: on.text, marginTop: 12, marginLeft: -10 }} disabled={disabled} onClick={() => setAsking(true)}>
+      <Button look="quietWoods" className="mt-3 -ml-2.5" disabled={disabled} onClick={() => setAsking(true)}>
         Start over
       </Button>
     );

@@ -70,6 +70,25 @@
   --text-small: 14px;
   --text-small--line-height: 1.45;
   --text-meta: 12px;
+  /* Between a heading and the story: a question, narration, somebody talking. */
+  --text-ask: 22px;
+  --text-ask--line-height: 1.3;
+  --text-told: 19px;
+  --text-told--line-height: 1.4;
+  --text-said: 18px;
+  --text-said--line-height: 1.35;
+  /* The DM's handwriting. */
+  --text-hand: 19px;
+  --text-hand--line-height: 1.3;
+  /* One line each, so as tall as wherever they are. */
+  --text-title: 28px;
+  --text-wordmark: 21px;
+  --text-button: 17px;
+  --text-button-small: 15px;
+  --text-button-tiny: 14px;
+  --text-label: 14px;
+  --text-note: 13px;
+  --text-tick: 11px;
 
   --radius-card: 6px;
   --radius-well: 4px;

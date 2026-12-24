@@ -1,5 +1,6 @@
-import { looks, type ButtonLook } from "@bardcast/app-kit";
-import { color, ground, on } from "@bardcast/brand";
+import { looks } from "@bardcast/app-kit";
+import baseCss from "@bardcast/app-kit/base.css?raw";
+import { color, ground, on, wash } from "@bardcast/brand";
 import { describe, expect, it } from "vitest";
 
 /** What WCAG AA asks of ordinary text. */
@@ -33,6 +34,27 @@ function resolve(value: string, surface: Record<string, string>): string {
   return name ? (surface[name] ?? fallback!) : value;
 }
 
+/** What a colour's name in a class stands for: `on-dim` follows the surface, and the rest are what they are. */
+const named: Record<string, string> = {
+  transparent: "transparent",
+  on: on.text,
+  "on-dim": on.dim,
+  "on-bad": on.bad,
+  "wash-hearth": wash.hearth,
+  ...Object.fromEntries(Object.entries(color).map(([name, value]) => [name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), value])),
+};
+
+/** The words and the fill of a button, from its own rule in base.css. */
+function colorsOf(look: string): { ink: string; fill: string } {
+  const classes = new RegExp(`(?<!,\\n)^  \\.look-${look} \\{\\n    @apply ([^;]+);`, "m").exec(baseCss)?.[1]?.split(" ") ?? [];
+  const one = (prefix: string) => {
+    const found = classes.flatMap((c) => (c.startsWith(prefix) ? (named[c.slice(prefix.length)] ?? []) : []));
+    if (found.length !== 1) throw new Error(`.look-${look} needs one ${prefix} colour in base.css`);
+    return found[0]!;
+  };
+  return { ink: one("text-"), fill: one("bg-") };
+}
+
 const surfaces = [
   { name: "felt", fill: color.felt, sets: {} },
   { name: "raised felt", fill: color.feltRaised, sets: {} },
@@ -46,8 +68,8 @@ describe.each(surfaces)("on $name", ({ fill, sets }) => {
   });
 
   // `icon` and `bare` take the colours around them, checked above.
-  it.each((Object.keys(looks) as ButtonLook[]).filter((look) => look !== "icon" && look !== "bare"))("a %s button can be read", (look) => {
-    const { background, color: ink } = looks[look];
-    expect(contrast(resolve(String(ink), sets), resolve(String(background), sets), fill)).toBeGreaterThanOrEqual(READABLE);
+  it.each(looks.filter((look) => look !== "icon" && look !== "bare"))("a %s button can be read", (look) => {
+    const { ink, fill: background } = colorsOf(look);
+    expect(contrast(resolve(ink, sets), resolve(background, sets), fill)).toBeGreaterThanOrEqual(READABLE);
   });
 });

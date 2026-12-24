@@ -81,7 +81,7 @@ export function App() {
   // in flight is reflected in the dialog's button instead.
   if (session.initializing) {
     return (
-      <main style={{ ...shell, justifyContent: "center", alignItems: "center" }}>
+      <main className={`${shell} items-center justify-center`}>
         <p style={styles.muted}>Loading…</p>
       </main>
     );
@@ -93,7 +93,7 @@ export function App() {
     const invite = shared.get("invite");
     const host = () => openLogin({ goal: path.create, title: "Sign in to host a campaign" });
     return (
-      <main style={shell} onClick={router.follow}>
+      <main className={shell} onClick={router.follow}>
         {place.at === "data" ? (
           <YourData signedIn={false} onBack={router.back} onOpenLogin={() => openLogin()} />
         ) : place.at === "join" ? (
@@ -413,7 +413,7 @@ function SignedIn({
 
   return (
     <MayHost value={mayHost}>
-      <main style={shell} onClick={router.follow}>
+      <main className={shell} onClick={router.follow}>
         {/* The walk to the tavern brings its own woods. */}
         {place.at !== "creation" && <Backdrop />}
         <TopBar

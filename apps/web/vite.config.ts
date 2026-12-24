@@ -9,6 +9,6 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: { port: 5175 },
-  // Tests get stylesheets empty, except the one theme.test.ts reads.
-  test: { css: { include: [/theme\.css/] } },
+  // Tests get stylesheets empty, except the two they read.
+  test: { css: { include: [/(theme|base)\.css/] } },
 });

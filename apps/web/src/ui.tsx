@@ -1,10 +1,8 @@
-import { Button, card, input, Logo, pageWidth, text } from "@bardcast/app-kit";
+import { Button, card, input, Logo, text } from "@bardcast/app-kit";
 import {
   color,
   episodeWaveform,
-  font,
-  on,
-  ringStain,
+    ringStain,
   shape,
   splatter,
   waveform,
@@ -33,8 +31,8 @@ export const styles = {
 /** Something didn't load. Never shown as an empty state: say so, and offer another go. */
 export function LoadFailed({ what, onRetry }: { what: string; onRetry: () => void }) {
   return (
-    <div role="alert" style={{ ...styles.card, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12 }}>
-      <p style={{ ...styles.muted, color: on.text }}>We couldn't load {what}. Check your connection and try again.</p>
+    <div role="alert" className="flex flex-col items-start gap-3 rounded-card surface-vellum p-5 shadow-card">
+      <p className="type-muted text-on">We couldn't load {what}. Check your connection and try again.</p>
       <Button onClick={onRetry}>Try again</Button>
     </div>
   );
@@ -43,7 +41,7 @@ export function LoadFailed({ what, onRetry }: { what: string; onRetry: () => voi
 /** Signed out, the header is just the logo. Signed in, it's components/TopBar.tsx. */
 export function LogoBar() {
   return (
-    <header style={{ padding: "12px 20px", width: "100%", maxWidth: pageWidth.phone, margin: "0 auto", boxSizing: "border-box" }}>
+    <header className="mx-auto w-full max-w-phone px-5 py-3">
       <Logo />
     </header>
   );
@@ -54,7 +52,7 @@ export function Waveform({ seed, bars, step = 5, height, barWidth = 2.5, fill }:
   const data = useMemo(() => waveform(seed, bars, step, height), [seed, bars, step, height]);
   const width = (bars - 1) * step + barWidth;
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden style={{ flex: "none", maxWidth: "100%" }}>
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden className="max-w-full flex-none">
       {data.map((b, i) => (
         <rect key={i} x={b.x} y={b.y} width={barWidth} height={b.h} rx={barWidth / 2} fill={fill} />
       ))}
@@ -111,7 +109,8 @@ export function EpisodeWave({
             }
           : undefined
       }
-      style={{ flex: "1 1 auto", minWidth: 0, maxWidth: width, ...(onSeek ? { cursor: "pointer" } : {}) }}
+      className={`min-w-0 flex-auto ${onSeek ? "cursor-pointer" : ""}`}
+      style={{ maxWidth: width }}
     >
       {data.map((b, i) => (
         <rect key={i} x={b.x} y={b.y} width={barWidth} height={b.h} rx={barWidth / 2} fill={colorOf(b.speaker)} opacity={b.played ? 1 : 0.35} />
@@ -141,28 +140,21 @@ export function Die({
   ground?: "felt" | "vellum";
 }) {
   const onVellum = ground === "vellum";
-  const bg = tone === "fail" ? color.hearthInk : tone === "crit" ? color.moss : onVellum ? color.feltLine : color.chalk;
-  const fg = tone === "fail" || (onVellum && tone === "success") ? color.chalk : color.felt;
+  const face =
+    tone === "fail" ? "bg-hearth-ink text-chalk" : tone === "crit" ? "bg-moss text-felt" : onVellum ? "bg-felt-line text-chalk" : "bg-chalk text-felt";
   return (
-    <span style={{ flex: "none", marginLeft: onVellum ? 0 : "auto", display: "flex", alignItems: "center", gap: 6, transform: `rotate(${rotate}deg)` }} title={detail ?? `${label} ${value}`}>
-      <span style={{ width: 30, height: 30, background: bg, color: fg, clipPath: shape.hex, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: font.mono, fontSize: 13, fontWeight: 500 }}>
-        {value}
-      </span>
-      <span style={{ fontFamily: font.mono, fontSize: 11, color: onVellum ? color.inkDim : color.chalkDim }}>{label}</span>
+    <span className={`flex flex-none items-center gap-1.5 ${onVellum ? "" : "ml-auto"}`} style={{ transform: `rotate(${rotate}deg)` }} title={detail ?? `${label} ${value}`}>
+      <span className={`flex size-7.5 items-center justify-center hex font-mono text-note font-medium ${face}`}>{value}</span>
+      <span className={`font-mono text-tick ${onVellum ? "text-ink-dim" : "text-chalk-dim"}`}>{label}</span>
     </span>
   );
 }
 
 /** A chapter stop on the trail: a hexagon with a Roman numeral. */
 export function Stop({ numeral, state, style }: { numeral: string; state: "told" | "gathering" | "sealed"; style?: CSSProperties }) {
-  const tone =
-    state === "told"
-      ? { background: color.chalk, color: color.felt }
-      : state === "gathering"
-        ? { background: color.feltWorn, color: color.chalk }
-        : { background: color.feltRaised, color: color.chalkDim };
+  const tone = { told: "bg-chalk text-felt", gathering: "bg-felt-worn text-chalk", sealed: "bg-felt-raised text-chalk-dim" }[state];
   return (
-    <div style={{ width: 44, height: 44, ...tone, ...style, clipPath: shape.hex, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: font.mono, fontSize: 13, fontWeight: 500 }}>
+    <div className={`flex size-11 items-center justify-center hex font-mono text-note font-medium ${tone}`} style={style}>
       {numeral}
     </div>
   );
@@ -171,7 +163,7 @@ export function Stop({ numeral, state, style }: { numeral: string; state: "told"
 /** The DM's handwriting. Chalk on felt, pencil on vellum. Never more than a line. */
 export function HandNote({ children, ground, rotate = -1.5, style }: { children: ReactNode; ground: "felt" | "vellum"; rotate?: number; style?: CSSProperties }) {
   return (
-    <span style={{ fontFamily: font.hand, fontSize: 19, lineHeight: 1.3, color: ground === "felt" ? color.chalk : color.pencil, transform: `rotate(${rotate}deg)`, display: "inline-block", ...style }}>
+    <span className={`inline-block font-hand text-hand ${ground === "felt" ? "text-chalk" : "text-pencil"}`} style={{ transform: `rotate(${rotate}deg)`, ...style }}>
       {children}
     </span>
   );
@@ -179,7 +171,7 @@ export function HandNote({ children, ground, rotate = -1.5, style }: { children:
 
 /** A small status dot (ready / learning / needs voice). */
 export function Dot({ tone, size = 7 }: { tone: string; size?: number }) {
-  return <span style={{ flex: "none", width: size, height: size, borderRadius: 999, background: tone }} />;
+  return <span className="flex-none rounded-full" style={{ width: size, height: size, background: tone }} />;
 }
 
 /**
@@ -189,7 +181,7 @@ export function Dot({ tone, size = 7 }: { tone: string; size?: number }) {
 export function RingStain({ seed, tone, style }: { seed: string; tone: "ale" | "tea"; style: CSSProperties }) {
   const strokes = useMemo(() => ringStain(seed, tone === "ale" ? 34 : 36), [seed, tone]);
   return (
-    <svg viewBox="0 0 100 100" aria-hidden style={{ position: "absolute", pointerEvents: "none", mixBlendMode: tone === "tea" ? "multiply" : undefined, ...style }}>
+    <svg viewBox="0 0 100 100" aria-hidden className={`pointer-events-none absolute ${tone === "tea" ? "mix-blend-multiply" : ""}`} style={style}>
       {strokes.map((s, i) => (
         <path key={i} d={s.d} stroke={tone === "ale" ? color.ale : color.tea} strokeWidth={s.width} opacity={s.opacity} fill="none" strokeLinecap="round" />
       ))}
@@ -201,7 +193,7 @@ export function RingStain({ seed, tone, style }: { seed: string; tone: "ale" | "
 export function SplatterStain({ seed, style }: { seed: string; style: CSSProperties }) {
   const s = useMemo(() => splatter(seed), [seed]);
   return (
-    <svg viewBox="0 0 100 100" aria-hidden style={{ position: "absolute", pointerEvents: "none", opacity: 0.6, ...style }}>
+    <svg viewBox="0 0 100 100" aria-hidden className="pointer-events-none absolute opacity-60" style={style}>
       <path d={s.main} fill={color.blood} />
       {s.drops.map((d, i) => (
         <circle key={i} cx={d.cx} cy={d.cy} r={d.r} fill={color.blood} />
