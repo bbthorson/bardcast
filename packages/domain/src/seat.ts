@@ -177,8 +177,6 @@ export interface Home {
   /** The player's current sheet version and its ref. */
   current: CharacterSheet;
   currentRef: StrongRef;
-  /** The seat's own AT-URI, recorded on the new version as `fromSeat`. */
-  seatUri: string;
   now: string;
 }
 
@@ -211,13 +209,13 @@ export function chooseHistory(
   return sameItems(diverged.equipment, home.current.equipment) ? null : newVersion(home, diverged.equipment);
 }
 
-/** A new version: the current sheet's narrative face, the gear carried home, and (optionally) the table's mechanics. */
+/**
+ * A new version: the current sheet's narrative face, the gear carried home, and (optionally) the table's mechanics.
+ * It doesn't say which campaign they came from: sheets are copied to the player's account, which is public.
+ */
 function newVersion(home: Home, equipment: Item[], table?: CharacterSheet): CharacterSheet {
   const mechanics = table
     ? { class: table.class, abilities: table.abilities, features: table.features, advancements: table.advancements }
     : {};
-  return CharacterSheet.parse({
-    ...nextVersion(home.current, home.currentRef, { ...mechanics, equipment }, home.now),
-    fromSeat: home.seatUri,
-  });
+  return nextVersion(home.current, home.currentRef, { ...mechanics, equipment }, home.now);
 }

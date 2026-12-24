@@ -23,7 +23,7 @@ M5 starts.
    from the evidence. This grows the existing `BehaviorModel`
    (`packages/domain/src/character.ts`) rather than adding a rival. It is not
    called a voice model because "voice" here means audio: the player's
-   `voice.profile` and the cloned voice ElevenLabs renders.
+   voice profile and the cloned voice ElevenLabs renders.
 4. **Contradictions are emergent.** Bardcast infers them from play; the player
    does not author or edit them.
 5. **Secrets are revealed over a campaign.** The story engine proposes a

@@ -101,11 +101,6 @@
                         "ref": "com.atproto.repo.strongRef",
                         "description": "The version this one replaces. Absent on a character's first sheet."
                     },
-                    "fromSeat": {
-                        "type": "string",
-                        "format": "at-uri",
-                        "description": "The campaign seat this version's levels came from, when progress was brought home."
-                    },
                     "createdAt": {
                         "type": "string",
                         "format": "datetime",
@@ -209,11 +204,6 @@
                     "type": "ref",
                     "ref": "com.atproto.repo.strongRef",
                     "description": "The version this one replaces. Absent on a character's first sheet."
-                },
-                "fromSeat": {
-                    "type": "string",
-                    "format": "at-uri",
-                    "description": "The campaign seat this version's levels came from, when progress was brought home."
                 },
                 "createdAt": {
                     "type": "string",

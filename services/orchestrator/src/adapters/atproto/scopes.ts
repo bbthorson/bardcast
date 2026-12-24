@@ -5,7 +5,6 @@ import {
   Collections,
   RpgActorCollections,
 } from "@bardcast/domain";
-import { pdsServesMethod, type ConditionalScope } from "@bbthorson/atproto-cf-auth/server";
 import { RepoPermission, RpcPermission, SpacePermission } from "@atproto/oauth-scopes";
 
 /**
@@ -26,29 +25,22 @@ const anyHost = (lxm: string) => new RpcPermission("*", [lxm as `${string}.${str
 
 /**
  * Asked at every sign-in: identity, plus writing the character into the
- * player's own repo (its profile, the chain of sheet versions, its voice
- * profile, and optional opt-in projection to `actor.rpg.stats`).
+ * player's own repo (its profile, the chain of sheet versions, and the
+ * optional opt-in copy to `actor.rpg.stats`). Not the voice profile: it names
+ * the voice clone, and an account is public.
  */
 export const BARDCAST_SCOPE = [
   "atproto",
   ownRepo(Collections.characterProfile),
   ownRepo(Collections.characterSheet),
-  ownRepo(Collections.voiceProfile),
   ownRepo(RpgActorCollections.stats),
 ].join(" ");
 
 /**
- * Whether the player's PDS serves spaces: a member reads a group's spaces with
- * a delegation token their own PDS mints. Grain gates its group scopes on the
- * same method (Antiphony specs/audio-service-and-groups.md).
- */
-const servesSpaces = pdsServesMethod("com.atproto.space.getDelegationToken");
-
-/**
- * Tables as Atmosphere Groups (`org.atgrp.*`, https://tangled.org/atmospheregroups.org/spec),
- * asked for only on a PDS that serves spaces: a space scope asked of one that
- * doesn't fails the whole sign-in, and a player whose PDS can't hold a table's
- * spaces can't take part in one anyway.
+ * Tables as Atmosphere Groups (`org.atgrp.*`, https://tangled.org/atmospheregroups.org/spec).
+ * Never asked at an ordinary sign-in: no screen uses groups yet, and nobody
+ * should be asked for a permission they have no use for. Declared here so the
+ * client metadata allows it, then asked of one player when they join a group.
  *
  *  - Personal member actions on any group host, with service auth the player's
  *    PDS mints (`aud=*`): requesting to join (`org.atgrp.requestJoin`),
@@ -61,31 +53,27 @@ const servesSpaces = pdsServesMethod("com.atproto.space.getDelegationToken");
  *  - The player's half of membership: reading any group's `org.atgrp.members/self`
  *    space and writing only their own `org.atgrp.confirmation` record there.
  *
- * TODO(bardcast): add the campaign and player space scopes
- * (`space:${SpaceTypes.campaign}?…`, `space:${SpaceTypes.player}?…`) once the
- * `app.bardcast.space.*` type lexicons are published (with `_lexicon` DNS TXT
- * records on `bardcast.app`). A PDS has to resolve a space type's lexicon to
- * grant a scope for it, so asking before publishing would fail sign-in on
- * exactly the PDSes that serve spaces. Build them with `SpacePermission` like
- * the members scope below, and declare the space types with `title` (not `name`)
- * (docs/spaces-beta-readiness.md).
+ * TODO(bardcast): when a screen for groups is built, send the player through
+ * `auth.authorize(request, { handle, extraScope: BARDCAST_GROUP_SCOPE })` first.
+ * Until then the group routes answer `scope_missing`.
+ *
+ * TODO(bardcast): the player's own space (`SpaceTypes.player`) will be asked for
+ * at every sign-in as a conditional scope with no `when` test: a server that
+ * doesn't know it refuses with `invalid_scope` and the sign-in is asked again
+ * without. Don't gate it on `pdsServesMethod`, which Bluesky's PDS always
+ * fails (docs/spaces-beta-readiness.md).
  */
-export const BARDCAST_CONDITIONAL_SCOPES: ConditionalScope[] = [
-  {
-    scope: [
-      anyHost(AtgrpMethods.requestJoin),
-      anyHost(AtgrpMethods.cancelJoinRequest),
-      anyHost(AtgrpMethods.leaveGroup),
-      new SpacePermission("*", AtgrpSpaces.meta, "self", undefined, ["read"], undefined).toString(),
-      new SpacePermission(
-        "*",
-        AtgrpSpaces.members,
-        "self",
-        [AtgrpCollections.confirmation],
-        ["read", "create", "update", "delete"],
-        undefined,
-      ).toString(),
-    ].join(" "),
-    when: servesSpaces,
-  },
-];
+export const BARDCAST_GROUP_SCOPE = [
+  anyHost(AtgrpMethods.requestJoin),
+  anyHost(AtgrpMethods.cancelJoinRequest),
+  anyHost(AtgrpMethods.leaveGroup),
+  new SpacePermission("*", AtgrpSpaces.meta, "self", undefined, ["read"], undefined).toString(),
+  new SpacePermission(
+    "*",
+    AtgrpSpaces.members,
+    "self",
+    [AtgrpCollections.confirmation],
+    ["read", "create", "update", "delete"],
+    undefined,
+  ).toString(),
+].join(" ");

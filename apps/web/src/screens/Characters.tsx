@@ -168,10 +168,11 @@ function SyncToRpgActor({ characterId, syncing }: { characterId: string; syncing
   const busy = syncing.busy === characterId;
   const done = syncing.done === characterId;
   return (
-    <div className="flex items-center gap-2.5">
+    <div className="flex flex-col items-start gap-2">
       <Button disabled={busy} onClick={() => void syncing.run(characterId)}>
         {busy ? "Syncing to rpg.actor…" : done ? "Synced to rpg.actor" : "Sync to rpg.actor"}
       </Button>
+      <p className="type-meta">Puts who they are and their stats in your own account, where anyone can see them.</p>
     </div>
   );
 }

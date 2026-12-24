@@ -82,7 +82,8 @@ describe("bringing progress home", () => {
     const history = await sheetHistory(svc, CHAR);
     expect(history.map((v) => v.ref)).toEqual([result.written, ref]);
     expect(history[0]!.sheet.advancements).toHaveLength(2);
-    expect(history[0]!.sheet.fromSeat).toBe(`at://campaign.thornwood/${Collections.campaignSeat}/${PLAYER}`);
+    // Sheets are public in the player's account: nothing in one names the campaign.
+    expect(JSON.stringify(history[0]!.sheet)).not.toContain("thornwood");
     expect(await svc.store.getSeat("campaign.thornwood", CHAR)).toEqual(seatBefore);
   });
 

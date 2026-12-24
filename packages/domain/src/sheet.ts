@@ -111,8 +111,6 @@ export const CharacterSheet = z
     equipment: z.array(Item).max(64).default([]),
     /** The version this one replaces. Absent on a character's first sheet. */
     prev: StrongRef.optional(),
-    /** The campaign seat this version's levels came from, when progress was brought home. */
-    fromSeat: AtUri.optional(),
     /** When this version was made. Versions are never edited, so there's no updatedAt. */
     createdAt: IsoDateTime,
   })
@@ -132,8 +130,7 @@ export function nextVersion(
   change: Partial<Omit<CharacterSheet, "character" | "prev" | "createdAt">>,
   now: string,
 ): CharacterSheet {
-  const { fromSeat: _drop, ...base } = current;
-  return CharacterSheet.parse({ ...base, ...change, prev: currentRef, createdAt: now });
+  return CharacterSheet.parse({ ...current, ...change, prev: currentRef, createdAt: now });
 }
 
 /** A level gained outside any campaign, as a new version. */

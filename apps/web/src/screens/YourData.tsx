@@ -40,8 +40,13 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
           new version, so the whole history is there. A campaign never edits them; it plays from its own copy.
         </Item>
         <Item name="How your character behaves">
-          What Bardcast learns from your answers about how your character talks and acts. We keep it with your character rather than with any one campaign,
-          so it follows you to every campaign.
+          What Bardcast learns from your answers about how your character talks and acts, including lines you said, word for word. We keep it in our own
+          database, not your account, and it follows your character to every campaign. Your party and DM can see those lines there, except the ones you
+          only told a DM.
+        </Item>
+        <Item name="A copy for rpg.actor">
+          Only if you press Sync to rpg.actor on a character. It puts who they are and their stats in your own account, where rpg.actor and other games
+          can read them. It holds one character at a time, and only changes when you press it again.
         </Item>
         <p className={para}>
           One thing to know: what's in your AT Protocol account is public, like a Bluesky post. Anyone can look up your characters and their sheets. What
@@ -50,7 +55,7 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
       </Topic>
 
       <Topic title="Shared with your campaign">
-        <p className={para}>Each campaign has its own private space on the AT Protocol. It's for your DM and your party. Nobody else can see it.</p>
+        <p className={para}>Each campaign has its own private space, for your DM and your party. Antiphony and Bardcast run it for you, and nobody else is let in.</p>
         <Item name="Your recordings">
           Every answer you record is stored by Antiphony, the audio service Bardcast is built on, in the campaign's space. They stay with the campaign.
           Your DM can hear them all. If you answer the first question before you sign in, it waits on your device, and is only sent if you do. For each question, they choose whether the rest of the party can hear the answers too, and we tell you which before
@@ -76,7 +81,7 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
       <Topic title="Your voice">
         <Item name="Your character-building answers">
           What you say out loud while making a character. Stored by Antiphony in a private space only you can hear, not in your public account. Bardcast
-          keeps them, and they're where your voice clone starts.
+          keeps them, with what you said written down in our own database, and they're where your voice clone starts.
         </Item>
         <p className={para}>
           Bardcast only clones your voice if you say yes. When you do, we send your recordings to ElevenLabs, which builds the clone. We keep a reference to it,

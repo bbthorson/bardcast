@@ -23,7 +23,6 @@ export const Collections = {
   campaignSeat: nsid("campaign.seat"),
   campaignAction: nsid("campaign.action"),
   chapter: nsid("campaign.chapter"),
-  voiceProfile: nsid("voice.profile"),
 } as const;
 
 /**

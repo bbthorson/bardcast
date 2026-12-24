@@ -52,7 +52,7 @@ record that joins a player-owned sheet to a campaign: the **seat**.
 |---|---|---|---|
 | `character.profile` | Player's repo | `tid` (was `self`) | A player can have more than one character. |
 | `character.sheet` | Player's repo (was the campaign's space) | `tid`, one record per version | One version of the player's sheet: the 5e backbone, the narrative layer, an advancement log, and `prev`. Never edited. |
-| `voice.profile` | Player's repo (not written there yet, see below) | `self` | Unchanged. One voice per player, used by all their characters. |
+| Voice profile | Bardcast's database, never a record (see below) | player DID | Unchanged. One voice per player, used by all their characters. |
 | `campaign.campaign` | Campaign's space | `tid` | Gains `startingLevel`, `characterGuidance` and `gearPolicy`. |
 | **`campaign.seat`** (new) | Campaign's space | player DID | A character at this table: a StrongRef to the sheet version brought in, a snapshot of it reset to the table's level, the levels and state earned here, and reply-inferred traits. Replaces the old campaign-scoped sheet. |
 | **`campaign.action`** (new) | Campaign's space | `tid` | One mechanical event: who acted, the roll, and its effects on seats (hit points, conditions, items). Append-only. |
@@ -141,7 +141,8 @@ campaign until it ends or the character leaves. Then `bringProgressHome` compare
 history with the current version:
 
 - **The current version hasn't moved since the branch:** a new version with the table's levels,
-  `prev` pointing at the current one and `fromSeat` naming the seat. It's a fast-forward.
+  `prev` pointing at the current one. It's a fast-forward. The version doesn't say which campaign the
+  levels came from, because sheets are public in the player's account.
 - **It has moved** (they levelled at another table, or at home): the two histories disagree about the
   same levels. The player picks which one the character keeps ("the Saltmarsh Gawain or the
   Thornwood Gawain"). Choosing the table's makes a new version; choosing their own writes nothing.
@@ -436,9 +437,9 @@ Decided and built 2026-12-23. The `Store` is still the source of truth; what's i
 - **Signed out, or signed in before we asked for the permission:** Your characters says to sign in again,
   and it's tried again as soon as they're back.
 - **The voice profile isn't sent.** It names the voice clone at ElevenLabs, and everything there is
-  public. Sign-in still asks for the permission, so taking it out would only mean asking everyone again.
-- **Before progress can come home** (`bringProgressHome`, not in the app yet): a version made that way
-  carries `fromSeat`, which names the campaign and would be public. Leave it out of the record first.
+  public. Since 2026-12-24 sign-in doesn't ask for the permission either.
+- **Before progress can come home** (`bringProgressHome`, not in the app yet): the levels and gear come
+  from a campaign, and would be public. The player has to be told that when they're asked.
 
 ## The walk
 

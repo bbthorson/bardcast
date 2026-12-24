@@ -244,9 +244,8 @@ Play between chapters. Decisions, data and build order in [`docs/places.md`](pla
 - A first question that fits the campaign: someone making a character from an invite is asked the DM's
   own opener instead of the usual one. Likely one optional field on the campaign record, beside
   `characterGuidance`. First, a creation has to know which invite it came from.
-- Publishing the `app.bardcast.*` lexicons (`_lexicon` DNS TXT records on `bardcast.app`) — required
-  before adding `app.bardcast.space.*` OAuth scopes. (The placeholder `game.bardcast` root has been
-  swapped to `app.bardcast`.)
+- Publishing the campaign lexicons. The character ones are ready to publish; see
+  `docs/spaces-beta-readiness.md`, "Publishing our lexicons".
 - Writing campaign records (seats, actions, chapters) to the campaign's space, hosted by Bardcast
   (`docs/integration-with-core.md`, "Who should host what"). Characters already go to players' own
   accounts (`docs/character-creation.md`).

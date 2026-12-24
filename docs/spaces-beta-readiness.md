@@ -1,4 +1,65 @@
-# Spaces public beta readiness
+# AT Protocol Spaces
+
+## Where it stands (2026-12-24)
+
+[Spaces went live](https://atproto.com/blog/the-spaces-public-beta-is-now-live) on 2026-12-01, on
+Bluesky's PDSes and most others. **Bardcast doesn't use real Spaces yet.** Its spaces are private
+storage at Antiphony with space-shaped URIs under Bardcast's DID:
+
+- `https://bardcast.app/.well-known/did.json` names Antiphony as Bardcast's space host, but Antiphony
+  answers 404 to every `com.atproto.space.*` method tried (`getSpace`, `listWriters`,
+  `authorizeSpaceSync`, `getRepo`, `getBlob`, `notifyRepoUpdate`). No other app or PDS can reach them.
+- `checkAccess` is live and answers, but nobody calls it.
+
+In real Spaces each person's records stay on their own PDS. The authority decides who gets in; it can't
+delete anyone's records. Spaces are private, not encrypted: a member's PDS, and any app a member lets
+in, can read what the member can.
+
+**Don't detect support with `pdsServesMethod`.** It asks `community.lexicon.service.describe`, which
+Bluesky's reference PDS doesn't serve, so it says no even where spaces work. Ask for a space scope as a
+conditional scope with no `when` test: a server that doesn't know it answers `invalid_scope`, and the
+sign-in is asked again without. Read the granted scope before relying on it.
+
+### What's next
+
+1. **The player's own space**, on their own PDS, with them as the authority: character-creation
+   recordings first. Try it with one test account. Its space type lexicon is written then, because
+   the type lists the collections it holds. Anyone whose PDS refuses the scope stays with Antiphony.
+2. **Campaigns after that.** Players' replies would live in their own accounts, and Bardcast would decide
+   who gets in through `checkAccess`. Still to decide: who the authority is. `@bardcast.app` is already an
+   account on a PDS that serves spaces, separate from the app's own `did:web:bardcast.app`.
+
+Vox Pop (`bbthorson/vox-pop-open`) is ahead of us and worth copying. For a group-hosted reply it:
+uploads the audio to Antiphony with `remoteSpace`, writes the record on its host with
+`com.atproto.space.createRecord`, then calls `dev.antiphony.audio.registerPost` with
+`bytesFrom: "upload"`, so Antiphony transcribes audio whose record it doesn't hold
+(`apps/vox-pop-api/src/lib/atmosphere-groups/`). Its test against a real group host
+(`docs/atmosphere-groups-spike-2026-12.md`) didn't cover members' own PDSes or audio kept in a space,
+which is what step 1 has to prove. It also found that:
+
+- losing access shows up when you write, not when the session refreshes;
+- a policy that grants nobody `read` can't be opened later;
+- a group host doesn't need the space type published, but a member's PDS does to grant a scope for it.
+
+### Publishing our lexicons
+
+`app.bardcast.character.profile` and `.sheet` are the only records we write publicly, so they're the only
+ones to publish for now. Campaign lexicons wait until those records leave our database. Published schemas
+can only change in compatible ways, so check with `goat lex breaking` before editing one.
+
+1. DNS on `bardcast.app` (each NSID group needs its own record; `_lexicon.bardcast.app` doesn't cover it):
+   `_lexicon.character` TXT `"did=did:plc:icfdthuqn7ukvstgs6zeyjrn"`, the `@bardcast.app` account.
+2. Signed in as that account, with an app password in `GOAT_USERNAME` / `GOAT_PASSWORD`:
+
+   ```bash
+   go install github.com/bluesky-social/goat@latest
+   goat lex publish lexicons/app/bardcast/character/profile.json lexicons/app/bardcast/character/sheet.json
+   goat lex resolve app.bardcast.character.sheet
+   ```
+
+## Getting ready for the beta (November 2026)
+
+The rest of this page is the record of that work. Where it disagrees with the above, the above is right.
 
 The Spaces public beta starts on **2026-12-01**. That day the reference PDS and Bluesky's PDS
 fleet switch to the November 12 protocol, and earlier alphas stop working with them. This page
@@ -22,9 +83,7 @@ the reference PDS at the alpha pin (`space-policy/manager.js`, for how a host ca
 - **Bardcast is the managing app of its spaces.** It answers
   `com.atproto.managedspace.checkAccess` for a space host (below).
 - **Sign-in** (`@bbthorson/atproto-cf-auth`) asks for the scopes in
-  `services/orchestrator/src/adapters/atproto/scopes.ts`. It asks for the space scopes only on a
-  PDS whose `community.lexicon.service.describe` lists `com.atproto.space.getDelegationToken`
-  (`pdsServesMethod`), a method the beta keeps.
+  `services/orchestrator/src/adapters/atproto/scopes.ts`. No space scope is asked at an ordinary sign-in.
 - **Bardcast doesn't** create spaces on a PDS or group host, add or remove members, mint
   delegation tokens, register remote posts, or read space records itself.
 
@@ -97,7 +156,7 @@ retired `at://{authority}/space/…` spelling. Where each use stands:
 | `antiphony-client` `postIdFromUri` (`getPost`, `listReplies`, `playbackUrl`) | The rkey, which is the Antiphony post id | Through `@atproto/syntax`. **Not changed:** the rkey is the last segment in both forms, and stored prompts keep only the URI, not the post id. |
 | `domain` `AtUri` schema (`isRecordUri`), and the reply route's `promptUri` check | Whether a string is a record URI | A space URI must parse with `@atproto/syntax`; a flat one must too, or be a local placeholder (below). Two test fixtures that weren't valid space URIs (a non-NSID space type, a missing skey) were corrected. |
 | Store: `prompts` and creation rows (JSON), the reply route's `antiphonyPromptUri === promptUri` lookup, the ingest dedupe | Antiphony URIs held as opaque strings and compared for equality | **Not changed.** Nothing parses them, and an equality check doesn't care about spelling as long as nothing old is kept. |
-| `sheet_versions.uri`, `campaign_actions.uri` (`TEXT PRIMARY KEY`); `Campaign.party`; `fromSeat`; chapter and action `campaign` fields | Flat placeholders spelled by hand: `` `at://${repo}/${collection}/${rkey}` ``, `` `at://${did}` ``, `` `at://${campaignId}/…` `` | **Not changed, and can't move to `@atproto/syntax` as they are.** A campaign id like `campaign.1a2b3c4d` isn't a valid handle (its last label starts with a digit), so the library refuses them. `isRecordUri` still accepts them as local placeholders, never for anything shaped like a space. They become real URIs when seats, actions and chapters are written to the campaign's space. Build them with `spaceRecordUri` then. |
+| `sheet_versions.uri`, `campaign_actions.uri` (`TEXT PRIMARY KEY`); `Campaign.party`; chapter and action `campaign` fields | Flat placeholders spelled by hand: `` `at://${repo}/${collection}/${rkey}` ``, `` `at://${did}` ``, `` `at://${campaignId}/…` `` | **Not changed, and can't move to `@atproto/syntax` as they are.** A campaign id like `campaign.1a2b3c4d` isn't a valid handle (its last label starts with a digit), so the library refuses them. `isRecordUri` still accepts them as local placeholders, never for anything shaped like a space. They become real URIs when seats, actions and chapters are written to the campaign's space. Build them with `spaceRecordUri` then. |
 
 ## Remote posts (step 4 of the migration brief)
 
@@ -157,7 +216,7 @@ planning that move:
   (`org.atgrp.*` table DID) as valid campaign space authorities.
 - **`sheets.ts`, `actions.ts`.** Their seat and action URIs are flat placeholders under the campaign id.
   They become records in the table's repo, in the campaign's space.
-- **Scopes.** Conditional group scopes now target Atmosphere Groups (`org.atgrp.*`: `requestJoin`,
+- **Scopes.** The group scopes target Atmosphere Groups (`org.atgrp.*`: `requestJoin`,
   `cancelJoinRequest`, `leaveGroup`, `org.atgrp.meta/self` read, and `org.atgrp.confirmation` in
   `org.atgrp.members/self`). There are no space scopes for `app.bardcast.space.*` yet, so Bardcast
   can't write to a player's repo in a campaign/player space until those type lexicons are published.
