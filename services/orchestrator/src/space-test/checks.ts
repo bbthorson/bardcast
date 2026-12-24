@@ -143,7 +143,7 @@ export class SpaceTest {
     account: Account,
     audio: { bytes: Uint8Array<ArrayBuffer>; type: string },
     tell: (check: Check) => void,
-    keep: (saved: Saved) => void,
+    keep: (saved: Saved) => Promise<void>,
   ): Promise<void> {
     const pass = (name: string, detail: string) => tell({ name, ok: true, detail });
     const { did } = account;
@@ -188,7 +188,7 @@ export class SpaceTest {
       "Saving the recording",
     )) as { uri: string; cid: string };
     const saved: Saved = { owner: did, space, uri, rkey: uri.split("/").at(-1)!, blob: blob.ref.$link, registered: false };
-    keep(saved);
+    await keep(saved);
     pass("Saved the recording in it", `${Math.round(blob.size / 1024)} KB, sent as ${audio.type}, kept as ${blob.mimeType}`);
 
     const back = await account.fetchHandler(query("com.atproto.space.getBlob", { space, repo: did, cid: saved.blob }));
@@ -217,11 +217,18 @@ export class SpaceTest {
       detail: mine.status === 200 ? "the space gave it a pass" : said(mine),
     });
 
-    if (this.opts.antiphony) await this.transcribe(this.opts.antiphony, account, saved, cid, tell);
+    if (this.opts.antiphony) await this.transcribe(this.opts.antiphony, account, saved, cid, tell, keep);
   }
 
   /** Antiphony reads the recording from the account itself, on a pass that lasts a minute. */
-  private async transcribe(antiphony: AntiphonyClient, account: Account, saved: Saved, cid: string, tell: (check: Check) => void) {
+  private async transcribe(
+    antiphony: AntiphonyClient,
+    account: Account,
+    saved: Saved,
+    cid: string,
+    tell: (check: Check) => void,
+    keep: (saved: Saved) => Promise<void>,
+  ) {
     const name = "Antiphony transcribed it from the account";
     try {
       const { token } = (await must(
@@ -230,6 +237,7 @@ export class SpaceTest {
       )) as { token: string };
       let post = await antiphony.registerPost({ uri: saved.uri, cid, delegationToken: token, processing: { transcribe: true } });
       saved.registered = true;
+      await keep(saved);
       tell({ name: "Antiphony read it from the account", ok: post.verified === "fetched", detail: `verified: ${post.verified}` });
       for (let i = 0; i < 40 && post.embed?.processing?.transcribe === "pending"; i++) {
         await new Promise((r) => setTimeout(r, this.opts.pollMs ?? 3000));

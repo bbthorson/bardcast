@@ -50,6 +50,11 @@ a spare account on its provider's own page and record a few words. It makes a pr
 saves the recording there, checks who can open it, and deletes it all. It uses its own space type,
 `app.bardcast.space.playerTest`, so nothing Bardcast keeps is touched.
 
+**From a phone:** the same page is online at `https://bardcast-space-test.bbthorson.workers.dev`, behind a
+password (`npm run deploy:space-test`, `wrangler.space-test.jsonc`). It's a Worker of its own with none of the
+real one's data or keys, so it leaves Antiphony out. Delete it once the test is done:
+`npx wrangler delete -c wrangler.space-test.jsonc`.
+
 - **A second account** can try to open the recording: sign out before deleting it, and sign in as them.
 - **Antiphony** reads the recording from the account on a delegation token, and transcribes it, only if
   `ANTIPHONY_SERVICE_AUTH_KEY` is set when you start it: the key the live Worker signs with.

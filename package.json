@@ -22,6 +22,7 @@
     "dev:web": "npm run dev -w @bardcast/web",
     "dev:test-users": "npm run dev:test-users -w @bardcast/orchestrator",
     "dev:space-test": "npm run dev:space-test -w @bardcast/orchestrator",
+    "deploy:space-test": "wrangler deploy -c wrangler.space-test.jsonc",
     "deploy:test-copy": "npm run build -w @bardcast/web && wrangler deploy -c wrangler.test-copy.jsonc"
   },
   "devDependencies": {

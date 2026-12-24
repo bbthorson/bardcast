@@ -1,0 +1,17 @@
+{
+  // The space test, online for running it from a phone (docs/spaces-beta-readiness.md).
+  // A Worker of its own, sharing nothing with the real one in wrangler.jsonc.
+  // Deployed by hand: `npm run deploy:space-test`. Delete it when the test is done.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bardcast-space-test",
+  "main": "./services/orchestrator/src/space-test/worker.ts",
+  "compatibility_date": "2026-07-11",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "TEST", "class_name": "SpaceTestObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpaceTestObject"] }],
+  "observability": { "logs": { "enabled": true, "invocation_logs": false } },
+  "vars": { "PUBLIC_URL": "https://bardcast-space-test.bbthorson.workers.dev" }
+  // Secrets: TEST_PASSWORD and SESSION_SECRET. Until both are set, nobody gets in.
+}
