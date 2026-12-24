@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
 import type { AntiphonyClient } from "@antiphony/client";
-import { BlobPermission, SpacePermission } from "@atproto/oauth-scopes";
+import { BlobPermission } from "@atproto/oauth-scopes";
 import { P256Keypair } from "@atproto/crypto";
 import { nsid } from "@bardcast/domain";
+import { spaceScope } from "@bbthorson/atproto-cf-auth/spaces";
 
 /**
  * Can a player's recordings live in a private space on their own PDS, with
@@ -13,7 +14,7 @@ import { nsid } from "@bardcast/domain";
  * The space has its own type, so nothing here touches `SpaceTypes.player`,
  * whose name is sealed into every URI.
  */
-const TEST_SPACE = nsid("space.playerTest") as `${string}.${string}.${string}`;
+const TEST_SPACE = nsid("space.playerTest");
 const POST = "dev.antiphony.audio.post" as const;
 
 /**
@@ -22,12 +23,12 @@ const POST = "dev.antiphony.audio.post" as const;
  * that leaves its collections out.
  */
 export const OWNER_SCOPE = [
-  new SpacePermission("self", TEST_SPACE, "*", [POST], ["read", "create", "delete"], ["create", "delete"]).toString(),
+  spaceScope({ type: TEST_SPACE, collections: [POST], actions: ["read", "create", "delete"], manage: ["create", "delete"] }),
   new BlobPermission(["audio/*"]).toString(),
 ].join(" ");
 
 /** What somebody else would need to try the door: reading this type of space under anyone. */
-export const STRANGER_SCOPE = new SpacePermission("*", TEST_SPACE, "*", [POST], ["read"], undefined).toString();
+export const STRANGER_SCOPE = spaceScope({ type: TEST_SPACE, authority: "*", collections: [POST], actions: ["read"] });
 
 export interface Check {
   name: string;

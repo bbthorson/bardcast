@@ -5,7 +5,7 @@ import {
   AtgrpGroupSummary,
   AtgrpMethods,
   AtgrpSpaces,
-  spaceRefUri,
+  spaceUri,
 } from "@bardcast/domain";
 import {
   GroupHostError,
@@ -64,10 +64,10 @@ export class AtprotoGroupHostGateway implements GroupHostGateway {
     const resolved = await this.resolveDidDoc(groupDid);
     if (!resolved?.pdsEndpoint) return null;
 
-    const metaSpace = spaceRefUri({
+    const metaSpace = spaceUri({
       authority: groupDid,
-      spaceType: AtgrpSpaces.meta,
-      skey: "self",
+      type: AtgrpSpaces.meta,
+      key: "self",
     });
 
     const [aboutRaw, configRaw] = await Promise.all([
@@ -122,10 +122,10 @@ export class AtprotoGroupHostGateway implements GroupHostGateway {
     now: string;
   }): Promise<ConfirmationResult> {
     const session = await this.requireSession(input.playerDid);
-    const membersSpace = spaceRefUri({
+    const membersSpace = spaceUri({
       authority: input.groupDid,
-      spaceType: AtgrpSpaces.members,
-      skey: "self",
+      type: AtgrpSpaces.members,
+      key: "self",
     });
 
     const res = await session.fetchHandler("/xrpc/com.atproto.space.putRecord", {
@@ -156,10 +156,10 @@ export class AtprotoGroupHostGateway implements GroupHostGateway {
     groupDid: `did:${string}`;
   }): Promise<void> {
     const session = await this.requireSession(input.playerDid);
-    const membersSpace = spaceRefUri({
+    const membersSpace = spaceUri({
       authority: input.groupDid,
-      spaceType: AtgrpSpaces.members,
-      skey: "self",
+      type: AtgrpSpaces.members,
+      key: "self",
     });
 
     const res = await session.fetchHandler("/xrpc/com.atproto.space.deleteRecord", {

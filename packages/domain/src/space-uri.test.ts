@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { AtUri } from "./ids.js";
-import { isRecordUri, parseSpaceRecordUri, parseSpaceRef, rkeyOfRecordUri, spaceRecordUri, spaceRefUri } from "./space-uri.js";
+import { isRecordUri, parseSpaceRecordUri, parseSpaceUri, rkeyOfRecordUri, spaceRecordUri, spaceUri } from "./space-uri.js";
 
 const PARTS = {
   authority: "did:web:bardcast.app",
-  spaceType: "app.bardcast.space.campaign",
-  skey: "campaign.thornwood",
+  type: "app.bardcast.space.campaign",
+  key: "campaign.thornwood",
   author: "did:plc:alice",
   collection: "dev.antiphony.audio.post",
   rkey: "3k2a",
@@ -64,18 +64,18 @@ describe("space record URIs", () => {
   });
 });
 
-describe("space refs", () => {
+describe("space URIs", () => {
   const SPACE = "at:space/did:web:bardcast.app/app.bardcast.space.campaign/campaign.thornwood";
 
-  it("builds and parses a space ref", () => {
-    const ref = { authority: PARTS.authority, spaceType: PARTS.spaceType, skey: PARTS.skey };
-    expect(spaceRefUri(ref)).toBe(SPACE);
-    expect(parseSpaceRef(SPACE)).toEqual(ref);
+  it("builds and parses a space's URI", () => {
+    const ref = { authority: PARTS.authority, type: PARTS.type, key: PARTS.key };
+    expect(spaceUri(ref)).toBe(SPACE);
+    expect(parseSpaceUri(SPACE)).toEqual(ref);
   });
 
   it("refuses a record URI, a flat URI or junk", () => {
-    expect(parseSpaceRef(URI)).toBeNull();
-    expect(parseSpaceRef("at://did:plc:alice/app.bardcast.character.sheet/3k2b")).toBeNull();
-    expect(parseSpaceRef("nonsense")).toBeNull();
+    expect(parseSpaceUri(URI)).toBeNull();
+    expect(parseSpaceUri("at://did:plc:alice/app.bardcast.character.sheet/3k2b")).toBeNull();
+    expect(parseSpaceUri("nonsense")).toBeNull();
   });
 });

@@ -26,7 +26,7 @@ export function postIdFromUri(uri: string): string {
 
 /**
  * The DID in a space post URI's author segment, or null for a flat or malformed
- * URI. Read via `@atproto/syntax` (`parseSpaceRecordUri`).
+ * URI.
  */
 export function authorSegmentOfUri(uri: string): string | null {
   const author = parseSpaceRecordUri(uri)?.author;

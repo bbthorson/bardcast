@@ -1,5 +1,5 @@
 import type { AntiphonyClient } from "@antiphony/client";
-import { type AuthStore, createAtprotoAuth } from "@bbthorson/atproto-cf-auth/server";
+import { type AuthStore, createAtprotoAuth, grantsScope } from "@bbthorson/atproto-cf-auth/server";
 import { type Context, Hono } from "hono";
 import { streamText } from "hono/streaming";
 import { type Account, type Check, OWNER_SCOPE, type Saved, SpaceTest, STRANGER_SCOPE } from "./checks.js";
@@ -56,7 +56,7 @@ export function spaceTestApp({ origin, store, secret, page, antiphony }: {
     const scope = session ? (await session.getTokenInfo()).scope : "";
     return c.json({
       user: user && { did: user.did, handle: user.handle },
-      canUseSpaces: scope.includes("space:"),
+      canUseSpaces: user !== null && grantsScope(scope, OWNER_SCOPE, user.did),
       antiphony: Boolean(antiphony),
       saved: saved && { mine: saved.owner === user?.did },
     });

@@ -70,7 +70,7 @@ that showed:
 - A space scope that names its collections is granted without the space type being published. Only a scope
   that leaves them out needs the lexicon.
 - The PDS may write the granted scope differently from how it was asked: the reference PDS adds `authority=<their DID>` to
-  a space scope that leaves it out. Read what a granted scope allows; don't compare its text.
+  a space scope that leaves it out. Check a grant with `grantsScope` (`@bbthorson/atproto-cf-auth`), not by its text.
 - Uploading takes a `blob:audio/*` scope besides the space's.
 - The PDS works out the type of a blob itself: a browser's `audio/webm` recording comes back as `video/webm`.
   Whether Antiphony takes that from a PDS is still to be seen.
@@ -181,7 +181,7 @@ onto their stable releases (`@atproto/syntax` `0.8.0`, `@atproto/oauth-scopes` `
 `@atproto/crypto` `0.5.9`, `@atproto-labs/did-resolver` `0.4.0`).
 
 Every read and build of a record URI is in `packages/domain/src/space-uri.ts`, which goes through
-`@atproto/syntax` (`AtUri`, `SpaceRef`) instead of splitting strings, and explicitly rejects the
+`@bbthorson/atproto-cf-auth/spaces` (ours, for every app) and `@atproto/syntax` instead of splitting strings, and explicitly rejects the
 retired `at://{authority}/space/…` spelling. Where each use stands:
 
 | Where | What it reads | Now |

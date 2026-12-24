@@ -30,7 +30,7 @@ export class TestAntiphony implements AntiphonyGateway {
     return {
       rkey,
       cid: `bafytest${rkey}`,
-      uri: spaceRecordUri({ authority: BARDCAST, spaceType: space.type, skey: space.skey, author, collection: "dev.antiphony.audio.post", rkey }),
+      uri: spaceRecordUri({ authority: BARDCAST, type: space.type, key: space.skey, author, collection: "dev.antiphony.audio.post", rkey }),
     };
   }
 
