@@ -40,8 +40,8 @@ What changes is who can reach the original.
   no account or sign-in needed. Checked on 2026-12-24 with the same kind of identity against the reference PDS: refused before being
   let in, and able to read the record and the audio after.
 - **Bardcast can also be the doorkeeper.** The space names Bardcast as its managing app, so the DM's server asks
-  Bardcast's `checkAccess` who may come in. Joining and leaving then don't need the DM to be signed in. **Not yet tried on
-  a real account:** the check above used a plain member list. That's the first thing to test.
+  Bardcast's `checkAccess` who may come in. Joining and leaving then don't need the DM to be signed in.
+  Tried on two real Bluesky accounts on 2026-12-24, and it works ("Tried on real accounts" below).
 - **Only the DM and Bardcast should be able to read it.** Bardcast clones voices from these recordings. If the whole party
   could read the space, any app one of them signs in to could download everyone's original audio. This also means one space
   holds everything: what only the DM may hear is never readable by the party, so no extra spaces for secrets.
@@ -104,8 +104,9 @@ would delete the only one, so Bardcast should say so first.
 
 ## What building A involves
 
-1. **Try it on real accounts first**, as we did for the player's own space: one account as DM, one as player, with Bardcast as
-   the managing app.
+1. **Turn on the `fetch_redirect_error` compatibility flag** in `wrangler.jsonc`. Without it, looking up an account's DID
+   fails on Cloudflare (`AtprotoServiceAuthVerifier`), so the live `checkAccess` would answer 500 to every real request. Nothing
+   calls it yet.
 2. **Save answers and secrets in the campaign's space.**
    - Sign-in asks for the new permissions, and drops them if the provider doesn't know them. A campaign whose DM can't have a space,
      and any player whose account can't save to it, stays with Antiphony, as now.
@@ -119,6 +120,25 @@ would delete the only one, so Bardcast should say so first.
 
 The DM's questions stay with Antiphony, under Bardcast, for now. So do chapters, seats and the action log in Bardcast's own
 database: those belong to the table, not to a player.
+
+## Tried on real accounts
+
+On 2026-12-24, from a phone, with one Bluesky account as the DM and another as a player. A temporary Worker stood in for
+Bardcast, with its own `did:web`, key and `checkAccess`, using Bardcast's own code to check who was asking.
+
+- The DM's account made a space naming the Worker as its managing app. Bluesky called `checkAccess` and followed the answer:
+  the Worker was kept out while it said no, and let in once it said yes.
+- The player saved a recording into the DM's space from their own account, on a permission for this type of space under anyone
+  (`authority=*`). The type wasn't published.
+- With the DM signed out, the Worker read the record and the audio from the player's account, byte for byte the same.
+- The player couldn't open the space through an app, and nobody could get the recording without signing in.
+- After the player deleted it, the Worker couldn't read either.
+
+Two things to know when building it:
+
+- **A player's provider doesn't ask before saving into someone else's space.** The DM's provider asks afterwards whether
+  the player may write. Bardcast has to check the party itself, as it does now.
+- **Antiphony wasn't part of this.** It has read a recording from a real account before, but not on a pass signed by Bardcast.
 
 ## What this would change
 
