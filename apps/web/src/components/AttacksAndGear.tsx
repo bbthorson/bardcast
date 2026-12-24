@@ -1,6 +1,4 @@
-import { color, font, shape } from "@bardcast/brand";
 import type { Item, PlayedSeat } from "@bardcast/domain";
-import { styles } from "../ui.js";
 
 const signed = (n: number) => (n >= 0 ? `+${n}` : String(n));
 
@@ -20,14 +18,14 @@ function counted(items: readonly Item[]): Array<{ item: Item; count: number }> {
 export function AttacksAndGear({ played }: { played: Pick<PlayedSeat, "attacks" | "items"> }) {
   if (!played.attacks.length && !played.items.length) return null;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 6, borderTop: `1px solid ${color.vellumLine}` }}>
+    <div className="flex flex-col gap-2.5 border-t border-t-vellum-line pt-1.5">
       {played.attacks.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={styles.meta}>attacks</span>
+        <div className="flex flex-col gap-1">
+          <span className="type-meta">attacks</span>
           {played.attacks.map((atk) => (
-            <div key={atk.itemId} style={{ display: "flex", justifyContent: "space-between", fontSize: 14, gap: 8 }}>
-              <span style={{ fontWeight: 500 }}>{atk.name}</span>
-              <span style={{ fontFamily: font.mono, fontSize: 12, color: color.inkDim }}>
+            <div key={atk.itemId} className="flex justify-between gap-2 text-label">
+              <span className="font-medium">{atk.name}</span>
+              <span className="font-mono text-meta text-ink-dim">
                 {signed(atk.attackBonus)} · {atk.damageDice}
                 {atk.damageBonus ? signed(atk.damageBonus) : ""} {atk.damageType}
               </span>
@@ -36,13 +34,13 @@ export function AttacksAndGear({ played }: { played: Pick<PlayedSeat, "attacks" 
         </div>
       )}
       {played.items.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={styles.meta}>gear</span>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        <div className="flex flex-col gap-1">
+          <span className="type-meta">gear</span>
+          <div className="flex flex-wrap gap-1.5">
             {counted(played.items).map(({ item, count }) => (
               <span
                 key={item.id}
-                style={{ fontSize: 12, padding: "2px 7px", borderRadius: shape.radius.chip, border: `1px solid ${color.vellumLine}`, color: item.equipped ? color.ink : color.inkDim }}
+                className={`rounded-chip border border-vellum-line px-1.75 py-0.5 text-meta ${item.equipped ? "text-ink" : "text-ink-dim"}`}
               >
                 {item.name}
                 {item.bonus ? ` ${signed(item.bonus)}` : ""}

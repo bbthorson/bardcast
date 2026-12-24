@@ -1,5 +1,5 @@
 import { Button, Section, Sheet } from "@bardcast/app-kit";
-import { color, font, on, shadow, shape, voice } from "@bardcast/brand";
+import { voice } from "@bardcast/brand";
 import {
   ABILITY_SCORES,
   playOwnSheet,
@@ -16,7 +16,6 @@ import {
 import { getBackground } from "@bardcast/srd";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { SheetNumbers } from "../components/SheetNumbers.js";
-import { styles } from "../ui.js";
 
 /**
  * The review at the tavern door (docs/character-creation.md, "The reveal"):
@@ -53,7 +52,7 @@ export function RevealCard({
   const notQuite = (line: CardLine) => (
     <Button
       look="link"
-      style={{ fontSize: 13, color: on.dim, flex: "none" }}
+      className="flex-none text-note text-on-dim"
       disabled={busy === "revise"}
       onClick={() => onRevise(line)}
     >
@@ -62,14 +61,14 @@ export function RevealCard({
   );
 
   return (
-    <div ref={top} style={{ display: "flex", flexDirection: "column", gap: 16, scrollMarginTop: 12 }}>
-      <p style={{ ...styles.meta, color: on.text, textShadow: shadow.text }}>{side === "front" ? "1 of 2 · Who they are" : "2 of 2 · Their character sheet"}</p>
-      <Sheet style={{ padding: "28px 22px", gap: 18 }}>
+    <div ref={top} className="flex scroll-mt-3 flex-col gap-4">
+      <p className="type-meta text-on text-shadow-woods">{side === "front" ? "1 of 2 · Who they are" : "2 of 2 · Their character sheet"}</p>
+      <Sheet className="gap-4.5 px-5.5 py-7">
         {side === "front" ? (
           <>
             <Section title={name}>
               <Line action={notQuite({ field: "concept" })}>
-                <span style={{ fontFamily: font.display, fontSize: 24, lineHeight: 1.25 }}>{card.concept}</span>
+                <span className="font-display text-headline leading-tight">{card.concept}</span>
               </Line>
             </Section>
             <Section title="Quirks">
@@ -86,18 +85,18 @@ export function RevealCard({
                 </Line>
               ))}
             </Section>
-            <figure style={{ margin: 0, background: color.vellumRaised, borderRadius: shape.radius.card, padding: "14px 16px" }}>
+            <figure className="rounded-card bg-vellum-raised px-4 py-3.5">
               <Line action={notQuite({ field: "quote" })}>
-                <blockquote style={{ margin: 0, fontFamily: font.display, fontSize: 18, fontStyle: "italic" }}>“{card.quote}”</blockquote>
+                <blockquote className="font-display text-quote italic">“{card.quote}”</blockquote>
               </Line>
-              <figcaption style={{ ...styles.eyebrow, marginTop: 6 }}>in your own words</figcaption>
+              <figcaption className="type-eyebrow mt-1.5">in your own words</figcaption>
             </figure>
           </>
         ) : (
           <Back view={view} busy={busy === "confirm"} keep={keep} onConfirm={onConfirm} />
         )}
       </Sheet>
-      <div style={styles.row}>
+      <div className="flex flex-wrap gap-3">
         {side === "front" ? (
           <Button look="candle" onClick={() => turnTo("back")}>
             Their character sheet
@@ -108,15 +107,15 @@ export function RevealCard({
           </Button>
         )}
       </div>
-      {busy === "revise" && <p style={styles.meta}>Trying another way to put it…</p>}
+      {busy === "revise" && <p className="type-meta">Trying another way to put it…</p>}
     </div>
   );
 }
 
 function Line({ children, action }: { children: ReactNode; action: ReactNode }) {
   return (
-    <div style={{ display: "flex", gap: 12, alignItems: "baseline", justifyContent: "space-between", fontSize: 16, lineHeight: 1.45 }}>
-      <div style={{ minWidth: 0 }}>{children}</div>
+    <div className="flex items-baseline justify-between gap-3 text-plain leading-[1.45]">
+      <div className="min-w-0">{children}</div>
       {action}
     </div>
   );
@@ -163,7 +162,7 @@ function Back({
   }, [bg, mode, plusTwo, plusOne]);
   const ready = Object.keys(increases).length > 0;
 
-  const select = { ...styles.input, height: 36, padding: "0 3px" };
+  const select = "field h-9 px-0.75";
 
   const played = useMemo(
     () =>
@@ -191,7 +190,7 @@ function Back({
             : "Put each number where it suits them: the rest of the sheet follows."
         }
         score={(a) => (
-          <select aria-label={`${a} score`} value={abilities[a]} onChange={(e) => place(a, Number(e.target.value))} style={select}>
+          <select aria-label={`${a} score`} value={abilities[a]} onChange={(e) => place(a, Number(e.target.value))} className={select}>
             {STANDARD_ARRAY.map((v) => (
               <option key={v} value={v}>
                 {v}
@@ -203,7 +202,7 @@ function Back({
       >
       {bg && (
         <Section title={`What ${bg.name.toLowerCase()} years gave ${name}`}>
-          <div style={{ display: "flex", gap: 16, fontSize: 15 }}>
+          <div className="flex gap-4 text-button-small">
             <label>
               <input type="radio" checked={mode === "two-one"} onChange={() => setMode("two-one")} /> +2 and +1
             </label>
@@ -212,15 +211,15 @@ function Back({
             </label>
           </div>
           {mode === "two-one" && (
-            <div style={{ display: "flex", gap: 10 }}>
-              <select aria-label="+2 to" value={plusTwo} onChange={(e) => setPlusTwo(e.target.value as AbilityScore)} style={select}>
+            <div className="flex gap-2.5">
+              <select aria-label="+2 to" value={plusTwo} onChange={(e) => setPlusTwo(e.target.value as AbilityScore)} className={select}>
                 {bg.abilityScores.map((a) => (
                   <option key={a} value={a}>
                     +2 {a}
                   </option>
                 ))}
               </select>
-              <select aria-label="+1 to" value={plusOne} onChange={(e) => setPlusOne(e.target.value as AbilityScore)} style={select}>
+              <select aria-label="+1 to" value={plusOne} onChange={(e) => setPlusOne(e.target.value as AbilityScore)} className={select}>
                 {bg.abilityScores.map((a) => (
                   <option key={a} value={a}>
                     +1 {a}
@@ -229,14 +228,14 @@ function Back({
               </select>
             </div>
           )}
-          {mode === "two-one" && plusTwo === plusOne && <span style={{ fontSize: 13, color: color.inkDim }}>Pick two different ones.</span>}
+          {mode === "two-one" && plusTwo === plusOne && <span className="text-note text-ink-dim">Pick two different ones.</span>}
         </Section>
       )}
       </SheetNumbers>
 
-      <p style={{ margin: 0, fontSize: 15, lineHeight: 1.45 }}>These are set once {name} is kept, so change anything that's off now.</p>
-      <p style={{ margin: 0, fontSize: 15, lineHeight: 1.45 }}>{voice.savingIsPublic}</p>
-      <Button look="candle" style={{ alignSelf: "flex-start" }} disabled={busy || !ready} onClick={() => onConfirm(abilities, increases)}>
+      <p className="text-body">These are set once {name} is kept, so change anything that's off now.</p>
+      <p className="text-body">{voice.savingIsPublic}</p>
+      <Button look="candle" className="self-start" disabled={busy || !ready} onClick={() => onConfirm(abilities, increases)}>
         {busy ? "Saving…" : keep}
       </Button>
     </>

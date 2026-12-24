@@ -1,32 +1,21 @@
-import { Button, card, input, Logo, text } from "@bardcast/app-kit";
+import { Button, Logo } from "@bardcast/app-kit";
 import {
   color,
   episodeWaveform,
-    ringStain,
-  shape,
+  ringStain,
   splatter,
   waveform,
   type SpeakerSegment,
 } from "@bardcast/brand";
-import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 
 /**
  * What the web app draws with, on top of `@bardcast/app-kit` (buttons, pages,
- * fields, dialogs: docs/ui.md): waveforms, dice, stains, and the styles screens
- * reach for most.
+ * fields, dialogs: docs/ui.md): waveforms, dice and stains.
  *
  * Loose, not tidy: seals and dice sit a little off, but cards, text and
  * buttons are always straight.
  */
-
-export const styles = {
-  ...text,
-  /** A sheet of vellum set down on the page. `Sheet` is the same, for a stack of things. */
-  card,
-  input,
-  row: { display: "flex", gap: 12, flexWrap: "wrap" } as CSSProperties,
-  chip: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, padding: "6px 12px", borderRadius: shape.radius.chip, background: color.feltRaised, color: color.chalk, textShadow: "none" } as CSSProperties,
-} as const;
 
 /** Something didn't load. Never shown as an empty state: say so, and offer another go. */
 export function LoadFailed({ what, onRetry }: { what: string; onRetry: () => void }) {
@@ -144,26 +133,26 @@ export function Die({
     tone === "fail" ? "bg-hearth-ink text-chalk" : tone === "crit" ? "bg-moss text-felt" : onVellum ? "bg-felt-line text-chalk" : "bg-chalk text-felt";
   return (
     <span className={`flex flex-none items-center gap-1.5 ${onVellum ? "" : "ml-auto"}`} style={{ transform: `rotate(${rotate}deg)` }} title={detail ?? `${label} ${value}`}>
-      <span className={`flex size-7.5 items-center justify-center hex font-mono text-note font-medium ${face}`}>{value}</span>
+      <span className={`flex size-7.5 items-center justify-center font-mono text-note font-medium hex ${face}`}>{value}</span>
       <span className={`font-mono text-tick ${onVellum ? "text-ink-dim" : "text-chalk-dim"}`}>{label}</span>
     </span>
   );
 }
 
 /** A chapter stop on the trail: a hexagon with a Roman numeral. */
-export function Stop({ numeral, state, style }: { numeral: string; state: "told" | "gathering" | "sealed"; style?: CSSProperties }) {
+export function Stop({ numeral, state, className = "" }: { numeral: string; state: "told" | "gathering" | "sealed"; className?: string }) {
   const tone = { told: "bg-chalk text-felt", gathering: "bg-felt-worn text-chalk", sealed: "bg-felt-raised text-chalk-dim" }[state];
   return (
-    <div className={`flex size-11 items-center justify-center hex font-mono text-note font-medium ${tone}`} style={style}>
+    <div className={`flex size-11 items-center justify-center font-mono text-note font-medium hex ${tone} ${className}`}>
       {numeral}
     </div>
   );
 }
 
 /** The DM's handwriting. Chalk on felt, pencil on vellum. Never more than a line. */
-export function HandNote({ children, ground, rotate = -1.5, style }: { children: ReactNode; ground: "felt" | "vellum"; rotate?: number; style?: CSSProperties }) {
+export function HandNote({ children, ground, rotate = -1.5, className = "" }: { children: ReactNode; ground: "felt" | "vellum"; rotate?: number; className?: string }) {
   return (
-    <span className={`inline-block font-hand text-hand ${ground === "felt" ? "text-chalk" : "text-pencil"}`} style={{ transform: `rotate(${rotate}deg)`, ...style }}>
+    <span className={`inline-block font-hand text-hand ${ground === "felt" ? "text-chalk" : "text-pencil"} ${className}`} style={{ transform: `rotate(${rotate}deg)` }}>
       {children}
     </span>
   );
@@ -178,10 +167,10 @@ export function Dot({ tone, size = 7 }: { tone: string; size?: number }) {
  * A ring left by a mug (ale, on felt) or a cup (tea, on vellum). One stain per
  * screen at most, and never under text.
  */
-export function RingStain({ seed, tone, style }: { seed: string; tone: "ale" | "tea"; style: CSSProperties }) {
+export function RingStain({ seed, tone, className }: { seed: string; tone: "ale" | "tea"; className: string }) {
   const strokes = useMemo(() => ringStain(seed, tone === "ale" ? 34 : 36), [seed, tone]);
   return (
-    <svg viewBox="0 0 100 100" aria-hidden className={`pointer-events-none absolute ${tone === "tea" ? "mix-blend-multiply" : ""}`} style={style}>
+    <svg viewBox="0 0 100 100" aria-hidden className={`pointer-events-none absolute ${tone === "tea" ? "mix-blend-multiply" : ""} ${className}`}>
       {strokes.map((s, i) => (
         <path key={i} d={s.d} stroke={tone === "ale" ? color.ale : color.tea} strokeWidth={s.width} opacity={s.opacity} fill="none" strokeLinecap="round" />
       ))}
@@ -190,10 +179,10 @@ export function RingStain({ seed, tone, style }: { seed: string; tone: "ale" | "
 }
 
 /** Blood, where the story turns dangerous. */
-export function SplatterStain({ seed, style }: { seed: string; style: CSSProperties }) {
+export function SplatterStain({ seed, className }: { seed: string; className: string }) {
   const s = useMemo(() => splatter(seed), [seed]);
   return (
-    <svg viewBox="0 0 100 100" aria-hidden className="pointer-events-none absolute opacity-60" style={style}>
+    <svg viewBox="0 0 100 100" aria-hidden className={`pointer-events-none absolute opacity-60 ${className}`}>
       <path d={s.main} fill={color.blood} />
       {s.drops.map((d, i) => (
         <circle key={i} cx={d.cx} cy={d.cy} r={d.r} fill={color.blood} />

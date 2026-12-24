@@ -45,14 +45,13 @@ eight hues, one per player, so a party can have up to eight players: 35, 80, 130
 320.
 
 **Things are drawn for what they're on.** Words, lines and fields use `on.text`, `on.dim`, `on.line`,
-`on.well`, `on.good` and `on.bad`. A surface sets them by spreading `ground.vellum`, and felt is what
+`on.well`, `on.good` and `on.bad`. `surface-vellum` sets them, and felt is what
 you get otherwise. So a component is written once and reads on either; don't pass it a colour to suit
 where it's going. `Sheet` (`@bardcast/app-kit`) already does this.
 
-**New UI is written in Tailwind classes**, from [`theme.css`](../packages/brand/theme.css): `bg-felt`, `text-on-dim`,
+**The app is written in Tailwind classes**, from [`theme.css`](../packages/brand/theme.css): `bg-felt`, `text-on-dim`,
 `font-display`, `text-h2`, `rounded-card`, `surface-vellum`, `bevel-16`. Tailwind's own colours, faces and sizes are
-cleared, so a class can only name one of ours. `p-3` is 12px: one step is 4px. Older screens still use inline
-styles, which win over classes, and are being moved over. Whatever is worked out as it runs (a voice's hue, where
+cleared, so a class can only name one of ours. `p-3` is 12px: one step is 4px. Whatever is worked out as it runs (a voice's hue, where
 somebody stands) stays inline. The values drawn in code are in `src/index.ts`, and a test holds the two together.
 
 **No raw colours in an app.** The linter rejects any hex, `rgb()`, `hsl()` or `oklch()` under
@@ -76,7 +75,7 @@ Apps load all four from Google Fonts in `index.html`.
   56px tall, `shape.bevel(13)` at 44px). Play keys, record keys, chapter stops and thrown dice are
   hexagons (`shape.hex`). Surfaces are near-square: 6px corners on cards, 3–4px on chips.
 - **Texture** is pure CSS. Felt is a two-layer dot weave at 9px. Vellum is a fine 5px grain
-  (`texture.felt`, `texture.vellum`, or the `surface-felt` and `surface-vellum` classes). Character sheets
+  (the `surface-felt` and `surface-vellum` classes). Character sheets
   have a torn top edge (`tornEdge(seed)`).
 - **Stains.** Allow at most one per screen, placed where nobody is reading: an ale ring on felt, a cup
   ring on sheets, blood where the story turns dangerous (`ringStain`, `splatter`).

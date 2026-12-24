@@ -1,12 +1,10 @@
 import { Button, Field, HearAnswers, ShareButton } from "@bardcast/app-kit";
-import { on } from "@bardcast/brand";
 import { PromptIntent, questionMessage, type HeardBy, type PromptSuggestion, type PromptWithAnswers } from "@bardcast/domain";
 import { useState } from "react";
 import { fetchAnswers } from "../api.js";
 import { fetchSuggestedPrompts, publishPromptApi } from "./api.js";
 import { INTENT } from "./labels.js";
 import { Panel } from "./Panel.js";
-import { styles } from "./styles.js";
 
 /** Asking the party: ideas for questions, writing one, and who has answered. */
 export function Questions({
@@ -117,18 +115,18 @@ export function Questions({
     >
       {/* Suggestions from the loop */}
       {suggestions.length > 0 && (
-        <div style={{ marginBottom: 20 }}>
-          <span style={styles.label}>Suggested questions</span>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
+        <div className="mb-5">
+          <span className="type-label">Suggested questions</span>
+          <div className="mt-2 flex flex-col gap-2.5">
             {suggestions.map((s, idx) => (
-              <div key={idx} style={{ ...styles.well, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-                <div style={{ flex: "1 1 240px" }}>
-                  <span style={styles.tag}>{INTENT[s.intent]}</span>
+              <div key={idx} className="well flex flex-wrap items-center justify-between gap-3">
+                <div className="grow basis-60">
+                  <span className="tag">{INTENT[s.intent]}</span>
                   {s.characterId && (
-                    <span style={{ ...styles.tag, marginLeft: 6 }}>for {nameById[s.characterId] ?? s.characterId}</span>
+                    <span className="tag ml-1.5">for {nameById[s.characterId] ?? s.characterId}</span>
                   )}
-                  <p style={{ margin: "6px 0 2px", fontWeight: 500 }}>{s.title}</p>
-                  <p style={{ ...styles.muted, fontSize: 13 }}>{s.rationale}</p>
+                  <p className="mt-1.5 mb-0.5 font-medium">{s.title}</p>
+                  <p className="type-muted text-note">{s.rationale}</p>
                 </div>
                 <Button look="tiny" onClick={() => applySuggestion(s)}>
                   Use this
@@ -140,9 +138,9 @@ export function Questions({
       )}
 
       {/* Prompt composer form */}
-      <form onSubmit={(e) => void handlePublishPrompt(e)} style={styles.form}>
-        <div style={styles.formRow}>
-          <Field label="Question" style={{ flex: "2 1 280px" }}>
+      <form onSubmit={(e) => void handlePublishPrompt(e)} className="flex flex-col gap-4">
+        <div className="flex flex-wrap gap-4">
+          <Field label="Question" className="grow-2 basis-70">
             {(control) => <input
               {...control}
               type="text"
@@ -150,16 +148,16 @@ export function Questions({
               value={promptTitle}
               onChange={(e) => setPromptTitle(e.target.value)}
               required
-              style={styles.input}
+              className="field-dense"
             />}
           </Field>
 
-          <Field label="Who it's for" style={{ flex: "1 1 160px" }}>
+          <Field label="Who it's for" className="grow basis-40">
             {(control) => <select
               {...control}
               value={promptAudience}
               onChange={(e) => setPromptAudience(e.target.value)}
-              style={styles.input}
+              className="field-dense"
             >
               <option value="all">Whole party</option>
               {characterIds.map((cId) => (
@@ -170,12 +168,12 @@ export function Questions({
             </select>}
           </Field>
 
-          <Field label="What it's for" style={{ flex: "1 1 160px" }}>
+          <Field label="What it's for" className="grow basis-40">
             {(control) => <select
               {...control}
               value={promptIntent}
               onChange={(e) => setPromptIntent(e.target.value as PromptIntent)}
-              style={styles.input}
+              className="field-dense"
             >
               {PromptIntent.options.map((intent) => (
                 <option key={intent} value={intent}>
@@ -193,21 +191,21 @@ export function Questions({
             value={promptScene}
             onChange={(e) => setPromptScene(e.target.value)}
             rows={2}
-            style={styles.textarea}
+            className="field-dense field-tall"
           />}
         </Field>
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <Field
             label="Who can hear the answers"
             help={`${heardBy === "dm" ? "What they say stays out of the episode, unless you put it in the chapter note. " : ""}Players see this choice before they record, and it can't be changed later.`}
-            style={{ flex: "1 1 260px" }}
+            className="grow basis-65"
           >
             {(control) => <select
               {...control}
               value={heardBy}
               onChange={(e) => setHeardByChoice(e.target.value as HeardBy)}
-              style={styles.input}
+              className="field-dense"
             >
               <option value="party">The whole party</option>
               <option value="dm">Only me</option>
@@ -224,19 +222,19 @@ export function Questions({
 
       {/* Published Prompts Log */}
       {prompts.length > 0 && (
-        <div style={{ marginTop: 20 }}>
-          <span style={styles.label}>Questions sent ({prompts.length})</span>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
+        <div className="mt-5">
+          <span className="type-label">Questions sent ({prompts.length})</span>
+          <div className="mt-2 flex flex-col gap-2">
             {prompts.map((p, i) => {
               const share = isOwner && p.answers?.waiting.length ? questionMessage(campaignId, campaignTitle, p) : null;
               return (
-              <div key={i} style={styles.well}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
-                  <span style={{ fontWeight: 500, fontSize: 15 }}>{p.title}</span>
-                  <span style={styles.tag}>{INTENT[p.intent]}</span>
+              <div key={i} className="well">
+                <div className="flex items-baseline justify-between gap-2.5">
+                  <span className="text-button-small font-medium">{p.title}</span>
+                  <span className="tag">{INTENT[p.intent]}</span>
                 </div>
-                {p.scene && <p style={{ ...styles.muted, marginTop: 4 }}>{p.scene}</p>}
-                <span style={{ ...styles.muted, fontSize: 13, marginTop: 4, display: "block" }}>
+                {p.scene && <p className="type-muted mt-1">{p.scene}</p>}
+                <span className="type-muted mt-1 block text-note">
                   {new Date(p.createdAt).toLocaleString()} · for{" "}
                   {p.audience && p.audience.length > 0
                     ? p.audience.map((u) => nameById[u.replace(/^at:\/\//, "")] ?? u).join(", ")
@@ -244,7 +242,7 @@ export function Questions({
                   {p.answers && p.answers.answered.length + p.answers.waiting.length > 0 && (
                     <>
                       {" · "}
-                      <span style={{ color: p.answers.waiting.length === 0 ? on.good : on.text }}>
+                      <span className={p.answers.waiting.length === 0 ? "text-on-good" : "text-on"}>
                         {p.answers.waiting.length === 0
                           ? "everyone's answered"
                           : `${p.answers.answered.length} of ${p.answers.answered.length + p.answers.waiting.length} answered, waiting on ${p.answers.waiting.map((id) => nameById[id] ?? "a new player").join(", ")}`}
@@ -254,9 +252,9 @@ export function Questions({
                   {p.heardBy === "party" ? " · the party can hear" : " · only you can hear"}
                 </span>
                 {p.antiphonyPromptUri && (!p.answers || p.answers.answered.length > 0) && (
-                  <HearAnswers label="Hear the answers" load={() => fetchAnswers(campaignId, p.antiphonyPromptUri!)} nameOf={(id) => nameById[id]} style={{ marginTop: 10 }} />
+                  <HearAnswers label="Hear the answers" load={() => fetchAnswers(campaignId, p.antiphonyPromptUri!)} nameOf={(id) => nameById[id]} className="mt-2.5" />
                 )}
-                {share && <ShareButton message={share} look="tiny" style={{ marginTop: 8 }} />}
+                {share && <ShareButton message={share} look="tiny" className="mt-2" />}
               </div>
               );
             })}

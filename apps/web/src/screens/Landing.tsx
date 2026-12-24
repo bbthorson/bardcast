@@ -1,10 +1,9 @@
 import { Button, Dialog, useReducedMotion } from "@bardcast/app-kit";
-import { color, font, shape } from "@bardcast/brand";
 import type { OpenerId } from "@bardcast/domain";
 import { useEffect, useRef, useState, type Ref } from "react";
 import { FrontBar } from "../components/FrontBar.js";
 import { Aside, Narration, smoked, Speech, Stage, useDock } from "../components/Stage.js";
-import { Die, styles } from "../ui.js";
+import { Die } from "../ui.js";
 import { beatOf, BONUS, CAMP, CAST, CHAPTERS, CHOICES, COLD_OPEN, DC, openingMoment, resultOf, SKIP_FROM, throwDie, type Choice, type Ending, type Line, type Moment } from "./landing/demo.js";
 import { Road } from "./landing/Road.js";
 import { useScene } from "./landing/useScene.js";
@@ -112,18 +111,18 @@ export function Landing({ onAnswer, onOpenLogin, onHost }: { /** Into the mist, 
         }
       >
         {at === "camp" ? (
-          <h1 style={{ ...styles.h1, fontSize: "clamp(26px,7.2vw,36px)", lineHeight: 1.16, textAlign: "center", textWrap: "balance" }}>{CAMP.line}</h1>
+          <h1 className="type-h1 text-center text-hero text-balance">{CAMP.line}</h1>
         ) : (
           <>
-            <div style={{ display: "flex", justifyContent: "center", alignItems: "center", flexWrap: "wrap", columnGap: 14 }}>
-              <h1 style={{ ...styles.meta, fontWeight: 700, color: color.chalk }}>Chapter 2 · {CHAPTERS[1].title}</h1>
+            <div className="flex flex-wrap items-center justify-center gap-x-3.5">
+              <h1 className="type-meta font-bold text-chalk">Chapter 2 · {CHAPTERS[1].title}</h1>
               {at !== "open" && (
-                <Button look="link" aria-haspopup="dialog" style={{ fontSize: 13, padding: "12px 0", margin: "-12px 0" }} onClick={() => setReading(true)}>
+                <Button look="link" aria-haspopup="dialog" className="-my-3 px-0 py-3 text-note" onClick={() => setReading(true)}>
                   the story so far
                 </Button>
               )}
             </div>
-            <div role="log" aria-label="The story" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div role="log" aria-label="The story" className="flex flex-col gap-3.5">
               {part.at === "after" && (
                 <>
                   <Speech who="you">{part.choice.label}</Speech>
@@ -145,16 +144,16 @@ export function Landing({ onAnswer, onOpenLogin, onHost }: { /** Into the mist, 
       </Stage>
 
       {reading && (
-        <Dialog label="The story so far" onClose={() => setReading(false)} style={{ width: "min(460px, calc(100vw - 32px))", fontFamily: font.ui }}>
-          <div style={{ ...styles.card, display: "flex", flexDirection: "column", gap: 12, maxHeight: "80dvh", overflowY: "auto", boxSizing: "border-box" }}>
-            <h2 style={styles.h2}>The story so far</h2>
-            <p style={styles.muted}>{CHAPTERS[0].recap}</p>
+        <Dialog label="The story so far" onClose={() => setReading(false)} className="w-log font-ui">
+          <div className="card flex max-h-[80dvh] flex-col gap-3 overflow-y-auto">
+            <h2 className="type-h2">The story so far</h2>
+            <p className="type-muted">{CHAPTERS[0].recap}</p>
             {[...COLD_OPEN.lines, ...(ending?.lines ?? [])].map((l) => (
-              <p key={l.line} style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1.4, margin: 0 }}>
+              <p key={l.line} className="font-display text-button leading-[1.4]">
                 {l.who === "narrator" ? l.line : `${CAST[l.who].name}: “${l.line}”`}
               </p>
             ))}
-            <Button style={{ alignSelf: "flex-start", flex: "none" }} onClick={() => setReading(false)}>
+            <Button className="flex-none self-start" onClick={() => setReading(false)}>
               Close
             </Button>
           </div>
@@ -178,8 +177,8 @@ function Told({ line: { who, line } }: { line: Line }) {
 /** Things you could do, on your side. Only here: in a campaign you say what you like. */
 function Choices({ first, onChoose }: { first: Ref<HTMLButtonElement>; onChoose: (choice: Choice) => void }) {
   return (
-    <div role="group" aria-labelledby="your-turn" style={{ display: "flex", flexDirection: "column", gap: "inherit" }}>
-      <h2 id="your-turn" style={{ ...styles.h2, textAlign: "right" }}>
+    <div role="group" aria-labelledby="your-turn" className="flex flex-col gap-[inherit]">
+      <h2 id="your-turn" className="type-h2 text-right">
         What do you do?
       </h2>
       {CHOICES.map((c, i) => (
@@ -187,12 +186,11 @@ function Choices({ first, onChoose }: { first: Ref<HTMLButtonElement>; onChoose:
           key={c.id}
           ref={i === 0 ? first : undefined}
           look="bare"
-          className="bc-choice"
+          className="bc-choice flex min-h-14 w-full max-w-85 flex-col justify-center gap-px self-end rounded-card border border-chalk-dim bg-felt-raised px-3.5 py-2 text-chalk text-shadow-none"
           onClick={() => onChoose(c)}
-          style={{ alignSelf: "flex-end", width: "min(100%, 340px)", minHeight: 56, padding: "8px 14px", boxSizing: "border-box", display: "flex", flexDirection: "column", justifyContent: "center", gap: 1, borderRadius: shape.radius.card, border: `1px solid ${color.chalkDim}`, background: color.feltRaised, color: color.chalk, textShadow: "none" }}
         >
-          <span style={{ fontSize: 16, fontWeight: 600 }}>{c.label}</span>
-          <span style={styles.meta}>
+          <span className="text-plain font-semibold">{c.label}</span>
+          <span className="type-meta">
             {c.skill} · you need {DC}
           </span>
         </Button>
@@ -204,10 +202,10 @@ function Choices({ first, onChoose }: { first: Ref<HTMLButtonElement>; onChoose:
 function Result({ choice, die }: { choice: Choice; die: number }) {
   const { total, made } = resultOf(die);
   return (
-    <div className={`bc-from-above ${smoked} flex items-center gap-2.5 self-center`}>
+    <div className={`bc-from-above flex items-center gap-2.5 self-center ${smoked}`}>
       <Die value={die} tone={made ? (die === 20 ? "crit" : "success") : "fail"} label="" rotate={-6} />
-      <p style={{ ...styles.meta, color: color.chalk }}>
-        <strong style={{ fontFamily: font.display, fontWeight: 400, fontSize: 18 }}>{made ? "Success" : "Setback"}</strong> · {choice.skill} {die} + {BONUS} = {total}, needed {DC}
+      <p className="type-meta text-chalk">
+        <strong className="font-display text-quote font-normal">{made ? "Success" : "Setback"}</strong> · {choice.skill} {die} + {BONUS} = {total}, needed {DC}
       </p>
     </div>
   );

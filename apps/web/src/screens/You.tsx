@@ -9,7 +9,7 @@ import { FailureList } from "../components/FailureList.js";
 import { PressSeal } from "../components/PressSeal.js";
 import { path } from "../routes.js";
 import { playerSeal, type MySeal } from "../seal.js";
-import { Dot, styles } from "../ui.js";
+import { Dot } from "../ui.js";
 import { voiceStanding, type useVoiceClone } from "../voice.js";
 
 /**
@@ -36,12 +36,12 @@ export function You({
 
   return (
     <Page>
-      <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
-        <header style={{ display: "flex", alignItems: "center", gap: 16 }}>
+      <div className="flex flex-col gap-7">
+        <header className="flex items-center gap-4">
           <SealMark seal={seal} size={56} rotate={-6} />
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <p style={styles.eyebrow}>You</p>
-            <h1 style={{ ...styles.h1, fontSize: 28, marginTop: 4 }}>{player.handle ?? player.did}</h1>
+          <div className="min-w-0 flex-1">
+            <p className="type-eyebrow">You</p>
+            <h1 className="type-h1 mt-1 text-title">{player.handle ?? player.did}</h1>
           </div>
         </header>
 
@@ -98,10 +98,10 @@ export function You({
         )}
 
         <Section title="Account">
-          <Sheet style={{ gap: 10 }}>
-            <span style={styles.meta}>signed in with AT Protocol{simulated ? " · demo session" : ""}</span>
-            <span style={{ ...styles.meta, color: on.text, overflowWrap: "anywhere" }}>{player.did}</span>
-            <div style={styles.row}>
+          <Sheet className="gap-2.5">
+            <span className="type-meta">signed in with AT Protocol{simulated ? " · demo session" : ""}</span>
+            <span className="type-meta wrap-anywhere text-on">{player.did}</span>
+            <div className="flex flex-wrap gap-3">
               <Button href={path.data}>Your data</Button>
               <Button onClick={onSignOut}>Sign out</Button>
             </div>

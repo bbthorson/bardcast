@@ -52,7 +52,7 @@ export function Fire({ motion }: { motion: boolean }) {
         )
       : [];
     return (
-      <svg viewBox="0 0 200 220" width="100%" height="100%" aria-hidden style={{ overflow: "visible", display: "block" }}>
+      <svg viewBox="0 0 200 220" width="100%" height="100%" aria-hidden className="block overflow-visible">
         <defs>
           <radialGradient id="fire-glow">
             <stop offset="0%" stopColor={scene.flame[1]} stopOpacity={0.55} />

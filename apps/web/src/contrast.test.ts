@@ -1,6 +1,7 @@
 import { looks } from "@bardcast/app-kit";
 import baseCss from "@bardcast/app-kit/base.css?raw";
-import { color, ground, on, wash } from "@bardcast/brand";
+import { color, on, wash } from "@bardcast/brand";
+import theme from "@bardcast/brand/theme.css?raw";
 import { describe, expect, it } from "vitest";
 
 /** What WCAG AA asks of ordinary text. */
@@ -55,11 +56,16 @@ function colorsOf(look: string): { ink: string; fill: string } {
   return { ink: one("text-"), fill: one("bg-") };
 }
 
+/** What `surface-vellum` sets for whatever is on it. */
+const vellum = Object.fromEntries(
+  [.../@utility surface-vellum \{([^}]*)\}/.exec(theme)![1]!.matchAll(/(--bc-on-\w+): var\(--color-([\w-]+)\);/g)].map(([, name, value]) => [name!, named[value!]!]),
+);
+
 const surfaces = [
   { name: "felt", fill: color.felt, sets: {} },
   { name: "raised felt", fill: color.feltRaised, sets: {} },
-  { name: "vellum", fill: color.vellum, sets: ground.vellum },
-  { name: "raised vellum", fill: color.vellumRaised, sets: ground.vellum },
+  { name: "vellum", fill: color.vellum, sets: vellum },
+  { name: "raised vellum", fill: color.vellumRaised, sets: vellum },
 ];
 
 describe.each(surfaces)("on $name", ({ fill, sets }) => {

@@ -1,10 +1,9 @@
 import { Button, Field, Notice, Page, Sheet } from "@bardcast/app-kit";
-import { font, voice } from "@bardcast/brand";
+import { voice } from "@bardcast/brand";
 import type { Campaign, Player } from "@bardcast/domain";
 import { useState } from "react";
 import { SUPPORT_EMAIL } from "../operator.js";
 import { path } from "../routes.js";
-import { styles } from "../ui.js";
 import { createCampaignApi, createInviteApi } from "../api.js";
 
 /**
@@ -65,7 +64,7 @@ export function CreateCampaign({
         title={voice.host}
         lede="Hosting is by invitation while we get started. You can still play in any campaign a DM invites you to."
       >
-        <div style={styles.row}>
+        <div className="flex flex-wrap gap-3">
           <Button look="candle" href={path.join}>
             Join with a code
           </Button>
@@ -81,12 +80,12 @@ export function CreateCampaign({
     const shareUrl = window.location.origin + path.joinWith(created.inviteCode);
     return (
       <Page back={onBack} eyebrow="Campaign created" title={created.campaign.title} lede="Send your players this link or code. They'll sign in, pick a character and join.">
-        <Sheet style={{ gap: 6 }}>
-          <p style={styles.label}>Invite code</p>
-          <p style={{ fontFamily: font.mono, fontSize: 24, letterSpacing: "0.12em", margin: 0, overflowWrap: "anywhere" }}>{created.inviteCode}</p>
-          <p style={{ ...styles.meta, overflowWrap: "anywhere" }}>{shareUrl}</p>
+        <Sheet className="gap-1.5">
+          <p className="type-label">Invite code</p>
+          <p className="font-mono text-headline tracking-code wrap-anywhere">{created.inviteCode}</p>
+          <p className="type-meta wrap-anywhere">{shareUrl}</p>
         </Sheet>
-        <div style={{ ...styles.row, alignItems: "center", marginTop: 16 }}>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button look="candle" href={path.dm(created.id)}>
             Open the DM console
           </Button>
@@ -103,13 +102,13 @@ export function CreateCampaign({
       <form onSubmit={submit}>
         <Sheet>
           <Field label="Campaign title">
-            {(control) => <input {...control} style={styles.input} placeholder="The Thornwood Vigil" value={title} onChange={(e) => setTitle(e.target.value)} disabled={loading} />}
+            {(control) => <input {...control} className="field" placeholder="The Thornwood Vigil" value={title} onChange={(e) => setTitle(e.target.value)} disabled={loading} />}
           </Field>
           <Field label="Premise" optional>
             {(control) => (
               <textarea
                 {...control}
-                style={{ ...styles.input, height: "auto", minHeight: 110, padding: "12px 16px", resize: "vertical" }}
+                className="field h-auto min-h-27.5 resize-y px-4 py-3"
                 placeholder="A hush has fallen over the northern woods, and the last patrol never came home…"
                 value={premise}
                 onChange={(e) => setPremise(e.target.value)}
@@ -118,7 +117,7 @@ export function CreateCampaign({
             )}
           </Field>
           <Field label="Calendar name" optional>
-            {(control) => <input {...control} style={styles.input} placeholder="Reckoning of Ash" value={calendar} onChange={(e) => setCalendar(e.target.value)} disabled={loading} />}
+            {(control) => <input {...control} className="field" placeholder="Reckoning of Ash" value={calendar} onChange={(e) => setCalendar(e.target.value)} disabled={loading} />}
           </Field>
           {error && <Notice tone="bad">{error}</Notice>}
           <Button type="submit" look="candle" disabled={!canSubmit}>

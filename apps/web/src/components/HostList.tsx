@@ -2,7 +2,6 @@ import { Button, Field, Notice } from "@bardcast/app-kit";
 import type { Host } from "@bardcast/domain";
 import { useEffect, useState, type FormEvent } from "react";
 import { addHostApi, fetchHosts, removeHostApi } from "../api.js";
-import { styles } from "../ui.js";
 
 const said = (err: unknown) => (err instanceof Error ? err.message : "That didn't work. Try again.");
 
@@ -45,14 +44,14 @@ export function HostList() {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <p style={styles.muted}>You can always host. So can anyone here. Take someone off and they keep their campaigns, but can't make new ones or new chapters.</p>
-      {hosts?.length === 0 && <p style={styles.muted}>Nobody else yet.</p>}
+    <div className="flex flex-col gap-3.5">
+      <p className="type-muted">You can always host. So can anyone here. Take someone off and they keep their campaigns, but can't make new ones or new chapters.</p>
+      {hosts?.length === 0 && <p className="type-muted">Nobody else yet.</p>}
       {hosts && hosts.length > 0 && (
-        <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+        <ul className="flex list-none flex-col gap-2">
           {hosts.map((h) => (
-            <li key={h.did} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-              <span style={{ minWidth: 0, overflowWrap: "anywhere", fontWeight: 600 }}>@{h.handle}</span>
+            <li key={h.did} className="flex items-center justify-between gap-3">
+              <span className="min-w-0 font-semibold wrap-anywhere">@{h.handle}</span>
               <Button
                 disabled={busy}
                 aria-label={`Take @${h.handle} off the list`}
@@ -69,10 +68,10 @@ export function HostList() {
           ))}
         </ul>
       )}
-      <form onSubmit={add} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12 }}>
-        <Field label="Their handle" style={{ width: "100%" }}>
+      <form onSubmit={add} className="flex flex-col items-start gap-3">
+        <Field label="Their handle" className="w-full">
           {(control) => (
-            <input {...control} style={styles.input} placeholder="wren.bsky.social" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={handle} onChange={(e) => setHandle(e.target.value)} disabled={busy} />
+            <input {...control} className="field" placeholder="wren.bsky.social" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={handle} onChange={(e) => setHandle(e.target.value)} disabled={busy} />
           )}
         </Field>
         {error && <Notice tone="bad">{error}</Notice>}

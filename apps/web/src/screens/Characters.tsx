@@ -7,7 +7,7 @@ import { RpgActorSprite } from "../components/RpgActorSprite.js";
 import { creations } from "../creations.js";
 import { path } from "../routes.js";
 import type { Table } from "../tables.js";
-import { Dot, LoadFailed, styles } from "../ui.js";
+import { Dot, LoadFailed } from "../ui.js";
 
 /** At the bar: everyone you've made or are making, and who you are in each campaign. */
 export function Characters({
@@ -32,7 +32,7 @@ export function Characters({
 
   return (
     <Page eyebrow="At the bar" title="Your characters">
-      <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
+      <div className="flex flex-col gap-7">
         <Made did={player.did} simulated={simulated} mine={mine} onStarted={onStarted} />
         <FromRpgActor player={player} mine={mine} />
 
@@ -46,10 +46,10 @@ export function Characters({
               </Sheet>
             ))
           ) : (
-            <p style={styles.muted}>You haven't joined a campaign yet. Ask your DM for an invite link.</p>
+            <p className="type-muted">You haven't joined a campaign yet. Ask your DM for an invite link.</p>
           )}
           {running > 0 && (
-            <p style={styles.meta}>
+            <p className="type-meta">
               You run {running} {running === 1 ? "campaign" : "campaigns"} as DM.
             </p>
           )}
@@ -77,12 +77,12 @@ function Made({ did, simulated, mine, onStarted }: { did: string; simulated: boo
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <div className="flex flex-col gap-2.5">
       {mine.failed && <LoadFailed what="your characters" onRetry={mine.retry} />}
       {mine.made?.map(({ id, creation }) => {
         const kept = creation.status === "confirmed";
         return (
-          <Sheet key={id} style={{ gap: 10 }}>
+          <Sheet key={id} className="gap-2.5">
             <RowLink
               href={path.creation(id)}
               title={creation.name.confirmed ?? creation.name.heard ?? "Someone new"}
@@ -98,7 +98,7 @@ function Made({ did, simulated, mine, onStarted }: { did: string; simulated: boo
         );
       })}
       {mine.imported.map((c) => (
-        <Sheet key={c.id} style={{ gap: 10 }}>
+        <Sheet key={c.id} className="gap-2.5">
           <RowText title={c.profile.displayName} note={`level ${c.level} · ${c.profile.concept || "ready to play"}`} />
           <InYourAccount characterId={c.id} name={c.profile.displayName} mine={mine} />
           <SyncToRpgActor characterId={c.id} syncing={mine.syncing} />
@@ -109,7 +109,7 @@ function Made({ did, simulated, mine, onStarted }: { did: string; simulated: boo
           {mine.syncing.error}
         </Notice>
       )}
-      <Button look={none ? "candle" : "paper"} style={{ alignSelf: "flex-start" }} disabled={making} onClick={() => void make()}>
+      <Button look={none ? "candle" : "paper"} className="self-start" disabled={making} onClick={() => void make()}>
         {making ? "Getting started…" : "Make a character"}
       </Button>
       {error && (
@@ -129,7 +129,7 @@ function InYourAccount({ characterId, name, mine }: { characterId: string; name:
   if (!account) return null;
   if (account !== "ask") {
     return (
-      <p role="status" style={{ ...styles.meta, display: "flex", alignItems: "baseline", gap: 8, margin: 0 }}>
+      <p role="status" className="type-meta flex items-baseline gap-2">
         <Dot tone={account === "saved" ? on.good : on.dim} />
         {account === "saved"
           ? "in your own account"
@@ -151,8 +151,8 @@ function InYourAccount({ characterId, name, mine }: { characterId: string; name:
     setBusy(false);
   }
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 10 }}>
-      <p style={styles.muted}>
+    <div className="flex flex-col items-start gap-2.5">
+      <p className="type-muted">
         Only Bardcast has {name}. Save them to your own account and they're yours to take anywhere. Anyone will be able to see who they are and their
         character sheet, but never your recordings.
       </p>
@@ -168,7 +168,7 @@ function SyncToRpgActor({ characterId, syncing }: { characterId: string; syncing
   const busy = syncing.busy === characterId;
   const done = syncing.done === characterId;
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+    <div className="flex items-center gap-2.5">
       <Button disabled={busy} onClick={() => void syncing.run(characterId)}>
         {busy ? "Syncing to rpg.actor…" : done ? "Synced to rpg.actor" : "Sync to rpg.actor"}
       </Button>
@@ -187,8 +187,8 @@ function FromRpgActor({ player, mine }: { player: Player; mine: MyCharacters }) 
 
   return (
     <Section title="From rpg.actor">
-      <Sheet style={{ gap: 12 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      <Sheet className="gap-3">
+        <div className="flex items-center gap-3">
           {actor.sprite && <RpgActorSprite sprite={actor.sprite} size={48} alt="Your rpg.actor sprite" />}
           <RowText
             title={draft?.displayName ?? player.handle ?? "rpg.actor character"}
@@ -198,7 +198,7 @@ function FromRpgActor({ player, mine }: { player: Player; mine: MyCharacters }) 
         {draft && !draft.class && (
           <Field label="SRD 5.2 class">
             {(control) => (
-              <select {...control} value={fallbackClass} onChange={(e) => setFallbackClass(e.target.value as SrdClass)} style={styles.input}>
+              <select {...control} value={fallbackClass} onChange={(e) => setFallbackClass(e.target.value as SrdClass)} className="field">
                 {SRD_CLASS_INDEXES.map((cls) => (
                   <option key={cls} value={cls}>
                     {cls}
@@ -208,10 +208,10 @@ function FromRpgActor({ player, mine }: { player: Player; mine: MyCharacters }) 
             )}
           </Field>
         )}
-        {draft && <p style={styles.muted}>We'll save the character we make from it to your own account too, where anyone can see it.</p>}
+        {draft && <p className="type-muted">We'll save the character we make from it to your own account too, where anyone can see it.</p>}
         {draft && (
           <Button
-            style={{ alignSelf: "flex-start" }}
+            className="self-start"
             disabled={mine.importing.busy}
             onClick={() => void mine.importing.run({ displayName: draft.displayName ?? player.handle ?? "Adventurer", ...(draft.class ? {} : { class: fallbackClass }) })}
           >

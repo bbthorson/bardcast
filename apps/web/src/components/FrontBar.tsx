@@ -2,7 +2,6 @@ import { Button, Logo } from "@bardcast/app-kit";
 import { voice } from "@bardcast/brand";
 import { useState, type ReactNode } from "react";
 import { path } from "../routes.js";
-import { styles } from "../ui.js";
 import { MenuIcon, SidePanel } from "./SidePanel.js";
 
 /** The bar before anyone's signed in, and the menu behind it: everything that isn't playing. */
@@ -24,18 +23,18 @@ export function FrontBar({ onOpenLogin, onHost, onHome, children }: { onOpenLogi
       {children && <div className="ml-auto">{children}</div>}
       {open && (
         <SidePanel side="left" label="Menu" heading={<Logo />} onClose={() => setOpen(false)}>
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12, padding: "8px 12px" }}>
-            <h2 style={styles.h3}>Running the game?</h2>
-            <p style={styles.muted}>You're the DM: send the questions, check the script and the rolls, and publish episodes, all from one console. Your players answer when they can. Hosting is by invitation while we get started.</p>
+          <div className="flex flex-col items-start gap-3 px-3 py-2">
+            <h2 className="type-h3">Running the game?</h2>
+            <p className="type-muted">You're the DM: send the questions, check the script and the rolls, and publish episodes, all from one console. Your players answer when they can. Hosting is by invitation while we get started.</p>
             <Button onClick={then(onHost)}>{voice.host}</Button>
-            <h2 style={{ ...styles.h3, marginTop: 20 }}>Got an invitation?</h2>
+            <h2 className="type-h3 mt-5">Got an invitation?</h2>
             <Button href={path.join}>Join with a code</Button>
-            <h2 style={{ ...styles.h3, marginTop: 20 }}>Been here before?</h2>
+            <h2 className="type-h3 mt-5">Been here before?</h2>
             <Button onClick={then(onOpenLogin)}>Sign in</Button>
           </div>
-          <div style={{ padding: "28px 12px 0", marginTop: "auto" }}>
-            <p style={{ ...styles.small, marginBottom: 4 }}>Your character is yours, and comes with you to every campaign. We only clone your voice if you say yes.</p>
-            <Button look="link" href={path.data} style={{ fontSize: 15, padding: "12px 0", display: "inline-block" }}>
+          <div className="mt-auto px-3 pt-7 pb-0">
+            <p className="type-small mb-1">Your character is yours, and comes with you to every campaign. We only clone your voice if you say yes.</p>
+            <Button look="link" href={path.data} className="inline-block px-0 py-3 text-button-small">
               What's yours and what's shared
             </Button>
           </div>

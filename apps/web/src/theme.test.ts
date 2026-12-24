@@ -1,6 +1,6 @@
 import { color, font, shadow, shape, wash } from "@bardcast/brand";
 import theme from "@bardcast/brand/theme.css?raw";
-import { pageWidth, text } from "@bardcast/app-kit";
+import { pageWidth } from "@bardcast/app-kit";
 import { describe, expect, it } from "vitest";
 
 /** Every `--name: value` in the theme, without its spaces and capitals. */
@@ -12,7 +12,6 @@ const under = (prefix: string, values: Record<string, string>) => Object.entries
 const px = (values: Record<string, number>) => Object.fromEntries(Object.entries(values).map(([name, n]) => [name, `${n}px`]));
 const { text: woods, ...cast } = shadow;
 const { scrim: _, ...washes } = wash;
-const { h1, h2, h3, lede, muted: body, small, meta } = text;
 
 const inCode = [
   ...under("color", { ...color }),
@@ -22,7 +21,6 @@ const inCode = [
   ...under("shadow", cast),
   ...under("text-shadow", { woods }),
   ...under("container", px(pageWidth)),
-  ...under("text", px({ h1: h1.fontSize, h2: h2.fontSize, h3: h3.fontSize, lede: lede.fontSize, body: body.fontSize, small: small.fontSize, meta: meta.fontSize })),
 ];
 
 describe("the theme", () => {

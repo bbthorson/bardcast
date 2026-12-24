@@ -1,5 +1,5 @@
 import { Button, Dialog } from "@bardcast/app-kit";
-import { color, font, ground, on, shadow, texture, tornSide } from "@bardcast/brand";
+import { shadow, tornSide } from "@bardcast/brand";
 import type { CSSProperties, ReactNode } from "react";
 import { HandNote } from "../ui.js";
 
@@ -10,38 +10,23 @@ import { HandNote } from "../ui.js";
 export function SidePanel({ side, label, heading, onClose, children }: { side: "left" | "right"; label: string; heading: ReactNode; onClose: () => void; children: ReactNode }) {
   const left = side === "left";
   // Room for the torn edge, which faces the page.
-  const pad = left ? "12px 26px 0 12px" : "12px 12px 0 26px";
   return (
     <Dialog
       label={label}
-      className="bc-menu"
+      className={`bc-menu fixed inset-y-0 m-0 h-dvh max-h-none w-drawer surface-vellum font-ui ${left ? "right-auto left-0" : "right-0 left-auto"}`}
       onClose={onClose}
-      style={
-        {
-          "--bc-menu-from": left ? "-100%" : "100%",
-          position: "fixed",
-          inset: left ? "0 auto 0 0" : "0 0 0 auto",
-          margin: 0,
-          width: "min(336px, 90vw)",
-          height: "100dvh",
-          maxHeight: "none",
-          ...texture.vellum,
-          ...ground.vellum,
-          fontFamily: font.ui,
-          clipPath: tornSide(label, left ? "right" : "left"),
-        } as CSSProperties
-      }
+      style={{ "--bc-menu-from": left ? "-100%" : "100%", clipPath: tornSide(label, left ? "right" : "left") } as CSSProperties}
     >
       <nav
         aria-label={label}
         onClick={(e) => {
           if (e.target instanceof Element && e.target.closest("a")) onClose();
         }}
-        style={{ display: "flex", flexDirection: "column", minHeight: "100%", boxSizing: "border-box", padding: pad, paddingBottom: "calc(20px + env(safe-area-inset-bottom))" }}
+        className={`flex min-h-full flex-col pt-3 pb-[calc(--spacing(5)+env(safe-area-inset-bottom))] ${left ? "pr-6.5 pl-3" : "pr-3 pl-6.5"}`}
       >
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "0 0 12px 12px" }}>
+        <div className="flex items-center justify-between gap-2 pt-0 pr-0 pb-3 pl-3">
           {heading}
-          <Button look="quiet" style={{ flex: "none", padding: "0 10px", clipPath: "none" }} onClick={onClose}>
+          <Button look="quiet" className="flex-none px-2.5 py-0 [clip-path:none]" onClick={onClose}>
             Close
           </Button>
         </div>
@@ -58,11 +43,11 @@ export function Entry({ on: here = false, title, note, hand, badge, href }: { on
       look="bare"
       href={href}
       aria-current={here ? "page" : undefined}
-      style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 60, boxSizing: "border-box", padding: "10px 12px", borderBottom: `1px solid ${on.line}`, background: here ? on.well : "transparent", color: on.text }}
+      className={`flex min-h-15 items-center gap-3 border-b border-b-on-line px-3 py-2.5 text-on ${here ? "bg-on-well" : "bg-transparent"}`}
     >
-      <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "block", fontFamily: font.display, fontSize: 19, lineHeight: 1.2, overflowWrap: "anywhere" }}>{title}</span>
-        {note && <span style={{ display: "block", fontSize: 13, lineHeight: 1.4, color: on.dim }}>{note}</span>}
+      <span className="min-w-0 flex-1">
+        <span className="block font-display text-name leading-[1.2] wrap-anywhere">{title}</span>
+        {note && <span className="block text-note leading-[1.4] text-on-dim">{note}</span>}
         {hand && <HandNote ground="vellum">{hand}</HandNote>}
       </span>
       {badge}
@@ -72,7 +57,7 @@ export function Entry({ on: here = false, title, note, hand, badge, href }: { on
 
 export function MenuIcon() {
   return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden style={{ filter: `drop-shadow(${shadow.mark})`, color: color.chalk }}>
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden className="text-chalk" style={{ filter: `drop-shadow(${shadow.mark})` }}>
       <path d="M4 7h16M4 12h11M4 17h16" />
     </svg>
   );

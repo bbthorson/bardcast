@@ -1,10 +1,9 @@
 import { Button, SealMark } from "@bardcast/app-kit";
-import { font, type Seal } from "@bardcast/brand";
+import { type Seal } from "@bardcast/brand";
 import type { Player } from "@bardcast/domain";
 import { Fragment } from "react";
 import { path } from "../routes.js";
 import type { Table } from "../tables.js";
-import { styles } from "../ui.js";
 import { Entry, SidePanel } from "./SidePanel.js";
 
 /** Behind your seal, from the right: who you are, wherever you are. */
@@ -17,9 +16,9 @@ export function YouMenu({ player, seal, voice, tables, here, inCampaign, onSignO
       label="You"
       onClose={onClose}
       heading={
-        <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+        <span className="flex min-w-0 items-center gap-2.5">
           <SealMark seal={seal} size={44} rotate={-6} />
-          <span style={{ fontFamily: font.display, fontSize: 19, lineHeight: 1.2, overflowWrap: "anywhere" }}>
+          <span className="font-display text-name leading-[1.2] wrap-anywhere">
             {/* A long handle breaks at its dots. */}
             {(player.handle ?? "You").split(/(?=\.)/).map((part, i) => (
               <Fragment key={i}>
@@ -39,7 +38,7 @@ export function YouMenu({ player, seal, voice, tables, here, inCampaign, onSignO
       <Entry on={here === path.voice} title="Your voice" note={voice} href={path.voice} />
       <Entry on={here === path.you} title="Seal and settings" note="Your seal, alerts and account" href={path.you} />
       <Entry on={here === path.data} title="Your data" note="What's yours and what's shared" href={path.data} />
-      <div style={{ ...styles.row, padding: "20px 0 0 4px", marginTop: "auto" }}>
+      <div className="mt-auto flex flex-wrap gap-3 pt-5 pr-0 pb-0 pl-1">
         <Button
           look="quiet"
           onClick={() => {

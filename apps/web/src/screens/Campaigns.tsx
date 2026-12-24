@@ -5,7 +5,7 @@ import { campaign } from "../fixtures/gawain.js";
 import { useMayHost } from "../hosting.js";
 import { path } from "../routes.js";
 import { whereYouAre, type Table } from "../tables.js";
-import { LoadFailed, styles } from "../ui.js";
+import { LoadFailed } from "../ui.js";
 
 /** Out of the tavern door: a lantern on the road for each campaign you're in, lit where something's waiting. */
 export function Campaigns({ tables, waiting, loading, failed, onRetry }: { tables: Table[]; waiting: ReadonlySet<string>; loading: boolean; failed: boolean; onRetry: () => void }) {
@@ -17,16 +17,16 @@ export function Campaigns({ tables, waiting, loading, failed, onRetry }: { table
       title={none ? "Nobody's come for you yet" : "Your campaigns"}
       lede={none ? `When a DM sends you an invite, open it and you're in.${mayHost ? " Or host a campaign and be the DM yourself." : ""}` : undefined}
     >
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {loading && <p style={styles.muted}>Loading your campaigns…</p>}
+      <div className="flex flex-col gap-3">
+        {loading && <p className="type-muted">Loading your campaigns…</p>}
         {failed && <LoadFailed what="your campaigns" onRetry={onRetry} />}
         {tables.map((t) => (
-          <Sheet key={t.id} style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+          <Sheet key={t.id} className="flex-row items-center gap-3.5">
             <Lantern lit={waiting.has(t.id)} />
             <RowLink href={path.campaign(t.id)} title={t.campaign.title} note={`${waiting.has(t.id) ? "Something's waiting · " : ""}${t.isDm ? "You're the DM · " : ""}${whereYouAre(t)}`} />
           </Sheet>
         ))}
-        <div style={{ ...styles.row, marginTop: 8 }}>
+        <div className="mt-2 flex flex-wrap gap-3">
           <Button look={none ? "candle" : "paper"} href={path.join}>
             Join with a code
           </Button>
@@ -37,7 +37,7 @@ export function Campaigns({ tables, waiting, loading, failed, onRetry }: { table
           )}
         </div>
         {none && (
-          <p style={{ ...styles.muted, marginTop: 8 }}>
+          <p className="type-muted mt-2">
             Want to see one first?{" "}
             <Button look="link" href={path.campaign(campaign.id)}>
               Look round a sample campaign

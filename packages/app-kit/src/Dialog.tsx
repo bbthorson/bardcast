@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "rea
  * browser's own dialog: focus stays inside and goes back where it was, and
  * Escape or a press beside it closes it.
  */
-export function Dialog({ label, onClose, className, style, children }: { label: string; onClose: () => void; className?: string; style?: CSSProperties; children: ReactNode }) {
+export function Dialog({ label, onClose, className = "", style, children }: { label: string; onClose: () => void; className?: string; style?: CSSProperties; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const el = dialog.current!;
@@ -17,7 +17,7 @@ export function Dialog({ label, onClose, className, style, children }: { label: 
   return (
     <dialog
       ref={dialog}
-      className={`bc-dialog ${className ?? ""}`}
+      className={`bc-dialog ${className}`}
       aria-label={label}
       onClose={() => {
         // Not when React only took it down and put it straight back.

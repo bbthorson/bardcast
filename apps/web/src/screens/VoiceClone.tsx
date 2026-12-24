@@ -1,8 +1,7 @@
 import { Button, Field, Notice, Page, Sheet } from "@bardcast/app-kit";
 import { useState } from "react";
-import { color, font, on, shape } from "@bardcast/brand";
 import type { VoiceProfile } from "@bardcast/domain";
-import { LoadFailed, styles } from "../ui.js";
+import { LoadFailed } from "../ui.js";
 
 interface VoiceActions {
   profile: VoiceProfile | null;
@@ -39,14 +38,14 @@ export function VoiceClone({
     <Page
       back={onBack}
       aside={
-        <div role="group" aria-label="How you play" style={{ display: "flex", background: color.felt, padding: 4, borderRadius: shape.radius.well }}>
+        <div role="group" aria-label="How you play" className="flex rounded-well bg-felt p-1">
           {(["player", "dm"] as const).map((r) => (
             <Button
               key={r}
               look="bare"
               aria-pressed={role === r}
               onClick={() => setRole(r)}
-              style={{ background: role === r ? color.chalk : "transparent", color: role === r ? color.felt : color.chalk, borderRadius: shape.radius.chip, fontSize: 13, minHeight: 36, padding: "4px 10px", textShadow: "none" }}
+              className={`min-h-9 rounded-chip px-2.5 py-1 text-note text-shadow-none ${role === r ? "bg-chalk text-felt" : "bg-transparent text-chalk"}`}
             >
               {r === "player" ? "I'm a player" : "I'm the DM"}
             </Button>
@@ -56,7 +55,7 @@ export function VoiceClone({
       title="Your voice"
       lede="Your character can speak in your voice. It's up to you, and you can change your mind."
     >
-      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <div className="flex flex-col gap-4">
         {error && (
           <Notice tone="bad" sheet>
             {error}
@@ -68,7 +67,7 @@ export function VoiceClone({
           </Notice>
         )}
         {loading ? (
-          <p style={styles.muted}>Loading…</p>
+          <p className="type-muted">Loading…</p>
         ) : loadFailed ? (
           <LoadFailed what="your voice settings" onRetry={reload} />
         ) : !profile?.consent ? (
@@ -121,11 +120,11 @@ const CONSENT_TERMS: { title: string; body: string }[] = [
 /** Every term, spelled out. */
 export function ConsentTerms() {
   return (
-    <dl style={{ margin: 0, display: "flex", flexDirection: "column", gap: 14 }}>
+    <dl className="flex flex-col gap-3.5">
       {CONSENT_TERMS.map((t) => (
         <div key={t.title}>
-          <dt style={{ fontWeight: 600, fontSize: 15 }}>{t.title}</dt>
-          <dd style={{ ...styles.muted, marginTop: 2 }}>{t.body}</dd>
+          <dt className="text-button-small font-semibold">{t.title}</dt>
+          <dd className="type-muted mt-0.5">{t.body}</dd>
         </div>
       ))}
     </dl>
@@ -134,11 +133,11 @@ export function ConsentTerms() {
 
 function ConsentGate({ busy, onConsent }: { busy: boolean; onConsent: () => void }) {
   return (
-    <Sheet style={{ gap: 12 }}>
-      <h2 style={styles.h2}>Before we clone your voice</h2>
-      <p style={styles.muted}>Here is exactly what it takes.</p>
+    <Sheet className="gap-3">
+      <h2 className="type-h2">Before we clone your voice</h2>
+      <p className="type-muted">Here is exactly what it takes.</p>
       <ConsentTerms />
-      <Button look="candle" style={{ alignSelf: "flex-start" }} disabled={busy} onClick={onConsent}>
+      <Button look="candle" className="self-start" disabled={busy} onClick={onConsent}>
         {busy ? "Saving consent…" : "I consent — clone my voice"}
       </Button>
     </Sheet>
@@ -157,22 +156,22 @@ function DmOrientation({
   const [linkInput, setLinkInput] = useState("");
 
   return (
-    <Sheet style={{ gap: 12 }}>
-      <h2 style={styles.h2}>Link your narrator voice</h2>
-      <p style={styles.muted}>
+    <Sheet className="gap-3">
+      <h2 className="type-h2">Link your narrator voice</h2>
+      <p className="type-muted">
         You narrate every chapter, so your voice gets the most airtime. A professional voice clone from ElevenLabs works best:
       </p>
-      <ol style={{ ...styles.muted, listStyle: "decimal", paddingLeft: 20, display: "flex", flexDirection: "column", gap: 6 }}>
+      <ol className="type-muted flex list-decimal flex-col gap-1.5 pl-5">
         <li>Sign up for a Creator account at ElevenLabs.</li>
         <li>Upload at least 30 minutes of clear recordings.</li>
         <li>Verify your voice there.</li>
         <li>Turn on private sharing and copy the link.</li>
       </ol>
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div className="flex flex-col gap-3">
         <Field label="ElevenLabs sharing link">
-          {(control) => <input {...control} type="text" value={linkInput} onChange={(e) => setLinkInput(e.target.value)} placeholder="https://elevenlabs.io/app/share/..." disabled={busy} style={styles.input} />}
+          {(control) => <input {...control} type="text" value={linkInput} onChange={(e) => setLinkInput(e.target.value)} placeholder="https://elevenlabs.io/app/share/..." disabled={busy} className="field" />}
         </Field>
-        <div style={styles.row}>
+        <div className="flex flex-wrap gap-3">
           <Button look="candle" onClick={() => onLink(linkInput)} disabled={!linkInput.trim() || busy}>
             {busy ? "Linking…" : "Link this voice"}
           </Button>
@@ -200,13 +199,13 @@ function PlayerOrientation({
   const [linkInput, setLinkInput] = useState("");
 
   return (
-    <Sheet style={{ gap: 12 }}>
-      <h2 style={styles.h2}>Build your voice</h2>
-      <p style={styles.muted}>
+    <Sheet className="gap-3">
+      <h2 className="type-h2">Build your voice</h2>
+      <p className="type-muted">
         Your consent is saved. If you recorded answers while making a character, we can build your voice from them now. If not, we'll build it from your first recorded answer in a campaign.
       </p>
 
-      <div style={styles.row}>
+      <div className="flex flex-wrap gap-3">
         <Button look="candle" onClick={onTrainIvc} disabled={busy}>
           {busy ? "Building…" : "Build my voice"}
         </Button>
@@ -219,9 +218,9 @@ function PlayerOrientation({
       </div>
 
       {showOverride && (
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12, borderTop: `1px solid ${on.line}`, paddingTop: 16 }}>
-          <Field label="ElevenLabs sharing link" style={{ alignSelf: "stretch" }}>
-            {(control) => <input {...control} type="text" value={linkInput} onChange={(e) => setLinkInput(e.target.value)} placeholder="https://elevenlabs.io/app/share/..." disabled={busy} style={styles.input} />}
+        <div className="flex flex-col items-start gap-3 border-t border-t-on-line pt-4">
+          <Field label="ElevenLabs sharing link" className="self-stretch">
+            {(control) => <input {...control} type="text" value={linkInput} onChange={(e) => setLinkInput(e.target.value)} placeholder="https://elevenlabs.io/app/share/..." disabled={busy} className="field" />}
           </Field>
           <Button onClick={() => onLink(linkInput)} disabled={!linkInput.trim() || busy}>
             {busy ? "Linking…" : "Link this voice"}
@@ -247,27 +246,27 @@ function Ready({
 }) {
   const [confirming, setConfirming] = useState(false);
   return (
-    <Sheet style={{ gap: 12 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-        <span style={{ width: 10, height: 10, borderRadius: 999, background: on.good }} />
-        <h2 style={styles.h2}>Your voice is ready</h2>
+    <Sheet className="gap-3">
+      <div className="flex items-center gap-2">
+        <span className="size-2.5 rounded-full bg-on-good" />
+        <h2 className="type-h2">Your voice is ready</h2>
       </div>
-      <p style={styles.muted}>
+      <p className="type-muted">
         {status === "ivc"
           ? "New chapters can use it."
           : "Your ElevenLabs professional voice is linked. New chapters can use it."}
       </p>
-      <p style={styles.small}>
-        Reference: <span style={{ fontFamily: font.mono, color: on.text, overflowWrap: "anywhere" }}>{modelRef}</span>
+      <p className="type-small">
+        Reference: <span className="font-mono wrap-anywhere text-on">{modelRef}</span>
       </p>
       {confirming ? (
-        <div role="group" aria-labelledby="revoke-question" style={{ borderTop: `1px solid ${on.line}`, paddingTop: 16, display: "flex", flexDirection: "column", gap: 10 }}>
-          <h3 id="revoke-question" style={styles.h3}>Delete your voice clone?</h3>
-          <p style={styles.muted}>
+        <div role="group" aria-labelledby="revoke-question" className="flex flex-col gap-2.5 border-t border-t-on-line pt-4">
+          <h3 id="revoke-question" className="type-h3">Delete your voice clone?</h3>
+          <p className="type-muted">
             We'll delete the clone at ElevenLabs and stop using your voice in new chapters. Chapters already told keep it, and your recordings stay where
             they are.
           </p>
-          <div style={styles.row}>
+          <div className="flex flex-wrap gap-3">
             {/* The safe choice takes focus, so a second tap or Enter doesn't delete anything. */}
             <Button autoFocus onClick={() => setConfirming(false)} disabled={busy}>
               Keep my voice
@@ -278,7 +277,7 @@ function Ready({
           </div>
         </div>
       ) : (
-        <div style={styles.row}>
+        <div className="flex flex-wrap gap-3">
           <Button look="candle" onClick={onDone} disabled={busy}>
             Done
           </Button>

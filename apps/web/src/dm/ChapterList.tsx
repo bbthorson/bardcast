@@ -1,10 +1,9 @@
 import { Button, Field, ShareButton } from "@bardcast/app-kit";
-import { color, font, on, shape } from "@bardcast/brand";
+import { color, on } from "@bardcast/brand";
 import { episodeMessage, type Chapter, type ScriptLine } from "@bardcast/domain";
 import { useState } from "react";
 import { updateChapterScriptApi, renderChapterAudioApi } from "./api.js";
 import { Panel } from "./Panel.js";
-import { styles } from "./styles.js";
 
 const CHAPTER_STATUS: Record<Chapter["status"], string> = {
   drafting: "draft",
@@ -43,16 +42,8 @@ function RollBadge({ roll }: { roll: NonNullable<Chapter["rollLog"]>[number] }) 
         : on.text;
   return (
     <span
-      style={{
-        display: "inline-block",
-        marginLeft: 8,
-        fontFamily: font.mono,
-        fontSize: 13,
-        padding: "1px 6px",
-        borderRadius: shape.radius.chip,
-        border: `1px solid ${on.line}`,
-        color: toneColor,
-      }}
+      className="ml-2 inline-block rounded-chip border border-on-line px-1.5 py-px font-mono text-note"
+      style={{ color: toneColor }}
     >
       {roll.ability ? `${roll.ability} ` : ""}d20:{roll.d20} ({mod}) = {roll.total} vs DC {roll.dc} · {roll.outcome}
     </span>
@@ -171,7 +162,7 @@ export function ChapterList({
   return (
     <Panel title="Chapters">
       {chapters.length > 0 ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <div className="flex flex-col gap-4">
           {chapters.map((ch: Chapter) => {
             const badgeTone =
               ch.status === "ready"
@@ -193,41 +184,38 @@ export function ChapterList({
               !isBusy &&
               ((ch.script?.length ?? 0) > 0 || Boolean(ch.transcript?.trim()));
             return (
-            <article key={ch.index} style={styles.well}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+            <article key={ch.index} className="well">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "2px 16px", flexWrap: "wrap" }}>
-                    <span style={styles.eyebrow}>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
+                    <span className="type-eyebrow">
                       Chapter {ch.index}
                       {ch.storyDate ? ` · ${ch.storyDate}` : ""}
                     </span>
                     {ch.seed !== undefined && (
-                      <span style={styles.meta}>
+                      <span className="type-meta">
                         seed {ch.seed}
                       </span>
                     )}
                     {spokenLines.length > 0 && (
-                      <span style={styles.meta}>
+                      <span className="type-meta">
                         {spokenLines.length} lines · {totalChars.toLocaleString()} chars ·{" "}
                         {ch.durationMs ? formatDurationMs(ch.durationMs) : `~${estMinutes} min`}
                       </span>
                     )}
                   </div>
-                  <h3 style={{ ...styles.h3, margin: "4px 0 6px" }}>
+                  <h3 className="type-h3 mt-1 mb-1.5">
                     {ch.title}
                   </h3>
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                <div className="flex flex-wrap items-center gap-1.5">
                   {ch.visibility && (
-                    <span style={styles.tag}>
+                    <span className="tag">
                       {ch.visibility === "dm_draft" ? "DM draft" : "Party"}
                     </span>
                   )}
                   <span
-                    style={{
-                      ...styles.tag,
-                      ...badgeTone,
-                    }}
+                    className="tag" style={badgeTone}
                   >
                     {CHAPTER_STATUS[ch.status]}
                   </span>
@@ -236,11 +224,11 @@ export function ChapterList({
 
               {/* Audio player if audio is rendered */}
               {ch.audioRef ? (
-                <div style={{ margin: "10px 0 14px" }}>
-                  <audio controls src={ch.audioRef} style={{ width: "100%" }} />
+                <div className="mt-2.5 mb-3.5">
+                  <audio controls src={ch.audioRef} className="w-full" />
                 </div>
               ) : (
-                <p style={{ ...styles.muted, margin: "6px 0" }}>
+                <p className="type-muted my-1.5">
                   {ch.status === "script_ready"
                     ? "Script ready for review. Edit below if needed, then render audio."
                     : "No audio yet."}
@@ -249,7 +237,7 @@ export function ChapterList({
 
               {/* DM controls: edit script, render/re-render audio, release/hold */}
               {isOwner && (
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                <div className="mt-2 flex flex-wrap gap-2">
                   {!isEditing && ch.status !== "writing" && ch.status !== "rendering" && (
                     <Button
                       onClick={() => openScriptEditor(ch)}
@@ -280,19 +268,19 @@ export function ChapterList({
               )}
 
               {ch.status === "ready" && ch.visibility !== "dm_draft" && (
-                <ShareButton message={episodeMessage(campaignId, campaignTitle, ch)} look="tiny" style={{ marginTop: 8 }} />
+                <ShareButton message={episodeMessage(campaignId, campaignTitle, ch)} look="tiny" className="mt-2" />
               )}
 
               {/* Inline script editor */}
               {isEditing && (
-                <div style={{ marginTop: 12, padding: "16px 0 0", borderTop: `1px solid ${on.line}`, display: "flex", flexDirection: "column", gap: 10 }}>
+                <div className="mt-3 flex flex-col gap-2.5 border-t border-t-on-line px-0 pt-4 pb-0">
                   <Field label="Chapter title">
-                    {(control) => <input {...control} type="text" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} style={styles.input} />}
+                    {(control) => <input {...control} type="text" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} className="field-dense" />}
                   </Field>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 360, overflowY: "auto", paddingRight: 4 }}>
+                  <div className="flex max-h-90 flex-col gap-2 overflow-y-auto pr-1">
                     {editLines.map((line, li) => (
-                      <div key={li} style={{ padding: 8, borderBottom: `1px solid ${on.line}`, display: "flex", flexDirection: "column", gap: 6 }}>
-                        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                      <div key={li} className="flex flex-col gap-1.5 border-b border-b-on-line p-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <select
                             aria-label={`Who says line ${li + 1}`}
                             value={line.speaker}
@@ -301,7 +289,7 @@ export function ChapterList({
                               next[li] = { ...line, speaker: e.target.value };
                               setEditLines(next);
                             }}
-                            style={{ ...styles.input, width: "auto" }}
+                            className="field-dense w-auto"
                           >
                             <option value="narrator">Narrator</option>
                             {characterIds.map((cid) => (
@@ -323,9 +311,9 @@ export function ChapterList({
                               next[li] = { ...line, direction: e.target.value };
                               setEditLines(next);
                             }}
-                            style={{ ...styles.input, width: "auto", flex: "1 1 140px" }}
+                            className="field-dense w-auto grow basis-35"
                           />
-                          <label style={{ ...styles.muted, fontSize: 13, display: "inline-flex", alignItems: "center", gap: 4 }}>
+                          <label className="type-muted inline-flex items-center gap-1 text-note">
                             <input
                               type="checkbox"
                               checked={line.spoken !== false}
@@ -352,18 +340,18 @@ export function ChapterList({
                             next[li] = { ...line, text: e.target.value };
                             setEditLines(next);
                           }}
-                          style={styles.textarea}
+                          className="field-dense field-tall"
                         />
                       </div>
                     ))}
                   </div>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "space-between" }}>
+                  <div className="flex flex-wrap justify-between gap-2">
                     <Button look="tiny"
                       onClick={() => setEditLines([...editLines, { speaker: "narrator", text: "" }])}
                     >
                       Add line
                     </Button>
-                    <div style={{ display: "flex", gap: 8 }}>
+                    <div className="flex gap-2">
                       <Button
                         disabled={isSavingScript}
                         onClick={() => setEditingChapterIndex(null)}
@@ -383,9 +371,9 @@ export function ChapterList({
 
               {/* Beats & dice rolls */}
               {((ch.beats && ch.beats.length > 0) || unpairedRolls.length > 0) && (
-                <div style={{ marginTop: 8 }}>
-                  <span style={{ ...styles.muted, fontSize: 13 }}>What happened</span>
-                  <ul style={{ listStyle: "disc", margin: "6px 0 0", paddingLeft: 18, color: on.dim, fontSize: 15, display: "flex", flexDirection: "column", gap: 6 }}>
+                <div className="mt-2">
+                  <span className="type-muted text-note">What happened</span>
+                  <ul className="mt-1.5 flex list-disc flex-col gap-1.5 pl-4.5 text-button-small text-on-dim">
                     {(ch.beats ?? []).map((b, bi) => {
                       const roll = ch.rollLog?.[bi];
                       const formatted = formatBeatLabel(b.summary, nameById);
@@ -393,7 +381,7 @@ export function ChapterList({
                         <li key={bi}>
                           <span>{formatted}</span>
                           {b.decisionNode && (
-                            <span style={{ ...styles.tag, marginLeft: 6 }}>
+                            <span className="tag ml-1.5">
                               decision
                             </span>
                           )}
@@ -413,38 +401,30 @@ export function ChapterList({
 
               {/* Script dialogue excerpts */}
               {!isEditing && ch.script && ch.script.length > 0 && (
-                <details style={{ marginTop: 10, cursor: "pointer" }} open={ch.status === "script_ready"}>
-                  <summary style={styles.muted}>
+                <details className="mt-2.5 cursor-pointer" open={ch.status === "script_ready"}>
+                  <summary className="type-muted">
                     Read script ({ch.script.length} lines)
                   </summary>
-                  <div style={{ marginTop: 8, paddingTop: 12, borderTop: `1px solid ${on.line}`, maxHeight: 253, overflowY: "auto", fontSize: 15, lineHeight: 1.45 }}>
+                  <div className="mt-2 max-h-63.25 overflow-y-auto border-t border-t-on-line pt-3 text-body">
                     {ch.script.map((line, li) =>
                       line.spoken === false ? (
                         <div
                           key={li}
-                          style={{
-                            marginBottom: 6,
-                            paddingTop: li > 0 ? 6 : 0,
-                            borderTop: li > 0 ? `1px solid ${on.line}` : undefined,
-                            fontStyle: "italic",
-                            fontFamily: font.mono,
-                            fontSize: 13,
-                            color: on.dim,
-                          }}
+                          className={`mb-1.5 font-mono text-note text-on-dim italic ${li > 0 ? "pt-1.5 border-t border-t-on-line" : "pt-0"}`}
                         >
                           {line.musicCue ? `[music: ${line.musicCue}]` : line.text}
                         </div>
                       ) : (
-                        <div key={li} style={{ marginBottom: 6 }}>
-                          <span style={{ fontWeight: 600, color: on.text }}>
+                        <div key={li} className="mb-1.5">
+                          <span className="font-semibold text-on">
                             {line.speaker === "narrator" ? "Narrator" : (nameById[line.speaker] ?? line.speaker)}:{" "}
                           </span>
                           {line.direction && (
-                            <span style={{ color: on.dim, fontStyle: "italic", marginRight: 4 }}>
+                            <span className="mr-1 text-on-dim italic">
                               [{line.direction}]
                             </span>
                           )}
-                          <span style={{ color: on.dim }}>{line.text}</span>
+                          <span className="text-on-dim">{line.text}</span>
                         </div>
                       ),
                     )}
@@ -456,7 +436,7 @@ export function ChapterList({
           })}
         </div>
       ) : (
-        <p style={styles.muted}>No chapters yet.</p>
+        <p className="type-muted">No chapters yet.</p>
       )}
     </Panel>
   );

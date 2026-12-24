@@ -34,7 +34,6 @@ import { useSession } from "./session.js";
 import { cameThroughSmoke, clearSmoke, LONGEST_WAIT_MS } from "./smoke.js";
 import { useTables, type Table } from "./tables.js";
 import { MayHost } from "./hosting.js";
-import { styles } from "./ui.js";
 import { useVoiceClone, voiceStanding } from "./voice.js";
 
 const DmConsole = lazy(() => import("./dm/DmConsole.js"));
@@ -81,8 +80,8 @@ export function App() {
   // in flight is reflected in the dialog's button instead.
   if (session.initializing) {
     return (
-      <main className={`${shell} items-center justify-center`}>
-        <p style={styles.muted}>Loading…</p>
+      <main className={`items-center justify-center ${shell}`}>
+        <p className="type-muted">Loading…</p>
       </main>
     );
   }
@@ -338,14 +337,14 @@ function SignedIn({
         );
       case "dm":
         return (
-          <Suspense fallback={<Page width="console"><p style={styles.muted}>Loading…</p></Page>}>
+          <Suspense fallback={<Page width="console"><p className="type-muted">Loading…</p></Page>}>
             <DmConsole did={player.did} campaign={query.get("campaign")} tables={tables} loading={loading} failed={tablesFailed} onRetry={reloadTables} onLeave={reloadTables} />
           </Suspense>
         );
       case "create":
         return mayHost === undefined && loading ? (
           <Page>
-            <p style={styles.muted}>Loading…</p>
+            <p className="type-muted">Loading…</p>
           </Page>
         ) : (
           <CreateCampaign player={player} invited={mayHost !== false} onBack={back} onCreated={reloadTables} />
@@ -425,7 +424,7 @@ function SignedIn({
           onMenu={() => setMenu("places")}
           note={
             session.simulated && (
-              <span style={styles.meta} title="No orchestrator reachable — signed in with a local stand-in session.">
+              <span className="type-meta" title="No orchestrator reachable — signed in with a local stand-in session.">
                 demo session
               </span>
             )

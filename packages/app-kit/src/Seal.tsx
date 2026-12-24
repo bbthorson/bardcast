@@ -1,5 +1,5 @@
 import { seal as pressSeal, SEAL_GLINT, SEAL_PRESS_R, shadow as shadows, wash, type Seal } from "@bardcast/brand";
-import { createContext, useMemo, type CSSProperties } from "react";
+import { createContext, useMemo } from "react";
 
 /** Stroke weights that read the same at every seal size. */
 function sealStroke(size: number): number {
@@ -15,14 +15,14 @@ export function SealMark({
   size,
   rotate = 0,
   shadow = shadows.mark,
-  style,
+  className = "",
   label,
 }: {
   seal: Seal;
   size: number;
   rotate?: number;
   shadow?: string;
-  style?: CSSProperties;
+  className?: string;
   label?: string;
 }) {
   const sw = sealStroke(size);
@@ -34,8 +34,8 @@ export function SealMark({
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
-      className="flex-none overflow-visible"
-      style={{ filter: `drop-shadow(${shadow})`, transform: rotate ? `rotate(${rotate}deg)` : undefined, ...style }}
+      className={`flex-none overflow-visible ${className}`}
+      style={{ filter: `drop-shadow(${shadow})`, transform: rotate ? `rotate(${rotate}deg)` : undefined }}
     >
       <path d={seal.blob} fill={seal.wax} />
       <circle cx="50" cy="50" r={SEAL_PRESS_R} fill={seal.press} />

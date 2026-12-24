@@ -10,7 +10,7 @@ import type { SceneCharacter } from "../components/place/PlaceScene.js";
 import { useMyCharacters, type MyCharacters } from "../characters.js";
 import { useMayHost } from "../hosting.js";
 import { path } from "../routes.js";
-import { LoadFailed, styles } from "../ui.js";
+import { LoadFailed } from "../ui.js";
 import { lookOf } from "./CreationWalk.js";
 
 /** What a character wears before a campaign gives them a place in its party. */
@@ -205,35 +205,35 @@ export function Home({
             : "Nobody's come for you yet";
 
   return (
-    <Page style={{ paddingTop: 0 }}>
-      <div style={{ margin: "0 -24px 18px" }}>
+    <Page className="pt-0">
+      <div className="-mx-6 mb-4.5">
         <HomeRoom {...room} campaigns={tables.map((t) => t.id)} waiting={actions.some((a) => a.campaignId)} />
       </div>
-      <header style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 16 }}>
-        <p style={styles.eyebrow}>The Lantern</p>
-        <h1 style={styles.h1}>{title}</h1>
+      <header className="mb-4 flex flex-col gap-1.5">
+        <p className="type-eyebrow">The Lantern</p>
+        <h1 className="type-h1">{title}</h1>
       </header>
       {loading ? (
-        <p style={styles.muted}>Checking for anything new…</p>
+        <p className="type-muted">Checking for anything new…</p>
       ) : (
-        <section style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        <section className="flex flex-col gap-5">
           {actions.map((a, i) => (
-            <Sheet key={a.key} style={{ gap: 6 }}>
-              <span style={styles.meta}>{a.context}</span>
-              <h2 style={styles.h2}>{a.title}</h2>
-              {a.body && <p style={styles.muted}>{a.body}</p>}
-              <Button look={i === 0 ? "candle" : "compact"} href={a.href} style={{ alignSelf: "flex-start", marginTop: 10 }}>
+            <Sheet key={a.key} className="gap-1.5">
+              <span className="type-meta">{a.context}</span>
+              <h2 className="type-h2">{a.title}</h2>
+              {a.body && <p className="type-muted">{a.body}</p>}
+              <Button look={i === 0 ? "candle" : "compact"} href={a.href} className="mt-2.5 self-start">
                 {a.cta}
               </Button>
             </Sheet>
           ))}
 
           {answered.length > 0 && (
-            <div style={{ ...styles.card, display: "flex", flexDirection: "column", gap: 14 }}>
+            <div className="card flex flex-col gap-3.5">
               {answered.map((a) => (
-                <div key={a.id} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                  <span style={styles.meta}>{a.title}</span>
-                  <p style={styles.muted}>{a.note}</p>
+                <div key={a.id} className="flex flex-col gap-0.5">
+                  <span className="type-meta">{a.title}</span>
+                  <p className="type-muted">{a.note}</p>
                 </div>
               ))}
 
@@ -245,10 +245,10 @@ export function Home({
           {failed && <LoadFailed what="everything on this page" onRetry={onRetry} />}
 
           {!hasTables && !failed && (
-            <Sheet style={{ gap: 6 }}>
-              <h2 style={styles.h2}>{mayHost ? "Join a campaign, or host one" : "Join a campaign"}</h2>
-              <p style={styles.muted}>Got a code from your DM? Use it to join.{mayHost && " Or host a campaign and be the DM yourself."}</p>
-              <div style={{ ...styles.row, marginTop: 10 }}>
+            <Sheet className="gap-1.5">
+              <h2 className="type-h2">{mayHost ? "Join a campaign, or host one" : "Join a campaign"}</h2>
+              <p className="type-muted">Got a code from your DM? Use it to join.{mayHost && " Or host a campaign and be the DM yourself."}</p>
+              <div className="mt-2.5 flex flex-wrap gap-3">
                 {mayHost && (
                   <Button look={actions.length === 0 ? "candle" : "secondary"} href={path.create}>
                     {lines.host}
@@ -262,7 +262,7 @@ export function Home({
           )}
 
           {hasTables && !failed && actions.length === 0 && answered.length === 0 && (
-            <p style={styles.muted}>Your DM's next question will show up here.</p>
+            <p className="type-muted">Your DM's next question will show up here.</p>
           )}
         </section>
       )}

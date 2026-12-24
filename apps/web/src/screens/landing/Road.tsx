@@ -68,17 +68,17 @@ export function Road({
       <WoodsBackdrop clearing={vh - 300} walked={atCamp ? 0 : WALKED} transition={passing}>
         <div style={above}>
           {/* Stamped out as they get up. */}
-          <div style={{ position: "absolute", inset: 0, ...behind, opacity: moment === "idle_camp" ? 1 : 0, transition: still ? "none" : `${passing}, opacity 1600ms ease` }}>
-            <div style={{ position: "absolute", left: `calc(50% + ${fire[0]}px)`, top: vh - fire[1] - 152, width: 164, height: 180, transform: "translateX(-50%) scale(0.5)", transformOrigin: "50% 84%" }}>
+          <div className={`absolute inset-0 ${moment === "idle_camp" ? "opacity-100" : "opacity-0"}`} style={{ ...behind, transition: still ? "none" : `${passing}, opacity 1600ms ease` }}>
+            <div className="absolute h-45 w-41 origin-[50%_84%] -translate-x-1/2 scale-50" style={{ left: `calc(50% + ${fire[0]}px)`, top: vh - fire[1] - 152 }}>
               <Fire motion={!still} />
             </div>
           </div>
-          <svg width={1} height={1} style={{ position: "absolute", left: "50%", top: 0, overflow: "visible" }}>
+          <svg width={1} height={1} className="absolute top-0 left-1/2 overflow-visible">
             {(["third", "mara", "tomas"] as const).map((who) => {
               const { hue, look } = CAST[who];
               const seen = clear || (after && sight.includes(who));
               return (
-                <g key={who} style={{ ...place(atCamp ? camp(SPOTS[who].camp) : SPOTS[who][after ? "after" : "ahead"], WALK_MS), opacity: seen ? 1 : 0 }}>
+                <g key={who} className={seen ? "opacity-100" : "opacity-0"} style={{ ...place(atCamp ? camp(SPOTS[who].camp) : SPOTS[who][after ? "after" : "ahead"], WALK_MS) }}>
                   <Figure look={look} cloak={voiceColor(hue)} edge={speaking === who ? voiceColor(hue) : placeScene.cutout.party} resting={moment === "idle_camp"} walking={walking && !still} back={walking} />
                 </g>
               );
@@ -87,7 +87,7 @@ export function Road({
             <g style={place(YOU[moment === "idle_camp" ? "camp" : moment === "break_camp" ? "hidden" : "road"], moment === "break_camp" ? HIDE_MS : 1400)}>
               <Figure look="ghost" edge={placeScene.cutout.me} walking={walking && !still} back={!after} />
             </g>
-            <g style={{ ...behind, opacity: clear ? 1 : 0, transition: still ? "none" : `${passing}, opacity 1200ms ease` }}>
+            <g className={clear ? "opacity-100" : "opacity-0"} style={{ ...behind, transition: still ? "none" : `${passing}, opacity 1200ms ease` }}>
               <Rocks at={[ROCKS[0], vh - ROCKS[1]]} />
             </g>
           </svg>

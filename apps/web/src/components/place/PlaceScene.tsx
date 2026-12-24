@@ -40,17 +40,9 @@ function Standing({ foot, flat, walker, children }: { foot: Point; flat?: boolea
   return (
     <svg
       aria-hidden
-      className={walker ? "bc-walker" : undefined}
+      className={`pointer-events-none absolute aspect-square overflow-visible ${walker ? "bc-walker" : ""}`}
       viewBox="0 0 1 1"
-      style={{
-        position: "absolute",
-        ...at(foot, size),
-        width: `${100 / size.width}%`,
-        aspectRatio: "1",
-        overflow: "visible",
-        zIndex: flat ? 0 : Math.round(foot.y),
-        pointerEvents: "none",
-      }}
+      style={{ ...at(foot, size), width: `${100 / size.width}%`, zIndex: flat ? 0 : Math.round(foot.y) }}
     >
       {children}
     </svg>
@@ -62,8 +54,8 @@ export function Scene({ setting, width, height, pieces, children }: Size & { set
   const Setting = SETTINGS[setting];
   return (
     <SceneSize value={{ width, height }}>
-      <div style={{ position: "relative", width: "100%", aspectRatio: `${width} / ${height}`, overflow: "hidden", isolation: "isolate" }}>
-        <svg aria-hidden viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
+      <div className="relative isolate w-full overflow-hidden" style={{ aspectRatio: `${width} / ${height}` }}>
+        <svg aria-hidden viewBox={`0 0 ${width} ${height}`} className="absolute inset-0 size-full">
           <Setting width={width} height={height} />
         </svg>
 
@@ -77,7 +69,7 @@ export function Scene({ setting, width, height, pieces, children }: Size & { set
         })}
 
         {/* The dark at the edges, over everything but what can be pressed. */}
-        <div aria-hidden style={{ position: "absolute", inset: 0, zIndex: height + 1, pointerEvents: "none", background: `radial-gradient(ellipse at 50% 45%, transparent 55%, ${paint.dusk} 115%)` }} />
+        <div aria-hidden className="pointer-events-none absolute inset-0" style={{ zIndex: height + 1, background: `radial-gradient(ellipse at 50% 45%, transparent 55%, ${paint.dusk} 115%)` }} />
 
         {children}
       </div>
@@ -91,8 +83,8 @@ export function Person({ character: c, foot, look, walking = false }: { characte
   return c.sprite ? (
     <span
       aria-hidden
-      className={c.isMe ? "bc-walker" : undefined}
-      style={{ position: "absolute", ...at(foot, size), zIndex: Math.round(foot.y), transform: "translate(-50%, -100%)", lineHeight: 0, pointerEvents: "none" }}
+      className={`pointer-events-none absolute -translate-x-1/2 -translate-y-full leading-0 ${c.isMe ? "bc-walker" : ""}`}
+      style={{ ...at(foot, size), zIndex: Math.round(foot.y) }}
     >
       <RpgActorSprite sprite={c.sprite} size={68} walking={walking} alt="" />
     </span>
@@ -143,20 +135,10 @@ export function PlaceScene({
             aria-pressed={marker.selected}
             disabled={disabled}
             onClick={() => onPick(spot.id)}
-            style={{
-              position: "absolute",
-              ...at(spot),
-              transform: "translate(-50%, -50%)",
-              zIndex: height + 2,
-              width: 48,
-              height: 48,
-              padding: 0,
-              border: "none",
-              background: "transparent",
-              cursor: "pointer",
-            }}
+            className="absolute size-12 -translate-1/2 cursor-pointer border-0 bg-transparent p-0"
+            style={{ ...at(spot), zIndex: height + 2 }}
           >
-            <svg aria-hidden viewBox="0 0 48 48" width={48} height={48} style={{ display: "block" }}>
+            <svg aria-hidden viewBox="0 0 48 48" width={48} height={48} className="block">
               <g transform="translate(4 4) scale(0.4)">
                 <polygon
                   points="25,6 75,6 100,50 75,94 25,94 0,50"

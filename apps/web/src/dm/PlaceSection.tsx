@@ -1,12 +1,10 @@
 import { Button, Field, Notice } from "@bardcast/app-kit";
-import { on } from "@bardcast/brand";
 import { MAX_MOMENTS, placeTemplate, withoutOwnMoment, type CampaignDetail, type HeardBy, type Moment, type Place } from "@bardcast/domain";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { placeApi, type MomentDraft } from "./api.js";
 import { LoadFailed } from "../ui.js";
 import { memberName } from "../names.js";
 import { Panel } from "./Panel.js";
-import { styles } from "./styles.js";
 
 /**
  * The place the party is in (docs/places.md): Bardcast suggests things to do,
@@ -44,7 +42,7 @@ export function PlaceSection({ campaignId, party, onOpened }: { campaignId: stri
 
   if (!place) {
     return failed ? (
-      <div style={{ marginTop: 24 }}>
+      <div className="mt-6">
         <LoadFailed what="where the party is" onRetry={() => setAttempt((n) => n + 1)} />
       </div>
     ) : null;
@@ -95,26 +93,26 @@ export function PlaceSection({ campaignId, party, onOpened }: { campaignId: stri
         </Button>
       }
     >
-      <div style={styles.formRow}>
-        <Field label="What it's called" style={{ flex: "1 1 180px" }}>
-          {(control) => <input {...control} key={place.name} defaultValue={place.name} maxLength={80} onBlur={(e) => describe("name", e.target.value)} style={styles.input} />}
+      <div className="flex flex-wrap gap-4">
+        <Field label="What it's called" className="grow basis-45">
+          {(control) => <input {...control} key={place.name} defaultValue={place.name} maxLength={80} onBlur={(e) => describe("name", e.target.value)} className="field-dense" />}
         </Field>
-        <Field label="What you want from it (only you see this)" style={{ flex: "3 1 280px" }}>
+        <Field label="What you want from it (only you see this)" className="grow-3 basis-70">
           {(control) => <input
             {...control}
             defaultValue={place.aim ?? ""}
             maxLength={500}
             placeholder="They should leave knowing someone is following them."
             onBlur={(e) => describe("aim", e.target.value)}
-            style={styles.input}
+            className="field-dense"
           />}
         </Field>
       </div>
 
       {place.moments.length > 0 && (
-        <ul style={{ listStyle: "none", margin: "20px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+        <ul className="mt-5 flex list-none flex-col gap-2.5">
           {place.moments.map((m) => (
-            <li key={m.id} style={{ ...styles.well, ...(m.status === "kept" ? { borderColor: on.good } : {}) }}>
+            <li key={m.id} className={`well ${m.status === "kept" ? "border-on-good" : ""}`}>
               {editing === m.id ? (
                 <MomentForm
                   moment={m}
@@ -129,16 +127,16 @@ export function PlaceSection({ campaignId, party, onOpened }: { campaignId: stri
                 />
               ) : (
                 <>
-                  <p style={styles.muted}>
+                  <p className="type-muted">
                     {template.spots.find((s) => s.id === m.spot)?.label ?? "Somewhere"} · for {m.audience.length > 0 ? m.audience.map(nameOf).join(" and ") : "everyone"} ·{" "}
                     {m.heardBy === "dm" ? "only you will hear" : "the party will hear"}
                   </p>
-                  {m.scene && <p style={{ margin: "6px 0 0", fontSize: 15 }}>{m.scene}</p>}
-                  <p style={{ margin: "6px 0 0", fontWeight: 500 }}>{m.title}</p>
+                  {m.scene && <p className="mt-1.5 text-button-small">{m.scene}</p>}
+                  <p className="mt-1.5 font-medium">{m.title}</p>
                   {m.promptUri ? (
-                    <p style={{ ...styles.muted, marginTop: 8, color: on.good }}>Players can see this one.</p>
+                    <p className="type-muted mt-2 text-on-good">Players can see this one.</p>
                   ) : (
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+                    <div className="mt-2.5 flex flex-wrap gap-2">
                       <Button look="tiny"
                         disabled={busy !== null}
                         aria-pressed={m.status === "kept"}
@@ -165,7 +163,7 @@ export function PlaceSection({ campaignId, party, onOpened }: { campaignId: stri
       )}
 
       {editing === "new" ? (
-        <div style={{ ...styles.well, marginTop: 10 }}>
+        <div className="well mt-2.5">
           <MomentForm
             template={template}
             party={party}
@@ -179,27 +177,27 @@ export function PlaceSection({ campaignId, party, onOpened }: { campaignId: stri
         </div>
       ) : (
         !full && (
-          <Button look="tiny" style={{ marginTop: 14 }} onClick={() => setEditing("new")}>
+          <Button look="tiny" className="mt-3.5" onClick={() => setEditing("new")}>
             Write one yourself
           </Button>
         )
       )}
 
       {error && (
-        <Notice tone="bad" style={{ marginTop: 14 }}>
+        <Notice tone="bad" className="mt-3.5">
           {error}
         </Notice>
       )}
 
       {(!place.openedAt || waiting.length > 0) && (
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, marginTop: 18 }}>
+        <div className="mt-4.5 flex flex-wrap items-center gap-3.5">
           <Button
             disabled={busy !== null || !canOpen}
             onClick={() => void run("open", () => placeApi.open(campaignId)).then((ok) => ok && onOpened())}
           >
             {busy === "open" ? "Opening…" : place.openedAt ? `Put in ${waiting.length === 1 ? "one more" : `${waiting.length} more`}` : "Open the doors"}
           </Button>
-          <span style={styles.muted}>
+          <span className="type-muted">
             {missing.length > 0
               ? `Keep something just for ${missing.join(" and ")} first.`
               : waiting.length === 0
@@ -235,7 +233,7 @@ function MomentForm({
   const [spot, setSpot] = useState(moment?.spot ?? first.id);
   const [audience, setAudience] = useState<string[]>(moment?.audience ?? []);
   const [heardBy, setHeardBy] = useState(moment?.heardBy ?? first.heardBy ?? "party");
-  const third = { flex: "1 1 160px" } as const;
+  const third = "grow basis-40";
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -243,15 +241,15 @@ function MomentForm({
   }
 
   return (
-    <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <form onSubmit={submit} className="flex flex-col gap-3.5">
       <Field label="What they find" optional>
-        {(control) => <textarea {...control} rows={2} maxLength={3000} value={scene} onChange={(e) => setScene(e.target.value)} style={styles.textarea} />}
+        {(control) => <textarea {...control} rows={2} maxLength={3000} value={scene} onChange={(e) => setScene(e.target.value)} className="field-dense field-tall" />}
       </Field>
       <Field label="What you ask them">
-        {(control) => <input {...control} required maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} style={styles.input} />}
+        {(control) => <input {...control} required maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} className="field-dense" />}
       </Field>
-      <div style={styles.formRow}>
-        <Field label="Where" style={third}>
+      <div className="flex flex-wrap gap-4">
+        <Field label="Where" className={third}>
           {(control) => <select
             {...control}
             value={spot}
@@ -260,7 +258,7 @@ function MomentForm({
               // Some spots are for private words. Follow the spot until the DM has said otherwise for this moment.
               if (!moment) setHeardBy(template.spots.find((s) => s.id === e.target.value)?.heardBy ?? "party");
             }}
-            style={styles.input}
+            className="field-dense"
           >
             {template.spots.map((s) => (
               <option key={s.id} value={s.id}>
@@ -269,8 +267,8 @@ function MomentForm({
             ))}
           </select>}
         </Field>
-        <Field label="Who it's for" style={third}>
-          {(control) => <select {...control} value={audience.join(" ")} onChange={(e) => setAudience(e.target.value ? e.target.value.split(" ") : [])} style={styles.input}>
+        <Field label="Who it's for" className={third}>
+          {(control) => <select {...control} value={audience.join(" ")} onChange={(e) => setAudience(e.target.value ? e.target.value.split(" ") : [])} className="field-dense">
             <option value="">Everyone</option>
             {audience.length > 1 && <option value={audience.join(" ")}>{audience.map(nameOf).join(" and ")}</option>}
             {party.map((p) => (
@@ -280,14 +278,14 @@ function MomentForm({
             ))}
           </select>}
         </Field>
-        <Field label="Who can hear the answer" style={third}>
-          {(control) => <select {...control} value={heardBy} onChange={(e) => setHeardBy(e.target.value as HeardBy)} style={styles.input}>
+        <Field label="Who can hear the answer" className={third}>
+          {(control) => <select {...control} value={heardBy} onChange={(e) => setHeardBy(e.target.value as HeardBy)} className="field-dense">
             <option value="party">The whole party</option>
             <option value="dm">Only me</option>
           </select>}
         </Field>
       </div>
-      <div style={{ display: "flex", gap: 8 }}>
+      <div className="flex gap-2">
         <Button type="submit" look="tiny" disabled={busy || !title.trim()}>
           Keep it
         </Button>

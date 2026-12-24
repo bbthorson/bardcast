@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "./Button.js";
 
 /** How wide a page's column is: a phone, something long to read, or the DM's console. */
@@ -13,7 +13,7 @@ export function Page({
   eyebrow,
   title,
   lede,
-  style,
+  className = "",
   children,
 }: {
   width?: keyof typeof pageWidth;
@@ -25,15 +25,15 @@ export function Page({
   eyebrow?: ReactNode;
   title?: ReactNode;
   lede?: ReactNode;
-  style?: CSSProperties;
+  className?: string;
   children?: ReactNode;
 }) {
   return (
-    <div className={`relative mx-auto w-full px-6 pt-3 pb-12 text-shadow-woods ${widths[width]}`} style={style}>
+    <div className={`page ${widths[width]} ${className}`}>
       {(back || aside) && (
         <div className="mb-3 flex items-center justify-between gap-3">
           {back ? (
-            <Button look="quiet" className="-ml-2.5 [clip-path:none] px-2.5" onClick={back}>
+            <Button look="quiet" className="-ml-2.5 px-2.5 [clip-path:none]" onClick={back}>
               ‹ Back
             </Button>
           ) : (
@@ -55,9 +55,9 @@ export function Page({
 }
 
 /** A small heading and what's under it, on the woods or on a sheet. */
-export function Section({ title, aside, gap = 10, style, children }: { title: ReactNode; aside?: ReactNode; gap?: number; style?: CSSProperties; children: ReactNode }) {
+export function Section({ title, aside, gap = 10, className = "", children }: { title: ReactNode; aside?: ReactNode; gap?: number; className?: string; children: ReactNode }) {
   return (
-    <section className="relative flex flex-col" style={{ gap, ...style }}>
+    <section className={`section ${className}`} style={{ gap }}>
       <div className="flex items-baseline justify-between gap-3" style={{ marginBottom: Math.max(0, 10 - gap) }}>
         <h2 className="type-eyebrow">{title}</h2>
         {aside && <span className="type-meta">{aside}</span>}
@@ -81,8 +81,8 @@ export function RowLink({ href, title, note, more }: { href: string; title: Reac
 export function RowText({ title, note }: { title: ReactNode; note?: ReactNode }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className="block type-h3 wrap-anywhere">{title}</span>
-      {note && <span className="mt-0.5 flex items-center gap-2 type-meta">{note}</span>}
+      <span className="type-h3 block wrap-anywhere">{title}</span>
+      {note && <span className="type-meta mt-0.5 flex items-center gap-2">{note}</span>}
     </span>
   );
 }

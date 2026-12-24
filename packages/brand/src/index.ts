@@ -6,9 +6,9 @@
  * prompt card) is vellum laid on top. Every player gets a voice colour and a
  * wax seal pressed from their own recording.
  *
- * theme.css holds the same values for Tailwind, which is what new UI is written
- * in. These are for what's drawn in code (scenes, seals, stains) and for screens
- * still using inline styles. A test in apps/web holds the two together.
+ * theme.css holds the same values for Tailwind, which is what the app is written
+ * in, and the surfaces themselves. These are for what's drawn in code (scenes,
+ * seals, stains). A test in apps/web holds the two together.
  */
 
 export * from "./marks.js";
@@ -77,7 +77,7 @@ export const font = {
 
 /**
  * What's drawn on a surface, in whatever reads on it. A surface sets these (see
- * `ground`), so the same words and fields work on felt and on vellum without
+ * `surface-vellum` in theme.css), so the same words and fields work on felt and on vellum without
  * being told which they're on. Felt is what you get if nothing has set them.
  */
 export const on = {
@@ -89,47 +89,6 @@ export const on = {
   well: `var(--bc-on-well, ${color.felt})`,
   good: `var(--bc-on-good, ${color.moss})`,
   bad: `var(--bc-on-bad, ${color.hearthSoft})`,
-} as const;
-
-/** Spread into a surface's style, so everything inside it is drawn for that surface. */
-export const ground = {
-  vellum: {
-    "--bc-on-text": color.ink,
-    "--bc-on-dim": color.inkDim,
-    "--bc-on-line": color.vellumLine,
-    "--bc-on-well": color.vellumRaised,
-    "--bc-on-good": color.mossInk,
-    "--bc-on-bad": color.hearthInk,
-    color: color.ink,
-    colorScheme: "light",
-    // Words over the woods have one, and it's inherited.
-    textShadow: "none",
-  },
-} as const;
-
-/** Pure-CSS surface textures. Spread into an inline style. */
-export const texture = {
-  /** Felt: a two-layer dot weave at 9px. */
-  felt: {
-    backgroundColor: color.felt,
-    backgroundImage:
-      "radial-gradient(rgba(236,231,219,0.06) 1px, transparent 1.3px), radial-gradient(rgba(0,0,0,0.3) 1px, transparent 1.3px)",
-    backgroundSize: "9px 9px, 9px 9px",
-    backgroundPosition: "0 0, 4.5px 4.5px",
-  },
-  /** Vellum: a fine 5px grain, with ink as its text colour. */
-  vellum: {
-    backgroundColor: color.vellum,
-    backgroundImage: "radial-gradient(rgba(96,88,73,0.12) 0.8px, transparent 1px)",
-    backgroundSize: "5px 5px",
-    color: color.ink,
-  },
-  /** The room around the table, a looser 14px weave. */
-  room: {
-    backgroundColor: color.room,
-    backgroundImage: "radial-gradient(rgba(236,231,219,0.05) 1px, transparent 1.3px)",
-    backgroundSize: "14px 14px",
-  },
 } as const;
 
 /**

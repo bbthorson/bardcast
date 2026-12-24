@@ -1,6 +1,6 @@
 import { Button, Page } from "@bardcast/app-kit";
 import { Backdrop } from "../components/Backdrop.js";
-import { styles, LogoBar } from "../ui.js";
+import { LogoBar } from "../ui.js";
 
 /** What somebody was on their way to. Another kind of link is another entry. */
 const GATES = {
@@ -42,7 +42,7 @@ export function Gate({ to, newHere, onOpenLogin }: { to: keyof typeof GATES; /**
       <Backdrop fire />
       <LogoBar />
       <Page title={title} lede={body}>
-        <div style={styles.row}>
+        <div className="flex flex-wrap gap-3">
           <Button look="candle" onClick={onOpenLogin}>
             {cta}
           </Button>
@@ -52,7 +52,7 @@ export function Gate({ to, newHere, onOpenLogin }: { to: keyof typeof GATES; /**
             </Button>
           )}
         </div>
-        <p style={{ ...styles.muted, marginTop: 16 }}>{note}</p>
+        <p className="type-muted mt-4">{note}</p>
       </Page>
     </>
   );

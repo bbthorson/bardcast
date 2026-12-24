@@ -3,7 +3,6 @@ import { useAudioRecorder } from "@antiphony/capture-kit";
 import type { SealImprint } from "@bardcast/domain";
 import { useEffect, useMemo, useState } from "react";
 import { imprintFrom, playerSeal, PRESS_MS, type MySeal } from "../seal.js";
-import { styles } from "../ui.js";
 
 /** Say something, see the seal it makes, keep it or try again. The recording never leaves this component. */
 export function PressSeal({ did, mine }: { did: string; mine: MySeal }) {
@@ -66,10 +65,10 @@ export function PressSeal({ did, mine }: { did: string; mine: MySeal }) {
           : null;
 
   return (
-    <div style={{ display: "flex", gap: 18, alignItems: "center", flexWrap: "wrap" }}>
+    <div className="flex flex-wrap items-center gap-4.5">
       <SealMark seal={shown} size={112} label={draft ? "The seal you just made" : "Your seal"} />
-      <div style={{ flex: "1 1 180px", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 10 }}>
-        <p role="status" style={styles.muted}>
+      <div className="flex grow basis-45 flex-col items-start gap-2.5">
+        <p role="status" className="type-muted">
           {status === "recording"
             ? "Say your name, a line, anything."
             : draft
@@ -80,7 +79,7 @@ export function PressSeal({ did, mine }: { did: string; mine: MySeal }) {
                   ? "Pressed from your voice. Your party sees it next to your name."
                   : "Say something for a few seconds and its sound becomes your seal, the mark your party sees. The recording stays on this device."}
         </p>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div className="flex flex-wrap gap-2">
           {status === "recording" ? (
             <Button onClick={stop}>
               Stop

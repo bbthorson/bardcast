@@ -1,10 +1,10 @@
 import { Page, SealMark, Section } from "@bardcast/app-kit";
-import { color, font, ground, on, shadow, shape, texture, tornEdge, voiceColor, voiceHues } from "@bardcast/brand";
+import { color, tornEdge, voiceColor, voiceHues } from "@bardcast/brand";
 import { DEFAULT_THRESHOLDS, type CampaignAction, type CharacterActionEntry, type CharacterDetail, type PlayedSeat, type Register } from "@bardcast/domain";
 import { useMemo, useState, useEffect } from "react";
 import type { CharacterView } from "../fixtures/gawain.js";
 import { playerSeal } from "../seal.js";
-import { Dot, HandNote, LoadFailed, RingStain, styles, Waveform } from "../ui.js";
+import { Dot, HandNote, LoadFailed, RingStain, Waveform } from "../ui.js";
 import { SrdCredit } from "../components/SrdCredit.js";
 import { AttacksAndGear } from "../components/AttacksAndGear.js";
 import { fetchCharacterDetail } from "../api.js";
@@ -196,35 +196,35 @@ export function CharacterSheet({
             }}
           />
         ) : (
-          <p style={styles.muted}>{load === "loading" ? "Loading character…" : "We couldn't find that character in this campaign."}</p>
+          <p className="type-muted">{load === "loading" ? "Loading character…" : "We couldn't find that character in this campaign."}</p>
         )}
       </Page>
     );
   }
 
   return (
-    <Page back={onBack} aside={<span style={styles.meta}>{chapterLabel}</span>} style={{ paddingBottom: 0 }}>
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: "0 0 28px", textAlign: "center" }}>
+    <Page back={onBack} aside={<span className="type-meta">{chapterLabel}</span>} className="pb-0">
+      <div className="flex flex-col items-center gap-3 px-0 pt-0 pb-7 text-center">
         {/* TODO(bardcast): add a play button here once a sample of the character's cloned voice exists. */}
         <SealMark seal={heroSeal} size={210} label={`${c.name}'s voice seal`} />
-        <h1 style={{ ...styles.h1, marginTop: 4 }}>{c.name}</h1>
-        <p style={{ ...styles.lede, maxWidth: 300 }}>{c.concept}</p>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
-          <span style={styles.chip}>{c.pronouns}</span>
+        <h1 className="type-h1 mt-1">{c.name}</h1>
+        <p className="type-lede max-w-75">{c.concept}</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <span className="chip">{c.pronouns}</span>
           {played && (
-            <span style={styles.chip}>
+            <span className="chip">
               {played.class} · lvl {played.level} · prof +{played.proficiencyBonus}
             </span>
           )}
-          {liveData?.sheet?.species && <span style={styles.chip}>{liveData.sheet.species}</span>}
-          {liveData?.sheet?.background && <span style={styles.chip}>{liveData.sheet.background}</span>}
+          {liveData?.sheet?.species && <span className="chip">{liveData.sheet.species}</span>}
+          {liveData?.sheet?.background && <span className="chip">{liveData.sheet.background}</span>}
           {c.player && (
-            <span style={styles.chip}>
-              played by <span style={{ fontFamily: font.mono }}>{c.player}</span>
+            <span className="chip">
+              played by <span className="font-mono">{c.player}</span>
             </span>
           )}
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, ...styles.meta }}>
+        <div className="type-meta flex items-center gap-2">
           <Dot tone={c.voice.status === "unlinked" ? color.hearthSoft : color.moss} />
           {c.voice.status === "unlinked"
             ? "voice not set up"
@@ -232,39 +232,32 @@ export function CharacterSheet({
         </div>
       </div>
 
-      <div style={{ ...texture.vellum, ...ground.vellum, position: "relative", margin: "0 -24px", clipPath: torn, padding: "40px 24px 36px", display: "flex", flexDirection: "column", gap: 30 }}>
+      <div className="relative -mx-6 flex flex-col gap-7.5 surface-vellum px-6 pt-10 pb-9" style={{ clipPath: torn }}>
         {/* The one stain on this screen: a cup ring in the corner, clear of the text. */}
-        <RingStain seed="cup-3" tone="tea" style={{ right: -46, top: -40, width: 180, height: 180 }} />
+        <RingStain seed="cup-3" tone="tea" className="-top-10 -right-11.5 size-45" />
 
         {c.stats && (
         <Section title="Abilities" aside={`lvl ${c.stats.level} · ac ${c.stats.ac} · hp ${c.stats.hp[0]}/${c.stats.hp[1]}`}>
           {played && played.conditions.length > 0 && (
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            <div className="flex flex-wrap gap-1.5">
               {played.conditions.map((cond) => (
                 <span
                   key={cond}
-                  style={{
-                    fontFamily: font.mono,
-                    fontSize: 11,
-                    padding: "2px 8px",
-                    borderRadius: shape.radius.chip,
-                    background: color.hearthInk,
-                    color: color.chalk,
-                  }}
+                  className="rounded-chip bg-hearth-ink px-2 py-0.5 font-mono text-tick text-chalk"
                 >
                   {cond}
                 </span>
               ))}
             </div>
           )}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(6, minmax(0, 1fr))", gap: 6 }}>
+          <div className="grid grid-cols-6 gap-1.5">
             {c.stats.abilities.map(([k, v]) => {
               const mod = Math.floor((v - 10) / 2);
               return (
-                <div key={k} style={{ border: `1px solid ${color.vellumLine}`, borderRadius: shape.radius.well, padding: "8px 0 10px", display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
-                  <span style={{ fontFamily: font.mono, fontSize: 10, letterSpacing: "0.06em", color: color.inkDim }}>{k}</span>
-                  <span style={{ fontFamily: font.display, fontSize: 22 }}>{(mod >= 0 ? "+" : "") + mod}</span>
-                  <span style={{ fontFamily: font.mono, fontSize: 11, color: color.inkDim }}>{v}</span>
+                <div key={k} className="flex flex-col items-center gap-0.5 rounded-well border border-vellum-line px-0 pt-2 pb-2.5">
+                  <span className="font-mono text-mini tracking-figure text-ink-dim">{k}</span>
+                  <span className="font-display text-figure">{(mod >= 0 ? "+" : "") + mod}</span>
+                  <span className="font-mono text-tick text-ink-dim">{v}</span>
                 </div>
               );
             })}
@@ -275,12 +268,12 @@ export function CharacterSheet({
 
         {(c.drives.length > 0 || c.dmNote) && (
         <Section title={`What drives ${pronoun.subj}`}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, fontFamily: font.display, fontSize: 19, lineHeight: 1.3 }}>
+          <div className="flex flex-col gap-2.5 font-display text-name leading-[1.3]">
             {c.drives.map((d) => (
               <span key={d}>{d}</span>
             ))}
             {c.dmNote && (
-              <HandNote ground="vellum" style={{ alignSelf: "flex-end", marginTop: 2 }}>
+              <HandNote ground="vellum" className="mt-0.5 self-end">
                 {c.dmNote}
               </HandNote>
             )}
@@ -289,34 +282,34 @@ export function CharacterSheet({
         )}
 
         <Section title="Traits, as heard" aside="confidence" gap={14}>
-          {c.traits.length === 0 && <span style={{ fontSize: 15, color: color.inkDim }}>No traits yet. They show up as answers come in.</span>}
+          {c.traits.length === 0 && <span className="text-button-small text-ink-dim">No traits yet. They show up as answers come in.</span>}
           {c.traits.map(([name, conf]) => {
             const learning = conf < LINE;
             return (
-              <div key={name} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 15 }}>
-                  <span style={{ fontWeight: 500 }}>{name}</span>
-                  <span style={{ fontFamily: font.mono, fontSize: 13, color: color.inkDim }}>{learning ? `${conf}% · learning` : `${conf}%`}</span>
+              <div key={name} className="flex flex-col gap-1.5">
+                <div className="flex justify-between text-button-small">
+                  <span className="font-medium">{name}</span>
+                  <span className="font-mono text-note text-ink-dim">{learning ? `${conf}% · learning` : `${conf}%`}</span>
                 </div>
-                <div style={{ position: "relative", height: 4, background: color.vellumLine, borderRadius: 2 }} role="meter" aria-valuenow={conf} aria-valuemin={0} aria-valuemax={100} aria-label={name}>
-                  <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${conf}%`, background: learning ? color.learning : inkVoice, borderRadius: 2 }} />
-                  <div style={{ position: "absolute", left: `${LINE}%`, top: -3, bottom: -3, width: 1, background: color.inkDim }} />
+                <div className="relative h-1 rounded-bar bg-vellum-line" role="meter" aria-valuenow={conf} aria-valuemin={0} aria-valuemax={100} aria-label={name}>
+                  <div className="absolute inset-y-0 left-0 rounded-bar" style={{ width: `${conf}%`, background: learning ? color.learning : inkVoice }} />
+                  <div className="absolute -inset-y-0.75 w-px bg-ink-dim" style={{ left: `${LINE}%` }} />
                 </div>
               </div>
             );
           })}
-          <span style={{ fontSize: 13, color: color.inkDim }}>Tick marks the {LINE}% line. Traits below it are still being learned.</span>
+          <span className="text-note text-ink-dim">Tick marks the {LINE}% line. Traits below it are still being learned.</span>
         </Section>
 
         {c.exemplars.length > 0 && (
         <Section title={`In ${pronoun.poss.toLowerCase()} own words`}>
           {c.exemplars.map((e, i) => (
-            <figure key={i} style={{ border: `1px solid ${color.vellumLine}`, borderRadius: shape.radius.well, background: color.vellumRaised, boxShadow: shadow.scrap, margin: 0, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
-              <blockquote style={{ margin: 0, fontFamily: font.display, fontSize: 18, lineHeight: 1.35 }}>“{e.quote}”</blockquote>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <figure key={i} className="flex flex-col gap-3 rounded-well border border-vellum-line bg-vellum-raised p-4 shadow-scrap">
+              <blockquote className="font-display text-said">“{e.quote}”</blockquote>
+              <div className="flex items-center gap-2.5">
                 {/* TODO(bardcast): add a play button here once the reply this quote came from can be played. */}
                 <Waveform seed={`ex${i + 1}`} bars={30} height={24} fill={inkVoice} />
-                <span style={{ fontFamily: font.mono, fontSize: 12, color: color.inkDim, marginLeft: "auto" }}>{e.chapter}</span>
+                <span className="ml-auto font-mono text-meta text-ink-dim">{e.chapter}</span>
               </div>
             </figure>
           ))}
@@ -330,23 +323,16 @@ export function CharacterSheet({
             const mod = roll ? (roll.modifier >= 0 ? `+${roll.modifier}` : String(roll.modifier)) : "";
             const chips = effectChipsFor(action, charUris);
             return (
-              <div key={uri} style={{ display: "grid", gridTemplateColumns: "96px 1fr", gap: 12, padding: "12px 0", borderTop: `1px solid ${color.vellumLine}` }}>
-                <span style={{ fontFamily: font.mono, fontSize: 12, color: color.inkDim, paddingTop: 2 }}>
+              <div key={uri} className="grid grid-cols-[--spacing(24)_1fr] gap-3 border-t border-t-vellum-line px-0 py-3">
+                <span className="pt-0.5 font-mono text-meta text-ink-dim">
                   {storyDate ?? chapterTitle ?? "Table"}
                 </span>
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <span style={{ fontSize: 15, lineHeight: 1.4 }}>{stripCharPrefix(action.label, characterId, c.name)}</span>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+                <div className="flex flex-col gap-1">
+                  <span className="text-button-small leading-[1.4]">{stripCharPrefix(action.label, characterId, c.name)}</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {roll && (
                       <span
-                        style={{
-                          fontFamily: font.mono,
-                          fontSize: 11,
-                          padding: "1px 6px",
-                          borderRadius: shape.radius.chip,
-                          border: `1px solid ${color.vellumLine}`,
-                          color: roll.outcome === "failure" || roll.outcome === "critical-failure" ? on.bad : color.inkDim,
-                        }}
+                        className={`rounded-chip border border-vellum-line px-1.5 py-px font-mono text-tick ${roll.outcome === "failure" || roll.outcome === "critical-failure" ? "text-on-bad" : "text-ink-dim"}`}
                       >
                         d20 {roll.d20}{mod} = {roll.total} vs DC {roll.dc}
                       </span>
@@ -354,15 +340,7 @@ export function CharacterSheet({
                     {chips.map((chip, ci) => (
                       <span
                         key={ci}
-                        style={{
-                          fontFamily: font.mono,
-                          fontSize: 11,
-                          padding: "1px 6px",
-                          borderRadius: shape.radius.chip,
-                          background: color.vellumRaised,
-                          border: `1px solid ${color.vellumLine}`,
-                          color: chip.startsWith("-") ? on.bad : color.inkDim,
-                        }}
+                        className={`rounded-chip border border-vellum-line bg-vellum-raised px-1.5 py-px font-mono text-tick ${chip.startsWith("-") ? "text-on-bad" : "text-ink-dim"}`}
                       >
                         {chip}
                       </span>
@@ -376,11 +354,11 @@ export function CharacterSheet({
         ) : c.arc.length > 0 && (
         <Section title={`${pronoun.poss} arc so far`} gap={0}>
           {c.arc.map((a) => (
-            <div key={a.date} style={{ display: "grid", gridTemplateColumns: "96px 1fr", gap: 12, padding: "12px 0", borderTop: `1px solid ${color.vellumLine}` }}>
-              <span style={{ fontFamily: font.mono, fontSize: 12, color: color.inkDim, paddingTop: 2 }}>{a.date}</span>
-              <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                <span style={{ fontSize: 15, lineHeight: 1.4 }}>{a.state}</span>
-                <span style={{ fontFamily: font.mono, fontSize: 11, color: color.inkDim }}>{REGISTER[a.register]}</span>
+            <div key={a.date} className="grid grid-cols-[--spacing(24)_1fr] gap-3 border-t border-t-vellum-line px-0 py-3">
+              <span className="pt-0.5 font-mono text-meta text-ink-dim">{a.date}</span>
+              <div className="flex flex-col gap-0.75">
+                <span className="text-button-small leading-[1.4]">{a.state}</span>
+                <span className="font-mono text-tick text-ink-dim">{REGISTER[a.register]}</span>
               </div>
             </div>
           ))}
@@ -388,7 +366,7 @@ export function CharacterSheet({
         )}
 
         {c.stats && (
-          <SrdCredit style={{ borderTop: `1px solid ${on.line}`, paddingTop: 14 }} />
+          <SrdCredit className="border-t border-t-on-line pt-3.5" />
         )}
       </div>
     </Page>
