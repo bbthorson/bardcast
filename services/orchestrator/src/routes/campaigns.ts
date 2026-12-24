@@ -14,7 +14,7 @@ import {
 import type { Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
-import { mayHost, partyOf, SeatError, takeSeat } from "../use-cases/index.js";
+import { mayHost, openCampaignSpace, partyOf, SeatError, takeSeat } from "../use-cases/index.js";
 import { respond } from "./respond.js";
 import { refuseNonHost, requireCampaignMember, SEAT_ERROR_STATUS, resolvePlayer } from "./shared.js";
 
@@ -95,7 +95,8 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
 
     await svc.antiphony.ensureSpace(campaignSpace(id));
     await svc.store.putCampaign(id, campaign);
-    return respond(c, CampaignSummary, { id, campaign }, 201);
+    await openCampaignSpace(svc, id);
+    return respond(c, CampaignSummary, { id, campaign: (await svc.store.getCampaign(id)) ?? campaign }, 201);
   });
 
   // The DM's choices about how the campaign runs. A field left out stays as it was.

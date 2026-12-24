@@ -17,6 +17,7 @@ import type {
   SealImprint,
   StrongRef,
   VoiceProfile,
+  KeptAnswer,
   Whisper,
 } from "@bardcast/domain";
 
@@ -143,4 +144,8 @@ export interface Store {
   getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null>;
   /** Keep this line unless the player already has one. Returns the one that's kept. */
   claimWhisper(campaignId: string, playerDid: string, whisper: Whisper): Promise<Whisper>;
+  /** The answers to a question that are in the players' own accounts, oldest first; without one, the secrets (use-cases/campaign-space.ts). */
+  listKeptAnswers(campaignId: string, promptUri?: string): Promise<KeptAnswer[]>;
+  putKeptAnswer(campaignId: string, promptUri: string | undefined, answer: KeptAnswer): Promise<void>;
+  deleteKeptAnswer(uri: string): Promise<void>;
 }

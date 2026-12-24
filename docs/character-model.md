@@ -32,7 +32,7 @@ a seat branched from it. See [`character-creation.md`](character-creation.md).*
 | `campaign.action` (a mechanical event and its effects) | Campaign's space | `tid` | Append-only. A seat's hit points, conditions and items are derived from it. |
 | `campaign.chapter` (the episode) | Campaign's space | `tid` | Published to the party, not the public. |
 | Character-creation recordings | A private space in the player's own account, or at Antiphony if it can't hold them | `tid` | What they said while making a character. Where the voice clone starts. |
-| Reply recordings (Antiphony posts) | Campaign's space, held by Antiphony | — | The raw audio behind every seat, behavior model and voice clone. The campaign keeps them. |
+| Reply recordings | The player's own account, in the campaign's space (the DM's), or at Antiphony if it can't hold them | `tid` | The raw audio behind every seat, behavior model and voice clone. The player keeps them. |
 
 **A new campaign starts a fresh seat.** Seats are keyed by (campaign, character).
 Joining replays the player's sheet down to the table's starting level

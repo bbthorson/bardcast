@@ -1,12 +1,12 @@
-import { inSpaceOf, parseSpaceUri, spaceOfRecordUri } from "@bardcast/domain";
+import { inSpaceOf, parseSpaceUri, spaceOfRecordUri, SpaceTypes, type StrongRef } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
 import { PlayerRepoError } from "../ports/player-repo.js";
-import type { SpaceRecording } from "../ports/player-space.js";
+import type { PlayerSpace, SpaceRecording } from "../ports/player-space.js";
 import { reportFailure } from "./failures.js";
 
 /**
- * Recordings kept in a private space in the player's own account
- * (docs/spaces-beta-readiness.md). Antiphony has a working copy of each, so
+ * Recordings kept in the player's own account, in a private space of theirs
+ * (docs/spaces-beta-readiness.md) or a campaign's (campaign-space.ts). Antiphony has a working copy of each, so
  * whatever is deleted has to go from both.
  */
 
@@ -19,6 +19,15 @@ export const needsSignIn = (err: unknown): boolean => err instanceof PlayerRepoE
  * it with Antiphony, so nobody's stuck because of their provider.
  */
 export async function keepInAccount(svc: CoreServices, input: { did: string; audio: Blob; title: string; text?: string }): Promise<string | undefined> {
+  return saveInAccount(svc, input, { pass: (space) => svc.ownSpace!.account.pass({ did: input.did, space }) });
+}
+
+/** The same, for either space: `pass` lets Antiphony in, and `keep` notes where the recording went. */
+export async function saveInAccount(
+  svc: CoreServices,
+  input: Parameters<PlayerSpace["save"]>[0],
+  how: { pass: (space: string) => Promise<string>; keep?: (saved: StrongRef) => Promise<void> },
+): Promise<string | undefined> {
   if (!svc.ownSpace) return undefined;
   const { account, antiphony } = svc.ownSpace;
   let uri: string | undefined;
@@ -26,13 +35,14 @@ export async function keepInAccount(svc: CoreServices, input: { did: string; aud
     const saved = await account.save(input);
     if (!saved) return undefined;
     uri = saved.uri;
-    await antiphony.take({ ...saved, pass: await account.pass({ did: input.did, space: spaceOfRecordUri(uri)! }) });
+    await antiphony.take({ ...saved, pass: await how.pass(spaceOfRecordUri(uri)!) });
+    await how.keep?.(saved);
     return uri;
   } catch (err) {
     // Signed out, or they took the permission back: nothing's broken.
     if (!needsSignIn(err)) await reportFailure(svc, "recording", input.did, err);
     // Not in two places: it's about to be kept with Antiphony instead.
-    if (uri) await removeFromAccount(svc, input.did, [uri]).catch((again: unknown) => reportFailure(svc, "recording", input.did, again));
+    if (uri) await removeBoth(svc, input.did, uri).catch((again: unknown) => reportFailure(svc, "recording", input.did, again));
     return undefined;
   }
 }
@@ -42,37 +52,36 @@ export async function readFromAccount(svc: CoreServices, uri: string): Promise<S
   return (await svc.ownSpace?.antiphony.read(uri)) ?? null;
 }
 
-/** Delete these from the player's account and from Antiphony. Those kept anywhere else are left alone. */
+/** Delete these from the player's own space and from Antiphony. Those kept anywhere else are left alone. */
 export async function removeFromAccount(svc: CoreServices, did: string, uris: string[]): Promise<void> {
-  const theirs = uris.filter((uri) => inSpaceOf(uri, did));
-  if (!theirs.length) return;
-  if (!svc.ownSpace) throw new Error("no way to reach players' own spaces here");
-  const { account, antiphony } = svc.ownSpace;
-  await Promise.all(
-    theirs.map(async (uri) => {
-      await account.remove({ did, uri });
-      await antiphony.forget(uri);
-    }),
-  );
+  await Promise.all(uris.filter((uri) => inSpaceOf(uri, did)).map((uri) => removeBoth(svc, did, uri)));
+}
+
+async function removeBoth(svc: CoreServices, did: string, uri: string): Promise<void> {
+  if (!svc.ownSpace) throw new Error("no way to reach players' own accounts here");
+  await svc.ownSpace.account.remove({ did, uri });
+  await svc.ownSpace.antiphony.forget(uri);
 }
 
 /** Enough to get round everyone, without one run doing too much. */
 const SPACES_AT_ONCE = 25;
 
 /**
- * Have Antiphony look again at players' spaces, so a recording someone deletes
- * from their own account goes from its copy too. It can only look with a pass
- * from the player's sign-in, so one who has signed out waits until they're back.
+ * Have Antiphony look again at players' and campaigns' spaces, so a recording
+ * someone deletes from their own account goes from its copy too. It can look in
+ * a campaign's whenever it likes, on Bardcast's own pass. For a player's own it
+ * needs one from their sign-in, so if they've signed out it waits until they're back.
  * Runs hourly (worker.ts); Antiphony wants to see a recording gone twice, an hour apart.
  */
-export async function recheckOwnSpaces(svc: CoreServices): Promise<void> {
+export async function recheckSpaces(svc: CoreServices): Promise<void> {
   if (!svc.ownSpace) return;
   const { account, antiphony } = svc.ownSpace;
   const spaces = (await antiphony.spaces()).sort(() => Math.random() - 0.5).slice(0, SPACES_AT_ONCE);
   for (const space of spaces) {
-    const did = parseSpaceUri(space)!.authority;
+    const { authority: did, type } = parseSpaceUri(space)!;
     try {
-      await antiphony.recheck({ space, pass: await account.pass({ did, space }) });
+      const pass = type === SpaceTypes.campaign ? await svc.campaignSpaces?.pass(space) : await account.pass({ did, space });
+      if (pass) await antiphony.recheck({ space, pass });
     } catch (err) {
       if (!needsSignIn(err)) await reportFailure(svc, "recording", did, err);
     }

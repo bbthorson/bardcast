@@ -114,7 +114,7 @@ export function JoinInvite({
         back={onBack}
         eyebrow="You're invited to"
         title={invite.title}
-        lede={`Everyone starts at level ${invite.startingLevel}. The campaign plays from its own copy of your character, so your sheet stays as it is. Chapters told in your voice stay with the campaign, even if you leave.`}
+        lede={`Everyone starts at level ${invite.startingLevel}. The campaign plays from its own copy of your character, so your sheet stays as it is. Your DM can hear every answer you record, and so can any app they let in. Chapters told in your voice stay with the campaign, even if you leave.`}
       >
         {invite.characterGuidance && <HandNote ground="felt">“{invite.characterGuidance}” — your DM</HandNote>}
 

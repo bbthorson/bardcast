@@ -175,6 +175,17 @@ CREATE TABLE IF NOT EXISTS whispers (
     PRIMARY KEY (campaign_id, player_did)
 );
 
+-- Answers and secrets saved in players' own accounts, by the question ('' for a secret).
+CREATE TABLE IF NOT EXISTS kept_answers (
+    uri VARCHAR(512) PRIMARY KEY,
+    campaign_id VARCHAR(128) NOT NULL,
+    prompt_uri VARCHAR(512) NOT NULL,
+    data JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_kept_answers_prompt ON kept_answers (campaign_id, prompt_uri, created_at);
+
 CREATE TABLE IF NOT EXISTS campaign_invites (
     code VARCHAR(64) PRIMARY KEY,
     campaign_id VARCHAR(128) NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,

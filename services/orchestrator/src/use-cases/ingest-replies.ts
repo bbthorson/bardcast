@@ -1,7 +1,7 @@
 import type { AtUri, CampaignSeat, PromptIntent, SyncRepliesResponse } from "@bardcast/domain";
-import type { AntiphonyReply } from "../ports/antiphony-gateway.js";
 import type { CoreServices } from "../ports/index.js";
 import { inferTraits, mergeTraits } from "./infer-traits.js";
+import type { Reply } from "./campaign-space.js";
 import { repliesFrom } from "./private-questions.js";
 import { partyOf } from "./seats.js";
 import { creationSamples, MAX_VOICE_SAMPLES, resolveCharacterVoice, voiceKeyForCharacter } from "./voice.js";
@@ -34,10 +34,12 @@ export async function ingestReplies(svc: CoreServices, input: IngestRepliesInput
   const prompt = prompts.find((p) => p.antiphonyPromptUri === input.antiphonyPromptUri);
   // Multi-player prompts carry replies from the whole table: only fold this
   // character's own player's replies into their seat, behavior, and voice.
+  // Someone who joined without a character is known by their DID.
+  const player = profile?.player ?? (input.characterId.startsWith("did:") ? input.characterId : undefined);
   const replies =
-    prompt && campaign && profile?.player
-      ? await repliesFrom(svc, prompt, campaign.dm, [{ player: profile.player as `did:${string}` }])
-      : (await svc.antiphony.listReplies(input.antiphonyPromptUri)).filter((r) => !profile?.player || r.authorDid === profile.player);
+    prompt && campaign && player
+      ? await repliesFrom(svc, { campaignId: input.campaignId, prompt, dm: campaign.dm }, [{ player: player as `did:${string}` }])
+      : (await svc.antiphony.listReplies(input.antiphonyPromptUri)).filter((r) => !player || r.authorDid === player);
   const replyUris = replies.map((r) => r.uri);
   await requestMissingTranscripts(svc, replies);
   const now = svc.clock().toISOString();
@@ -126,7 +128,7 @@ const TRANSCRIPT_LATE_MS = 15 * 60 * 1000;
  * chapter skips a reply it can't read. Ask for them now; a later sync picks
  * the words up. Best effort: this must not stop the rest of the ingest.
  */
-async function requestMissingTranscripts(svc: CoreServices, replies: AntiphonyReply[]): Promise<void> {
+async function requestMissingTranscripts(svc: CoreServices, replies: Reply[]): Promise<void> {
   await Promise.all(
     replies.map(async (r) => {
       const late = r.transcription === "pending" && svc.clock().getTime() - Date.parse(r.createdAt) > TRANSCRIPT_LATE_MS;

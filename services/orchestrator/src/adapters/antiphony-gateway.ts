@@ -405,7 +405,8 @@ export class ClientAntiphonyGateway implements AntiphonyGateway, SpaceRecordings
         const page = await this.withTenantRegistration(() => this.client.listRemotePosts({ limit: 100, ...(cursor ? { cursor } : {}) }));
         for (const { uri } of page.posts) {
           const space = spaceOfRecordUri(uri);
-          if (space && parseSpaceUri(space)?.type === SpaceTypes.player) found.add(space);
+          const type = space && parseSpaceUri(space)?.type;
+          if (type === SpaceTypes.player || type === SpaceTypes.campaign) found.add(space!);
         }
         if (!page.cursor) break;
         cursor = page.cursor;

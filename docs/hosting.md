@@ -60,6 +60,10 @@ the package Brad's Bluesky apps share. Its README covers how it works. In Bardca
     for their character-creation recordings, and uploading audio. A provider without spaces refuses, and the
     sign-in is asked again without; those players' recordings stay with Antiphony. Someone already signed in
     is asked the next time they sign in.
+  - **The same way, for campaigns:** saving and deleting answers in a campaign's space, whoever's account it's in
+    (`CAMPAIGN_PLAYER_SCOPE`), and for whoever may host, making those spaces in their own account
+    (`CAMPAIGN_HOST_SCOPE`). Bardcast reads them as itself, with `ANTIPHONY_SERVICE_AUTH_KEY`; without that key or
+    `BARDCAST_DID`, answers stay with Antiphony ([`campaign-recordings.md`](campaign-recordings.md)).
   - Every scope is built by `@atproto/oauth-scopes` and checked in `scopes.test.ts`.
 - **Managing app (`checkAccess`) and DID document (`/.well-known/did.json`).** `BARDCAST_DID` is set
   to `did:web:bardcast.app` in `wrangler.jsonc` `vars`. When configured, the Worker automatically

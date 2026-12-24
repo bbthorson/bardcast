@@ -29,6 +29,8 @@ import { AtprotoRpgActorReader } from "./atproto/rpg-actor-reader.js";
 import { AtprotoRpgActorWriter } from "./atproto/rpg-actor-writer.js";
 import { AtprotoPlayerRepo } from "./atproto/player-repo.js";
 import { AtprotoPlayerSpace } from "./atproto/player-space.js";
+import { AtprotoCampaignSpaces } from "./atproto/campaign-space.js";
+import { mayHost } from "../use-cases/hosts.js";
 import { AtprotoGroupHostGateway } from "./atproto/group-host.js";
 import { buildDidDocument } from "./atproto/did-document.js";
 import { R2AudioStorage, type R2Bucket } from "./r2-audio-storage.js";
@@ -157,6 +159,8 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
   const store =
     config.store ?? (config.d1 ? new D1Store(config.d1) : sql ? new PostgresStore(sql) : new InMemoryStore());
 
+  const operators = (config.operators ?? "").split(",").map((did) => did.trim()).filter((did): did is `did:${string}` => did.startsWith("did:"));
+
   let identity: IdentityProvider = new StubIdentityProvider();
   if (config.auth === "atproto") {
     if (config.d1 && !config.sessionSecret) {
@@ -171,6 +175,7 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
       origin: config.orchestratorBaseUrl,
       ...(config.oauthPrivateKey !== undefined ? { privateKeys: [config.oauthPrivateKey] } : {}),
       ...(config.authLock !== undefined ? { requestLock: durableObjectLock(config.authLock) } : {}),
+      mayHost: (did) => mayHost({ store, operators, hostsByInvitation: true }, did),
     });
   }
 
@@ -253,6 +258,11 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
       ? { account: new AtprotoPlayerSpace({ restoreSession: (did) => identity.auth.restore(did) }), antiphony: recordings }
       : undefined;
 
+  const campaignSpaces =
+    identity instanceof AtprotoIdentityProvider && config.appDid && config.antiphonyServiceAuthKey
+      ? new AtprotoCampaignSpaces({ restoreSession: (did) => identity.auth.restore(did), appDid: config.appDid, appKey: config.antiphonyServiceAuthKey })
+      : undefined;
+
   let cachedDidDoc: Promise<Record<string, unknown>> | undefined;
   const managingApp = config.appDid
     ? {
@@ -297,7 +307,8 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
     ...(groupHost ? { groupHost } : {}),
     ...(playerRepo ? { playerRepo } : {}),
     ...(ownSpace ? { ownSpace } : {}),
-    operators: (config.operators ?? "").split(",").map((did) => did.trim()).filter((did): did is `did:${string}` => did.startsWith("did:")),
+    ...(campaignSpaces ? { campaignSpaces } : {}),
+    operators,
     hostsByInvitation: identity instanceof AtprotoIdentityProvider,
     clock: () => new Date(),
     ...(managingApp ? { managingApp } : {}),

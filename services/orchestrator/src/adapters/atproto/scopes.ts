@@ -55,6 +55,22 @@ export const PLAYER_SPACE_SCOPE = [
 ].join(" ");
 
 /**
+ * What a player says in a campaign: saving their answers in its space, whoever's
+ * account that's in, and deleting them again. Not reading: only the DM and
+ * Bardcast may (use-cases/space-access.ts). Asked like `PLAYER_SPACE_SCOPE`.
+ */
+export const CAMPAIGN_PLAYER_SCOPE = [
+  spaceScope({ type: SpaceTypes.campaign, authority: "*", collections: [AUDIO_POST], actions: ["create", "delete"] }),
+  new BlobPermission(["audio/*"]).toString(),
+].join(" ");
+
+/**
+ * Making a campaign's space in the DM's own account. Asked only
+ * of people who may host (use-cases/hosts.ts), at their next sign-in.
+ */
+export const CAMPAIGN_HOST_SCOPE = spaceScope({ type: SpaceTypes.campaign, collections: [AUDIO_POST], actions: ["read"], manage: ["create"] });
+
+/**
  * Tables as Atmosphere Groups (`org.atgrp.*`, https://tangled.org/atmospheregroups.org/spec).
  * Never asked at an ordinary sign-in: no screen uses groups yet, and nobody
  * should be asked for a permission they have no use for. Declared here so the

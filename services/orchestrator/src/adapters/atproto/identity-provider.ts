@@ -9,7 +9,7 @@ import {
 } from "@bbthorson/atproto-cf-auth/server";
 import { Hono } from "hono";
 import type { IdentityProvider } from "../../ports/identity-provider.js";
-import { BARDCAST_GROUP_SCOPE, BARDCAST_SCOPE, PLAYER_SPACE_SCOPE } from "./scopes.js";
+import { BARDCAST_GROUP_SCOPE, BARDCAST_SCOPE, CAMPAIGN_HOST_SCOPE, CAMPAIGN_PLAYER_SCOPE, PLAYER_SPACE_SCOPE } from "./scopes.js";
 
 export interface AtprotoConfig {
   appName: string;
@@ -36,6 +36,8 @@ export interface AtprotoConfig {
    * restores are serialised within the one process.
    */
   requestLock?: AtprotoAuthOptions["requestLock"];
+  /** Whether someone may host campaigns, and so is asked to let Bardcast make their spaces. Without it, nobody is. */
+  mayHost?: (did: string) => Promise<boolean>;
 }
 
 /**
@@ -58,7 +60,11 @@ export class AtprotoIdentityProvider implements IdentityProvider {
       basePath: "/atproto",
       redirectTo: "/",
       scope: BARDCAST_SCOPE,
-      conditionalScopes: [{ scope: PLAYER_SPACE_SCOPE }],
+      conditionalScopes: [
+        { scope: PLAYER_SPACE_SCOPE },
+        { scope: CAMPAIGN_PLAYER_SCOPE },
+        { scope: CAMPAIGN_HOST_SCOPE, when: async ({ did }) => (await config.mayHost?.(did)) ?? false },
+      ],
       extraScopes: [BARDCAST_GROUP_SCOPE],
       ...(config.origin !== undefined ? { origin: config.origin } : {}),
       ...(config.privateKeys?.length ? { privateKeys: config.privateKeys } : {}),

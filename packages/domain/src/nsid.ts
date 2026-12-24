@@ -31,7 +31,13 @@ export const Collections = {
  * swap NSID_ROOT before the first kept one.
  */
 export const SpaceTypes = {
-  /** One per campaign; skey: the campaign's stable local id (`campaign.thornwood`). Semi-private: the party. */
+  /**
+   * One per campaign; skey: the campaign's stable local id (`campaign.thornwood`).
+   * In the DM's account, where the party's answers and secrets are saved, each
+   * in its player's own account, and only the DM and Bardcast may read them.
+   * Also at Antiphony under Bardcast's DID, which holds the questions the party
+   * hears answers to, the chapters, and the answers of anyone whose account can't.
+   */
   campaign: nsid("space.campaign"),
   /**
    * One per player. Private: that player only. In their own account, where they

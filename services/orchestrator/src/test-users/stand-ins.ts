@@ -1,4 +1,4 @@
-import { rkeyOfRecordUri, UNCLEAR_TRAIT_VALUE, spaceOfRecordUri, spaceRecordUri, SpaceTypes, type SpaceKey, type StrongRef } from "@bardcast/domain";
+import { parseSpaceUri, rkeyOfRecordUri, UNCLEAR_TRAIT_VALUE, spaceOfRecordUri, spaceRecordUri, spaceUri, SpaceTypes, type SpaceKey, type StrongRef } from "@bardcast/domain";
 import { TID } from "@atproto/common-web";
 import { cidForLex, type LexValue } from "@atproto/lex-cbor";
 import type { AntiphonyGateway, AntiphonyReply, SpaceAuthor } from "../ports/antiphony-gateway.js";
@@ -6,6 +6,7 @@ import type { AudioRenderer, RenderChapterInput } from "../ports/audio-renderer.
 import type { DecideInput, DecideResult, DecisionAnswer, DecisionModel, DecisionQuestion } from "../ports/decision-model.js";
 import type { IdentityProvider } from "../ports/identity-provider.js";
 import { PlayerRepoError, type PlayerRepo } from "../ports/player-repo.js";
+import type { CampaignSpaces } from "../ports/campaign-space.js";
 import type { PlayerSpace, SpaceRecording, SpaceRecordings } from "../ports/player-space.js";
 import { chapterAudioKey } from "../adapters/r2-audio-storage.js";
 import type { Shelf } from "./shelf.js";
@@ -209,10 +210,11 @@ export class TestAccounts implements PlayerRepo, PlayerSpace {
     return { uri, cid: (await cidForLex(input.record as LexValue)).toString() };
   }
 
-  async save({ did, audio, title, text }: Parameters<PlayerSpace["save"]>[0]): Promise<StrongRef | null> {
+  async save({ did, audio, title, text, campaignSpace }: Parameters<PlayerSpace["save"]>[0]): Promise<StrongRef | null> {
     if (await this.shelf.find("signed out", did)) return null;
     const rkey = TID.nextStr();
-    const uri = spaceRecordUri({ authority: did, type: SpaceTypes.player, key: "self", author: did, collection: "dev.antiphony.audio.post", rkey });
+    const space = (campaignSpace && parseSpaceUri(campaignSpace)) || { authority: did, type: SpaceTypes.player, key: "self" };
+    const uri = spaceRecordUri({ ...space, author: did, collection: "dev.antiphony.audio.post", rkey });
     await this.shelf.put(`recordings/${rkey}`, new Uint8Array(await audio.arrayBuffer()), audio.type || "audio/webm");
     await this.shelf.set("own recording", uri, { title, ...(text ? { text } : {}) });
     return { uri, cid: `bafytest${rkey}` };
@@ -224,6 +226,16 @@ export class TestAccounts implements PlayerRepo, PlayerSpace {
   }
   async pass({ did }: { did: string }): Promise<string> {
     if (await this.shelf.find("signed out", did)) throw new PlayerRepoError("unauthorized", "This test user's sign-in has run out.");
+    return "a pass";
+  }
+}
+
+/** Campaigns' spaces in their DMs' accounts. */
+export class TestCampaignSpaces implements CampaignSpaces {
+  async open({ dm, campaignId }: { dm: string; campaignId: string }) {
+    return spaceUri({ authority: dm, type: SpaceTypes.campaign, key: campaignId });
+  }
+  async pass() {
     return "a pass";
   }
 }

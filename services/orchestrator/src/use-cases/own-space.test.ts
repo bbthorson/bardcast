@@ -7,7 +7,7 @@ import type { CoreServices } from "../ports/index.js";
 import { PlayerRepoError } from "../ports/player-repo.js";
 import type { SpaceRecording } from "../ports/player-space.js";
 import { advanceCreation, answerCreation, discardCreation, startCreation } from "./creation.js";
-import { recheckOwnSpaces } from "./own-space.js";
+import { recheckSpaces } from "./own-space.js";
 import { creationSamples } from "./voice.js";
 
 const ALICE = "did:plc:alice" as const;
@@ -145,11 +145,11 @@ describe("recordings in the player's own account", () => {
     const { reply } = await answered(w);
     w.account.clear();
     w.broken.pass = new PlayerRepoError("unauthorized", "signed out");
-    await recheckOwnSpaces(w.svc);
+    await recheckSpaces(w.svc);
     expect(w.copies.has(reply.uri!)).toBe(true);
     expect(await w.failures()).toEqual([]);
     delete w.broken.pass;
-    await recheckOwnSpaces(w.svc);
+    await recheckSpaces(w.svc);
     expect(w.copies.size).toBe(0);
   });
 });

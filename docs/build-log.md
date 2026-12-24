@@ -246,6 +246,6 @@ Play between chapters. Decisions, data and build order in [`docs/places.md`](pla
   `characterGuidance`. First, a creation has to know which invite it came from.
 - Publishing the campaign lexicons. The character ones are ready to publish; see
   `docs/spaces-beta-readiness.md`, "Publishing our lexicons".
-- Writing campaign records (seats, actions, chapters) to the campaign's space, hosted by Bardcast
+- Writing campaign records (seats, actions, chapters) to the campaign's space
   (`docs/integration-with-core.md`, "Who should host what"). Characters already go to players' own
   accounts (`docs/character-creation.md`).

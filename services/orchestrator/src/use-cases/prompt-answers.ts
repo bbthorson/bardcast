@@ -1,8 +1,8 @@
 import { MAX_MOMENTS, type Prompt, type PromptAnswer, type PromptAnswers, type PromptWithAnswers } from "@bardcast/domain";
-import type { AntiphonyReply } from "../ports/antiphony-gateway.js";
 import type { CoreServices } from "../ports/index.js";
 import { partyOf, type PartyMember } from "./seats.js";
-import { repliesFrom } from "./private-questions.js";
+import type { Reply } from "./campaign-space.js";
+import { repliesFrom, whoAnswered } from "./private-questions.js";
 import { reportFailure } from "./failures.js";
 
 /** At most this many questions are looked up per read, newest first: a full place, and a few asked outside it. */
@@ -14,7 +14,7 @@ export const asks = (prompt: Pick<Prompt, "audience">, member: Pick<PartyMember,
   prompt.audience.length === 0 || prompt.audience.some((uri) => uri === `at://${member.id}` || uri === `at://${member.player}`);
 
 /** A recording as clients read it. Its link is signed and expires: hand it on, never store it. */
-export const toAnswer = (characterId: string, r: AntiphonyReply): PromptAnswer => ({
+export const toAnswer = (characterId: string, r: Reply): PromptAnswer => ({
   characterId,
   replyUri: r.uri,
   ...(r.audioUrl ? { audioUrl: r.audioUrl } : {}),
@@ -46,7 +46,7 @@ export async function listAnswers(svc: CoreServices, input: { campaignId: string
 
   const hearsAll = reader.isDm || prompt.heardBy === "party";
   const heard = party.filter((m) => asks(prompt, m) && (hearsAll || m.player === reader.did));
-  const replies = await repliesFrom(svc, prompt, campaign.dm, heard);
+  const replies = await repliesFrom(svc, { campaignId, prompt, dm: campaign.dm }, heard);
   return replies
     .map((r) => toAnswer(heard.find((m) => m.player === (r.authorDid ?? r.author))!.id, r))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -89,8 +89,7 @@ export async function listPromptsWithAnswers(svc: CoreServices, campaignId: stri
     lookups.map(async (prompt) => {
       try {
         const asked = party.filter((m) => asks(prompt, m));
-        const replies = await withTimeout(repliesFrom(svc, prompt, campaign?.dm ?? "", asked));
-        const authors = new Set(replies.map((r) => r.authorDid ?? r.author));
+        const authors = await withTimeout(whoAnswered(svc, { campaignId, prompt, dm: campaign?.dm ?? "" }, asked));
         answers.set(prompt, {
           answered: asked.filter((m) => authors.has(m.player)).map((m) => m.id),
           waiting: asked.filter((m) => !authors.has(m.player)).map((m) => m.id),
