@@ -23,8 +23,9 @@ sign-in is asked again without. Read the granted scope before relying on it.
 ### What's next
 
 1. **The player's own space**, on their own PDS, with them as the authority: character-creation
-   recordings first. Try it with one test account. Its space type lexicon is written then, because
-   the type lists the collections it holds. Anyone whose PDS refuses the scope stays with Antiphony.
+   recordings first. Its space type lexicon is written then, because the type lists the collections it
+   holds. Anyone whose PDS refuses the scope stays with Antiphony. First try it on a spare account
+   ("Trying it on a real account" below).
 2. **Campaigns after that.** Players' replies would live in their own accounts, and Bardcast would decide
    who gets in through `checkAccess`. Still to decide: who the authority is. `@bardcast.app` is already an
    account on a PDS that serves spaces, separate from the app's own `did:web:bardcast.app`.
@@ -39,7 +40,41 @@ which is what step 1 has to prove. It also found that:
 
 - losing access shows up when you write, not when the session refreshes;
 - a policy that grants nobody `read` can't be opened later;
-- a group host doesn't need the space type published, but a member's PDS does to grant a scope for it.
+- a group host doesn't need the space type published, but a member's PDS does to grant a scope that
+  doesn't name its collections.
+
+### Trying it on a real account
+
+`npm run dev:space-test` opens a page on your machine (`services/orchestrator/src/space-test/`). Sign in with
+a spare account on its provider's own page and record a few words. It makes a private space in that account,
+saves the recording there, checks who can open it, and deletes it all. It uses its own space type,
+`app.bardcast.space.playerTest`, so nothing Bardcast keeps is touched.
+
+**From a phone:** the same page is online at `https://bardcast-space-test.bbthorson.workers.dev`, behind a
+password (`npm run deploy:space-test`, `wrangler.space-test.jsonc`). It's a Worker of its own with none of the
+real one's data or keys. To try Antiphony, the live Worker signs its calls through `SpaceTestSigner`
+(`space-test/signer.ts`), which only a Worker in the same Cloudflare account can reach and which signs only the
+four calls the test makes. Once the test is done, delete the test Worker first
+(`npx wrangler delete -c wrangler.space-test.jsonc`), then take `SpaceTestSigner` out of `worker.ts`.
+
+- **A second account** can try to open the recording: sign out before deleting it, and sign in as them.
+- **Antiphony** reads the recording from the account on a delegation token, and transcribes it, only if
+  `ANTIPHONY_SERVICE_AUTH_KEY` is set when you start it: the key the live Worker signs with. Online, the live
+  Worker signs instead.
+
+On 2026-12-24 every check but Antiphony's passed against the reference PDS (0.7.3), run locally. On real Bluesky
+accounts, from a phone, the same day: saving, reading back, refusing anyone not signed in, giving a pass to an app
+the account lets in, and deleting all passed. Refusing a second signed-in account has only been seen locally. What
+that showed:
+
+- A space scope that names its collections is granted without the space type being published. Only a scope
+  that leaves them out needs the lexicon.
+- The PDS may write the granted scope differently from how it was asked: the reference PDS adds `authority=<their DID>` to
+  a space scope that leaves it out. Read what a granted scope allows; don't compare its text.
+- Uploading takes a `blob:audio/*` scope besides the space's.
+- The PDS works out the type of a blob itself: a browser's `audio/webm` recording comes back as `video/webm`.
+  Whether Antiphony takes that from a PDS is still to be seen.
+- Deleting the record deletes the recording. Deleting a space doesn't delete the records in it, so delete those first.
 
 ### Publishing our lexicons
 

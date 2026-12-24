@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>Bardcast space test</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; color-scheme: light dark; }
+  button, input { font: inherit; padding: 0.5rem 0.9rem; }
+  form, .row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 1rem 0; }
+  li { margin: 0.5rem 0; list-style: none; }
+  ol { padding: 0; }
+  small { display: block; opacity: 0.7; overflow-wrap: anywhere; }
+  [hidden] { display: none !important; }
+</style>
+<h1>Bardcast space test</h1>
+<p>Saves a short recording in a private space in your own account, checks who can open it, then deletes it. Use a spare account.</p>
+<p id="who"></p>
+<p id="message" role="status"></p>
+
+<form id="sign-in">
+  <label for="handle">Handle</label>
+  <input id="handle" autocomplete="username" autocapitalize="none" placeholder="you.bsky.social" required />
+  <button>Sign in</button>
+</form>
+<div class="row">
+  <button id="record" hidden>Record</button>
+  <button id="stranger" hidden>Try to open the recording</button>
+  <button id="delete" hidden>Delete it and check it's gone</button>
+  <button id="sign-out" hidden>Sign out</button>
+</div>
+<p id="next"></p>
+<ol id="checks"></ol>
+
+<script type="module">
+  const $ = (id) => document.getElementById(id);
+  const post = (path, body, type = "application/json") => fetch(path, { method: "POST", headers: { "content-type": type }, body });
+  const show = (id, on) => ($(id).hidden = !on);
+  const say = (text) => ($("message").textContent = text);
+  // Results stay through signing out and in, for the second account.
+  let checks = JSON.parse(sessionStorage.getItem("checks") ?? "[]");
+  let state;
+
+  function draw() {
+    $("checks").replaceChildren(
+      ...checks.map(({ name, ok, detail }) => {
+        const li = document.createElement("li");
+        li.append(`${ok ? "✅" : "❌"} ${name}`, Object.assign(document.createElement("small"), { textContent: detail }));
+        return li;
+      }),
+    );
+    sessionStorage.setItem("checks", JSON.stringify(checks));
+  }
+
+  async function refresh() {
+    state = await (await fetch("/state")).json();
+    const { user, saved, canUseSpaces } = state;
+    $("who").textContent = user ? `Signed in as ${user.handle ?? user.did}` : "";
+    show("sign-in", !user);
+    show("sign-out", user);
+    show("record", user && !saved && canUseSpaces);
+    show("delete", user && saved?.mine);
+    show("stranger", user && saved && !saved.mine);
+    $("next").textContent =
+      user && !canUseSpaces
+        ? "This account's provider didn't give permission to use spaces, so there's nothing to test here. That's a result too."
+        : !user && saved
+          ? "Sign in with a different account to try to open the recording, or the first one again to delete it."
+          : !user || saved
+            ? saved?.mine
+              ? "To check somebody else can't open it, sign out and sign in with another account. Otherwise, delete it."
+              : ""
+            : `Record a few words.${state.antiphony ? "" : " Antiphony is left out: no key was given when this started."}`;
+  }
+
+  async function run(path, body, type) {
+    for (const b of document.querySelectorAll("button")) b.disabled = true;
+    say("Checking…");
+    try {
+      const res = await post(path, body, type);
+      if (!res.ok) throw new Error(await res.text());
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      let rest = "";
+      for (let part = await reader.read(); !part.done; part = await reader.read()) {
+        const lines = (rest + part.value).split("\n");
+        rest = lines.pop();
+        checks.push(...lines.filter(Boolean).map((line) => JSON.parse(line)));
+        draw();
+      }
+      say("Done.");
+    } catch (err) {
+      say(err.message);
+    }
+    for (const b of document.querySelectorAll("button")) b.disabled = false;
+    await refresh();
+  }
+
+  $("sign-in").onsubmit = async (e) => {
+    e.preventDefault();
+    say("Taking you to sign in…");
+    const res = await post("/sign-in", JSON.stringify({ handle: $("handle").value, stranger: Boolean(state.saved) }));
+    const { url, error } = await res.json();
+    if (url) location.href = url;
+    else say(error);
+  };
+
+  let recorder;
+  $("record").onclick = async () => {
+    if (recorder) return recorder.stop();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const parts = [];
+      recorder = new MediaRecorder(stream);
+      recorder.ondataavailable = (e) => parts.push(e.data);
+      recorder.onstop = () => {
+        for (const track of stream.getTracks()) track.stop();
+        const type = recorder.mimeType;
+        recorder = undefined;
+        $("record").textContent = "Record";
+        checks = [];
+        void run("/record", new Blob(parts, { type }), type);
+      };
+      recorder.start();
+      $("record").textContent = "Stop";
+      say("Recording…");
+    } catch (err) {
+      say(`Couldn't use the microphone: ${err.message}`);
+    }
+  };
+  $("stranger").onclick = () => run("/stranger");
+  $("delete").onclick = () => run("/delete");
+  $("sign-out").onclick = async () => {
+    await post("/atproto/logout");
+    location.assign("/");
+  };
+
+  draw();
+  await refresh();
+</script>
+</html>
