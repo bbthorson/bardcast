@@ -26,7 +26,8 @@ sign-in is asked again without. Read the granted scope before relying on it.
 1. **Publish the space type** (`lexicons/app/bardcast/space/player.json`), so the sign-in page names it "Your
    Bardcast recordings" instead of `app.bardcast.space.player`. It works without ("Publishing our lexicons").
 2. **Campaigns.** Players' replies would live in their own accounts, and Bardcast would decide
-   who gets in through `checkAccess`. Still to decide: who the authority is. `@bardcast.app` is already an
+   who gets in through `checkAccess`. Still to decide: who the authority is. The options, and a
+   recommendation, are in [`campaign-recordings.md`](campaign-recordings.md). `@bardcast.app` is already an
    account on a PDS that serves spaces, separate from the app's own `did:web:bardcast.app`.
 
 Vox Pop (`bbthorson/vox-pop-open`) is ahead of us and worth copying. For a group-hosted reply it:

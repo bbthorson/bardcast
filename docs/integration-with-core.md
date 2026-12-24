@@ -108,7 +108,7 @@ Bardcast content never appears in another app's surfaces: posts are isolated by 
 
 Decided 2026-12-23, not built, and **partly reopened on 2026-12-24**: whether Bardcast hosts campaign
 spaces itself or uses its account at `bardcast.app`, which is on a PDS that already hosts spaces. Settle it
-after the player's own space works (`docs/spaces-beta-readiness.md`, "What's next"). **Antiphony should hold the audio, not the space.** Today Bardcast owns
+with [`campaign-recordings.md`](campaign-recordings.md), which proposes neither for now. **Antiphony should hold the audio, not the space.** Today Bardcast owns
 each campaign's space and decides who gets in, but Antiphony hosts it, because recordings were the first
 thing to go in one. Don't build anything new that depends on Antiphony hosting it.
 
