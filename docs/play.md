@@ -54,14 +54,32 @@ ends it.
 
 What the party's on whenever no place is open. The woods go by behind the chat, and people talk.
 
-- **Talking needs nothing to hang under.** Elsewhere, a joke is a reply or goes "At the table". On the path what you say
-  is a line of its own in the chat, and the talk button says so.
-- **It's still people talking.** It teaches Bardcast nothing and reaches no chapter, like a reply. Something good can go
-  into the story the same way: whoever said it agrees.
+- **Talking needs nothing to hang under.** On the path what you say is a line of its own in the chat, and the talk button
+  says so.
+- **Who's talking, you or your character, is open.** See "Who's talking on the path" below.
 - **It fills the waiting.** A chapter being written, somebody who hasn't answered yet: that's time on the path, and it's
   dead time today. The episode arrives here, so people talk about it here.
 - **It's never a chore.** Nothing on it has to be finished, and nobody is alerted to it except whoever was replied to.
 - Now and then something stops the party. That's the DM opening a place.
+
+#### Who's talking on the path
+
+Reopened 2026-12-25. Everywhere else, main posts are your character and replies are you. That doesn't carry over: characters
+bantering means characters *answering each other*, and answers are where people talk as themselves.
+
+| | How it works | Trouble |
+|---|---|---|
+| **A. The characters talk** (*proposed*) | Everything on the path is in character, answers too. "At the table" stays open beside it for the players | Some people are shy of performing with nothing to respond to |
+| **B. The players talk** | Nothing on the path counts | The walk between places is when a party gets to know each other, and none of it would be in the story |
+| **C. You choose each time** | A switch on the talk button | Everyone has to remember which they are before every joke |
+
+A needs no switch, because **where you talk says who you are**: the path is the characters, the table is the players. If
+it's A:
+
+- **It shows who the character is**, so it can shape their traits as an answer does, and an episode can use it.
+- **It can't change what happened.** No rolls, nothing lost or won. Those need a place.
+- **"That was me"** moves something you said to the table, and it stops counting. People will break character.
+- **To help anyone who's stuck**, the DM or Bardcast can drop something to talk about: "Bram hasn't said a word since the bridge."
 
 ## Rolling
 
@@ -109,7 +127,8 @@ You can react to the roll by replying, as anyone can. It's never asked for.
 ## Recording
 
 - **Your turn:** listen back before sending, as today. It goes in the story.
-- **A reply, or anything on the path:** let go and it's sent, with a few seconds to take it back. Banter should be quick.
+- **A reply, or anything on the path:** let go and it's sent, with a few seconds to take it back. Banter should be quick,
+  in character or not.
 
 ## Talking alone with the DM
 
@@ -149,7 +168,7 @@ repo) makes this a feature any app can use, Vox Pop first.
 Each step ships on its own.
 
 1. **The path.** Talk as lines of their own when no place is open, sent as soon as you let go. The smallest step, and the one
-   that most makes it a group chat.
+   that most makes it a group chat. Who's talking there has to be settled first.
 2. **Rolling.** The die in the chat, the DM's ruling, and the chapter using both. Before battle, because a fight is mostly
    rolls.
 3. **Talking alone with the DM.**
@@ -164,7 +183,6 @@ episode that uses the rolls they made.
 ## Still to agree
 
 1. **Spots or a grid** in battle. Proposed: spots.
-2. **Is the path always people talking?** Proposed: yes. Being in character there would need a switch, and then
-   everyone has to think about which they are before joking.
+2. **Who's talking on the path?** Proposed: the characters, with the players at the table.
 3. **Do players see a foe's rolls?** Proposed: yes, in battle. It's fairer, and more fun.
 4. **Can the DM change a roll?** Proposed: no. They decide what it means instead.
