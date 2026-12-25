@@ -236,7 +236,8 @@ Play between chapters. Decisions, data and build order in [`docs/places.md`](pla
 - [ ] Setting out together: "I'm ready", the nudge, whole-party checks on the server, leaving a table.
 - [ ] Camp: between chapters the party stays where the last one ended.
 - [ ] The map: stops and forks, from the DM's notes.
-- [ ] More to do: choices and rolls, questions between players, creation as the path.
+- [ ] Playing it: the path, rolling, talking alone with the DM, exploring and battle ([`docs/play.md`](play.md)).
+- [ ] More to do: questions between players, creation as the path.
 
 ## Explicitly out of MVP
 
