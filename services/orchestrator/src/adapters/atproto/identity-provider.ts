@@ -9,7 +9,7 @@ import {
 } from "@bbthorson/atproto-cf-auth/server";
 import { Hono } from "hono";
 import type { IdentityProvider } from "../../ports/identity-provider.js";
-import { BARDCAST_GROUP_SCOPE, BARDCAST_SCOPE, CAMPAIGN_HOST_SCOPE, CAMPAIGN_PLAYER_SCOPE, PLAYER_SPACE_SCOPE } from "./scopes.js";
+import { BARDCAST_GROUP_SCOPE, BARDCAST_SCOPE, CAMPAIGN_HOST_SCOPE, CAMPAIGN_PLAYER_SCOPE, PLAYER_SPACE_SCOPE, PRIVATE_HOST_SCOPE, PRIVATE_PLAYER_SCOPE } from "./scopes.js";
 
 export interface AtprotoConfig {
   appName: string;
@@ -53,6 +53,7 @@ export class AtprotoIdentityProvider implements IdentityProvider {
   readonly auth: AtprotoAuth;
 
   constructor(config: AtprotoConfig) {
+    const mayHost = async ({ did }: { did: string }) => (await config.mayHost?.(did)) ?? false;
     this.auth = createAtprotoAuth({
       appName: config.appName,
       store: config.store,
@@ -63,7 +64,9 @@ export class AtprotoIdentityProvider implements IdentityProvider {
       conditionalScopes: [
         { scope: PLAYER_SPACE_SCOPE },
         { scope: CAMPAIGN_PLAYER_SCOPE },
-        { scope: CAMPAIGN_HOST_SCOPE, when: async ({ did }) => (await config.mayHost?.(did)) ?? false },
+        { scope: PRIVATE_PLAYER_SCOPE },
+        { scope: CAMPAIGN_HOST_SCOPE, when: mayHost },
+        { scope: PRIVATE_HOST_SCOPE, when: mayHost },
       ],
       extraScopes: [BARDCAST_GROUP_SCOPE],
       ...(config.origin !== undefined ? { origin: config.origin } : {}),

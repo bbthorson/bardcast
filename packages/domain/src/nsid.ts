@@ -33,10 +33,10 @@ export const Collections = {
 export const SpaceTypes = {
   /**
    * One per campaign; skey: the campaign's stable local id (`campaign.thornwood`).
-   * In the DM's account, where the party's answers and secrets are saved, each
-   * in its player's own account, and only the DM and Bardcast may read them.
-   * Also at Antiphony under Bardcast's DID, which holds the questions the party
-   * hears answers to, the chapters, and the answers of anyone whose account can't.
+   * Only what the whole table may hear. In the DM's account, with the DM's
+   * questions and the party's answers, each in its author's own account; the DM
+   * and Bardcast may read it. Also at Antiphony under Bardcast's DID, which
+   * holds the chapters, and whatever someone's account can't.
    */
   campaign: nsid("space.campaign"),
   /**
@@ -48,8 +48,9 @@ export const SpaceTypes = {
   player: nsid("space.player"),
   /**
    * One per player per campaign; skey: `{campaignId}:{did}`. Private: that
-   * player and the campaign's DM. Holds the secrets they tell the DM and what
-   * the DM asks them alone.
+   * player and the campaign's DM. Holds the secrets they tell the DM, what the
+   * DM asks them alone, and their answers that only the DM hears. In the DM's
+   * account, or at Antiphony under Bardcast's DID when it can't be.
    */
   whisper: nsid("space.whisper"),
 } as const;

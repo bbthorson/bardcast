@@ -11,7 +11,7 @@ import { StubDecisionModel } from "../stub-decision-model.js";
 import { StubNarrativeWriter } from "../stub-narrative-writer.js";
 import { StubVoiceCloner } from "../stub-voice-cloner.js";
 import { AtprotoIdentityProvider } from "./identity-provider.js";
-import { BARDCAST_SCOPE, CAMPAIGN_HOST_SCOPE, CAMPAIGN_PLAYER_SCOPE, PLAYER_SPACE_SCOPE } from "./scopes.js";
+import { BARDCAST_SCOPE, CAMPAIGN_HOST_SCOPE, CAMPAIGN_PLAYER_SCOPE, PLAYER_SPACE_SCOPE, PRIVATE_HOST_SCOPE, PRIVATE_PLAYER_SCOPE } from "./scopes.js";
 
 const ORIGIN = "https://bardcast.example";
 
@@ -142,7 +142,9 @@ describe("what sign-in asks for", () => {
         "rpc:org.atgrp.leaveGroup?aud=*",
         ...PLAYER_SPACE_SCOPE.split(" "),
         ...CAMPAIGN_PLAYER_SCOPE.split(" "),
+        ...PRIVATE_PLAYER_SCOPE.split(" "),
         CAMPAIGN_HOST_SCOPE,
+        PRIVATE_HOST_SCOPE,
       ]),
     );
   });
@@ -182,9 +184,9 @@ describe("what sign-in asks for", () => {
     await login();
     await login({ mayHost: async (did) => did === "did:plc:alice" });
     const [player, dm] = authorize.mock.calls.map((call) => String(call[1]?.scope).split(" "));
-    const everyone = [...new Set(`${BARDCAST_SCOPE} ${PLAYER_SPACE_SCOPE} ${CAMPAIGN_PLAYER_SCOPE}`.split(" "))];
+    const everyone = [...new Set(`${BARDCAST_SCOPE} ${PLAYER_SPACE_SCOPE} ${CAMPAIGN_PLAYER_SCOPE} ${PRIVATE_PLAYER_SCOPE}`.split(" "))];
     expect(player).toEqual(everyone);
-    expect(dm).toEqual([...everyone, CAMPAIGN_HOST_SCOPE]);
+    expect(dm).toEqual([...everyone, CAMPAIGN_HOST_SCOPE, PRIVATE_HOST_SCOPE]);
   });
 
   it("is a confidential client when given a key, and serves its public half", async () => {

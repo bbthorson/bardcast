@@ -33,7 +33,7 @@ import { commitChapterActions } from "./actions.js";
 import { checkReadiness } from "./check-readiness.js";
 import { partyOf } from "./seats.js";
 import { resolveCharacterVoice, usableVoiceRef } from "./voice.js";
-import { repliesTo } from "./campaign-space.js";
+import { repliesTo } from "./private-questions.js";
 import { reportFailure } from "./failures.js";
 
 /** Default silence cadence between spoken turns, paragraphs, and scene breaks. */
@@ -182,6 +182,7 @@ async function computeRenderPlan(
 async function gatherRoundPrompts(
   svc: CoreServices,
   campaignId: string,
+  dm: string,
   characters: NarrativeCharacter[],
   prior: Chapter[],
   promptUris?: string[],
@@ -217,7 +218,7 @@ async function gatherRoundPrompts(
     sourcePrompts.push(uri);
     const replies: RoundPromptInput["replies"] = [];
     try {
-      const fetched = await repliesTo(svc, campaignId, uri);
+      const fetched = await repliesTo(svc, { campaignId, prompt, dm });
       for (const reply of fetched) {
         const transcript = reply.transcript?.trim();
         if (!transcript) continue;
@@ -454,6 +455,7 @@ export async function draftChapterScript(
   const { roundPrompts, sourcePrompts } = await gatherRoundPrompts(
     svc,
     input.campaignId,
+    campaign.dm,
     characters,
     prior,
     input.promptUris,

@@ -54,21 +54,25 @@ export const PLAYER_SPACE_SCOPE = [
   new BlobPermission(["audio/*"]).toString(),
 ].join(" ");
 
-/**
- * What a player says in a campaign: saving their answers in its space, whoever's
- * account that's in, and deleting them again. Not reading: only the DM and
- * Bardcast may (use-cases/space-access.ts). Asked like `PLAYER_SPACE_SCOPE`.
- */
-export const CAMPAIGN_PLAYER_SCOPE = [
-  spaceScope({ type: SpaceTypes.campaign, authority: "*", collections: [AUDIO_POST], actions: ["create", "delete"] }),
-  new BlobPermission(["audio/*"]).toString(),
-].join(" ");
+/** Saving what they say in one of a campaign's kinds of space, whoever's account that's in, and deleting it again. Not reading. */
+const speakIn = (type: string) =>
+  [spaceScope({ type, authority: "*", collections: [AUDIO_POST], actions: ["create", "delete"] }), new BlobPermission(["audio/*"]).toString()].join(" ");
+
+/** Making one in the DM's own account. */
+const hold = (type: string) => spaceScope({ type, collections: [AUDIO_POST], actions: ["read"], manage: ["create"] });
 
 /**
- * Making a campaign's space in the DM's own account. Asked only
- * of people who may host (use-cases/hosts.ts), at their next sign-in.
+ * What people say to the whole table, and what they say to the DM alone. Asked
+ * like `PLAYER_SPACE_SCOPE`. Two, so someone who agreed to the first before
+ * there was a second can still answer the table. Neither is for reading: who
+ * may is Bardcast's to say (use-cases/space-access.ts), and they hear it here.
  */
-export const CAMPAIGN_HOST_SCOPE = spaceScope({ type: SpaceTypes.campaign, collections: [AUDIO_POST], actions: ["read"], manage: ["create"] });
+export const CAMPAIGN_PLAYER_SCOPE = speakIn(SpaceTypes.campaign);
+export const PRIVATE_PLAYER_SCOPE = speakIn(SpaceTypes.whisper);
+
+/** Making a campaign's space and its players' private ones. Asked only of people who may host (use-cases/hosts.ts), at their next sign-in. */
+export const CAMPAIGN_HOST_SCOPE = hold(SpaceTypes.campaign);
+export const PRIVATE_HOST_SCOPE = hold(SpaceTypes.whisper);
 
 /**
  * Tables as Atmosphere Groups (`org.atgrp.*`, https://tangled.org/atmospheregroups.org/spec).

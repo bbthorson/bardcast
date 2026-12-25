@@ -1,24 +1,72 @@
-import { campaignSpace, whisperSpace, type Campaign, type Prompt, type SpaceKey, type Whisper } from "@bardcast/domain";
+import { campaignSpace, inSpaceOf, parseSpaceRecordUri, privateTo, SpaceTypes, whisperSpace, type Campaign, type HeardBy, type Prompt, type SpaceKey, type StrongRef, type Whisper } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
-import { keepInCampaign, keptReplies, type Reply } from "./campaign-space.js";
+import { keepInCampaign, keptReplies, privateSpace, type Reply } from "./campaign-space.js";
+import { reportFailure } from "./failures.js";
+import { needsSignIn } from "./own-space.js";
 import type { PartyMember } from "./seats.js";
 
 /**
- * Where a question and its answers live. An answer is saved in the player's own
- * account when it can be (campaign-space.ts), and otherwise with Antiphony, as
- * below, where every question is. There, a recording has to be in the same
- * space as the prompt it replies to, and nobody may be able to read a space
- * that holds something they weren't told:
+ * Where a question and its answers live (docs/play.md, "Spaces"). Both are saved
+ * in their speaker's own account when they can be, and otherwise with Antiphony.
+ * Either way, nobody may be able to read a space that holds something they
+ * weren't told:
  *
- *  - the party hears the answers: the campaign's space;
- *  - the DM asks one player alone: that player's whisper space (`whisperTo`);
- *  - the DM asks several and hears alone: the question is kept in the DM's own
- *    whisper space, and each player answers a copy of it in theirs, made when
- *    they first answer. Everyone still knows it by the one `antiphonyPromptUri`.
+ *  - The question is in the DM's account: in the campaign's space if it was put
+ *    to the whole table, and otherwise in the private space of each player asked.
+ *  - An answer is in the campaign's space if the party hears it, and otherwise
+ *    in that player's private one.
+ *  - At Antiphony, a recording has to be in the same space as the prompt it
+ *    replies to. So somebody whose account can't take their answer replies to a
+ *    copy of the question there, made the first time one's needed: one copy for
+ *    the table, or one in each player's whisper space.
+ *
+ * Everyone knows the question by its one `antiphonyPromptUri`, wherever that is.
  */
 
-/** Asked of several, or of whoever joins: each answers their own copy. */
-const isCopied = (prompt: Prompt, dm: string) => prompt.whisperTo === dm;
+/** Whose copy the table's is, among a question's copies: no player's DID. */
+const TABLE = "table";
+/** The copy of a question in this player's private space, beside any they have at Antiphony. */
+const inPrivate = (did: string) => `private ${did}`;
+
+const inDmsAccount = (prompt: Prompt, dm: string) => inSpaceOf(prompt.antiphonyPromptUri ?? "", dm);
+
+/** Asked at Antiphony of several, or of whoever joins, or not asked there at all: answers there are to a copy. */
+const isCopied = (prompt: Prompt, dm: string) => prompt.whisperTo === dm || inDmsAccount(prompt, dm);
+
+/**
+ * Save the DM's question in their own account. Nothing was recorded, so Antiphony has
+ * no part in it. Undefined if it can't be: the caller then asks it at Antiphony.
+ */
+export async function askInAccount(
+  svc: CoreServices,
+  input: { campaignId: string; campaign: Campaign; title: string; scene?: string; heardBy: HeardBy; /** Put to everyone, whoever they turn out to be. */ toAll: boolean; asked: Array<Pick<PartyMember, "player">> },
+): Promise<StrongRef | undefined> {
+  const { campaignId, campaign, title, scene, asked } = input;
+  const account = svc.ownSpace?.account;
+  if (!account) return undefined;
+  const ask = async (space: string | undefined) => (space ? ((await account.save({ did: campaign.dm, title, ...(scene ? { text: scene } : {}), space })) ?? undefined) : undefined);
+  try {
+    if (input.heardBy === "party" || input.toAll) return await ask(campaign.space);
+    const made = await Promise.all(asked.map(async ({ player }) => ({ player, at: await ask(await privateSpace(svc, { campaignId, campaign, did: player })) })));
+    const [first, ...others] = made.flatMap(({ player, at }) => (at ? [{ player, at }] : []));
+    if (!first) return undefined;
+    const createdAt = svc.clock().toISOString();
+    await Promise.all(others.map(({ player, at }) => svc.store.claimQuestionCopy(first.at.uri, inPrivate(player), { promptUri: at.uri, promptCid: at.cid, createdAt })));
+    return first.at;
+  } catch (err) {
+    if (!needsSignIn(err)) await reportFailure(svc, "recording", campaignId, err);
+    return undefined;
+  }
+}
+
+/** The question's record that this player's answer names: one in a space they're in. None if it's at Antiphony. */
+async function questionFor(svc: CoreServices, prompt: Prompt, dm: string, did: string): Promise<StrongRef | undefined> {
+  const { antiphonyPromptUri: uri, antiphonyPromptCid: cid } = prompt;
+  if (!uri || !cid || !inDmsAccount(prompt, dm)) return undefined;
+  if (parseSpaceRecordUri(uri)?.type === SpaceTypes.campaign || privateTo(uri)?.did === did) return { uri, cid };
+  const copy = (await svc.store.listQuestionCopies(uri)).get(inPrivate(did));
+  return copy && { uri: copy.promptUri, cid: copy.promptCid };
+}
 
 /** A player's answer to a question, saved. Returns its uri, or null if the question isn't theirs to answer. */
 export async function saveAnswer(
@@ -27,12 +75,15 @@ export async function saveAnswer(
 ): Promise<string | null> {
   const { campaignId, campaign, prompt, did, audio } = input;
   const { antiphonyPromptUri: promptUri, whisperTo } = prompt;
-  if (!promptUri || (whisperTo && whisperTo !== did && !isCopied(prompt, campaign.dm))) return null;
+  if (!promptUri || (whisperTo && whisperTo !== did && whisperTo !== campaign.dm)) return null;
   const text = input.text ? { text: input.text } : {};
-  const kept = await keepInCampaign(svc, { campaignId, campaign, did, audio, title: prompt.title, promptUri, ...text });
+  const answers = await questionFor(svc, prompt, campaign.dm, did);
+  // Asked before the DM could say who hears: nobody was told, so only they do.
+  const heardBy = prompt.heardBy ?? "dm";
+  const kept = await keepInCampaign(svc, { campaignId, campaign, heardBy, did, audio, title: prompt.title, promptUri, ...(answers ? { answers } : {}), ...text });
   if (kept) return kept;
 
-  const at = await whereToAnswer(svc, { campaignId, dm: campaign.dm, prompt, did });
+  const at = await whereToAnswer(svc, { campaignId, dm: campaign.dm as `did:${string}`, prompt, did });
   if (!at) return null;
   return svc.antiphony.createReply({
     promptUri: at.uri,
@@ -46,25 +97,27 @@ export async function saveAnswer(
   });
 }
 
-/** At Antiphony: the prompt this player's answer replies to, and its space. Null if the question isn't theirs to answer. */
+/** At Antiphony: the prompt this player's answer replies to, and its space. */
 async function whereToAnswer(
   svc: CoreServices,
-  input: { campaignId: string; dm: string; prompt: Prompt; did: `did:${string}` },
+  input: { campaignId: string; dm: `did:${string}`; prompt: Prompt; did: `did:${string}` },
 ): Promise<{ uri: string; cid: string; space: SpaceKey } | null> {
   const { campaignId, dm, prompt, did } = input;
   const { antiphonyPromptUri: uri, antiphonyPromptCid: cid, whisperTo } = prompt;
   if (!uri || !cid) return null;
-  if (!whisperTo) return { uri, cid, space: campaignSpace(campaignId) };
-  const space = whisperSpace(campaignId, did);
-  if (whisperTo === did) return { uri, cid, space };
-  if (!isCopied(prompt, dm)) return null;
+  const inAccount = inDmsAccount(prompt, dm);
+  // One that's in an account is copied for whoever hears the answers. Asked at Antiphony, only `whisperTo` says it's private.
+  const toTable = inAccount ? prompt.heardBy === "party" : !whisperTo;
+  const space = toTable ? campaignSpace(campaignId) : whisperSpace(campaignId, did);
+  if (!inAccount && (toTable || whisperTo === did)) return { uri, cid, space };
 
-  const copy = (await svc.store.listQuestionCopies(uri)).get(did) ?? (await makeCopy(svc, { dm: dm as `did:${string}`, prompt, did, uri, space }));
+  const whose = toTable ? TABLE : did;
+  const copy = (await svc.store.listQuestionCopies(uri)).get(whose) ?? (await makeCopy(svc, { dm, prompt, whose, uri, space }));
   return { uri: copy.promptUri, cid: copy.promptCid, space };
 }
 
-async function makeCopy(svc: CoreServices, input: { dm: `did:${string}`; prompt: Prompt; did: string; uri: string; space: SpaceKey }): Promise<Whisper> {
-  const { dm, prompt, did, uri, space } = input;
+async function makeCopy(svc: CoreServices, input: { dm: `did:${string}`; prompt: Prompt; whose: string; uri: string; space: SpaceKey }): Promise<Whisper> {
+  const { dm, prompt, whose, uri, space } = input;
   const made = await svc.antiphony.createPrompt({
     title: prompt.title,
     ...(prompt.scene !== undefined ? { scene: prompt.scene } : {}),
@@ -74,15 +127,22 @@ async function makeCopy(svc: CoreServices, input: { dm: `did:${string}`; prompt:
     spaceAuthor: "actor",
   });
   // Two answers sent at once would each make one: the store keeps one, and both use it.
-  return svc.store.claimQuestionCopy(uri, did, { promptUri: made.uri, promptCid: made.cid, createdAt: svc.clock().toISOString() });
+  return svc.store.claimQuestionCopy(uri, whose, { promptUri: made.uri, promptCid: made.cid, createdAt: svc.clock().toISOString() });
 }
 
-/** What these players recorded in answer to a question, wherever it's kept. */
+/** Every answer to a question the whole party hears, wherever it's kept. */
+export async function repliesTo(svc: CoreServices, { campaignId, prompt, dm }: AskedIn): Promise<Reply[]> {
+  const uri = prompt.antiphonyPromptUri;
+  if (!uri || prompt.heardBy !== "party") return [];
+  return (await Promise.all([openAtAntiphony(svc, prompt, dm, uri), keptReplies(svc, { campaignId, promptUri: uri, open: true })])).flat();
+}
+
+/** What these players recorded in answer to a question, wherever it's kept. The caller says whose this reader may hear. */
 export async function repliesFrom(svc: CoreServices, at: AskedIn, members: Array<Pick<PartyMember, "player">>): Promise<Reply[]> {
   const uri = at.prompt.antiphonyPromptUri;
   if (!uri || members.length === 0) return [];
-  const [kept, others] = await Promise.all([keptReplies(svc, at.campaignId, uri), repliesAtAntiphony(svc, at, uri, members)]);
-  return [...kept.filter((r) => members.some((m) => m.player === by(r))), ...others];
+  const [kept, others] = await Promise.all([keptReplies(svc, { campaignId: at.campaignId, promptUri: uri, open: at.prompt.heardBy === "party", from: members.map((m) => m.player) }), repliesAtAntiphony(svc, at, uri, members)]);
+  return [...kept, ...others];
 }
 
 /** Who has answered, without looking up what they said. */
@@ -109,16 +169,22 @@ interface AskedIn {
 
 const by = (r: Reply) => r.authorDid ?? r.author;
 
+/** The answers at Antiphony to a question everyone hears about: to it, or to the table's copy if it's in the DM's account. */
+async function openAtAntiphony(svc: CoreServices, prompt: Prompt, dm: string, uri: string): Promise<Reply[]> {
+  const at = inDmsAccount(prompt, dm) ? (await svc.store.listQuestionCopies(uri)).get(TABLE)?.promptUri : uri;
+  return at ? svc.antiphony.listReplies(at) : [];
+}
+
 async function repliesAtAntiphony(svc: CoreServices, { prompt, dm }: AskedIn, uri: string, members: Array<Pick<PartyMember, "player">>): Promise<Reply[]> {
-  if (!isCopied(prompt, dm)) {
+  if (prompt.heardBy === "party" || !isCopied(prompt, dm)) {
     const players = new Set<string>(members.map((m) => m.player));
-    return (await svc.antiphony.listReplies(uri)).filter((r) => players.has(by(r)));
+    return (await openAtAntiphony(svc, prompt, dm, uri)).filter((r) => players.has(by(r)));
   }
   const copies = await svc.store.listQuestionCopies(uri);
   const answers = await Promise.all(
     members.map(async ({ player }) => {
-      // A DM who plays too answers the original: it's in their own space already.
-      const at = player === dm ? uri : copies.get(player)?.promptUri;
+      // A DM who plays too answers the original, if it's there: it's in their own whisper space already.
+      const at = player === dm && !inDmsAccount(prompt, dm) ? uri : copies.get(player)?.promptUri;
       return at ? (await svc.antiphony.listReplies(at)).filter((r) => by(r) === player) : [];
     }),
   );

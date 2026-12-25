@@ -101,7 +101,7 @@ export function VoiceClone({
 const CONSENT_TERMS: { title: string; body: string }[] = [
   {
     title: "Your recordings",
-    body: "Every answer you record goes to Antiphony, the audio service Bardcast is built on. Answers at the table go in your campaign's private space: your DM and your party can hear them, nobody else can, and they stay with the campaign. Answers while you make a character go in a private space of your own: in your own account if it can keep them, with a copy at Antiphony, or else only at Antiphony. Either way they're kept whether or not you clone your voice.",
+    body: "Every answer you record goes to Antiphony, the audio service Bardcast is built on. Answers at the table go in your campaign's private space: your DM and your party can hear them, nobody else can, and they stay with the campaign. What you say to your DM alone goes in one just for the two of you. Answers while you make a character go in a private space of your own: in your own account if it can keep them, with a copy at Antiphony, or else only at Antiphony. Either way they're kept whether or not you clone your voice.",
   },
   {
     title: "Your clone",

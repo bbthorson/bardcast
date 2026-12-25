@@ -1,9 +1,9 @@
-import { parseSpaceRecordUri, spaceOfRecordUri, SpaceTypes, type StrongRef } from "@bardcast/domain";
+import { parseSpaceRecordUri, parseSpaceUri, spaceOfRecordUri, SpaceTypes, type StrongRef } from "@bardcast/domain";
 import { grantsScope } from "@bbthorson/atproto-cf-auth/spaces";
 import { PlayerRepoError } from "../../ports/player-repo.js";
 import type { PlayerSpace } from "../../ports/player-space.js";
 import { refusalCode, type OAuthSessionLike } from "./put-record.js";
-import { AUDIO_POST, CAMPAIGN_PLAYER_SCOPE, PLAYER_SPACE_SCOPE } from "./scopes.js";
+import { AUDIO_POST, CAMPAIGN_PLAYER_SCOPE, PLAYER_SPACE_SCOPE, PRIVATE_PLAYER_SCOPE } from "./scopes.js";
 
 export interface SpaceSession extends OAuthSessionLike {
   getTokenInfo(): Promise<{ scope: string }>;
@@ -14,6 +14,12 @@ const UPLOAD_TIMEOUT_MS = 30_000;
 /** Their PDS saying there's nothing left to delete. */
 const GONE = ["RecordNotFound", "RepoNotFound", "SpaceNotFound", "SpaceDeleted"];
 
+/** What they have to have agreed to, for each kind of space. */
+const scopeFor = (space: string | undefined): string => {
+  if (!space) return PLAYER_SPACE_SCOPE;
+  return parseSpaceUri(space)?.type === SpaceTypes.whisper ? PRIVATE_PLAYER_SCOPE : CAMPAIGN_PLAYER_SCOPE;
+};
+
 const query = (method: string, params: Record<string, string>) => `/xrpc/${method}?${new URLSearchParams(params)}`;
 export const jsonBody = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
@@ -21,11 +27,24 @@ export const jsonBody = (body: unknown): RequestInit => ({ method: "POST", heade
 export class AtprotoPlayerSpace implements PlayerSpace {
   constructor(private readonly config: { restoreSession: (did: string) => Promise<SpaceSession | null> }) {}
 
-  async save({ did, audio, title, text, campaignSpace }: Parameters<PlayerSpace["save"]>[0]): Promise<StrongRef | null> {
+  async save({ did, audio, title, text, space: into, answers }: Parameters<PlayerSpace["save"]>[0]): Promise<StrongRef | null> {
     const session = await this.config.restoreSession(did);
-    if (!session || !grantsScope((await session.getTokenInfo()).scope, campaignSpace ? CAMPAIGN_PLAYER_SCOPE : PLAYER_SPACE_SCOPE, did)) return null;
+    if (!session || !grantsScope((await session.getTokenInfo()).scope, scopeFor(into), did)) return null;
 
-    const space = campaignSpace ?? (await this.spaceOf(session, did));
+    const space = into ?? (await this.spaceOf(session, did));
+    const record = {
+      $type: AUDIO_POST,
+      title,
+      text: text ?? "",
+      ...(audio ? { embed: { $type: "dev.antiphony.embed.audio", audio: await this.upload(session, audio) } } : {}),
+      ...(answers ? { reply: { root: answers, parent: answers } } : {}),
+      createdAt: new Date().toISOString(),
+    };
+    const { uri, cid } = await callPds<StrongRef>(session, "/xrpc/com.atproto.space.createRecord", jsonBody({ space, repo: did, collection: AUDIO_POST, record }));
+    return { uri, cid };
+  }
+
+  private async upload(session: SpaceSession, audio: Blob): Promise<unknown> {
     const { blob } = await callPds<{ blob: unknown }>(session, "/xrpc/com.atproto.repo.uploadBlob", {
       method: "POST",
       // Without its codecs, which the PDS doesn't match against `audio/*`.
@@ -33,9 +52,7 @@ export class AtprotoPlayerSpace implements PlayerSpace {
       body: await audio.arrayBuffer(),
       signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
     });
-    const record = { $type: AUDIO_POST, title, text: text ?? "", embed: { $type: "dev.antiphony.embed.audio", audio: blob }, createdAt: new Date().toISOString() };
-    const { uri, cid } = await callPds<StrongRef>(session, "/xrpc/com.atproto.space.createRecord", jsonBody({ space, repo: did, collection: AUDIO_POST, record }));
-    return { uri, cid };
+    return blob;
   }
 
   async remove({ did, uri }: { did: string; uri: string }): Promise<void> {

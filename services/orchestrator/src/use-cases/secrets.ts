@@ -32,7 +32,7 @@ async function openLine(svc: CoreServices, campaignId: string, did: `did:${strin
  */
 export async function tellSecret(svc: CoreServices, input: { campaignId: string; did: `did:${string}`; audio: Blob }): Promise<string> {
   const campaign = await svc.store.getCampaign(input.campaignId);
-  const uri = (campaign && (await keepInCampaign(svc, { ...input, campaign, title: "A secret for your DM" }))) ?? (await tellAtAntiphony(svc, input));
+  const uri = (campaign && (await keepInCampaign(svc, { ...input, campaign, heardBy: "dm", title: "A secret for your DM" }))) ?? (await tellAtAntiphony(svc, input));
   // Told is told: a failure here must not read as "not sent" and have the player say it again.
   try {
     if (campaign) {
@@ -66,7 +66,7 @@ async function tellAtAntiphony(svc: CoreServices, input: { campaignId: string; d
 export async function listSecrets(svc: CoreServices, input: { campaignId: string; reader: Reader }): Promise<PromptAnswer[]> {
   const { campaignId, reader } = input;
   const tellers = (await partyOf(svc, campaignId)).filter((m) => reader.isDm || m.player === reader.did);
-  const kept = (await keptReplies(svc, campaignId)).flatMap((r) => {
+  const kept = (await keptReplies(svc, { campaignId, open: false, from: tellers.map((m) => m.player) })).flatMap((r) => {
     const teller = tellers.find((m) => m.player === r.author);
     return teller ? [toAnswer(teller.id, r)] : [];
   });

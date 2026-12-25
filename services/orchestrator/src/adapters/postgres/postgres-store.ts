@@ -431,6 +431,18 @@ export class PostgresStore implements Store {
     return (await this.listQuestionCopies(promptUri)).get(playerDid) ?? copy;
   }
 
+  async getPrivateSpace(campaignId: string, playerDid: string): Promise<string | null> {
+    const [row] = await this.sql.query<{ data: string }>("SELECT data FROM private_spaces WHERE campaign_id = $1 AND player_did = $2", [campaignId, playerDid]);
+    return row?.data ?? null;
+  }
+
+  async putPrivateSpace(campaignId: string, playerDid: string, space: string): Promise<void> {
+    await this.sql.query(
+      "INSERT INTO private_spaces (campaign_id, player_did, data) VALUES ($1, $2, $3::jsonb) ON CONFLICT (campaign_id, player_did) DO UPDATE SET data = excluded.data",
+      [campaignId, playerDid, JSON.stringify(space)],
+    );
+  }
+
   async getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null> {
     const rows = await this.sql.query<{ data: Whisper }>(
       "SELECT data FROM whispers WHERE campaign_id = $1 AND player_did = $2",

@@ -26,7 +26,7 @@ export const Campaign = z.object({
    */
   groupDid: Did.optional(),
   /**
-   * The campaign's private space in its DM's account, where answers and secrets are saved.
+   * The campaign's space in its DM's account, for what the whole table may hear.
    * Absent while their account has none, and then those stay with Antiphony. App state, not in the record.
    */
   space: AtUri.optional(),
@@ -186,14 +186,17 @@ export const Prompt = z.object({
    */
   heardBy: HeardBy.optional(),
   /**
-   * Set when only the DM hears the answers: whose whisper space (`whisperSpace`)
-   * the question is in, instead of the campaign's. The player's, when it's put to
-   * them alone; otherwise the DM's own, and each player answers a copy in theirs.
+   * Set when only the DM hears the answers: the player, when it's put to them
+   * alone, and otherwise the DM. At Antiphony, it's whose whisper space
+   * (`whisperSpace`) the question is in, and each player answers a copy in theirs.
    */
   whisperTo: z.string().startsWith("did:").optional(),
-  /** Set once published to Antiphony. */
+  /**
+   * Set once it's asked, and what it's known by everywhere: the question's record,
+   * in the DM's account or, when that can't have it, at Antiphony.
+   */
   antiphonyPromptUri: AtUri.optional(),
-  /** The Antiphony prompt's CID, set with `antiphonyPromptUri`. Replies name it. */
+  /** That record's CID, set with `antiphonyPromptUri`. Replies name it. */
   antiphonyPromptCid: z.string().min(1).optional(),
   createdAt: IsoDateTime,
 }).refine((p) => (p.antiphonyPromptUri === undefined) === (p.antiphonyPromptCid === undefined), {
@@ -231,7 +234,7 @@ export interface Whisper {
 
 /**
  * An answer or secret saved in the player's own account, in the campaign's
- * space. Antiphony's threads don't show these beside a question it hosts, so
+ * space or their private one with the DM: its URI says which. Antiphony's threads don't show these beside a question it hosts, so
  * Bardcast keeps the list of what each one answers. App state.
  */
 export interface KeptAnswer {

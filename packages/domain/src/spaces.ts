@@ -1,4 +1,5 @@
 import { SpaceTypes } from "./nsid.js";
+import { parseSpaceRecordUri } from "./space-uri.js";
 
 /**
  * Where Bardcast keeps audio on Antiphony: an atproto space (antiphony
@@ -30,7 +31,7 @@ export function playerSpace(did: `did:${string}`): SpaceKey {
   return { type: SpaceTypes.player, skey: did };
 }
 
-/** What passes between one player and the DM of one campaign: secrets, and questions the DM asks them alone. */
+/** What passes between one player and the DM of one campaign, at Antiphony: secrets, and questions only the DM hears answers to. */
 export function whisperSpace(campaignId: string, did: `did:${string}`): SpaceKey {
   return { type: SpaceTypes.whisper, skey: `${campaignId}:${did}` };
 }
@@ -40,6 +41,12 @@ export function parseWhisperKey(skey: string): { campaignId: string; did: `did:$
   const at = skey.indexOf(":did:");
   if (at <= 0) return null;
   return { campaignId: skey.slice(0, at), did: skey.slice(at + 1) as `did:${string}` };
+}
+
+/** Whose private space with their DM a recording is in, and which campaign's. Null if anyone else may hear it, as far as its space says. */
+export function privateTo(recordUri: string): { campaignId: string; did: `did:${string}` } | null {
+  const at = parseSpaceRecordUri(recordUri);
+  return at?.type === SpaceTypes.whisper ? parseWhisperKey(at.key) : null;
 }
 
 /**

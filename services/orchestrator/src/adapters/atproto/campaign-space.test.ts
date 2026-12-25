@@ -1,7 +1,7 @@
 import { P256Keypair, verifySignature } from "@atproto/crypto";
 import { describe, expect, it } from "vitest";
 import { AtprotoCampaignSpaces } from "./campaign-space.js";
-import { CAMPAIGN_HOST_SCOPE, PLAYER_SPACE_SCOPE } from "./scopes.js";
+import { CAMPAIGN_HOST_SCOPE, PLAYER_SPACE_SCOPE, PRIVATE_HOST_SCOPE } from "./scopes.js";
 
 const DM = "did:plc:dm";
 const APP = "did:web:bardcast.app";
@@ -38,6 +38,17 @@ describe("a campaign's space in its DM's account", () => {
         },
       },
     ]);
+  });
+
+  it("has a private one beside it for each player, once the DM has agreed to those", async () => {
+    const player = "did:plc:wren";
+    const answer = () => Response.json({ error: "SpaceAlreadyExists" }, { status: 400 });
+    const { made, asked } = await spaces({ scope: `atproto ${PRIVATE_HOST_SCOPE}`, answer: answer() });
+    expect(await made.open({ ...campaign, player })).toBe(`at:space/${DM}/app.bardcast.space.whisper/campaign.1a2b:${player}`);
+    expect(asked[0]!.body).toMatchObject({ spaceType: "app.bardcast.space.whisper", skey: `campaign.1a2b:${player}`, policy: { managingApp: `${APP}#bardcast_spaces` } });
+    const before = await spaces();
+    expect(await before.made.open({ ...campaign, player })).toBeNull();
+    expect(before.asked).toEqual([]);
   });
 
   it("is found again if it was made already", async () => {

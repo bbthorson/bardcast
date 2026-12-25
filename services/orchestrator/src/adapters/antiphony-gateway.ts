@@ -406,7 +406,7 @@ export class ClientAntiphonyGateway implements AntiphonyGateway, SpaceRecordings
         for (const { uri } of page.posts) {
           const space = spaceOfRecordUri(uri);
           const type = space && parseSpaceUri(space)?.type;
-          if (type === SpaceTypes.player || type === SpaceTypes.campaign) found.add(space!);
+          if (type && (Object.values(SpaceTypes) as string[]).includes(type)) found.add(space!);
         }
         if (!page.cursor) break;
         cursor = page.cursor;

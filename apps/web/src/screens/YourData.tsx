@@ -57,22 +57,22 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
       <Topic title="Shared with your campaign">
         <p className={para}>
           Each campaign has its own private space, in your DM's account if it can have one. Bardcast decides who's let in: only your DM and Bardcast itself. Your
-          party hears things through Bardcast.
+          party hears things through Bardcast. What's between you and your DM goes in another one, just for the two of you.
         </p>
         <Item name="Your recordings">
-          If you've let us, and your account can do it, every answer you record is saved in your own account, as part of the campaign's space. It isn't
+          If you've let us, and your account can do it, every answer you record is saved in your own account, as part of one of those spaces. It isn't
           public, but your provider can read it, and so can your DM and any app they let in. Antiphony, the audio service Bardcast is built on, keeps a private
           working copy, to write down what you said and play it. Delete one from your account, and it goes from the campaign within a few hours.
         </Item>
         <Item name="If your account can't keep them">
-          Or your DM's can't have the space: then Antiphony stores your answers for you, in a private space for the campaign, and they stay with the campaign.
+          Or your DM's can't have the space: then Antiphony stores your answers for you, in private spaces of its own, and they stay with the campaign.
         </Item>
         <Item name="Who hears them">
           Your DM can hear them all. If you answer the first question before you sign in, it waits on your device, and is only sent if you do. For each question, they choose whether the rest of the party can hear the answers too, and we tell you which before
           you record.
         </Item>
         <Item name="What you tell your DM alone">
-          Secrets you tell your DM, and your answers to questions only they hear, are kept the same way as your other answers, and your party can't hear them.
+          Secrets you tell your DM, and your answers to questions only they hear, are kept apart from the rest, in a space only you, your DM and Bardcast can open. Your party can't hear them.
           Secrets don't change your character's traits. Your DM may put what you said into the story, and then your party will hear it.
         </Item>
         <Item name="Your seal">

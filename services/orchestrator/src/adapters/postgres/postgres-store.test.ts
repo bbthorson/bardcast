@@ -286,6 +286,10 @@ describe("PostgresStore & AT-Proto Stores (PGlite in-process)", () => {
     expect(await store.listKeptAnswers("camp.k", "at://p/1")).toEqual([answer(1), answer(2)]);
     expect(await store.listKeptAnswers("camp.k")).toEqual([answer(3)]);
     await store.deleteKeptAnswer(answer(1).uri);
+    expect(await store.getPrivateSpace("camp.k", "did:plc:a")).toBeNull();
+    for (const space of ["at:space/one", "at:space/two"]) await store.putPrivateSpace("camp.k", "did:plc:a", space);
+    expect(await store.getPrivateSpace("camp.k", "did:plc:a")).toBe("at:space/two");
+    expect(await store.getPrivateSpace("camp.k", "did:plc:b")).toBeNull();
     expect(await store.listKeptAnswers("camp.k", "at://p/1")).toEqual([answer(2)]);
   });
 

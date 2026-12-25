@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AtprotoPlayerSpace } from "./player-space.js";
-import { CAMPAIGN_PLAYER_SCOPE, PLAYER_SPACE_SCOPE } from "./scopes.js";
+import { CAMPAIGN_PLAYER_SCOPE, PLAYER_SPACE_SCOPE, PRIVATE_PLAYER_SCOPE } from "./scopes.js";
 
 const ALICE = "did:plc:alice";
 const SPACE = `at:space/${ALICE}/app.bardcast.space.player/3kspace`;
@@ -47,18 +47,41 @@ describe("a player's own space", () => {
     expect(asked.map((a) => a.method)).not.toContain("createSpace");
   });
 
+  it("saves what's between them and the DM only if they've agreed to that too, naming the question", async () => {
+    const space = `at:space/did:plc:dm/app.bardcast.space.whisper/campaign.1a2b:${ALICE}`;
+    const answers = { uploadBlob: { blob: {} }, createRecord: { uri: `${space}/${ALICE}/dev.antiphony.audio.post/3k`, cid: "bafy" } };
+    const question = { uri: `${space}/did:plc:dm/dev.antiphony.audio.post/3j`, cid: "bafyq" };
+    const { account, asked } = pds(answers, `atproto ${PRIVATE_PLAYER_SCOPE}`);
+    await account.save({ did: ALICE, audio, title: "Q", space, answers: question });
+    expect(asked.at(-1)!.body).toMatchObject({ space, record: { reply: { root: question, parent: question } } });
+
+    const before = pds(answers, `atproto ${CAMPAIGN_PLAYER_SCOPE}`);
+    expect(await before.account.save({ did: ALICE, audio, title: "Q", space })).toBeNull();
+    expect(before.asked).toEqual([]);
+  });
+
+  it("saves a question somebody typed, with no sound to upload", async () => {
+    const space = "at:space/did:plc:alice/app.bardcast.space.campaign/campaign.1a2b";
+    const { account, asked } = pds({ createRecord: { uri: `${space}/${ALICE}/dev.antiphony.audio.post/3k`, cid: "bafy" } }, `atproto ${CAMPAIGN_PLAYER_SCOPE}`);
+    await account.save({ did: ALICE, title: "Who goes first?", text: "A bridge.", space });
+    expect(asked.map((a) => a.method)).toEqual(["createRecord"]);
+    const { record } = asked[0]!.body as { record: object };
+    expect(record).toMatchObject({ title: "Who goes first?", text: "A bridge." });
+    expect(record).not.toHaveProperty("embed");
+  });
+
   it("saves an answer in the campaign's space, and deletes it there, if they've agreed to that", async () => {
     const space = "at:space/did:plc:dm/app.bardcast.space.campaign/campaign.1a2b";
     const uri = `${space}/${ALICE}/dev.antiphony.audio.post/3k`;
     const answers = { uploadBlob: { blob: {} }, createRecord: { uri, cid: "bafy" } };
     const { account, asked } = pds(answers, `atproto ${CAMPAIGN_PLAYER_SCOPE}`);
-    expect(await account.save({ did: ALICE, audio, title: "Q", campaignSpace: space })).toEqual({ uri, cid: "bafy" });
+    expect(await account.save({ did: ALICE, audio, title: "Q", space })).toEqual({ uri, cid: "bafy" });
     await account.remove({ did: ALICE, uri });
     expect(asked.map((a) => a.method)).toEqual(["uploadBlob", "createRecord", "deleteRecord"]);
     for (const { body } of asked.slice(1)) expect(body).toMatchObject({ space, repo: ALICE });
 
     const before = pds(answers);
-    expect(await before.account.save({ did: ALICE, audio, title: "Q", campaignSpace: space })).toBeNull();
+    expect(await before.account.save({ did: ALICE, audio, title: "Q", space })).toBeNull();
     expect(before.asked).toEqual([]);
   });
 

@@ -1,11 +1,11 @@
 import { P256Keypair } from "@atproto/crypto";
 import { createDelegationToken, spaceHostAud } from "@atproto/space";
-import { managingAppRef, parseSpaceUri, spaceUri, SpaceTypes } from "@bardcast/domain";
+import { campaignSpace, managingAppRef, parseSpaceUri, spaceUri, whisperSpace } from "@bardcast/domain";
 import { grantsScope } from "@bbthorson/atproto-cf-auth/spaces";
 import type { CampaignSpaces } from "../../ports/campaign-space.js";
 import { privateKeyBytes } from "./did-document.js";
 import { callPds, jsonBody, type SpaceSession } from "./player-space.js";
-import { CAMPAIGN_HOST_SCOPE } from "./scopes.js";
+import { CAMPAIGN_HOST_SCOPE, PRIVATE_HOST_SCOPE } from "./scopes.js";
 
 /** Campaigns' spaces on their DMs' PDSes (docs/campaign-recordings.md). */
 export class AtprotoCampaignSpaces implements CampaignSpaces {
@@ -20,21 +20,22 @@ export class AtprotoCampaignSpaces implements CampaignSpaces {
     },
   ) {}
 
-  async open({ dm, campaignId }: { dm: string; campaignId: string }): Promise<string | null> {
+  async open({ dm, campaignId, player }: { dm: string; campaignId: string; player?: string }): Promise<string | null> {
     const session = await this.config.restoreSession(dm);
-    if (!session || !grantsScope((await session.getTokenInfo()).scope, CAMPAIGN_HOST_SCOPE, dm)) return null;
-    // Keyed by the campaign, so checkAccess can tell whose party to look at.
+    if (!session || !grantsScope((await session.getTokenInfo()).scope, player ? PRIVATE_HOST_SCOPE : CAMPAIGN_HOST_SCOPE, dm)) return null;
+    // Keyed by the campaign, and the player, so checkAccess can tell who to let in.
+    const { type, skey } = player ? whisperSpace(campaignId, player as `did:${string}`) : campaignSpace(campaignId);
     const made = await callPds<{ space?: string }>(
       session,
       "/xrpc/com.atproto.space.createSpace",
       jsonBody({
-        spaceType: SpaceTypes.campaign,
-        skey: campaignId,
+        spaceType: type,
+        skey,
         policy: { $type: "com.atproto.managedspace.policy", managingApp: managingAppRef(this.config.appDid) },
       }),
       ["SpaceAlreadyExists"],
     );
-    return made.space ?? spaceUri({ authority: dm, type: SpaceTypes.campaign, key: campaignId });
+    return made.space ?? spaceUri({ authority: dm, type, key: skey });
   }
 
   async pass(space: string): Promise<string> {
