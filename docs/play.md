@@ -55,8 +55,9 @@ ends it.
 
 What the party's on whenever no place is open. The woods go by behind the chat, and people talk.
 
-- **Talking needs nothing to hang under.** On the path what you say is a line of its own in the chat, and the talk button
-  says so.
+- **What you say on the path is mostly a prompt, and anyone can reply.** "Bram, why did you leave home?" It can be a question
+  or just a remark, to one person or to everyone. It's a post of its own in the chat, with replies under it, one level deep
+  as everywhere else. So there's usually something to respond to, and players finally ask each other things.
 - **Where you talk says who you are.** The path is the characters, replies included. The table is the players. Nobody
   flips a switch before a joke, and the button says which: "Say it as Wren", "Say it at the table".
 - **It counts.** It shows who the character is, so it can shape their traits as an answer does, and an episode can use it.
@@ -74,21 +75,22 @@ bantering means characters answering each other.
 
 #### Where path talk is kept
 
-**In the same places as an answer, with Antiphony for the audio.** Each stretch of path is one question that everything
-said on it answers: "On the road from The Lantern". That's what Antiphony is built for, one question and everyone's
-answers, so most of this exists:
-
-- the recording is saved in the player's own account, or at Antiphony if it can't be, and Antiphony gets its words;
-- the next chapter picks it up with the party's other open questions (`gatherRoundPrompts`);
-- the character learns from it the way they do from any answer (`ingestReplies`).
+**In the same places as an answer, with Antiphony for the audio.** A path post is a prompt from a player, and what's said
+under it are its replies. That's what Antiphony is built for: anyone may answer a prompt. Each recording is saved in its
+speaker's own account, or at Antiphony if it can't be, and names what it really answers, so nothing needs a hidden question.
 
 What's Bardcast's to do:
 
-- **Who's answering whom.** Bardcast keeps that beside the recording, as it does for table talk. Antiphony's own threads let
-  only the asker and one answerer go back and forth, which isn't a party walking together.
+- **Prompts from players.** Only the DM's exist today. A player's waits on nobody, never counts as an unanswered question, and
+  alerts only the person it's put to, if there is one.
+- **Reach the chapter and the character.** `gatherRoundPrompts` and `ingestReplies` read the DM's prompts and the answers to
+  them. Here the post itself is also something a character said, so both have to read it as well as its replies.
 - **Learn from a stretch when it ends, not as people talk.** What's been learned can't be cleanly taken back, and "That was
-  me" has to work until then. Answers are read as soon as their words arrive, so a stretch's have to be held.
-- **Not show it as a question.** It waits on nobody, and doesn't count as an unanswered one.
+  me" has to work until then. Moving a post to the table takes its replies too.
+- **Remember who's answering whom inside a thread**, as it does for table talk. In a thread it stores itself, Antiphony lets
+  only the asker and one answerer go back and forth. So every reply answers the post, and Bardcast keeps "to Bram".
+- **Cover accounts that can't save.** Antiphony won't store a reply to a post that's in someone's account. When the two are
+  in different places, the recording stands alone and Bardcast keeps what it's under.
 
 The table's own talk stays apart, on its standing question, so a joke there can't be mistaken for the character.
 

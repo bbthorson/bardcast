@@ -144,7 +144,7 @@ told. Still to do:
 ### 5. More to do
 
 - Choices and rolls: planned in [`play.md`](play.md), "Rolling".
-- Questions players leave for each other. Only the DM can ask today.
+- Questions players leave for each other: planned as posts on the path ([`play.md`](play.md)). Only the DM can ask today.
 - Overhearing a snippet of a friend's `party` moment.
 - Character creation as the path, ending at the tavern door.
 
