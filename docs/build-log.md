@@ -240,6 +240,7 @@ Play between chapters. Decisions, data and build order in [`docs/places.md`](pla
 - [ ] The map: stops and forks, from the DM's notes.
 - [x] The path: between places the characters talk to each other, and it counts ([`docs/play.md`](play.md)).
 - [ ] Playing it: rolling, talking alone with the DM, exploring and battle.
+- [ ] A trail with no campaign: friends' characters talking, by invitation, without a DM ([`docs/play.md`](play.md)).
 - [ ] More to do: creation as the path.
 
 ## Explicitly out of MVP
