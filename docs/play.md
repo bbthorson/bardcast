@@ -9,7 +9,8 @@ across all of it: where you are, when you roll, and how the DM answers.
 1. **A campaign is one chat.** Where the party is changes what's around the chat and who can act, never the chat itself.
 2. **There are places, there's battle, and there's the path.** Resting and exploring are both places. Battle is
    something that happens in one. The path is what's between them.
-3. **The path is where open banter happens.**
+3. **The path is where open banter happens, and it's the characters talking.** The players talk "At the table", which is
+   always open beside it.
 4. **A roll matters because of what the DM does with it.** The number isn't the ending. The DM's answer is.
 5. **The DM and a player can talk alone, and the DM owns that space.**
 
@@ -22,7 +23,7 @@ What's marked *proposed* below is still to agree.
 | **Place, resting** (a tavern, a camp) | Yes | No | Rarely | Moments, in any order |
 | **Place, exploring** (a ruin, a cellar) | Yes, some hidden until found | No | Yes | Moments, and actions that roll |
 | **Battle**, in any place | Yes | Yes | Yes | Actions, when you're up |
-| **The path** | No, the party moves together | No | Now and then | Talk |
+| **The path** | No, the party moves together | No | No | Talk, in character |
 
 One is on at a time, and it's worked out rather than stored: a battle if one's on, otherwise the open place, otherwise
 the path. Moving between them is the DM's, except setting out, which waits for everyone ([`places.md`](places.md),
@@ -56,30 +57,40 @@ What the party's on whenever no place is open. The woods go by behind the chat, 
 
 - **Talking needs nothing to hang under.** On the path what you say is a line of its own in the chat, and the talk button
   says so.
-- **Who's talking, you or your character, is open.** See "Who's talking on the path" below.
+- **Where you talk says who you are.** The path is the characters, replies included. The table is the players. Nobody
+  flips a switch before a joke, and the button says which: "Say it as Wren", "Say it at the table".
+- **It counts.** It shows who the character is, so it can shape their traits as an answer does, and an episode can use it.
+- **It can't change what happened.** Nothing is rolled, won or lost. Those need a place.
+- **"That was me"** moves something you said to the table, and it stops counting. People will break character.
+- **If nobody knows what to say**, the DM or Bardcast drops in something to talk about: "Bram hasn't said a word since the
+  bridge." Being asked to perform with nothing to respond to is what makes people shy, so this matters most.
 - **It fills the waiting.** A chapter being written, somebody who hasn't answered yet: that's time on the path, and it's
   dead time today. The episode arrives here, so people talk about it here.
 - **It's never a chore.** Nothing on it has to be finished, and nobody is alerted to it except whoever was replied to.
 - Now and then something stops the party. That's the DM opening a place.
 
-#### Who's talking on the path
+Everywhere else, main posts are your character and replies are you (`table-talk.md`). That can't hold here: characters
+bantering means characters answering each other.
 
-Reopened 2026-12-25. Everywhere else, main posts are your character and replies are you. That doesn't carry over: characters
-bantering means characters *answering each other*, and answers are where people talk as themselves.
+#### Where path talk is kept
 
-| | How it works | Trouble |
-|---|---|---|
-| **A. The characters talk** (*proposed*) | Everything on the path is in character, answers too. "At the table" stays open beside it for the players | Some people are shy of performing with nothing to respond to |
-| **B. The players talk** | Nothing on the path counts | The walk between places is when a party gets to know each other, and none of it would be in the story |
-| **C. You choose each time** | A switch on the talk button | Everyone has to remember which they are before every joke |
+**In the same places as an answer, with Antiphony for the audio.** Each stretch of path is one question that everything
+said on it answers: "On the road from The Lantern". That's what Antiphony is built for, one question and everyone's
+answers, so most of this exists:
 
-A needs no switch, because **where you talk says who you are**: the path is the characters, the table is the players. If
-it's A:
+- the recording is saved in the player's own account, or at Antiphony if it can't be, and Antiphony gets its words;
+- the next chapter picks it up with the party's other open questions (`gatherRoundPrompts`);
+- the character learns from it the way they do from any answer (`ingestReplies`).
 
-- **It shows who the character is**, so it can shape their traits as an answer does, and an episode can use it.
-- **It can't change what happened.** No rolls, nothing lost or won. Those need a place.
-- **"That was me"** moves something you said to the table, and it stops counting. People will break character.
-- **To help anyone who's stuck**, the DM or Bardcast can drop something to talk about: "Bram hasn't said a word since the bridge."
+What's Bardcast's to do:
+
+- **Who's answering whom.** Bardcast keeps that beside the recording, as it does for table talk. Antiphony's own threads let
+  only the asker and one answerer go back and forth, which isn't a party walking together.
+- **Learn from a stretch when it ends, not as people talk.** What's been learned can't be cleanly taken back, and "That was
+  me" has to work until then. Answers are read as soon as their words arrive, so a stretch's have to be held.
+- **Not show it as a question.** It waits on nobody, and doesn't count as an unanswered one.
+
+The table's own talk stays apart, on its standing question, so a joke there can't be mistaken for the character.
 
 ## Rolling
 
@@ -168,7 +179,7 @@ repo) makes this a feature any app can use, Vox Pop first.
 Each step ships on its own.
 
 1. **The path.** Talk as lines of their own when no place is open, sent as soon as you let go. The smallest step, and the one
-   that most makes it a group chat. Who's talking there has to be settled first.
+   that most makes it a group chat.
 2. **Rolling.** The die in the chat, the DM's ruling, and the chapter using both. Before battle, because a fight is mostly
    rolls.
 3. **Talking alone with the DM.**
@@ -183,6 +194,5 @@ episode that uses the rolls they made.
 ## Still to agree
 
 1. **Spots or a grid** in battle. Proposed: spots.
-2. **Who's talking on the path?** Proposed: the characters, with the players at the table.
-3. **Do players see a foe's rolls?** Proposed: yes, in battle. It's fairer, and more fun.
-4. **Can the DM change a roll?** Proposed: no. They decide what it means instead.
+2. **Do players see a foe's rolls?** Proposed: yes, in battle. It's fairer, and more fun.
+3. **Can the DM change a roll?** Proposed: no. They decide what it means instead.

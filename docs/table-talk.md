@@ -9,7 +9,8 @@ agreed on 2026-12-25. Where the party is, rolling, and talking alone with the DM
 
 1. **Main posts are your character, and count. Replies are you, and don't.** Taking your turn puts a main post in the
    chat. Anything said under a post is people talking: Bardcast learns nothing from it and it never reaches a chapter,
-   so nobody has to flip a switch before joking.
+   so nobody has to flip a switch before joking. (The path will be the exception: there the characters answer each other,
+   [`play.md`](play.md).)
 2. **The button always works.** On your turn it says "Take your turn as Wren". Otherwise it says "Reply to Bram" and
    answers the newest post, with nothing to open first. It always says what it's answering, and who will hear.
 3. **The latest two replies show under each post** and play there. Only a longer thread has to be opened, and it opens
