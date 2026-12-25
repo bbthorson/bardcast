@@ -12,7 +12,9 @@ across all of it: where you are, when you roll, and how the DM answers.
 3. **The path is where open banter happens, and it's the characters talking.** The players talk "At the table", which is
    always open beside it.
 4. **A roll matters because of what the DM does with it.** The number isn't the ending. The DM's answer is.
-5. **The DM and a player can talk alone, and the DM owns that space.**
+5. **The DM and a player can talk alone, and the DM owns that space.** Two players can't talk without the DM, for now: the DM
+   runs the world and needs to know.
+6. **A space is who may hear something, and nothing else.** Decided 2026-12-25; see "Spaces" below.
 
 What's marked *proposed* below is still to agree.
 
@@ -94,6 +96,72 @@ What's Bardcast's to do:
 
 The table's own talk stays apart, on its standing question, so a joke there can't be mistaken for the character.
 
+## Spaces
+
+**One space for each set of people who may hear something.** Not one per place, battle or stretch of path: those all have the
+same listeners. A new space is only ever for different listeners.
+
+| Who may hear | Space | Owner | What goes in |
+|---|---|---|---|
+| **The whole table** | `space.campaign`, one per campaign | The DM's account | Questions, answers, path posts, replies, table talk |
+| **One player and the DM** | `space.whisper`, one per player in a campaign | The DM's account | Secrets, answers only the DM hears, talking alone |
+| **One player** | `space.player`, one per player | Their own account | Making a character (built) |
+
+Every recording is saved in its speaker's own account, whichever space it's in. Chapters, rolls and seats are the table's, and
+stay with Bardcast.
+
+### What changes
+
+1. **Only what the whole table may hear goes in the campaign's space.** Today it holds everything players say, and Bardcast
+   alone keeps the secrets apart ([`campaign-recordings.md`](campaign-recordings.md)). Secrets and answers only the DM hears go in
+   that player's private space instead.
+2. **The DM's questions are saved in the DM's account.** They're at Antiphony under Bardcast's DID, while the answers are in
+   players' accounts. With questions from players on the path, the DM's would be the odd ones out, and a question and its
+   answers can only be read together when both are in accounts.
+   - Put to the whole table: the campaign's space, even if only the DM hears the answers. The answers go in each player's
+     private space.
+   - Put to one or a few: each one's private space gets it, as copies do today (`private-questions.ts`).
+   - A typed question is a record with no audio. Antiphony only takes posts with audio, so it isn't sent there. It has
+     nothing to transcribe or play.
+3. **Antiphony stays the fallback,** with the same rule: its campaign space for the table and its whisper space for the two.
+
+### Who can open them
+
+| Space | Read | Write |
+|---|---|---|
+| Campaign | The DM and Bardcast | The DM and the party |
+| Private | The DM, that player and Bardcast | The DM and that player |
+
+**Players still hear the campaign through Bardcast, not from the space.** Any other app one of them signs in to could otherwise
+download everyone's voice. But everything in it would be right for them to hear, so this can be opened later by changing
+Bardcast's answer in `checkSpaceAccess`, without moving a recording. With secrets mixed in, it never could be.
+
+### Costs and limits
+
+- **One more permission.** Sign-in asks only for the campaign's type of space (`adapters/atproto/scopes.ts`), so everyone is asked
+  again the next time they sign in. Until they have, their private side is kept at Antiphony.
+- **The DM's account makes the private spaces**, when a player joins, using the DM's saved sign-in. If that has lapsed it's tried
+  again when the DM is next here, as the campaign's own space is.
+- **Nothing already saved moves.** A recording's address names its space. Campaigns started before this keep working as they are,
+  secrets included, so their space must never be opened to the party. There's one, a test: start a new one.
+- **A space isn't encryption.** The account hosts, Bardcast and Antiphony can all read what's inside.
+- **Read answers by space, never by question alone.** An answer only the DM hears names the question the whole table saw, and
+  Antiphony's thread for a question spans spaces. Bardcast's own list of answers (`kept_answers`) has to say which space
+  each is in, and a test has to show that no player is ever sent another's.
+- **Leaving stops someone listening.** It doesn't take back what they left.
+- **If the DM's account goes, so do the campaign's spaces.** The recordings survive in each speaker's account. A group account
+  for the table avoids that and stays optional.
+
+### To check on real accounts first
+
+As was done for the campaign's space, with a DM and a player:
+
+- the DM's account makes a private space, and the player saves into it and reads from it;
+- another player is refused both ways;
+- the DM saves a typed question in the campaign's space, and an answer that names it is transcribed;
+- access that `checkAccess` refused at first is let in once its answer changes. Vox Pop found that a policy granting nobody
+  `read` can't be opened later. Ours lets the DM and Bardcast in from the start, so it should be fine.
+
 ## Rolling
 
 Today Bardcast rolls while it writes a chapter, from the real sheet, and players only find out in the episode. Nobody
@@ -149,20 +217,13 @@ A player can already tell the DM a secret, and the DM can ask one player somethi
 and forth. This makes it a conversation: one for each player and the DM, in the same place every time, that either can
 start.
 
-- **The DM's account owns the space.** It's `app.bardcast.space.whisper`, the type that exists, keyed as it is now
-  (`whisperSpace`), under the DM's DID. What each of them says is saved in their own account.
-- **Who can read it: the DM, that player, and Bardcast.** Unlike the campaign's space, the player can read this one: it
-  holds nobody's voice but theirs and the DM's. `checkSpaceAccess` answers for it, once it accepts the DM as that space's owner.
+- **It's kept in that player's private space**, which the DM's account owns ("Spaces" above). Unlike the campaign's space, the
+  player can read this one: it holds nobody's voice but theirs and the DM's.
 - **An answer stays where it was given.** If the DM follows up on one privately, what comes next goes in the private space and
   the answer doesn't move. Nobody can change who hears something after it's said.
 - **Bringing something into the open** takes a yes from whoever said it, and saves a new copy where the party can hear it.
 - **It teaches nothing**, as secrets don't: no trait, no quote, no chapter, unless it's brought into the open.
-- **Secrets move here.** New ones are saved in this space. Ones already told stay where they are.
-- **If an account can't**, that side is kept at Antiphony, in the whisper space there, as now.
-
-**One more permission.** Sign-in asks for the campaign's type of space only (`adapters/atproto/scopes.ts`), so this asks
-everyone again the next time they sign in. Until they have, it works from Antiphony. Reusing the campaign's type would
-avoid asking, but then one type of space would mean two different sets of readers, and the type can't be changed later.
+- **Secrets are part of it.** New ones are said here. Ones already told stay where they are.
 
 **What Antiphony has to do with it.** Very little. Bardcast can start without any change there: Antiphony already takes recordings from
 private spaces in people's accounts, and lists them by space. One trap: its full thread for a question
@@ -180,15 +241,16 @@ repo) makes this a feature any app can use, Vox Pop first.
 
 Each step ships on its own.
 
-1. **The path.** Talk as lines of their own when no place is open, sent as soon as you let go. The smallest step, and the one
-   that most makes it a group chat.
-2. **Rolling.** The die in the chat, the DM's ruling, and the chapter using both. Before battle, because a fight is mostly
+1. **Spaces.** First, because a recording can't change spaces once it's saved. The check on real accounts, then private
+   spaces, then the DM's questions in their own account.
+2. **The path.** Posts from players, with replies, sent as soon as you let go. The one that most makes it a group chat.
+3. **Rolling.** The die in the chat, the DM's ruling, and the chapter using both. Before battle, because a fight is mostly
    rolls.
-3. **Talking alone with the DM.**
-4. **Exploring.** Dangerous places and hidden moments.
-5. **Battle.** Initiative and spots.
+4. **Talking alone with the DM.** The space is there from step 1, so this is the screen.
+5. **Exploring.** Dangerous places and hidden moments.
+6. **Battle.** Initiative and spots.
 
-The DM asking by talking, in the same chat (`table-talk.md`, step 3), is needed for step 2: the ruling is the DM's voice.
+The DM asking by talking, in the same chat (`table-talk.md`, step 3), is needed for step 3: the ruling is the DM's voice.
 
 **Done when** a real table has gone from camp, along the path, through one dangerous place with a fight in it, and into an
 episode that uses the rolls they made.
