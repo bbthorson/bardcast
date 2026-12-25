@@ -4,7 +4,8 @@ import { z } from "zod";
  * A campaign as a group chat (docs/table-talk.md). Main posts are the game:
  * the DM's questions, what the characters answer, places and chapters. Under
  * any the whole party can see, people talk as themselves, and nothing they say
- * there is learned from or told in a chapter.
+ * there is learned from or told in a chapter. On the path (./path.ts) it's the
+ * characters talking, replies too, and it counts.
  */
 
 /** The post that's always open, for whatever isn't about anything else. */
@@ -22,6 +23,10 @@ export const ChatNote = z.object({
   createdAt: z.string(),
   /** The reply this one follows, if it answers one in particular. */
   to: z.string().optional(),
+  /** Theirs, said on the path, and they can still say "That was me". */
+  movable: z.boolean().optional(),
+  /** They deleted it, and only the replies to it are left. */
+  gone: z.boolean().optional(),
 });
 export type ChatNote = z.infer<typeof ChatNote>;
 
@@ -34,6 +39,11 @@ export const ChatPost = z.object({
   note: ChatNote.optional(),
   /** The question an answer is to. */
   answers: z.string().optional(),
+  /**
+   * Said on the path, and who to, if to one person. Its `kind` is still "answer": an
+   * installed app from before the path refuses a kind it doesn't know.
+   */
+  path: z.object({ asks: z.string().optional() }).optional(),
   chapter: z.number().int().optional(),
   /** What a place was called. */
   place: z.string().optional(),
@@ -45,18 +55,33 @@ export const ChatPost = z.object({
 export type ChatPost = z.infer<typeof ChatPost>;
 
 /** Oldest first. `older` asks for the page before this one, if there is one. */
-export const ChatPage = z.object({ posts: z.array(ChatPost), older: z.string().optional() });
+export const ChatPage = z.object({
+  posts: z.array(ChatPost),
+  older: z.string().optional(),
+  /** The party's on the path. `starter` is something to talk about, when it's gone quiet, and who to ask, if it's about someone. */
+  path: z.object({ starter: z.object({ line: z.string(), asks: z.string().optional() }).optional() }).optional(),
+});
 export type ChatPage = z.infer<typeof ChatPage>;
 
 export const RepliesResponse = z.object({ replies: z.array(ChatNote) });
 
-/** Where a reply is and whose. App state: the recording itself is in their account, or with Antiphony. */
+/** Where something said in the chat is and whose, unless it's an answer. App state: the recording itself is in their account, or with Antiphony. */
 export interface TalkNote {
   uri: string;
   player: string;
-  /** The post it's under. */
+  /** The post it's under. `PATH_POST` for a post of its own on the path. */
   under: string;
   to?: string;
+  /** The character who said it. Absent when it was somebody as themselves. */
+  as?: string;
+  /** The one player a path post is put to. */
+  asks?: string;
+  /** Its stretch of path is over, so it counts, and can't be taken back to the table. */
+  settled?: string;
+  /** The character has been learned from it. */
+  learned?: true;
+  /** Its player deleted the recording, and people had already replied. */
+  gone?: true;
   /** In their own account, rather than with Antiphony. */
   kept: boolean;
   createdAt: string;

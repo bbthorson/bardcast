@@ -39,16 +39,37 @@ function Bubble({ who, meta, children }: { who: Speaker; meta?: ReactNode; child
   );
 }
 
+/** They broke character on the path. It goes to the table, and doesn't count. */
+function ThatWasMe({ note, onMove }: { note: ChatNote; onMove: ((note: ChatNote) => Promise<void>) | undefined }) {
+  const [moving, setMoving] = useState<"no" | "yes" | "failed">("no");
+  if (!note.movable || !onMove) return null;
+  return (
+    <Button
+      look="tinyQuiet"
+      className="-ml-2.5 self-start"
+      disabled={moving === "yes"}
+      onClick={() => {
+        setMoving("yes");
+        void onMove(note).then(() => setMoving("no"), () => setMoving("failed"));
+      }}
+    >
+      {moving === "yes" ? "Moving…" : moving === "failed" ? "That didn't work. Try again" : "That was me, not them"}
+    </Button>
+  );
+}
+
 /** What a character said out loud, or told the DM. */
-export function NotePost({ post, whoIs, children }: { post: ChatPost; whoIs: WhoIs; children?: ReactNode }) {
+export function NotePost({ post, whoIs, onMove, children }: { post: ChatPost; whoIs: WhoIs; onMove?: ((note: ChatNote) => Promise<void>) | undefined; children?: ReactNode }) {
   const note = post.note!;
   const who = whoIs(note.player);
   // What can't be replied to is what the party doesn't know about.
-  const quiet = post.replies ? undefined : `${post.kind === "secret" ? "a secret, " : ""}${who.you ? "only your DM hears this" : "told only to you"}`;
+  const to = post.path?.asks && whoIs(post.path.asks);
+  const quiet = post.path ? (to ? `to ${to.you ? "you" : to.name}` : "on the path") : post.replies ? undefined : `${post.kind === "secret" ? "a secret, " : ""}${who.you ? "only your DM hears this" : "told only to you"}`;
   return (
     <article id={post.key} className={`flex flex-col gap-2 ${reach}`}>
       <Bubble who={who} meta={quiet}>
         <VoiceNote note={note} name={who.name} hue={who.hue} ground={who.you ? "felt" : "vellum"} />
+        <ThatWasMe note={note} onMove={onMove} />
       </Bubble>
       {children}
     </article>
@@ -130,10 +151,10 @@ export function WidePost({ id, children, under }: { id: string; children: ReactN
 }
 
 /**
- * What people said about a post, as themselves: the last couple, to hear right
- * here, and the rest when asked for.
+ * What people said about a post, as themselves, or on the path as their
+ * characters: the last couple, to hear right here, and the rest when asked for.
  */
-export function Replies({ post, whole, whoIs, onOpen, onReply }: { post: ChatPost; /** Every reply is here. */ whole: boolean; whoIs: WhoIs; onOpen: () => Promise<void>; onReply: ((to?: ChatNote) => void) | undefined }) {
+export function Replies({ post, whole, whoIs, onOpen, onReply, onMove }: { post: ChatPost; /** Every reply is here. */ whole: boolean; whoIs: WhoIs; onOpen: () => Promise<void>; onReply: ((to?: ChatNote) => void) | undefined; onMove: ((note: ChatNote) => Promise<void>) | undefined }) {
   const [opening, setOpening] = useState<"no" | "yes" | "failed">("no");
   if (!post.replies) return null;
   const { count, latest } = post.replies;
@@ -165,7 +186,7 @@ export function Replies({ post, whole, whoIs, onOpen, onReply }: { post: ChatPos
           <div key={n.uri} id={n.uri} className={`flex flex-col gap-1 ${reach}`}>
             <p className="flex flex-wrap items-center gap-x-2 text-note">
               <span className="font-semibold" style={{ color: who.hue === undefined ? undefined : voiceColor(who.hue, "felt") }}>
-                {who.you ? "You" : who.name}
+                {who.you ? (post.path ? `You · ${who.name}` : "You") : who.name}
               </span>
               <span className="type-meta">{follows ? `to ${whoIs(follows.player).you ? "you" : whoIs(follows.player).name}` : who.handle && !who.you ? `@${who.handle}` : ""}</span>
               {onReply && !who.you && (
@@ -175,6 +196,7 @@ export function Replies({ post, whole, whoIs, onOpen, onReply }: { post: ChatPos
               )}
             </p>
             <VoiceNote note={n} name={who.name} hue={who.hue} ground="felt" small />
+            <ThatWasMe note={n} onMove={onMove} />
           </div>
         );
       })}

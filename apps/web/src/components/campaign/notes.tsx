@@ -124,7 +124,7 @@ export function VoiceNote({ note, name, hue, ground, small = false }: { note: Ch
           />
         </div>
       ) : (
-        <p className="type-small">This one isn't ready to play yet.</p>
+        <p className="type-small">{note.gone ? "This one's been deleted." : "This one isn't ready to play yet."}</p>
       )}
       {playing.failed === note.uri && <Notice tone="bad">We couldn't play that. Try again.</Notice>}
       {note.transcript && <p className={`wrap-anywhere text-pretty ${small ? "text-small" : "font-display text-said"}`}>{note.transcript}</p>}

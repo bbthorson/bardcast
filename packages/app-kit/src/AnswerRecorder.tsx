@@ -1,7 +1,7 @@
 import { useAudioRecorder } from "@antiphony/capture-kit";
 import { pressInto } from "@bardcast/brand";
 import { MAX_AUDIO_DURATION_MS } from "@bardcast/domain";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "./Button.js";
 import { useReportMicrophone } from "./failures.js";
 import { Notice } from "./Notice.js";
@@ -29,6 +29,8 @@ export interface AnswerRecorderProps {
   typing?: { hint?: string | undefined; ink?: string; ready?: boolean } | undefined;
   /** Offer a line of text to go with the recording. */
   withNote?: boolean;
+  /** Just talk, as in a group chat: it's sent when they let go, with a few seconds to take it back. One with no voice in it isn't. */
+  quick?: boolean;
   /**
    * Throw to say it didn't go. The recording is kept either way, so nobody has to
    * say it twice: whoever shows this takes it down once the answer is in.
@@ -41,8 +43,48 @@ export interface AnswerRecorderProps {
   apart?: boolean;
 }
 
+/** Long enough to think better of it, and not to wait for. */
+const TAKE_BACK_MS = 4000;
+
+/** Sent by itself, unless they take it back first. */
+function SendingItself({ seal, sending, onSend, onTakeBack }: { seal: ReactNode; sending: boolean; onSend: () => void; onTakeBack: () => void }) {
+  const go = useRef(onSend);
+  useEffect(() => {
+    go.current = onSend;
+  }, [onSend]);
+  useEffect(() => {
+    let sent = false;
+    const now = () => {
+      if (sent) return;
+      sent = true;
+      go.current();
+    };
+    const timer = setTimeout(now, TAKE_BACK_MS);
+    // They've put their phone away. They think it's sent, so send it while we still can.
+    const left = () => {
+      if (document.visibilityState === "hidden") now();
+    };
+    document.addEventListener("visibilitychange", left);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", left);
+    };
+  }, []);
+  return (
+    <div className="flex items-center gap-3">
+      {seal}
+      <p role="status" className="type-small flex-1">
+        {sending ? "Sending…" : "Sending in a moment."}
+      </p>
+      <Button look="compact" disabled={sending} onClick={onTakeBack}>
+        Take it back
+      </Button>
+    </div>
+  );
+}
+
 /** Answering, wherever a player is asked something: record, listen back, send. */
-export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send answer", typing, withNote = false, onSend, onCancel, onBusy, apart = false }: AnswerRecorderProps) {
+export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send answer", typing, withNote = false, quick = false, onSend, onCancel, onBusy, apart = false }: AnswerRecorderProps) {
   const recorder = useAudioRecorder({ maxDurationMs: MAX_AUDIO_DURATION_MS, analyser: true, fftSize: 4096 });
   useReportMicrophone(recorder);
   const levels = useLevels(recorder.analyser);
@@ -117,6 +159,10 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
     const { blob, previewUrl } = recorder.recording;
     // Only ever on this screen: what's said to the DM alone makes one too (docs/brand.md, "Voice seals").
     const shape = finishedCut(levels);
+    // If it didn't go, they get it back to hear, and to send again.
+    if (quick && shape && !failed) {
+      return <SendingItself seal={speaking && <SealMark seal={pressInto(speaking, shape)} size={64} rotate={-7} />} sending={sending} onSend={() => void send({ audio: blob })} onTakeBack={recorder.reset} />;
+    }
     return (
       <div className={stack}>
         <div className={`flex items-center gap-3 ${apart ? "flex-col" : ""}`}>
@@ -131,7 +177,10 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
           <Button look="candle" disabled={sending} onClick={() => void send({ audio: blob, ...(note.trim() ? { text: note.trim() } : {}) })}>
             {sending ? "Sending…" : sendLabel}
           </Button>
-          <Button look={apart ? "quietWoods" : "quiet"} disabled={sending} onClick={recorder.reset}>
+          <Button look={apart ? "quietWoods" : "quiet"} disabled={sending} onClick={() => {
+            setFailed(null);
+            recorder.reset();
+          }}>
             Record again
           </Button>
           {cancel}

@@ -8,6 +8,7 @@ import {
   currentPlace,
   describePlace,
   draftMoments,
+  learnFromPath,
   openPlace,
   PlaceError,
   placeForPlayer,
@@ -15,7 +16,7 @@ import {
   swapMoment,
 } from "../use-cases/index.js";
 import { respond } from "./respond.js";
-import { requireCampaignMember } from "./shared.js";
+import { afterAnswering, requireCampaignMember } from "./shared.js";
 
 const DescribePlaceSchema = Place.pick({ name: true, aim: true }).partial();
 
@@ -75,7 +76,12 @@ export function placesRoutes(app: Hono, svc: CoreServices): void {
 
   app.post(`${placePath}/draft`, asPlaceDm(null, ({ campaignId }) => draftMoments(svc, campaignId)));
 
-  app.post(`${placePath}/open`, asPlaceDm(null, ({ campaignId, dmDid }) => openPlace(svc, { campaignId, dmDid })));
+  app.post(`${placePath}/open`, async (c) => {
+    const opened = await asPlaceDm(null, ({ campaignId, dmDid }) => openPlace(svc, { campaignId, dmDid }))(c);
+    // Arriving ends the path. Nobody waits while we learn from what was said on it.
+    if (opened.ok) afterAnswering(c, learnFromPath(svc, c.req.param("campaignId")));
+    return opened;
+  });
 
   app.post(`${placePath}/moments`, asPlaceDm(AddMomentSchema, ({ campaignId, body }) => addMoment(svc, campaignId, body)));
 

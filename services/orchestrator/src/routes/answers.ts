@@ -17,6 +17,7 @@ import {
   listAnswers,
   listSecrets,
   tellSecret,
+  learnFromPath,
   syncCampaignReplies,
   ingestReplies,
   tableCharacterIds,
@@ -64,6 +65,7 @@ export function answersRoutes(app: Hono, svc: CoreServices): void {
     if (access instanceof Response) return access;
 
     const result = await syncCampaignReplies(svc, { campaignId });
+    await learnFromPath(svc, campaignId);
     return respond(c, SyncRepliesResponse, result);
   });
 

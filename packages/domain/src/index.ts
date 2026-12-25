@@ -20,6 +20,7 @@ export * from "./campaign.js";
 export * from "./failures.js";
 export * from "./hosts.js";
 export * from "./moments.js";
+export * from "./path.js";
 export * from "./place.js";
 export * from "./audio.js";
 export * from "./voice.js";

@@ -185,6 +185,12 @@ export function placeIsOver(place: Pick<Place, "openedAt">, chapters: readonly P
   return openedAt !== undefined && chapters.some((ch) => ch.status === "ready" && ch.visibility !== "dm_draft" && ch.createdAt > openedAt);
 }
 
+/** The party's between places (docs/play.md, "The path"): nothing's open, or they've moved on from it. Worked out, never stored. */
+export function isOnPath(places: readonly Pick<Place, "openedAt">[], chapters: Parameters<typeof placeIsOver>[1]): boolean {
+  const latest = places.at(-1);
+  return !latest?.openedAt || placeIsOver(latest, chapters);
+}
+
 /** Who has nothing in this place meant for them in particular. */
 export function withoutOwnMoment(place: Pick<Place, "moments">, party: readonly { id: string; player: string }[]): string[] {
   const named = new Set(place.moments.flatMap((m) => m.audience));

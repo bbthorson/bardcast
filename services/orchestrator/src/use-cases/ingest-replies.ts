@@ -26,12 +26,18 @@ export interface IngestRepliesInput {
  * DecisionModel, accumulates behavior exemplars, and advances the voice clone.
  */
 export async function ingestReplies(svc: CoreServices, input: IngestRepliesInput): Promise<void> {
-  const ingest = () => foldIn(svc, input);
-  // An answer is read when it's sent, when its words come, and when the DM checks. At once, one would undo another, or clone the voice twice.
-  return svc.live ? svc.live.inTurn(`signal:${input.characterId}`, ingest) : ingest();
+  return oneAtATime(svc, input.characterId, () => ingest(svc, input));
 }
 
-async function foldIn(svc: CoreServices, input: IngestRepliesInput): Promise<void> {
+/** What a character said anywhere but in answer to a question: learned from just the same. The whole party heard it. */
+export function foldReplies(svc: CoreServices, input: Omit<Learning, "toDmOnly">, replies: Said[]): Promise<void> {
+  return oneAtATime(svc, input.characterId, () => foldIn(svc, { ...input, toDmOnly: false }, replies));
+}
+
+/** An answer is read when it's sent, when its words come, and when the DM checks. At once, one would undo another, or clone the voice twice. */
+const oneAtATime = (svc: CoreServices, characterId: string, work: () => Promise<void>) => (svc.live ? svc.live.inTurn(`signal:${characterId}`, work) : work());
+
+async function ingest(svc: CoreServices, input: IngestRepliesInput): Promise<void> {
   const [campaign, prompts, profile] = await Promise.all([
     svc.store.getCampaign(input.campaignId),
     svc.store.listPrompts(input.campaignId),
@@ -46,6 +52,15 @@ async function foldIn(svc: CoreServices, input: IngestRepliesInput): Promise<voi
     prompt && campaign && player
       ? await repliesFrom(svc, { campaignId: input.campaignId, prompt, dm: campaign.dm }, [{ player: player as `did:${string}` }])
       : (await svc.antiphony.listReplies(input.antiphonyPromptUri)).filter((r) => !player || r.authorDid === player);
+  // Read from the stored question, not the caller: what was said only to the DM stays marked.
+  await foldIn(svc, { ...input, toDmOnly: prompt?.heardBy === "dm" }, replies);
+}
+
+type Said = Omit<Reply, "cid">;
+type Learning = Pick<IngestRepliesInput, "campaignId" | "characterId" | "intent"> & { toDmOnly: boolean };
+
+async function foldIn(svc: CoreServices, input: Learning, replies: Said[]): Promise<void> {
+  const profile = await svc.store.getCharacter(input.characterId);
   const replyUris = replies.map((r) => r.uri);
   await requestMissingTranscripts(svc, replies);
   const now = svc.clock().toISOString();
@@ -91,8 +106,7 @@ async function foldIn(svc: CoreServices, input: IngestRepliesInput): Promise<voi
     };
     const newExemplars = replies.map((r) => r.transcript).filter((t): t is string => Boolean(t));
     behavior.exemplars = dedupe([...behavior.exemplars, ...newExemplars]).slice(0, 256);
-    // Read from the stored question, not the caller: what was said only to the DM stays marked.
-    if (prompt?.heardBy === "dm" && newExemplars.length > 0) {
+    if (input.toDmOnly && newExemplars.length > 0) {
       behavior.privateExemplars = dedupe([...(behavior.privateExemplars ?? []), ...newExemplars]).slice(0, 256);
     }
     behavior.sourceReplies = dedupe([...behavior.sourceReplies, ...replyUris]);
@@ -134,7 +148,7 @@ const TRANSCRIPT_LATE_MS = 15 * 60 * 1000;
  * chapter skips a reply it can't read. Ask for them now; a later sync picks
  * the words up. Best effort: this must not stop the rest of the ingest.
  */
-async function requestMissingTranscripts(svc: CoreServices, replies: Reply[]): Promise<void> {
+async function requestMissingTranscripts(svc: CoreServices, replies: Said[]): Promise<void> {
   await Promise.all(
     replies.map(async (r) => {
       const late = r.transcription === "pending" && svc.clock().getTime() - Date.parse(r.createdAt) > TRANSCRIPT_LATE_MS;

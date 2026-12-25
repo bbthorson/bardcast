@@ -1,6 +1,6 @@
 import { useReducedMotion, useViewport, WoodsBackdrop, type Ground, type Walk } from "@bardcast/app-kit";
 import { scene } from "@bardcast/brand";
-import { memo, useMemo } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { Fire } from "./Fire.js";
 import { VoiceSmoke } from "./VoiceSmoke.js";
 
@@ -11,6 +11,19 @@ import { VoiceSmoke } from "./VoiceSmoke.js";
 export const Backdrop = memo(function Backdrop({ fire = false }: { fire?: boolean }) {
   return fire ? <Camp /> : <WoodsBackdrop />;
 });
+
+/** The same woods going slowly by, for the party on the path (docs/play.md). They come to rest after a while. */
+export const PassingWoods = memo(function PassingWoods() {
+  const still = useReducedMotion();
+  const [walked, setWalked] = useState(0);
+  useEffect(() => {
+    // Drawn once where they are, or there's nothing to move from.
+    const frame = requestAnimationFrame(() => setWalked(Infinity));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return <WoodsBackdrop walked={still ? 0 : walked} transition={`transform ${PASSING_MS}ms ease-out`} />;
+});
+const PASSING_MS = 90_000;
 
 const HERE: Walk = { stops: [], length: 0 };
 

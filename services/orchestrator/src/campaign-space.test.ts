@@ -601,3 +601,221 @@ describe("the campaign as a group chat", () => {
     expect(all.filter((k) => k === "table")).toHaveLength(1);
   });
 });
+
+describe("the path", () => {
+  interface Note {
+    uri: string;
+    player: string;
+    transcript?: string;
+    to?: string;
+    movable?: boolean;
+  }
+  interface Page {
+    posts: Array<{ key: string; kind: string; note?: Note; path?: { asks?: string }; replies?: { count: number; latest: Note[] } }>;
+    older?: string;
+    path?: { starter?: { line: string; asks?: string } };
+  }
+  const chat = (did: string, before = "") => read<Page>(did, `/chat${before && `?before=${encodeURIComponent(before)}`}`);
+  const post = async (did: string, key: string) => (await chat(did)).posts.find((p) => p.key === key);
+  const sent = async (res: Response) => {
+    const body = (await res.json()) as { replyUri?: string };
+    return { status: res.status, uri: body.replyUri! };
+  };
+  const say = async (did: string, asks?: string) => sent(await send(did, "/chat/path", asks ? { asks } : {}));
+  const respond = async (did: string, under: string, to?: string) => sent(await send(did, "/chat/replies", { under, as: "character", ...(to ? { to } : {}) }));
+  const json = { "content-type": "application/json" };
+  const thatWasMe = async (did: string, uri: string) => (await as(did, "/chat/path/move", { method: "POST", headers: json, body: JSON.stringify({ uri }) })).status;
+  const settle = () => new Promise((done) => setTimeout(done, 5));
+  const arrive = async () => {
+    for (const did of [WREN, BRAM]) await as(DM, "/place/moments", { method: "POST", headers: json, body: JSON.stringify({ title: `For ${did}`, audience: [did], heardBy: "party", intent: "story" }) });
+    expect((await as(DM, "/place/open", { method: "POST" })).status).toBe(200);
+    await settle();
+  };
+  const learned = async (did: string) => (await store.getBehavior(did))?.exemplars ?? [];
+  /** What the writer is given for the next chapter. */
+  const write = async () => {
+    let told: Array<{ title: string; path?: object; replies: Array<{ characterName: string }> }> = [];
+    const wrote = svc.narrative.writeChapter.bind(svc.narrative);
+    svc.narrative.writeChapter = async (input) => {
+      told = (input.roundPrompts ?? []) as typeof told;
+      return wrote(input);
+    };
+    for (const did of [WREN, BRAM]) await store.putVoice(did, { consent: true, status: "ivc", modelRef: "v", createdAt: "2026-01-01T00:00:00Z" });
+    const res = await as(DM, "/chapters", { method: "POST", headers: json, body: JSON.stringify({ characterIds: [WREN, BRAM], visibility: "party" }) });
+    expect(res.status).toBe(201);
+    svc.narrative.writeChapter = wrote;
+    return told;
+  };
+  let now: number;
+
+  beforeEach(async () => {
+    now = Date.parse("2026-01-01T00:00:00Z");
+    svc.clock = () => new Date((now += 60_000));
+    for (const [did, displayName] of [[WREN, "Wren"], [BRAM, "Bram"]] as const) await store.putCharacter(did, { player: did, displayName, drives: [], createdAt: "2026-01-01T00:00:00Z" } as never);
+  });
+
+  it("lets a character put something to everyone or to one of them, and only that one is told", async () => {
+    const toAll = await say(WREN);
+    expect(toAll.status).toBe(201);
+    expect(pushes).toEqual([]);
+    const toBram = await say(WREN, BRAM);
+    expect(pushes).toMatchObject([{ kind: "reply", to: BRAM, title: "Wren is talking to you" }]);
+    for (const did of [WREN, BRAM, DM]) {
+      const { posts } = await chat(did);
+      expect(posts.filter((p) => p.path).map((p) => [p.key, p.path, p.note?.player])).toEqual([[toAll.uri, {}, WREN], [toBram.uri, { asks: BRAM }, WREN]]);
+    }
+    // Whoever it's put to isn't being asked by the DM.
+    expect((await read<{ prompts: object[] }>(BRAM, "/prompts")).prompts).toEqual([]);
+    expect(await secrets(DM)).toEqual([]);
+  });
+
+  it("saves it in the speaker's account, where the whole table hears, and a reply names the post", async () => {
+    const { uri } = await say(WREN);
+    await respond(BRAM, uri);
+    expect([...accounts].map(([at, kept]) => [spaceOfRecordUri(at), kept])).toEqual([
+      [SPACE, { did: WREN, title: "On the path" }],
+      [SPACE, { did: BRAM, title: "On the path", answers: { uri, cid: "bafy" } }],
+    ]);
+    expect(askedThere).toEqual([]);
+  });
+
+  it("works for somebody whose account can't keep it, whichever side they're on", async () => {
+    cannot.add(BRAM);
+    const wrens = await say(WREN);
+    const brams = await say(BRAM);
+    expect((await respond(BRAM, wrens.uri)).status).toBe(201);
+    expect((await respond(WREN, brams.uri)).status).toBe(201);
+    expect(askedThere).toEqual([campaignSpace(CAMPAIGN)]);
+    expect((await post(WREN, wrens.uri))!.replies).toMatchObject({ count: 1, latest: [{ player: BRAM, transcript: "I sold the map." }] });
+    expect((await post(WREN, brams.uri))!).toMatchObject({ note: { transcript: "I sold the map." }, replies: { latest: [{ player: WREN }] } });
+    expect(await store.listFailures()).toEqual([]);
+  });
+
+  it("is only for characters, and a DM who isn't playing can give them something to talk about", async () => {
+    await store.putCampaign(CAMPAIGN, { ...(await store.getCampaign(CAMPAIGN))!, party: [`at://${WREN}`, `at://${BRAM}`, "at://did:plc:new"] });
+    expect((await say("did:plc:new")).status).toBe(409);
+    expect((await say("did:plc:stranger")).status).toBe(403);
+    expect((await say(WREN, "did:plc:new")).status).toBe(404);
+    expect((await say(WREN, WREN)).status).toBe(404);
+    const { uri } = await say(DM);
+    await respond(WREN, uri);
+    expect((await store.listTalk(CAMPAIGN)).map((t) => [t.player, t.as])).toEqual([[DM, undefined], [WREN, WREN]]);
+  });
+
+  it("learns nothing until the party arrives somewhere, and then no more can be put on it", async () => {
+    const { uri } = await say(WREN);
+    await respond(BRAM, uri);
+    await settle();
+    for (const heardIt of accounts.keys()) await answerHeard(svc, heardIt);
+    expect((await as(DM, "/sync", { method: "POST" })).status).toBe(200);
+    expect([await learned(WREN), await learned(BRAM)]).toEqual([[], []]);
+    await arrive();
+    expect([await learned(WREN), await learned(BRAM)]).toEqual([["I go over first."], ["I go over first."]]);
+    expect((await chat(WREN)).path).toBeUndefined();
+    expect((await say(WREN)).status).toBe(409);
+    // What's already been said can still be answered, as the character.
+    expect((await respond(WREN, uri)).status).toBe(201);
+  });
+
+  it("learns from what had no words yet when they come", async () => {
+    transcribed = false;
+    const { uri } = await say(WREN);
+    await arrive();
+    expect(await learned(WREN)).toEqual([]);
+    transcribed = true;
+    await answerHeard(svc, uri);
+    expect(await learned(WREN)).toEqual(["I go over first."]);
+    expect((await store.listTalk(CAMPAIGN))[0]).toMatchObject({ learned: true });
+  });
+
+  it("moves what somebody said as themselves to the table, with its replies, and it never counts", async () => {
+    const { uri } = await say(WREN);
+    const first = await respond(BRAM, uri);
+    const second = await respond(WREN, uri, first.uri);
+    expect((await post(WREN, uri))!.note).toMatchObject({ movable: true });
+    expect((await post(BRAM, uri))!.note!.movable).toBeUndefined();
+    expect(await thatWasMe(BRAM, uri)).toBe(404);
+    expect(await thatWasMe(WREN, uri)).toBe(204);
+    expect(await post(WREN, uri)).toBeUndefined();
+    const { replies } = await read<{ replies: Note[] }>(WREN, "/chat/replies?under=table");
+    expect(replies.map((r) => [r.uri, r.to])).toEqual([[uri, undefined], [first.uri, uri], [second.uri, first.uri]]);
+    await arrive();
+    expect([await learned(WREN), await learned(BRAM)]).toEqual([[], []]);
+    const q = await ask({ heardBy: "party" });
+    for (const did of [WREN, BRAM]) await reply(did, q);
+    expect((await write()).filter((r) => r.path)).toEqual([]);
+  });
+
+  it("moves one reply and leaves the rest, and can't move anything once it counts", async () => {
+    const { uri } = await say(WREN);
+    const joke = await respond(BRAM, uri);
+    const real = await respond(BRAM, uri);
+    expect(await thatWasMe(BRAM, joke.uri)).toBe(204);
+    expect((await post(WREN, uri))!.replies).toMatchObject({ count: 1, latest: [{ uri: real.uri }] });
+    await arrive();
+    expect(await thatWasMe(WREN, uri)).toBe(409);
+    expect((await post(WREN, uri))!.note!.movable).toBeUndefined();
+  });
+
+  it("doesn't count a reply from an app that doesn't know about the path", async () => {
+    const { uri } = await say(WREN);
+    await send(BRAM, "/chat/replies", { under: uri });
+    expect((await post(WREN, uri))!.replies).toMatchObject({ count: 1 });
+    await arrive();
+    expect(await learned(BRAM)).toEqual([]);
+    // Nor can anyone be in character anywhere else.
+    const q = await ask({ heardBy: "party" });
+    await respond(BRAM, q);
+    expect((await store.listTalk(CAMPAIGN)).at(-1)!.as).toBeUndefined();
+  });
+
+  it("is in the next chapter once, in order, with who it was put to", async () => {
+    const { uri } = await say(WREN, BRAM);
+    await respond(BRAM, uri);
+    await say(DM);
+    expect(await write()).toMatchObject([
+      { path: { askedOf: "Bram" }, replies: [{ characterName: "Wren" }, { characterName: "Bram" }] },
+      { path: { dmSaid: "I go over first." }, replies: [] },
+    ]);
+    // Said under an old post since: only what's new goes in the one after.
+    await respond(WREN, uri);
+    expect(await write()).toMatchObject([{ replies: [{ characterName: "Wren" }] }]);
+  });
+
+  it("offers something to talk about when it's quiet, about whoever hasn't spoken, and never about themselves", async () => {
+    expect((await chat(WREN)).path?.starter).toEqual({ line: expect.any(String) });
+    await say(WREN);
+    expect((await chat(BRAM)).path).toEqual({});
+    now += 7 * 60 * 60 * 1000;
+    expect((await chat(WREN)).path!.starter).toMatchObject({ line: expect.stringContaining("Bram"), asks: BRAM });
+    expect((await chat(BRAM)).path!.starter).toEqual({ line: expect.not.stringContaining("Bram") });
+  });
+
+  it("keeps the replies to something its player deleted", async () => {
+    const { uri } = await say(WREN);
+    await respond(BRAM, uri);
+    const lone = await say(WREN);
+    for (const gone of [uri, lone.uri]) {
+      accounts.delete(gone);
+      copies.delete(gone);
+    }
+    for (let i = 0; i < 2; i++) {
+      const { posts } = await chat(DM);
+      expect(posts.filter((p) => p.path).map((p) => [p.key, p.note!.transcript, p.replies!.count])).toEqual([[uri, undefined, 1]]);
+    }
+    expect(await store.listFailures()).toEqual([]);
+  });
+
+  it("goes back through a long stretch without losing or repeating anything", async () => {
+    const said: string[] = [];
+    for (let i = 0; i < 30; i++) said.push(i % 7 === 3 ? await ask({ heardBy: "party" }) : (await say(i % 2 ? WREN : BRAM)).uri);
+    const seen: string[] = [];
+    let before: string | undefined = "";
+    for (let page = 0; before !== undefined && page < 9; page++) {
+      const got: Page = await chat(WREN, before);
+      seen.unshift(...got.posts.map((p) => p.key).filter((k) => k !== "table"));
+      before = got.older;
+    }
+    expect(seen).toEqual(said);
+  });
+});

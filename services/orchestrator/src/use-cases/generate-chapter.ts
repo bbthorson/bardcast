@@ -33,6 +33,7 @@ import { commitChapterActions } from "./actions.js";
 import { checkReadiness } from "./check-readiness.js";
 import { partyOf } from "./seats.js";
 import { resolveCharacterVoice, usableVoiceRef } from "./voice.js";
+import { learnFromPath, pathRounds, settlePath } from "./path.js";
 import { repliesTo } from "./private-questions.js";
 import { reportFailure } from "./failures.js";
 
@@ -175,7 +176,7 @@ async function computeRenderPlan(
 
 /**
  * Gather this round's **party-open** DM prompts and recorded reply transcripts
- * from Antiphony. Prompts whispered to one player or answered privately to the
+ * from Antiphony, and what the characters said on the path. Prompts whispered to one player or answered privately to the
  * DM (`heardBy !== "party"`) are strictly excluded so secrets never leak into
  * a chapter script (docs/behavior-model-and-secrets.md §5.1).
  */
@@ -191,9 +192,7 @@ async function gatherRoundPrompts(
   const openPublished = allPrompts.filter(
     (p) => Boolean(p.antiphonyPromptUri) && !p.whisperTo && p.heardBy === "party",
   );
-  if (openPublished.length === 0) {
-    return { roundPrompts: [], sourcePrompts: [] };
-  }
+  const onPath = await pathRounds(svc, { campaignId, characters, prior });
 
   let selected: typeof openPublished;
   if (promptUris && promptUris.length > 0) {
@@ -202,7 +201,8 @@ async function gatherRoundPrompts(
   } else {
     const used = new Set(prior.flatMap((c) => c.sourcePrompts ?? []));
     const unused = openPublished.filter((p) => p.antiphonyPromptUri && !used.has(p.antiphonyPromptUri));
-    selected = unused.length > 0 ? unused : openPublished.slice(-3);
+    // With nothing new at all, the last few again: a chapter needs something to go on.
+    selected = unused.length > 0 || onPath.rounds.length > 0 ? unused : openPublished.slice(-3);
   }
 
   const charByDid = new Map<string, NarrativeCharacter>();
@@ -247,7 +247,7 @@ async function gatherRoundPrompts(
     });
   }
 
-  return { roundPrompts, sourcePrompts };
+  return { roundPrompts: [...roundPrompts, ...onPath.rounds], sourcePrompts: [...sourcePrompts, ...onPath.sources] };
 }
 
 function clampNonLethalEffects(
@@ -402,6 +402,10 @@ export async function draftChapterScript(
   svc: CoreServices,
   input: DraftChapterScriptInput,
 ): Promise<{ chapter: Chapter; chapterId: string; events: CharacterStateEvent[]; renderPlan: RenderPlan }> {
+  // Whatever they've said on the path since the last one is in this one, and the characters are who it shows them to be.
+  await settlePath(svc, input.campaignId);
+  await learnFromPath(svc, input.campaignId);
+
   const readiness = await checkReadiness(svc, {
     campaignId: input.campaignId,
     characterIds: input.characterIds,

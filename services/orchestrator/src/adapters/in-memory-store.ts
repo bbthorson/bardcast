@@ -291,7 +291,9 @@ export class InMemoryStore implements Store {
     return this.talk.filter((t) => t.campaignId === campaignId).map((t) => t.note);
   }
   async putTalk(campaignId: string, note: TalkNote) {
-    this.talk.push({ campaignId, note });
+    const had = this.talk.find((t) => t.note.uri === note.uri);
+    if (had) had.note = note;
+    else this.talk.push({ campaignId, note });
   }
   async deleteTalk(uri: string) {
     this.talk = this.talk.filter((t) => t.note.uri !== uri);
