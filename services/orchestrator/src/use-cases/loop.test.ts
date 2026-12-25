@@ -18,6 +18,7 @@ import { sheetHistory, writeSheetVersion } from "./sheets.js";
 function fakeGateway(transcripts: string[]): AntiphonyGateway {
   return {
     requestTranscript: async () => {},
+    deleteReply: async () => {},
     async ensureSpace() {},
     async createPrompt(input) {
       return { uri: "at://prompt/1", cid: "bafyprompt", postId: "1", title: input.title, createdAt: "2026-01-01T00:00:00Z" };

@@ -19,6 +19,7 @@ import type {
   VoiceProfile,
   KeptAnswer,
   TalkNote,
+  ToForget,
   Whisper,
 } from "@bardcast/domain";
 
@@ -56,6 +57,8 @@ export interface Store {
   createInvite(code: string, campaignId: string, createdBy: string, createdAt?: string): Promise<void>;
   getInvite(code: string): Promise<CampaignInvite | null>;
   deleteInvite(code: string): Promise<void>;
+  /** Every invite to a campaign. */
+  deleteInvites(campaignId: string): Promise<void>;
 
   // characters and their derived signal
   getCharacter(id: string): Promise<CharacterProfile | null>;
@@ -150,6 +153,8 @@ export interface Store {
   claimWhisper(campaignId: string, playerDid: string, whisper: Whisper): Promise<Whisper>;
   /** The answers to a question that are in the players' own accounts, oldest first; without one, the secrets (use-cases/campaign-space.ts). */
   listKeptAnswers(campaignId: string, promptUri?: string): Promise<KeptAnswer[]>;
+  /** All of one player's, whatever they answer. */
+  listKeptBy(campaignId: string, playerDid: string): Promise<KeptAnswer[]>;
   /** The campaign one of those was said in, and the question it answers unless it's a secret. */
   findKeptAnswer(uri: string): Promise<{ campaignId: string; promptUri?: string } | null>;
   putKeptAnswer(campaignId: string, promptUri: string | undefined, answer: KeptAnswer): Promise<void>;
@@ -158,4 +163,8 @@ export interface Store {
   listTalk(campaignId: string): Promise<TalkNote[]>;
   putTalk(campaignId: string, note: TalkNote): Promise<void>;
   deleteTalk(uri: string): Promise<void>;
+  /** Recordings Antiphony has still to delete, longest waiting first (use-cases/forgetting.ts). */
+  listToForget(limit: number): Promise<ToForget[]>;
+  putToForget(recording: ToForget, addedAt: string): Promise<void>;
+  deleteToForget(uri: string): Promise<void>;
 }

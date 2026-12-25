@@ -118,4 +118,6 @@ export interface AntiphonyGateway {
     spaceAuthor: SpaceAuthor;
     text?: string;
   }): Promise<string>;
+  /** Delete a reply, its audio and its transcript, for good. One that's already gone is fine. */
+  deleteReply(replyUri: AtUri): Promise<void>;
 }

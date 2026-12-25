@@ -365,6 +365,17 @@ export class ClientAntiphonyGateway implements AntiphonyGateway, SpaceRecordings
     }
   }
 
+  async deleteReply(replyUri: AtUri): Promise<void> {
+    try {
+      // Nothing is ever posted under a reply, so there's nothing below it to lose.
+      const { complete } = await this.withTenantRegistration(() => this.client.deletePost({ id: postIdFromUri(replyUri), replies: "keep" }));
+      if (!complete) throw new AntiphonyError(`${replyUri} isn't deleted yet`, 502, "DELETE_PENDING");
+    } catch (err) {
+      if (err instanceof AntiphonyClientError && err.status === 404) return;
+      toAntiphonyError(err);
+    }
+  }
+
   // --- SpaceRecordings: recordings kept in players' own accounts ---------------
 
   async take({ uri, cid, pass }: { uri: string; cid: string; pass: string }): Promise<void> {

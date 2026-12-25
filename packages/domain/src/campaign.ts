@@ -232,6 +232,13 @@ export interface Whisper {
   createdAt: string;
 }
 
+/** A recording Antiphony has still to delete. App state. */
+export interface ToForget {
+  uri: string;
+  /** Antiphony has the only one. Otherwise it's a working copy of one in somebody's account. */
+  onlyCopy: boolean;
+}
+
 /**
  * An answer or secret saved in the player's own account, in the campaign's
  * space or their private one with the DM: its URI says which. Antiphony's threads don't show these beside a question it hosts, so

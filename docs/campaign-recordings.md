@@ -1,7 +1,7 @@
 # Where campaign recordings live: options
 
 **Status:** both recommendations agreed on 2026-12-24. Saving answers and secrets in the campaign's space is built (steps 1
-and 2 of "What building A involves"). Leaving a campaign isn't.
+and 2 of "What building A involves"), and so is leaving a campaign (step 3).
 
 **Changed since (built 2026-12-25):** the campaign's space holds only what the whole table may hear. Secrets and answers only
 the DM hears go in a private space for each player, also in the DM's account, and the DM's questions are in the DM's account
@@ -80,7 +80,7 @@ and keep running, and none of these need it. Recommended: drop it.
 
 ## Decision 2: when a player leaves
 
-There's no way to leave a campaign in the app yet, so this also settles what that button does.
+This is what "Leave this campaign" does (`use-cases/leaving.ts`), and "Remove" in the DM console.
 
 **What Spaces can and can't do.** Checked on 2026-12-24 against Bluesky's own server software, run locally, with Antiphony's
 code doing the reading, in a space with a member list:
@@ -121,7 +121,18 @@ would delete the only one, so Bardcast should say so first.
    - **Bardcast keeps its own list of which answer belongs to which question** (`kept_answers`). For the rest, that comes from Antiphony's
      threads, which don't show a recording kept in someone's account next to a question Antiphony hosts.
    - "Your data" and the join page tell players that the DM's own apps can read what they save there.
-3. **Next: leaving a campaign**, and removing a player, with the rules above. Chapters must skip a player who has left.
+3. **Built: leaving a campaign**, and removing a player, with the rules above (`use-cases/leaving.ts`).
+   - They're out first, so nobody hears them from then on. Antiphony takes about twenty deletes a minute from all of Bardcast, so
+     what it has to delete is written down (`to_forget`) and worked through every 15 minutes until it's done (`use-cases/forgetting.ts`).
+   - Before anything happens, the dialog counts what's in their account and what only Antiphony has. "Delete them from my account
+     too" is only ever the player's choice, and if their account can't be reached they stay in and can try again.
+   - **What they keep in their account, the DM can still open there with another app**, because the DM's account owns the space. The dialog says so.
+   - When the DM takes someone out, every invite to the campaign stops working, or an old link would let them straight back in. Somebody who
+     left by themselves can come back on one. Back as the same character, they carry on where that character was; what they said before doesn't come back.
+   - A chapter written before they left and voiced afterwards still has their lines, but not in their voice. The DM can edit them out.
+   - Something they'd said that others replied to keeps its place in the chat, as when a recording is deleted. Under one of their
+     answers to a question, the replies go with it.
+   - The DM can't leave. A linked Atmosphere Group isn't touched: it may be shared with other campaigns.
 
 The DM's questions stay with Antiphony, under Bardcast, for now. So do chapters, seats and the action log in Bardcast's own
 database: those belong to the table, not to a player.

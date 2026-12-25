@@ -19,6 +19,7 @@ type ReplyInput = Parameters<AntiphonyGateway["createReply"]>[0];
 function fakeGateway(replies: ReplyInput[] = []): AntiphonyGateway {
   return {
     requestTranscript: async () => {},
+    deleteReply: async () => {},
     async ensureSpace() {},
     async createPrompt(input) {
       return {

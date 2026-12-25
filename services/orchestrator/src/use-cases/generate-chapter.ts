@@ -336,6 +336,8 @@ async function resolveVoicesForChapter(
     }
   }
 
+  // Somebody who has left may still be in a script written before: named, but never in their own voice.
+  const here = new Set(party.map((m) => m.id));
   const voiceRefs: Record<string, string> = {};
   const nameById: Record<string, string> = {};
   await Promise.all(
@@ -346,7 +348,7 @@ async function resolveVoicesForChapter(
       ]);
       if (profile?.displayName) nameById[id] = profile.displayName;
       const ref = usableVoiceRef(voice);
-      if (ref) voiceRefs[id] = ref;
+      if (ref && here.has(id)) voiceRefs[id] = ref;
     }),
   );
 

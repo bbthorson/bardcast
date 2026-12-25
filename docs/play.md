@@ -161,7 +161,8 @@ Bardcast's answer in `checkSpaceAccess`, without moving a recording. With secret
 - **Read answers by space, never by question alone.** An answer only the DM hears names the question the whole table saw, and
   Antiphony's thread for a question spans spaces. Bardcast's own list of answers (`kept_answers`) says which space
   each is in, by its address, and `campaign-space.test.ts` holds that no player is ever sent another's.
-- **Leaving stops someone listening.** It doesn't take back what they left.
+- **Leaving stops someone listening.** It doesn't take back what they left in the space, so Bardcast stops playing it and has Antiphony
+  delete its copies ([`campaign-recordings.md`](campaign-recordings.md), "Decision 2").
 - **If the DM's account goes, so do the campaign's spaces.** The recordings survive in each speaker's account. A group account
   for the table avoids that and stays optional.
 
@@ -288,8 +289,8 @@ reporting and moderation.
 
 ### What has to come first
 
-- **Leaving.** Nobody can leave a campaign today, or be removed from one. A trail between friends needs both, and campaigns do
-  too ([`places.md`](places.md)).
+- **Leaving.** Built for campaigns (`use-cases/leaving.ts`): a player can leave, and the DM can take one out. A trail has no DM, so it
+  still needs deciding who can take someone out.
 - **Who can start one.** Only people who've been invited to host can start a campaign, and only they're asked for permission to make its
   space. On a trail that would leave most people waiting again. *Proposed:* anyone with a character can start one, up
   to three at a time, and they're asked for the permission when they start their first.

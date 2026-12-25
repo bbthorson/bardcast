@@ -29,6 +29,7 @@ function createTestHarness() {
 
   const antiphony: AntiphonyGateway = {
     requestTranscript: async () => {},
+    deleteReply: async () => {},
     async ensureSpace() {},
     async createPrompt(input) {
       const id = `p-${repliesByPrompt.size + 1}`;

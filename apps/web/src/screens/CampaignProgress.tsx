@@ -26,6 +26,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { fetchCampaignDetail, fetchCampaignPrompts, fetchMyRpgActor, fetchPartyReadiness, fetchPlace, moveToTableApi, sayOnPathApi, submitPromptReplyApi, talkApi, tellSecretApi } from "../api.js";
 import { chapterViews } from "../components/campaign/chapterView.js";
 import { GatheringChapter, ToldChapter } from "../components/campaign/chapters.js";
+import { LeaveDialog } from "../components/campaign/LeaveDialog.js";
 import { notesIn, useChat } from "../components/campaign/chat.js";
 import { PlayThrough } from "../components/campaign/notes.js";
 import { NotePost, QuestionPost, Replies, TablePost, WidePost, type Speaker } from "../components/campaign/Post.js";
@@ -84,6 +85,7 @@ export function CampaignProgress({
   episode,
   question,
   post: cameForPost,
+  onLeft,
 }: {
   campaignId?: string;
   player: Player;
@@ -100,6 +102,8 @@ export function CampaignProgress({
   question: string | undefined;
   /** Came for what's been said under this post. */
   post: string | undefined;
+  /** They've left this campaign. */
+  onLeft: () => void;
 }) {
   const cId = campaignId || campaign.id;
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
@@ -124,6 +128,7 @@ export function CampaignProgress({
   const [round, setRound] = useState(0);
   const [sealPressed, setSealPressed] = useState(false);
   const [seeingParty, setSeeingParty] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   /**
    * Someone's first answer to the whole party also presses their seal. Only those: a
    * mark everyone sees is never made from something said in private.
@@ -588,12 +593,26 @@ export function CampaignProgress({
         <Dialog label="The party" className="w-dialog" onClose={() => setSeeingParty(false)}>
           <div className="sheet">
             {coming && <GatheringChapter ch={coming} seals={seals} partyList={partyList} readiness={readiness} hrefOf={(id) => path.character(liveCampaignId, id)} />}
-            <Button look="quiet" className="self-start" onClick={() => setSeeingParty(false)}>
-              Close
-            </Button>
+            <div className="flex flex-wrap justify-between gap-3">
+              <Button look="quiet" onClick={() => setSeeingParty(false)}>
+                Close
+              </Button>
+              {!isSample && mySeat && !isDm && (
+                <Button
+                  look="quiet"
+                  onClick={() => {
+                    setSeeingParty(false);
+                    setLeaving(true);
+                  }}
+                >
+                  Leave this campaign
+                </Button>
+              )}
+            </div>
           </div>
         </Dialog>
       )}
+      {leaving && <LeaveDialog campaignId={liveCampaignId} campaignTitle={title} did={player.did} onClose={() => setLeaving(false)} onDone={onLeft} />}
     </SpeakingAs>
   );
 }

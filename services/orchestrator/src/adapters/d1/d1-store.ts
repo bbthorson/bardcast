@@ -19,6 +19,7 @@ import type {
   VoiceProfile,
   KeptAnswer,
   TalkNote,
+  ToForget,
   Whisper,
 } from "@bardcast/domain";
 import type { CampaignInvite, SheetVersion, Store, StoredCreation } from "../../ports/store.js";
@@ -106,6 +107,10 @@ export class D1Store implements Store {
 
   async deleteInvite(code: string): Promise<void> {
     await this.exec("DELETE FROM campaign_invites WHERE code = ?1", code);
+  }
+
+  async deleteInvites(campaignId: string): Promise<void> {
+    await this.exec("DELETE FROM campaign_invites WHERE campaign_id = ?1", campaignId);
   }
 
   async getCharacter(id: string): Promise<CharacterProfile | null> {
@@ -505,6 +510,10 @@ export class D1Store implements Store {
     return this.many<KeptAnswer>("SELECT data FROM kept_answers WHERE campaign_id = ?1 AND prompt_uri = ?2 ORDER BY created_at, uri", campaignId, promptUri);
   }
 
+  async listKeptBy(campaignId: string, playerDid: string): Promise<KeptAnswer[]> {
+    return this.many<KeptAnswer>("SELECT data FROM kept_answers WHERE campaign_id = ?1 AND json_extract(data, '$.player') = ?2 ORDER BY created_at, uri", campaignId, playerDid);
+  }
+
   async listTalk(campaignId: string): Promise<TalkNote[]> {
     return this.many<TalkNote>("SELECT data FROM table_talk WHERE campaign_id = ?1 ORDER BY created_at, uri", campaignId);
   }
@@ -515,6 +524,18 @@ export class D1Store implements Store {
 
   async deleteTalk(uri: string): Promise<void> {
     await this.exec("DELETE FROM table_talk WHERE uri = ?1", uri);
+  }
+
+  async listToForget(limit: number): Promise<ToForget[]> {
+    return this.many<ToForget>("SELECT data FROM to_forget ORDER BY added_at, uri LIMIT ?1", limit);
+  }
+
+  async putToForget(recording: ToForget, addedAt: string): Promise<void> {
+    await this.exec("INSERT INTO to_forget (uri, data, added_at) VALUES (?1, ?2, ?3) ON CONFLICT (uri) DO UPDATE SET data = excluded.data, added_at = excluded.added_at", recording.uri, JSON.stringify(recording), addedAt);
+  }
+
+  async deleteToForget(uri: string): Promise<void> {
+    await this.exec("DELETE FROM to_forget WHERE uri = ?1", uri);
   }
 
   async findKeptAnswer(uri: string): Promise<{ campaignId: string; promptUri?: string } | null> {

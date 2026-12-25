@@ -25,6 +25,10 @@ const WORDING: Record<NoticeAbout, { kind: AlertKind; heading: (n: Notice) => st
   asked: { kind: "reply", heading: (n) => `${n.title ?? "Someone"} is talking to you`, body: (n) => n.campaignTitle },
   // Never who told it: someone may be looking over the DM's shoulder.
   secret: { kind: "secret", heading: () => "A player told you a secret", body: (n) => n.campaignTitle },
+  // `title` is who left, for the DM.
+  left: { kind: "party", heading: (n) => `${n.title ?? "A player"} has left`, body: (n) => n.campaignTitle },
+  // For them: anything in their own account is still theirs.
+  removed: { kind: "party", heading: () => "You're no longer in a campaign", body: (n) => `${n.campaignTitle}. Recordings in your own account are still there.` },
   // For whoever runs Bardcast.
   failure: { kind: "failure", heading: () => "Something broke in Bardcast", body: (n) => n.title ?? n.campaignTitle },
 };

@@ -80,6 +80,12 @@ export class TestAntiphony implements AntiphonyGateway, SpaceRecordings {
     return this.shelf.all<AntiphonyReply>(`reply to ${promptUri}`);
   }
 
+  async deleteReply(replyUri: string) {
+    const rkey = rkeyOfRecordUri(replyUri);
+    await this.shelf.removeKey(rkey);
+    await this.shelf.discard(`recordings/${rkey}`);
+  }
+
   async playbackUrl(postUri: string) {
     const rkey = rkeyOfRecordUri(postUri);
     return (await this.recording(rkey)) ? `${this.baseUrl}${RECORDINGS_PATH}/${rkey}` : undefined;

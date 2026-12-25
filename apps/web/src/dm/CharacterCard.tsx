@@ -8,11 +8,14 @@ export function CharacterCard({
   campaignId,
   displayName,
   r,
+  onRemove,
 }: {
   id: string;
   campaignId: string;
   displayName: string;
   r: CharacterReadiness;
+  /** Remove their player from the campaign. Only for its DM. */
+  onRemove?: (() => void) | undefined;
 }) {
   return (
     <article className={`well ${r.ready ? "border-on-good" : "border-on-line"}`}>
@@ -22,6 +25,11 @@ export function CharacterCard({
           <Button look="link" href={path.character(campaignId, id)} className="type-meta text-note whitespace-nowrap text-on-dim">
             Sheet
           </Button>
+          {onRemove && (
+            <Button look="link" onClick={onRemove} aria-label={`Remove ${displayName} from the campaign`} className="type-meta text-note whitespace-nowrap text-on-dim">
+              Remove
+            </Button>
+          )}
           <span
             className={`font-mono text-note ${r.ready ? "text-on-good" : "text-on-dim"}`}
           >
