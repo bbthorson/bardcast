@@ -81,7 +81,7 @@ export interface BuildServicesConfig {
    * session refreshes queue at one place across isolates. Workers only.
    */
   authLock?: DurableObjectNamespaceLike;
-  /** The `LIVE` Durable Object namespace (class `LiveRoom`), for those watching a character being made. Workers only, with `authLock`. */
+  /** The `LIVE` Durable Object namespace (class `LiveRoom`), for those watching a campaign or a character being made. Workers only, with `authLock`. */
   liveRooms?: DurableObjectNamespaceLike;
   /** ES256 P-256 private key (PEM or JWK) for AT Protocol signed service-auth JWTs to Antiphony. */
   antiphonyServiceAuthKey?: string;

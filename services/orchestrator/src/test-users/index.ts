@@ -150,16 +150,19 @@ export async function testWorld(opts: TestUsersOptions): Promise<TestWorld> {
     return c.redirect("/atproto/as", 303);
   });
 
-  /** Do something as someone, the way the app would. */
+  /** Do something as someone, the way the app would, and let whatever follows from it finish. */
   const as =
     (who: TestUser) =>
     async <T = unknown>(method: string, path: string, body?: object | FormData): Promise<T> => {
       const json = body && !(body instanceof FormData);
-      const res = await app.request(path, {
+      const after: Array<Promise<unknown>> = [];
+      const init = {
         method,
         headers: { cookie: signInCookie(who.did), ...(json ? { "content-type": "application/json" } : {}) },
         ...(body ? { body: json ? JSON.stringify(body) : (body as FormData) } : {}),
-      });
+      };
+      const res = await app.request(path, init, {}, { waitUntil: (work) => void after.push(work), passThroughOnException: () => {}, props: {} });
+      await Promise.all(after);
       if (!res.ok) throw new Error(`${who.name}: ${method} ${path} answered ${res.status}: ${await res.text()}`);
       return (res.status === 204 ? undefined : await res.json()) as T;
     };

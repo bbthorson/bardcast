@@ -159,7 +159,7 @@ export function SessionZero({
   const stopped = thinking && !asking && Boolean(last?.reply) && troubled === answeredAt;
   const waiting = listening && !stopped && busy === null;
   const look = useCallback(() => void creations.get(did, id).then(setView, () => undefined), [did, id, setView]);
-  useLive(creation?.status === "talking" ? id : null, look);
+  useLive(creation?.status === "talking" ? { creation: id } : null, look);
   useEffect(() => {
     if (!waiting || !answeredAt) return;
     let left = false;

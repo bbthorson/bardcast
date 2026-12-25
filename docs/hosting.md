@@ -80,7 +80,7 @@ the package Brad's Bluesky apps share. Its README covers how it works. In Bardca
   client. Local development on `127.0.0.1` is always public.
 - **Alerts (optional).** With the `VAPID_PRIVATE_KEY` secret (an ES256 private JWK, as
   JSON), players can turn on alerts for new episodes and
-  questions, and DMs for secrets. Without it nobody is
+  questions, and DMs for secrets and for when all their answers are in. Without it nobody is
   offered them; the "new episode" card at home works either way. Generate and set it in one step, so
   the key is never printed:
   `node -e "crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']).then(k=>crypto.subtle.exportKey('jwk',k.privateKey)).then(k=>console.log(JSON.stringify(k)))" | npx wrangler secret put VAPID_PRIVATE_KEY`.
@@ -129,12 +129,14 @@ them at `/api/antiphony/events` on every scheduled run (every 15 minutes), so th
 first deploy or a new address takes up to 15 minutes to start hearing. It checks each one against the key in
 Antiphony's DID document, and ignores any over five minutes old (`adapters/antiphony-events.ts`).
 
-A character being made has a `LiveRoom` Durable Object (`LIVE`, `adapters/live-room.ts`) holding the sockets of
-whoever's watching. It only says that something changed; the app then asks for it, signed in as itself. Work on one
-creation is done one at a time with the `AUTH_LOCK` lock, under `live:` names, so Antiphony's news and the app
-checking back never ask the same question twice.
+Every campaign, and every character being made, has a `LiveRoom` Durable Object (`LIVE`, `adapters/live-room.ts`)
+holding the sockets of whoever's watching. It only says that something changed; the app then asks for it, signed in as
+itself. In a campaign that's after any change anyone makes, and when an answer has been read (`use-cases/turns.ts`).
+Work on one creation, or on what a character's answers teach, is done one at a time with the `AUTH_LOCK` lock, under
+`live:` names, so Antiphony's news and the app checking back never ask the same question or clone the same voice twice.
 
-If any of it is down, the app still checks back every few seconds. Local Node dev has only that.
+If any of it is down, the app still checks back: every few seconds in a creation, every 30 in a campaign (every two minutes over a line that looks fine), and whenever
+someone comes back to it. The DM's "Check for answers" reads every answer again. Local Node dev has only that.
 
 ## Target for the pieces not yet deployed
 

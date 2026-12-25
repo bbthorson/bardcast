@@ -18,6 +18,7 @@ const WORDING: Record<NoticeAbout, { kind: AlertKind; heading: (n: Notice) => st
   question: { kind: "question", heading: () => "Your DM has a question for you", body: inCampaign },
   place: { kind: "question", heading: (n) => `${n.title ?? "A new place"} is open`, body: (n) => n.campaignTitle },
   episode: { kind: "episode", heading: () => "A new episode is out", body: inCampaign },
+  answered: { kind: "answered", heading: () => "Your answers are in", body: inCampaign },
   // Never who told it: someone may be looking over the DM's shoulder.
   secret: { kind: "secret", heading: () => "A player told you a secret", body: (n) => n.campaignTitle },
   // For whoever runs Bardcast.

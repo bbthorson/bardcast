@@ -12,6 +12,7 @@ import { TopBar } from "./components/TopBar.js";
 import { creations } from "./creations.js";
 import { firstAnswer } from "./firstAnswer.js";
 import { campaign, characters, party } from "./fixtures/gawain.js";
+import { WatchCampaign } from "./live.js";
 import { useRouter } from "./router.js";
 import { path, placeOf, type Place } from "./routes.js";
 import { CampaignProgress } from "./screens/CampaignProgress.js";
@@ -392,20 +393,23 @@ function SignedIn({
         return <Campaigns tables={tables} waiting={waiting} loading={loading} failed={tablesFailed} onRetry={reloadTables} />;
       case "home":
         return (
-          <Home
-            player={player}
-            simulated={session.simulated}
-            tables={tables}
-            actions={actions}
-            answered={answeredNotes(player, tables, sent)}
-            alerts={alerts}
-            loading={loading || voice.loading}
-            failed={tablesFailed || voice.loadFailed || tables.some((t) => t.partial)}
-            onRetry={() => {
-              reloadTables();
-              voice.reload();
-            }}
-          />
+          <>
+            {!session.simulated && tables.map((t) => <WatchCampaign key={t.id} campaignId={t.id} onChanged={reloadTables} />)}
+            <Home
+              player={player}
+              simulated={session.simulated}
+              tables={tables}
+              actions={actions}
+              answered={answeredNotes(player, tables, sent)}
+              alerts={alerts}
+              loading={loading || voice.loading}
+              failed={tablesFailed || voice.loadFailed || tables.some((t) => t.partial)}
+              onRetry={() => {
+                reloadTables();
+                voice.reload();
+              }}
+            />
+          </>
         );
     }
   };

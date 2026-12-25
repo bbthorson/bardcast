@@ -146,6 +146,8 @@ export interface Store {
   claimWhisper(campaignId: string, playerDid: string, whisper: Whisper): Promise<Whisper>;
   /** The answers to a question that are in the players' own accounts, oldest first; without one, the secrets (use-cases/campaign-space.ts). */
   listKeptAnswers(campaignId: string, promptUri?: string): Promise<KeptAnswer[]>;
+  /** The campaign one of those was said in, and the question it answers unless it's a secret. */
+  findKeptAnswer(uri: string): Promise<{ campaignId: string; promptUri?: string } | null>;
   putKeptAnswer(campaignId: string, promptUri: string | undefined, answer: KeptAnswer): Promise<void>;
   deleteKeptAnswer(uri: string): Promise<void>;
 }

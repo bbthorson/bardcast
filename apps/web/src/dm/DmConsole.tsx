@@ -20,6 +20,7 @@ import { createInviteApi, fetchCampaignDetail, fetchCampaignPrompts, fetchPartyR
 import { memberName } from "../names.js";
 import type { Table } from "../tables.js";
 import { useMayHost } from "../hosting.js";
+import { useLiveCampaign } from "../live.js";
 import { path } from "../routes.js";
 import { LoadFailed } from "../ui.js";
 import { draftChapterScriptApi, fetchSuggestedPrompts, setReadinessApi, syncCampaignApi } from "./api.js";
@@ -119,6 +120,28 @@ export default function DmConsole({
       cancelled = true;
     };
   }, [selectedCampaignId, fetchCampaignState]);
+
+  // Something happened: show it without a word, and leave what they're in the middle of alone.
+  const looks = useRef(0);
+  const lookAgain = useCallback(async () => {
+    const look = ++looks.current;
+    const cId = selectedCampaignId;
+    const [detail, p, told] = await Promise.all([fetchCampaignDetail(cId), fetchCampaignPrompts(cId), fetchSecrets(cId).catch(() => null)]);
+    const charIds = detail?.party.map((m) => m.id) ?? [];
+    const r = charIds.length > 0 ? await fetchPartyReadiness(cId, charIds) : null;
+    // A later look, or another campaign, has it by now.
+    if (look !== looks.current || showing.current !== cId || !detail) return;
+    setCampaignDetail(detail);
+    setReadiness(r);
+    setPrompts(p);
+    if (told) setSecrets(told);
+  }, [selectedCampaignId]);
+  const showing = useRef(selectedCampaignId);
+  useEffect(() => {
+    showing.current = selectedCampaignId;
+  }, [selectedCampaignId]);
+  // What's on screen is still true if it can't be looked at again just now.
+  useLiveCampaign(selectedCampaignId || null, () => void lookAgain().catch(() => undefined));
 
   const party = useMemo(() => campaignDetail?.party ?? [], [campaignDetail]);
   const characterIds = useMemo(() => party.map((p) => p.id), [party]);
@@ -411,6 +434,7 @@ export default function DmConsole({
               <HearAnswers
                 key={selectedCampaignId}
                 label={secrets.length === 1 ? "Hear the secret" : `Hear ${secrets.length} secrets`}
+                count={secrets.length}
                 load={() => fetchSecrets(selectedCampaignId)}
                 nameOf={(id) => nameById[id]}
                 extra={({ transcript }, name) =>

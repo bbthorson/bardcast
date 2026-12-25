@@ -8,7 +8,7 @@ import { freeStuckChapters, publishDueCharacters, recheckSpaces, reportFailure }
 
 // The Durable Object behind sign-in's refresh lock (`AUTH_LOCK` in wrangler.jsonc).
 export { AuthLock } from "@bbthorson/atproto-cf-auth/server";
-// The one behind watching a character being made (`LIVE`).
+// The one behind watching a campaign, or a character being made (`LIVE`).
 export { LiveRoom } from "./adapters/live-room.js";
 
 /**
@@ -51,7 +51,7 @@ export interface Env {
    * refresh token is single-use; the loser would be signed out).
    */
   AUTH_LOCK?: DurableObjectNamespaceLike;
-  /** Durable Object namespace for class `LiveRoom`: one per character being made, holding its watchers' sockets. */
+  /** Durable Object namespace for class `LiveRoom`: one per campaign and per character being made, holding its watchers' sockets. */
   LIVE?: { idFromName(name: string): unknown; get(id: never): { fetch(input: string | Request, init?: RequestInit): Promise<Response> } };
   /** The version answering (`version_metadata` in wrangler.jsonc). */
   VERSION?: { id: string };

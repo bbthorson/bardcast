@@ -30,7 +30,6 @@ import {
   type OwnCharacter,
   type PlaceForPlayer,
   type PromptAnswer,
-  type PromptIntent,
   type PromptWithAnswers,
   type SealImprint,
   type SrdClass,
@@ -161,13 +160,12 @@ export function fetchPartyReadiness(campaignId: string, characterIds: string[]):
 }
 
 export async function submitPromptReplyApi(
-  params: { campaignId: string; characterId: string; promptUri: string; intent?: PromptIntent; audio: Blob; text?: string },
+  params: { campaignId: string; characterId: string; promptUri: string; audio: Blob; text?: string },
   did?: string,
 ): Promise<void> {
   const form = new FormData();
   form.append("audio", params.audio, "reply.webm");
   form.append("promptUri", params.promptUri);
-  form.append("intent", params.intent ?? "story");
   if (params.text?.trim()) form.append("text", params.text.trim());
   await request(campaignPath(params.campaignId, `/characters/${encodeURIComponent(params.characterId)}/reply`), SentResponse, {
     method: "POST",

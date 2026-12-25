@@ -1,4 +1,4 @@
-import { spaceUri, SpaceTypes } from "@bardcast/domain";
+import { spaceRecordUri, spaceUri, SpaceTypes } from "@bardcast/domain";
 import { PwaEngagementChannel } from "@bardcast/engagement";
 import { beforeEach, describe, expect, it } from "vitest";
 import { InMemoryStore } from "./adapters/in-memory-store.js";
@@ -11,7 +11,7 @@ import { createApp } from "./app.js";
 import type { AntiphonyReply } from "./ports/antiphony-gateway.js";
 import type { CoreServices } from "./ports/index.js";
 import { PlayerRepoError } from "./ports/player-repo.js";
-import { recheckSpaces } from "./use-cases/index.js";
+import { answerHeard, recheckSpaces } from "./use-cases/index.js";
 
 const WREN = "did:plc:wren";
 const BRAM = "did:plc:bram";
@@ -27,6 +27,11 @@ let copies: Set<string>;
 /** What Antiphony holds itself. */
 let withAntiphony: AntiphonyReply[];
 let passes: string[];
+/** Who was told to look again, and what was sent to whose phone. */
+let changes: string[];
+let pushes: Array<{ kind: string; to: string; title: string; body: string; tag: string }>;
+/** Whether Antiphony has the words yet. */
+let transcribed: boolean;
 /** Whose account can't take a recording, and what else goes wrong. */
 let cannot: Set<string>;
 let broken: { open?: Error | "refused"; take?: Error };
@@ -43,7 +48,12 @@ const send = (did: string, path: string, fields: Record<string, string> = {}) =>
 const ask = async (body: object) =>
   ((await (await as(DM, "/prompts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Q", ...body }) })).json()) as { antiphonyPromptUri: string })
     .antiphonyPromptUri;
-const reply = (did: string, promptUri: string) => send(did, `/characters/${did}/reply`, { promptUri });
+const reply = async (did: string, promptUri: string) => {
+  const res = await send(did, `/characters/${did}/reply`, { promptUri });
+  // What follows from an answer carries on after it's been sent.
+  await new Promise((done) => setTimeout(done, 5));
+  return res;
+};
 const heard = async (did: string, promptUri: string) =>
   (await read<{ answers?: Array<{ characterId: string }> }>(did, `/answers?promptUri=${encodeURIComponent(promptUri)}`)).answers?.map((a) => a.characterId).sort();
 const secrets = async (did: string) => (await read<{ secrets: Array<{ characterId: string }> }>(did, "/secrets")).secrets.map((s) => s.characterId).sort();
@@ -54,6 +64,9 @@ beforeEach(async () => {
   copies = new Set();
   withAntiphony = [];
   passes = [];
+  changes = [];
+  pushes = [];
+  transcribed = true;
   cannot = new Set();
   broken = {};
   let n = 0;
@@ -68,8 +81,8 @@ beforeEach(async () => {
       },
       listReplies: async (promptUri) => withAntiphony.filter((r) => r.promptUri === promptUri),
       playbackUrl: async () => undefined,
-      createReply: async ({ promptUri, actingDid }) => {
-        const uri = `at://dev.antiphony.audio.post/r${++n}`;
+      createReply: async ({ promptUri, actingDid, space }) => {
+        const uri = spaceRecordUri({ authority: "did:web:bardcast.app", type: space!.type, key: space!.skey, author: actingDid, collection: "dev.antiphony.audio.post", rkey: `r${++n}` });
         withAntiphony.push({ uri, cid: "c", promptUri, author: actingDid, authorDid: actingDid, transcript: "I sold the map.", createdAt: "2026-01-01T00:00:00Z" });
         return uri;
       },
@@ -93,7 +106,7 @@ beforeEach(async () => {
           passes.push(pass);
           copies.add(uri);
         },
-        read: async (uri) => (copies.has(uri) ? { audioUrl: `https://signed/${uri}`, transcript: "I go over first.", transcription: "ready" } : null),
+        read: async (uri) => (copies.has(uri) ? { audioUrl: `https://signed/${uri}`, ...(transcribed ? { transcript: "I go over first.", transcription: "ready" } : { transcription: "pending" }) } : null),
         forget: async (uri) => void copies.delete(uri),
         spaces: async () => (copies.size ? [SPACE] : []),
         recheck: async ({ pass }) => {
@@ -115,7 +128,8 @@ beforeEach(async () => {
     audio: new StubAudioRenderer(),
     identity: new StubIdentityProvider(),
     decisions: new StubDecisionModel(),
-    engagement: new PwaEngagementChannel({ apiBaseUrl: "http://test", sendPush: async () => {} }),
+    live: { inTurn: (_id, work) => work(), changed: async (id) => void changes.push(id) },
+    engagement: new PwaEngagementChannel({ apiBaseUrl: "http://test", sendPush: async (push) => void pushes.push(push) }),
     clock: () => new Date(Date.UTC(2026, 0, 5, 0, 0, n)),
   };
   await store.putCampaign(CAMPAIGN, { title: "Vigil", dm: DM, party: [`at://${WREN}`, `at://${BRAM}`], space: SPACE, createdAt: "2026-01-01T00:00:00Z" });
@@ -243,5 +257,90 @@ describe("what a player says in a campaign", () => {
     await store.putVoice(WREN, { consent: true, status: "ivc", modelRef: "v", createdAt: "2026-01-01T00:00:00Z" });
     await as(DM, "/chapters", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ characterIds: [WREN] }) });
     expect(told).toMatchObject([{ title: "Who goes first?", replies: [{ characterName: "Wren", transcript: "I go over first." }] }]);
+  });
+});
+
+describe("taking turns", () => {
+  const answersIn = () => pushes.filter((p) => p.kind === "answered");
+
+  it("reads an answer once its words come, and has everyone look again", async () => {
+    transcribed = false;
+    await reply(WREN, await ask({ heardBy: "party" }));
+    expect((await store.getBehavior(WREN))?.exemplars).toEqual([]);
+    transcribed = true;
+    changes = [];
+    await answerHeard(svc, [...accounts.keys()][0]!);
+    expect((await store.getBehavior(WREN))?.exemplars).toEqual(["I go over first."]);
+    expect(changes).toEqual([CAMPAIGN]);
+  });
+
+  it("finds the question when Antiphony holds the answer, asked in the open or alone", async () => {
+    cannot.add(WREN);
+    for (const heardBy of ["party", "dm"]) {
+      await ask({ title: "A newer one", audience: [BRAM] });
+      await reply(WREN, await ask({ heardBy }));
+      await store.putBehavior(WREN, { modelRef: null, exemplars: [], sourceReplies: [], updatedAt: "2026-01-01T00:00:00Z" });
+      await answerHeard(svc, withAntiphony.at(-1)!.uri);
+      expect((await store.getBehavior(WREN))?.exemplars).toEqual(["I sold the map."]);
+    }
+  });
+
+  it("learns nothing from a secret, but shows the DM its words", async () => {
+    await send(WREN, "/secrets");
+    changes = [];
+    await answerHeard(svc, [...accounts.keys()][0]!);
+    expect(await store.getBehavior(WREN)).toBeNull();
+    expect(changes).toEqual([CAMPAIGN]);
+  });
+
+  it("ignores recordings that weren't made in a campaign", async () => {
+    changes = [];
+    await answerHeard(svc, `${spaceUri({ authority: WREN, type: SpaceTypes.player, key: "self" })}/${WREN}/dev.antiphony.audio.post/x`);
+    await answerHeard(svc, "nonsense");
+    expect(changes).toEqual([]);
+  });
+
+  it("tells the DM once, when nobody is left to wait for", async () => {
+    const uri = await ask({ title: "Who goes first?", heardBy: "party" });
+    await reply(WREN, uri);
+    expect(answersIn()).toEqual([]);
+    await reply(BRAM, uri);
+    await reply(BRAM, uri);
+    expect(answersIn()).toMatchObject([{ to: DM, body: "Vigil: Who goes first?" }]);
+  });
+
+  it("keeps a question only the DM hears about off their lock screen", async () => {
+    await reply(WREN, await ask({ title: "What did you steal?", audience: [WREN], heardBy: "dm" }));
+    expect(answersIn()).toMatchObject([{ to: DM, body: "Vigil" }]);
+  });
+
+  it("counts a place as one turn, however much there is to do in it", async () => {
+    const at = { method: "POST", headers: { "content-type": "application/json" } };
+    for (const [title, audience] of [["Yours, Wren?", [WREN]], ["Yours, Bram?", [BRAM]]] as const) {
+      const res = await as(DM, "/place/moments", { ...at, body: JSON.stringify({ title, audience, heardBy: "party", intent: "story" }) });
+      expect(res.status).toBeLessThan(300);
+    }
+    expect((await as(DM, "/place/open", { method: "POST" })).status).toBe(200);
+    const [place] = await store.listPlaces(CAMPAIGN);
+    await reply(WREN, place!.moments[0]!.promptUri!);
+    expect(answersIn()).toEqual([]);
+    await reply(BRAM, place!.moments[1]!.promptUri!);
+    expect(answersIn()).toMatchObject([{ to: DM, body: `Vigil: ${place!.name}` }]);
+  });
+
+  it("has everyone look again at whatever anyone does, but not at them listening, or being refused", async () => {
+    const uri = await ask({ audience: [WREN], heardBy: "dm" });
+    expect(changes).toEqual([CAMPAIGN]);
+    changes = [];
+    await read(WREN, "/prompts");
+    await reply(BRAM, uri);
+    await as(WREN, "/heard", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chapter: 1 }) });
+    expect(changes).toEqual([]);
+  });
+
+  it("can be watched by the people in it, and nobody else", async () => {
+    expect((await as(WREN, "/live")).status).toBe(204);
+    expect((await as(DM, "/live")).status).toBe(204);
+    expect((await as("did:plc:stranger", "/live")).status).toBe(403);
   });
 });

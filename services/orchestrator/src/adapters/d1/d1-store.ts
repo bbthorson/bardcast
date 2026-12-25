@@ -491,6 +491,11 @@ export class D1Store implements Store {
     return this.many<KeptAnswer>("SELECT data FROM kept_answers WHERE campaign_id = ?1 AND prompt_uri = ?2 ORDER BY created_at, uri", campaignId, promptUri);
   }
 
+  async findKeptAnswer(uri: string): Promise<{ campaignId: string; promptUri?: string } | null> {
+    const kept = await this.one<{ campaignId: string; promptUri: string }>("SELECT json_object('campaignId', campaign_id, 'promptUri', prompt_uri) AS data FROM kept_answers WHERE uri = ?1", uri);
+    return kept && { campaignId: kept.campaignId, ...(kept.promptUri ? { promptUri: kept.promptUri } : {}) };
+  }
+
   async putKeptAnswer(campaignId: string, promptUri: string | undefined, answer: KeptAnswer): Promise<void> {
     await this.exec(
       "INSERT INTO kept_answers (uri, campaign_id, prompt_uri, data, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",

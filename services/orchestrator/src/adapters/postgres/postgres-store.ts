@@ -456,6 +456,11 @@ export class PostgresStore implements Store {
     return rows.map((r) => r.data);
   }
 
+  async findKeptAnswer(uri: string): Promise<{ campaignId: string; promptUri?: string } | null> {
+    const [row] = await this.sql.query<{ campaign_id: string; prompt_uri: string }>("SELECT campaign_id, prompt_uri FROM kept_answers WHERE uri = $1", [uri]);
+    return row ? { campaignId: row.campaign_id, ...(row.prompt_uri ? { promptUri: row.prompt_uri } : {}) } : null;
+  }
+
   async putKeptAnswer(campaignId: string, promptUri: string | undefined, answer: KeptAnswer): Promise<void> {
     await this.sql.query("INSERT INTO kept_answers (uri, campaign_id, prompt_uri, data, created_at) VALUES ($1, $2, $3, $4::jsonb, $5)", [
       answer.uri,

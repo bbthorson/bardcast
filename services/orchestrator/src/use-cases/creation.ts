@@ -51,6 +51,7 @@ import type { CreationConversation } from "../ports/narrative-writer.js";
 import { agreeToPublish } from "./publish-character.js";
 import { writeSheetVersion } from "./sheets.js";
 import { reportFailure } from "./failures.js";
+import { changed } from "./watching.js";
 import { keepInAccount, needsSignIn, readFromAccount, removeFromAccount } from "./own-space.js";
 
 /**
@@ -94,8 +95,7 @@ async function load(svc: CoreServices, id: string, did: string): Promise<Creatio
 async function save(svc: CoreServices, id: string, creation: Creation): Promise<Creation> {
   const valid = Creation.parse({ ...creation, updatedAt: svc.clock().toISOString() });
   await svc.store.putCreation(id, valid);
-  // Best effort: the app checks back too.
-  await svc.live?.changed(id).catch((err: unknown) => console.warn("[creation] couldn't tell whoever's watching:", err));
+  await changed(svc, id);
   return valid;
 }
 

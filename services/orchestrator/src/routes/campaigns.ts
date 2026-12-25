@@ -14,9 +14,9 @@ import {
 import type { Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
-import { mayHost, openCampaignSpace, partyOf, SeatError, takeSeat } from "../use-cases/index.js";
+import { changed, mayHost, openCampaignSpace, partyOf, SeatError, takeSeat } from "../use-cases/index.js";
 import { respond } from "./respond.js";
-import { refuseNonHost, requireCampaignMember, SEAT_ERROR_STATUS, resolvePlayer } from "./shared.js";
+import { afterAnswering, refuseNonHost, requireCampaignMember, SEAT_ERROR_STATUS, resolvePlayer } from "./shared.js";
 
 const CreateCampaignSchema = z.object({
   title: z.string().min(1).max(200),
@@ -55,6 +55,18 @@ function isInviteExpired(invite: { createdAt?: string }, nowMs: number): boolean
 
 /** Campaigns: making and running one, invites, joining, and taking a seat. */
 export function campaignsRoutes(app: Hono, svc: CoreServices): void {
+  // Whatever anyone does in a campaign, whoever has it open sees it. Listening to a chapter is nobody else's business.
+  app.use("/api/campaigns/:campaignId/*", async (c, next) => {
+    await next();
+    if (c.req.method !== "GET" && c.res.ok && !c.req.path.endsWith("/heard")) afterAnswering(c, changed(svc, c.req.param("campaignId")));
+  });
+
+  // Whether they may watch it. worker.ts asks before it opens the socket (ports/live.ts).
+  app.get("/api/campaigns/:campaignId/live", async (c) => {
+    const access = await requireCampaignMember(c, svc, c.req.param("campaignId"));
+    return access instanceof Response ? access : c.body(null, 204);
+  });
+
   // List campaigns the signed-in player is a space member of (DM or party).
   app.get("/api/campaigns", async (c) => {
     const player = await resolvePlayer(c, svc);
@@ -210,6 +222,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
           did: player.did as `did:${string}`,
           characterId: parsed.data.characterId,
         });
+        afterAnswering(c, changed(svc, invite.campaignId));
         return respond(c, JoinResponse, {
           campaignId: invite.campaignId,
           campaign: (await svc.store.getCampaign(invite.campaignId)) ?? campaign,
@@ -227,6 +240,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
       await svc.store.putCampaign(invite.campaignId, campaign);
     }
 
+    afterAnswering(c, changed(svc, invite.campaignId));
     return respond(c, JoinResponse, { campaignId: invite.campaignId, campaign });
   });
 

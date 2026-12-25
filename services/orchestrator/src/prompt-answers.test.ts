@@ -126,7 +126,7 @@ describe("who has answered", () => {
       body: JSON.stringify({ promptUri: uri("all"), audioBase64: Buffer.from("audio").toString("base64") }),
     });
     expect(res.status).toBe(201);
-    expect(await t.store.listFailures()).toMatchObject([{ kind: "reading" }]);
+    await vi.waitFor(async () => expect(await t.store.listFailures()).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "reading" })])));
     logged.mockRestore();
   });
 });

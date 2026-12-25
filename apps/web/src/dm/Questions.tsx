@@ -252,7 +252,7 @@ export function Questions({
                   {p.heardBy === "party" ? " · the party can hear" : " · only you can hear"}
                 </span>
                 {p.antiphonyPromptUri && (!p.answers || p.answers.answered.length > 0) && (
-                  <HearAnswers label="Hear the answers" load={() => fetchAnswers(campaignId, p.antiphonyPromptUri!)} nameOf={(id) => nameById[id]} className="mt-2.5" />
+                  <HearAnswers label="Hear the answers" count={p.answers?.answered.length} load={() => fetchAnswers(campaignId, p.antiphonyPromptUri!)} nameOf={(id) => nameById[id]} className="mt-2.5" />
                 )}
                 {share && <ShareButton message={share} look="tiny" className="mt-2" />}
               </div>
