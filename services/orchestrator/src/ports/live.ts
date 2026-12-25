@@ -1,7 +1,7 @@
 /**
- * Something several of us work on at once, while somebody watches: a character
- * being made is moved on by Antiphony's news, by the app checking back, and by
- * its player. Each is named by its id.
+ * Something several of us work on at once, while somebody watches: a campaign,
+ * or a character being made. They're moved on by the people in them, by
+ * Antiphony's news, and by the app checking back. Each is named by its id.
  */
 export interface Live {
   /** Do this when nobody else is doing it to the same thing. */

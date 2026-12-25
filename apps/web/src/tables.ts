@@ -30,12 +30,13 @@ export interface Table extends CampaignSummary {
  * The signed-in player's tables with their prompts, loaded once for the shell
  * so every page reads the same list. `failed` means the list itself didn't
  * load; a single table that didn't is marked `partial`. In a demo session there
- * is no orchestrator to ask, so nothing loading is expected.
+ * is no orchestrator to ask, so nothing loading is expected. Once they've
+ * loaded, a reload keeps them up until the new ones are in.
  */
 export function useTables(did: string, simulated: boolean): { tables: Table[]; /** Undefined until we know. */ mayHost: boolean | undefined; loading: boolean; failed: boolean; reload: () => void } {
   const [attempt, setAttempt] = useState(0);
   const key = `${did}#${attempt}`;
-  const [loaded, setLoaded] = useState<{ key: string; tables: Table[]; mayHost?: boolean; failed: boolean }>({ key: "", tables: [], failed: false });
+  const [loaded, setLoaded] = useState<{ did: string; key: string; tables: Table[]; mayHost?: boolean; failed: boolean }>({ did: "", key: "", tables: [], failed: false });
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
@@ -45,10 +46,11 @@ export function useTables(did: string, simulated: boolean): { tables: Table[]; /
       return { mayHost, tables: await Promise.all(campaigns.map((t) => loadTable(t, did))) };
     })().then(
       (found) => {
-        if (!cancelled) setLoaded({ key, ...found, failed: false });
+        if (!cancelled) setLoaded({ did, key, ...found, failed: false });
       },
       () => {
-        if (!cancelled) setLoaded({ key, tables: [], failed: !simulated });
+        // Looking again and failing takes nothing away from what they can already see.
+        if (!cancelled) setLoaded((prev) => (prev.did === did && !prev.failed ? { ...prev, key } : { did, key, tables: [], failed: !simulated }));
       },
     );
     return () => {
@@ -56,7 +58,7 @@ export function useTables(did: string, simulated: boolean): { tables: Table[]; /
     };
   }, [did, key, simulated]);
 
-  return { tables: loaded.tables, mayHost: loaded.mayHost, loading: loaded.key !== key, failed: loaded.failed, reload };
+  return { tables: loaded.tables, mayHost: loaded.mayHost, loading: loaded.did !== did || (loaded.failed && loaded.key !== key), failed: loaded.failed, reload };
 }
 
 async function loadTable(t: CampaignSummary, did: string): Promise<Table> {

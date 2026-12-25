@@ -17,6 +17,7 @@ import { ToldChapter, GatheringChapter, SealedChapter } from "../components/camp
 import { PlaceScene, type SceneCharacter } from "../components/place/PlaceScene.js";
 import { campaign, dm, party, type Beat, type ChapterView, type PartyMember, type Roll } from "../fixtures/gawain.js";
 import { imprintFrom, playerSeal, type MySeal } from "../seal.js";
+import { useLiveCampaign } from "../live.js";
 import { path } from "../routes.js";
 import { LoadFailed, Stop } from "../ui.js";
 import { memberName, memberShortName } from "../names.js";
@@ -158,6 +159,7 @@ export function CampaignProgress({
 
   const [attempt, setAttempt] = useState(0);
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  useLiveCampaign(isSample ? null : cId, reload);
 
   // A reload keeps what's on screen (a sent answer refreshes in place) until the new state is in.
   useEffect(() => {
@@ -433,6 +435,12 @@ export function CampaignProgress({
     setJustSent(null);
     setPicked(next.promptUri);
   };
+  /** Hold on to this question while they answer it: a newer one arriving mid-recording mustn't take its place. */
+  const startAnswering = () => {
+    setPicked(activePrompt?.antiphonyPromptUri ?? null);
+    setTelling(false);
+    setAnswering(true);
+  };
   const spotOf = room?.moments.find((m) => m.promptUri === activePrompt?.antiphonyPromptUri)?.spot;
   const whereAsked = room && spotOf ? placeTemplate(room.template).spots.find((s) => s.id === spotOf)?.label : undefined;
   const liveCampaignId = campaignData?.id ?? campaignId ?? campaign.id;
@@ -534,7 +542,7 @@ export function CampaignProgress({
           )}
 
           {!answering && activePrompt.hear && activePrompt.antiphonyPromptUri && (
-            <HearAnswers key={activePrompt.antiphonyPromptUri} label={activePrompt.hear} load={() => fetchAnswers(liveCampaignId, activePrompt.antiphonyPromptUri!)} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} />
+            <HearAnswers key={activePrompt.antiphonyPromptUri} label={activePrompt.hear} count={activePrompt.answers?.answered.length} load={() => fetchAnswers(liveCampaignId, activePrompt.antiphonyPromptUri!)} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} />
           )}
 
           {activePrompt.share && !answering && <ShareButton key={activePrompt.share.path} message={activePrompt.share} />}
@@ -559,7 +567,6 @@ export function CampaignProgress({
                           campaignId: liveCampaignId,
                           characterId: answerAs.id,
                           promptUri: activePrompt.antiphonyPromptUri!,
-                          intent: activePrompt.intent,
                           audio,
                           ...(note ? { text: note } : {}),
                         },
@@ -586,7 +593,7 @@ export function CampaignProgress({
                   {activePrompt.more === 1 ? "One more question" : `${activePrompt.more} more questions`}
                 </Button>
               )}
-              <Button look="quiet" className={activePrompt.more > 0 ? "ml-0" : "-ml-2.5"} onClick={() => { setTelling(false); setAnswering(true); }}>
+              <Button look="quiet" className={activePrompt.more > 0 ? "ml-0" : "-ml-2.5"} onClick={() => startAnswering()}>
                 Record another answer
               </Button>
             </div>
@@ -594,7 +601,7 @@ export function CampaignProgress({
             /* The one candle on this screen. */
             <Button
               look={telling ? "secondary" : "candle"}
-              onClick={() => { setTelling(false); setAnswering(true); }}
+              onClick={() => startAnswering()}
             >
               <span className={`size-3 rounded-full ${telling ? "bg-chalk" : "bg-felt"}`} />
               {voice.answerAs(answerAs.name)}
@@ -612,7 +619,7 @@ export function CampaignProgress({
                 {p.answers!.answered.map((id) => partyList.find((m) => m.id === id)?.shortName ?? "a new player").join(" and ")} answered
               </span>
               <p className="font-display text-button leading-[1.35]">{p.title}</p>
-              <HearAnswers label="Hear the answer" load={() => fetchAnswers(liveCampaignId, p.antiphonyPromptUri!)} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} />
+              <HearAnswers label="Hear the answer" count={p.answers!.answered.length} load={() => fetchAnswers(liveCampaignId, p.antiphonyPromptUri!)} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} />
             </div>
           ))}
         </Sheet>
@@ -625,6 +632,7 @@ export function CampaignProgress({
           isDm={isDm}
           partyList={partyList}
           telling={telling}
+          version={attempt}
           onTelling={(on) => {
             if (on) setAnswering(false);
             setTelling(on);

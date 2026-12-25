@@ -319,6 +319,9 @@ describe("D1Store (node:sqlite stand-in)", () => {
     await store.putKeptAnswer("camp.k", "at://p/1", answer(1));
     await store.putKeptAnswer("camp.k", undefined, answer(3));
     await store.putKeptAnswer("camp.other", "at://p/1", answer(4));
+    expect(await store.findKeptAnswer(answer(1).uri)).toEqual({ campaignId: "camp.k", promptUri: "at://p/1" });
+    expect(await store.findKeptAnswer(answer(3).uri)).toEqual({ campaignId: "camp.k" });
+    expect(await store.findKeptAnswer("at://nobody/x")).toBeNull();
     expect(await store.listKeptAnswers("camp.k", "at://p/1")).toEqual([answer(1), answer(2)]);
     expect(await store.listKeptAnswers("camp.k")).toEqual([answer(3)]);
     await store.deleteKeptAnswer(answer(1).uri);

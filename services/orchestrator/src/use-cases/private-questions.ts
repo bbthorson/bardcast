@@ -93,6 +93,14 @@ export async function whoAnswered(svc: CoreServices, at: AskedIn, members: Array
   return new Set([...kept.map((k) => k.player), ...others.map(by)]);
 }
 
+/** How many times this player has answered it. */
+export async function howOftenAnswered(svc: CoreServices, at: AskedIn, did: string): Promise<number> {
+  const uri = at.prompt.antiphonyPromptUri;
+  if (!uri) return 0;
+  const [kept, others] = await Promise.all([svc.store.listKeptAnswers(at.campaignId, uri), repliesAtAntiphony(svc, at, uri, [{ player: did as `did:${string}` }])]);
+  return kept.filter((k) => k.player === did).length + others.length;
+}
+
 interface AskedIn {
   campaignId: string;
   prompt: Prompt;

@@ -3,7 +3,7 @@ import type { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { ANTIPHONY_EVENTS_PATH } from "../adapters/antiphony-events.js";
 import type { CoreServices } from "../ports/index.js";
-import { replyHeard, reportFailure } from "../use-cases/index.js";
+import { answerHeard, replyHeard, reportFailure } from "../use-cases/index.js";
 import { afterAnswering } from "./shared.js";
 
 /** What Antiphony tells us (ports/antiphony-events.ts). Its signature is its sign-in. */
@@ -16,7 +16,10 @@ export function antiphonyRoutes(app: Hono, svc: CoreServices): void {
     if (news.kind === "heard") {
       afterAnswering(
         c,
-        replyHeard(svc, news.uri).catch((err: unknown) => reportFailure(svc, "creation", news.uri, err)),
+        Promise.all([
+          replyHeard(svc, news.uri).catch((err: unknown) => reportFailure(svc, "creation", news.uri, err)),
+          answerHeard(svc, news.uri).catch((err: unknown) => reportFailure(svc, "reading", news.uri, err)),
+        ]).then(() => undefined),
       );
     }
     return c.body(null, 204);

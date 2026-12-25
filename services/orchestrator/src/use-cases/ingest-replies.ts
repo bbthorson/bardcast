@@ -26,6 +26,12 @@ export interface IngestRepliesInput {
  * DecisionModel, accumulates behavior exemplars, and advances the voice clone.
  */
 export async function ingestReplies(svc: CoreServices, input: IngestRepliesInput): Promise<void> {
+  const ingest = () => foldIn(svc, input);
+  // An answer is read when it's sent, when its words come, and when the DM checks. At once, one would undo another, or clone the voice twice.
+  return svc.live ? svc.live.inTurn(`signal:${input.characterId}`, ingest) : ingest();
+}
+
+async function foldIn(svc: CoreServices, input: IngestRepliesInput): Promise<void> {
   const [campaign, prompts, profile] = await Promise.all([
     svc.store.getCampaign(input.campaignId),
     svc.store.listPrompts(input.campaignId),

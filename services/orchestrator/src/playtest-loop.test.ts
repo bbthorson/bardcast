@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PwaEngagementChannel } from "@bardcast/engagement";
 import { createApp } from "./app.js";
 import { isApiPath } from "./worker.js";
@@ -285,6 +285,8 @@ describe("playtest loop: voice lifecycle, multi-player sync, R2 audio, and worke
     ).toBe(201);
 
     // Alice's IVC was created ONCE from her reply; Bob had no consent so none created for him
+    await vi.waitFor(() => expect(ivcCalls).toHaveLength(1));
+    await new Promise((done) => setTimeout(done, 5));
     expect(ivcCalls).toHaveLength(1);
     expect(ivcCalls[0]?.characterId).toBe("did:plc:alice");
 

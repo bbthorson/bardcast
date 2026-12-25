@@ -278,6 +278,10 @@ export class InMemoryStore implements Store {
   async listKeptAnswers(campaignId: string, promptUri?: string) {
     return this.keptAnswers.filter((k) => k.campaignId === campaignId && k.promptUri === promptUri).map((k) => k.answer);
   }
+  async findKeptAnswer(uri: string) {
+    const kept = this.keptAnswers.find((k) => k.answer.uri === uri);
+    return kept ? { campaignId: kept.campaignId, ...(kept.promptUri ? { promptUri: kept.promptUri } : {}) } : null;
+  }
   async putKeptAnswer(campaignId: string, promptUri: string | undefined, answer: KeptAnswer) {
     this.keptAnswers.push({ campaignId, promptUri, answer });
   }

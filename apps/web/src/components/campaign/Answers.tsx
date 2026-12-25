@@ -34,7 +34,7 @@ export function AnswerStatus({ answers, mine, seals, partyList }: { answers: Pro
  * see it's there, and nothing happens if they leave it, so the player is told that
  * up front and never shown whether it was picked up.
  */
-export function Secrets({ campaignId, isDm, partyList, telling, onTelling }: { campaignId: string; isDm: boolean; partyList: PartyMember[]; telling: boolean; onTelling: (on: boolean) => void }) {
+export function Secrets({ campaignId, isDm, partyList, telling, onTelling, version }: { campaignId: string; isDm: boolean; partyList: PartyMember[]; telling: boolean; onTelling: (on: boolean) => void; /** Goes up when there may be something new. */ version: number }) {
   const [told, setTold] = useState<PromptAnswer[]>([]);
   const [sentCount, setSentCount] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -54,7 +54,7 @@ export function Secrets({ campaignId, isDm, partyList, telling, onTelling }: { c
     return () => {
       cancelled = true;
     };
-  }, [campaignId, sentCount]);
+  }, [campaignId, sentCount, version]);
 
   const load = () => fetchSecrets(campaignId);
   const shell = "card mx-4 mt-6.5 flex flex-col items-start gap-3";
@@ -69,7 +69,7 @@ export function Secrets({ campaignId, isDm, partyList, telling, onTelling }: { c
         <p className="type-muted">
           {names.join(" and ")} told you {told.length === 1 ? "a secret" : "some secrets"}. Use {told.length === 1 ? "it" : "them"} or don't. To put one in the next chapter, open the DM console.
         </p>
-        <HearAnswers label={told.length === 1 ? "Hear the secret" : `Hear ${told.length} secrets`} load={load} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} />
+        <HearAnswers label={told.length === 1 ? "Hear the secret" : `Hear ${told.length} secrets`} count={told.length} load={load} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} />
       </section>
     );
   }
@@ -101,7 +101,7 @@ export function Secrets({ campaignId, isDm, partyList, telling, onTelling }: { c
           {told.length > 0 || sentCount > 0 ? "Tell another secret" : "Tell a secret"}
         </Button>
       )}
-      {told.length > 0 && !telling && <HearAnswers label={told.length === 1 ? "Hear your secret" : "Hear your secrets"} load={load} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} />}
+      {told.length > 0 && !telling && <HearAnswers label={told.length === 1 ? "Hear your secret" : "Hear your secrets"} count={told.length} load={load} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} />}
     </section>
   );
 }

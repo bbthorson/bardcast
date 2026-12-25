@@ -11,8 +11,8 @@ import type { Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
 import {
+  answered,
   asks,
-  reportFailure,
   saveAnswer,
   listAnswers,
   listSecrets,
@@ -22,11 +22,10 @@ import {
   tableCharacterIds,
 } from "../use-cases/index.js";
 import { respond } from "./respond.js";
-import { audioBodyLimit, validateAudioBlob, requireCampaignMember } from "./shared.js";
+import { afterAnswering, audioBodyLimit, validateAudioBlob, requireCampaignMember } from "./shared.js";
 
 const ReplyFieldsSchema = z.object({
   promptUri: AtUri,
-  intent: PromptIntent.default("story"),
   text: z.string().max(5000).optional(),
 });
 
@@ -121,7 +120,6 @@ export function answersRoutes(app: Hono, svc: CoreServices): void {
     const contentType = c.req.header("content-type") || "";
     let audioBlob: Blob | null = null;
     let promptUri: string;
-    let intent: PromptIntent;
     let text: string | undefined;
 
     if (contentType.includes("multipart/form-data")) {
@@ -131,18 +129,15 @@ export function answersRoutes(app: Hono, svc: CoreServices): void {
         audioBlob = file;
       }
       const rawPromptUri = form.get("promptUri");
-      const rawIntent = form.get("intent");
       const rawText = form.get("text");
       const parsed = ReplyFieldsSchema.safeParse({
         promptUri: typeof rawPromptUri === "string" ? rawPromptUri : "",
-        intent: typeof rawIntent === "string" && rawIntent ? rawIntent : undefined,
         text: typeof rawText === "string" && rawText ? rawText : undefined,
       });
       if (!parsed.success) {
         return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
       }
       promptUri = parsed.data.promptUri;
-      intent = parsed.data.intent;
       text = parsed.data.text;
     } else {
       const raw = await c.req.json().catch(() => null);
@@ -151,7 +146,6 @@ export function answersRoutes(app: Hono, svc: CoreServices): void {
         return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
       }
       promptUri = parsed.data.promptUri;
-      intent = parsed.data.intent;
       text = parsed.data.text;
       const buffer = Buffer.from(parsed.data.audioBase64, "base64");
       audioBlob = new Blob([buffer], { type: parsed.data.mimeType || "audio/webm" });
@@ -177,19 +171,8 @@ export function answersRoutes(app: Hono, svc: CoreServices): void {
       return c.json({ error: "not_found", message: "No published prompt with that promptUri in this campaign." }, 404);
     }
 
-    // Ingest into character signal. The answer is already saved, so a failure here
-    // must not read as "not sent" and have the player record it again: the DM's
-    // next sync ingests the same reply.
-    try {
-      await ingestReplies(svc, {
-        campaignId,
-        characterId,
-        antiphonyPromptUri: promptUri,
-        intent,
-      });
-    } catch (err) {
-      await reportFailure(svc, "reading", replyUri, err);
-    }
+    // It's saved, so say so at once. What follows from it carries on by itself, and tells whoever's watching.
+    afterAnswering(c, answered(svc, { campaignId, characterId, did, prompt: prompt!, replyUri }));
 
     return respond(c, SentResponse, { replyUri }, 201);
   });

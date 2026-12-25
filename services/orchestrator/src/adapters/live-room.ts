@@ -13,8 +13,8 @@ interface RoomState {
 const TURN_MS = 60 * 1000;
 
 /**
- * The Durable Object behind `LIVE` in wrangler.jsonc: one per character being
- * made, holding its watchers' sockets open. It only ever says "changed", so
+ * The Durable Object behind `LIVE` in wrangler.jsonc: one per campaign, and
+ * per character being made, holding its watchers' sockets open. It only ever says "changed", so
  * nothing private passes through it. The sockets hibernate, so watching costs
  * nothing while nothing happens.
  */
@@ -41,10 +41,10 @@ export class LiveRoom {
   webSocketMessage(): void {}
 }
 
-/** Which creation this request asks to watch, if it's asking for a socket. Its route (routes/creations.ts) says whether they may. */
+/** Which campaign or creation this request asks to watch, if it's asking for a socket. Its route (routes/campaigns.ts, routes/creations.ts) says whether they may. */
 export function watching(request: Request): string | null {
   if (request.headers.get("upgrade") !== "websocket") return null;
-  const id = /^\/api\/creations\/([^/]+)\/live$/.exec(new URL(request.url).pathname)?.[1];
+  const id = /^\/api\/(?:campaigns|creations)\/([^/]+)\/live$/.exec(new URL(request.url).pathname)?.[1];
   return id ? decodeURIComponent(id) : null;
 }
 
