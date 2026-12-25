@@ -1,6 +1,6 @@
 # Play: places, battle and the path
 
-**Status: step 1, the spaces, is built (2026-12-25). The rest is a plan.** Written 2026-12-25. It builds on [`places.md`](places.md) (the tavern and
+**Status: steps 1 and 2, the spaces and the path, are built (2026-12-25). The rest is a plan.** Written 2026-12-25. It builds on [`places.md`](places.md) (the tavern and
 the camp, which exist) and [`table-talk.md`](table-talk.md) (the chat, which exists), and says how playing should feel
 across all of it: where you are, when you roll, and how the DM answers.
 
@@ -12,9 +12,11 @@ across all of it: where you are, when you roll, and how the DM answers.
 3. **The path is where open banter happens, and it's the characters talking.** The players talk "At the table", which is
    always open beside it.
 4. **A roll matters because of what the DM does with it.** The number isn't the ending. The DM's answer is.
-5. **The DM and a player can talk alone, and the DM owns that space.** Two players can't talk without the DM, for now: the DM
-   runs the world and needs to know.
+5. **The DM and a player can talk alone, and the DM owns that space.** In a campaign, two players can't talk without the DM, for
+   now: the DM runs the world and needs to know.
 6. **A space is who may hear something, and nothing else.** Decided 2026-12-25; see "Spaces" below.
+
+7. **Friends can walk a trail with no campaign**, by invitation only. Agreed 2026-12-25; see "A trail with no campaign" below.
 
 What's marked *proposed* below is still to agree.
 
@@ -249,6 +251,52 @@ includes every recording kept in someone's account that names that question, whi
 message must be read by its space and never by its question. Antiphony's own plan (`specs/private-conversations.md` in that
 repo) makes this a feature any app can use, Vox Pop first.
 
+## A trail with no campaign
+
+Somebody who's made a character and has no campaign has nothing to do. On a trail, friends' characters talk to each other
+on the path without a DM: bring a character and talk. It's the easiest thing to ask a friend to, because nobody has to
+learn to run a game first. It's also cheap to run. It needs recordings and their words, and none of what costs most:
+writing chapters and speaking them in cloned voices.
+
+**Friends only.** You join by an invite link, as with a campaign. There's no finding strangers: that would need blocking,
+reporting and moderation.
+
+### What's in it
+
+- **The path, as built:** saying something to everyone or to one of them, replies, "That was me", and the table beside it.
+- **Things to talk about, sooner** (*proposed*: after a few hours, not six). With no DM, Bardcast is the only one to offer them.
+- **Nothing that needs a DM:** no questions, places, rolls, secrets or chapters.
+
+### How it's kept
+
+- **A trail is a campaign with nobody running it** (*proposed*): the same record, marked as a trail. The chat, invites, seats,
+  spaces and live updates then work as they are.
+- **Whoever starts it owns its space**, as a DM does, and brings a character like everyone else. That gives them no say over
+  the others and nothing extra to hear. There are no private spaces, because nothing on a trail is private.
+- **Characters still grow.** How somebody talks stays with the character wherever they go, as now. Their traits belong to
+  their seat, so what a trail shows about them stays on that trail, just as a campaign's does.
+- **A stretch ends when it's been quiet for a day** (*proposed*). No place opens and no chapter is written, so nothing else would
+  end it. "That was me" works until then.
+
+### Becoming a campaign
+
+- **Whoever started it can become its DM**, and it carries on in the same chat and the same space. Everyone is told first,
+  because the DM hears and does more than a friend does.
+- **What was said before that stays out of the story** (*proposed*). Nobody was talking for an episode.
+- **If someone else wants to run it, they start a campaign** and everyone brings their character. A space can't change
+  owner, and neither can the recordings in it.
+
+### What has to come first
+
+- **Leaving.** Nobody can leave a campaign today, or be removed from one. A trail between friends needs both, and campaigns do
+  too ([`places.md`](places.md)).
+- **Who can start one.** Only people who've been invited to host can start a campaign, and only they're asked for permission to make its
+  space. On a trail that would leave most people waiting again. *Proposed:* anyone with a character can start one, up
+  to three at a time, and they're asked for the permission when they start their first.
+- **What it costs to run**, measured on a real group first: recordings and words per person per week.
+
+If Bardcast ever charges, a trail is the natural free part, and episodes what people pay for. Nothing here depends on that.
+
 ## Tidying up, found while planning
 
 - **"At the table" may not need its hidden question.** Bardcast keeps one because it believed every recording has to answer
@@ -268,6 +316,9 @@ Each step ships on its own.
 5. **Exploring.** Dangerous places and hidden moments.
 6. **Battle.** Initiative and spots.
 
+**A trail with no campaign** comes once a real table has used the path. If people don't enjoy talking there with a DM, they won't
+without one. Leaving can be built any time before.
+
 The DM asking by talking, in the same chat (`table-talk.md`, step 3), is needed for step 3: the ruling is the DM's voice.
 
 **Done when** a real table has gone from camp, along the path, through one dangerous place with a fight in it, and into an
@@ -278,3 +329,6 @@ episode that uses the rolls they made.
 1. **Spots or a grid** in battle. Proposed: spots.
 2. **Do players see a foe's rolls?** Proposed: yes, in battle. It's fairer, and more fun.
 3. **Can the DM change a roll?** Proposed: no. They decide what it means instead.
+4. **Who can start a trail?** Proposed: anyone with a character, up to three at a time.
+5. **When does a stretch of trail end?** Proposed: after a quiet day.
+6. **Does what was said on a trail go in the story once it's a campaign?** Proposed: no.
