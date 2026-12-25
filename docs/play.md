@@ -152,15 +152,22 @@ Bardcast's answer in `checkSpaceAccess`, without moving a recording. With secret
 - **If the DM's account goes, so do the campaign's spaces.** The recordings survive in each speaker's account. A group account
   for the table avoids that and stays optional.
 
-### To check on real accounts first
+### Tried on real accounts
 
-As was done for the campaign's space, with a DM and a player:
+On 2026-12-25, from a phone, with one Bluesky account as the DM and another as a player, and a temporary Worker standing in
+for Bardcast. The types of space weren't published.
 
-- the DM's account makes a private space, and the player saves into it and reads from it;
-- another player is refused both ways;
-- the DM saves a typed question in the campaign's space, and an answer that names it is transcribed;
-- access that `checkAccess` refused at first is let in once its answer changes. Vox Pop found that a policy granting nobody
-  `read` can't be opened later. Ours lets the DM and Bardcast in from the start, so it should be fine.
+- The DM's account made a space for the table and two private ones, and saved a typed question and a private note.
+- The player saved a private answer naming the table's question. With the DM signed out, Bardcast read it and its audio,
+  byte for byte the same.
+- The player was kept out of their private space while `checkAccess` said no, and let in once it said yes, with nothing
+  remade. They could then read the DM's note.
+- They couldn't open another player's private space, or the table's.
+- When they wrote in another player's space, their own provider saved it, and the DM's asked Bardcast and was told no. So
+  **Bardcast must never read a private space for anyone but its two people**, whatever is in it.
+- Deleting the answer, and then the spaces, left nothing to read.
+
+**Not tried:** Antiphony getting the words from a private answer. The answer fits its rules, but it wasn't sent.
 
 ## Rolling
 
