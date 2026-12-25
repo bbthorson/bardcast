@@ -13,6 +13,7 @@ export * from "./suggest-prompts.js";
 export * from "./creation.js";
 export * from "./turns.js";
 export * from "./chat.js";
+export * from "./path.js";
 export * from "./watching.js";
 export * from "./own-space.js";
 export * from "./campaign-space.js";

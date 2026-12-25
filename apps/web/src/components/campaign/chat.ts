@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchChat, fetchTalk } from "../../api.js";
 
 export interface Chat {
+  /** They're on the path, by the newest page. */
+  path: ChatPage["path"];
   /** Null until it has loaded once. */
   posts: ChatPost[] | null;
   /** It couldn't be loaded, and there's nothing to show instead. */
@@ -26,8 +28,11 @@ export function joinPages(had: ChatPage | null, newest: ChatPage): ChatPage {
   if (!had || !older || !had.posts.some((p) => p.kind !== "table" && p.at >= older)) return newest;
   const before = had.posts.filter((p) => p.kind !== "table" && p.at < older);
   if (before.length === 0) return newest;
-  return { posts: [...before, ...newest.posts], ...(had.older ? { older: had.older } : {}) };
+  return { posts: [...before, ...newest.posts], ...(had.older ? { older: had.older } : {}), ...(newest.path ? { path: newest.path } : {}) };
 }
+
+/** The page before put in front of these. */
+const withEarlier = ({ older: _, ...page }: ChatPage, before: ChatPage): ChatPage => ({ ...page, posts: [...before.posts, ...page.posts], ...(before.older ? { older: before.older } : {}) });
 
 /** Put whole threads where only the latest replies were. */
 function withThreads(posts: ChatPost[], threads: ReadonlyMap<string, ChatNote[]>): ChatPost[] {
@@ -74,7 +79,7 @@ export function useChat(campaignId: string | null, version: number): Chat {
     if (!campaignId || !older) return;
     const before = await fetchChat(campaignId, older);
     pages.current += 1;
-    setPage((had) => (had?.older === older ? { posts: [...before.posts, ...had.posts], ...(before.older ? { older: before.older } : {}) } : had));
+    setPage((had) => (had?.older === older ? withEarlier(had, before) : had));
   }, [campaignId, older]);
 
   const openThread = useCallback(
@@ -93,7 +98,7 @@ export function useChat(campaignId: string | null, version: number): Chat {
         let all = await fetchChat(campaignId);
         for (let n = 1; n < pages.current && all.older; n++) {
           const before = await fetchChat(campaignId, all.older);
-          all = { posts: [...before.posts, ...all.posts], ...(before.older ? { older: before.older } : {}) };
+          all = withEarlier(all, before);
         }
         return all;
       })(),
@@ -108,6 +113,7 @@ export function useChat(campaignId: string | null, version: number): Chat {
   const whole = useMemo(() => new Set(threads.keys()), [threads]);
   return {
     posts,
+    path: page?.path,
     failed: failed && !page,
     earlier: older ? earlier : undefined,
     whole,

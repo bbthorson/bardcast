@@ -75,26 +75,33 @@ What the party's on whenever no place is open. The woods go by behind the chat, 
 Everywhere else, main posts are your character and replies are you (`table-talk.md`). That can't hold here: characters
 bantering means characters answering each other.
 
+**Built 2026-12-25**: `use-cases/path.ts` and `talk.ts`, and `packages/domain/src/path.ts` for the things to talk about.
+
+- The bottom of the chat gets "The path", with who it's to: everyone, or one character. A DM who isn't playing can speak
+  there too, as the DM, to give them something to talk about. What the DM says teaches nothing, but the writer sees it.
+- When nobody's said anything for six hours, a line from the world offers something (`PATH_STARTERS`), about whoever hasn't
+  spoken if others have. It's never about the person reading it, and nobody's phone rings.
+- A player needs a character to talk on the path. A reply from an app too old to know about it is kept as table talk,
+  because that app tells people it won't count.
+- An old thread stays open once the party's moved on. A reply there is still the character, and counts at the end of the
+  next stretch.
+- The trees move behind the chat for a minute or so, then rest.
+
 #### Where path talk is kept
 
-**In the same places as an answer, with Antiphony for the audio.** A path post is a prompt from a player, and what's said
-under it are its replies. That's what Antiphony is built for: anyone may answer a prompt. Each recording is saved in its
-speaker's own account, or at Antiphony if it can't be, and names what it really answers, so nothing needs a hidden question.
+**In the same places as an answer, with Antiphony for the audio.** A path post is saved in its speaker's own account, in the
+campaign's space, and a reply in an account names the post. Someone whose account can't save theirs has it kept at
+Antiphony, where every recording has to answer something: it answers one standing "On the path" prompt, as table talk has
+its own. Either way Bardcast keeps what each is under, who it follows and which character said it (`table_talk`).
 
-What's Bardcast's to do:
-
-- **Prompts from players.** Only the DM's exist today. A player's waits on nobody, never counts as an unanswered question, and
-  alerts only the person it's put to, if there is one.
-- **Reach the chapter and the character.** `gatherRoundPrompts` and `ingestReplies` read the DM's prompts and the answers to
-  them. Here the post itself is also something a character said, so both have to read it as well as its replies.
-- **Learn from a stretch when it ends, not as people talk.** What's been learned can't be cleanly taken back, and "That was
-  me" has to work until then. Moving a post to the table takes its replies too.
-- **Remember who's answering whom inside a thread**, as it does for table talk. In a thread it stores itself, Antiphony lets
-  only the asker and one answerer go back and forth. So every reply answers the post, and Bardcast keeps "to Bram".
-- **Cover accounts that can't save.** Antiphony won't store a reply to a post that's in someone's account. When the two are
-  in different places, the recording stands alone and Bardcast keeps what it's under.
-
-The table's own talk stays apart, on its standing question, so a joke there can't be mistaken for the character.
+- **It's learned from when the stretch ends, not as people talk.** That's when a place opens or a chapter is written. What's
+  been learned can't be cleanly taken back, and "That was me" has to work until then. A recording whose words come later is
+  read when they do.
+- **"That was me" moves a post to the table with its replies**, or one reply by itself. After the stretch ends it can't move.
+- **Each recording goes in one chapter** (`sourcePrompts`). A reply to an old post goes in the next one.
+- **How ready the party is doesn't count path talk until the stretch ends.** A DM waiting on it can ask a question, or open a
+  place.
+- **Deleting a post leaves its replies.** Its place in the chat says it's been deleted.
 
 ## Spaces
 
@@ -254,6 +261,7 @@ Each step ships on its own.
 
 1. **Spaces.** First, because a recording can't change spaces once it's saved. **Built 2026-12-25.**
 2. **The path.** Posts from players, with replies, sent as soon as you let go. The one that most makes it a group chat.
+   **Built 2026-12-25.**
 3. **Rolling.** The die in the chat, the DM's ruling, and the chapter using both. Before battle, because a fight is mostly
    rolls.
 4. **Talking alone with the DM.** The space is there from step 1, so this is the screen.

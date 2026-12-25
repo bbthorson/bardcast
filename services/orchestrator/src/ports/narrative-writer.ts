@@ -41,6 +41,8 @@ export interface RoundPromptInput {
   scene?: string;
   intent: PromptIntent;
   antiphonyPromptUri?: string;
+  /** Not a question from the DM: the characters talking on the path, in order. `dmSaid` is what the DM gave them to talk about. */
+  path?: { askedOf?: string; dmSaid?: string };
   replies: PromptReplyInput[];
 }
 

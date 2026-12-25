@@ -2,6 +2,7 @@ import { parseSpaceRecordUri, parseWhisperKey, SpaceTypes, campaignPath, type Pr
 import type { CoreServices } from "../ports/index.js";
 import { reportFailure } from "./failures.js";
 import { ingestReplies } from "./ingest-replies.js";
+import { learnFromPath } from "./path.js";
 import { currentPlace } from "./places.js";
 import { howOftenAnswered, repliesFrom, whoAnswered } from "./private-questions.js";
 import { asks } from "./prompt-answers.js";
@@ -26,12 +27,14 @@ export async function answered(svc: CoreServices, input: { campaignId: string; c
 
 /** Antiphony has finished with a recording. If it was said in a campaign, read it now. */
 export async function answerHeard(svc: CoreServices, replyUri: string): Promise<void> {
-  const said = await whereSaid(svc, replyUri);
-  if (!said) return;
-  const { campaignId, member, prompt } = said;
-  // A secret changes nothing by itself. Its words are only the DM's to use.
-  if (member && prompt) await learnFrom(svc, { campaignId, characterId: member.id, prompt, replyUri });
-  else await changed(svc, campaignId);
+  const where = await whereSaid(svc, replyUri);
+  if (!where) return;
+  const { campaignId, member, prompt } = where;
+  if (member && prompt) return learnFrom(svc, { campaignId, characterId: member.id, prompt, replyUri });
+  // Said on the path just before the party moved on, and only now has its words. A secret, or talk at the table, teaches nothing.
+  const said = (await svc.store.listTalk(campaignId)).find((t) => t.uri === replyUri);
+  if (said?.as && said.settled) await learnFromPath(svc, campaignId);
+  await changed(svc, campaignId);
 }
 
 async function learnFrom(svc: CoreServices, { campaignId, characterId, prompt, replyUri }: { campaignId: string; characterId: string; prompt: Prompt; replyUri: string }): Promise<void> {
@@ -59,6 +62,8 @@ export async function whereSaid(svc: CoreServices, replyUri: string): Promise<{ 
     const prompt = prompts.find((p) => p.antiphonyPromptUri === kept.promptUri);
     return { campaignId, member, ...(prompt ? { prompt } : {}) };
   }
+  // Said in the chat, and no answer to anything.
+  if ((await svc.store.listTalk(campaignId)).some((t) => t.uri === replyUri)) return { campaignId, member };
   // Antiphony holds this one, and doesn't say what it answers: look, newest question first.
   for (const prompt of prompts.filter((p) => asks(p, member)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
     const replies = await repliesFrom(svc, { campaignId, prompt, dm: campaign.dm }, [member]);

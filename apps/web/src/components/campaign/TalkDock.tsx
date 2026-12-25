@@ -8,13 +8,24 @@ import { hush } from "../../sound.js";
 export type Target =
   | { is: "turn"; prompt: PromptWithAnswers }
   /** `name` is who or what it answers, for the button. */
-  | { is: "reply"; under: string; to?: string | undefined; name: string }
+  | { is: "reply"; under: string; to?: string | undefined; name: string; /** On the path, so it's their character replying. */ path?: boolean }
+  /** A post of its own on the path, to everyone or to one of them. */
+  | { is: "path"; asks?: string | undefined }
   | { is: "secret" };
 
-export const targetKey = (t: Target): string => (t.is === "turn" ? `turn ${t.prompt.antiphonyPromptUri}` : t.is === "reply" ? `reply ${t.under} ${t.to ?? ""}` : "secret");
+export const targetKey = (t: Target): string => (t.is === "turn" ? `turn ${t.prompt.antiphonyPromptUri}` : t.is === "path" ? "path" : t.is === "reply" ? `reply ${t.under} ${t.to ?? ""}` : "secret");
 
 /** What else it could do, in a word or two. */
-const short = (t: Target): string => (t.is === "turn" ? "Your turn" : t.is === "reply" ? (t.name === "the table" ? "The table" : `Reply to ${t.name === "your DM" ? "DM" : t.name}`) : "A secret");
+const short = (t: Target): string => (t.is === "turn" ? "Your turn" : t.is === "path" ? "The path" : t.is === "reply" ? (t.name === "the table" ? "The table" : `Reply to ${t.name === "your DM" ? "DM" : t.name}`) : "A secret");
+
+/** What the wax says: where it goes, and who's talking. */
+function labelOf(t: Target, character: string | undefined): string {
+  if (t.is === "secret") return "Tell your DM a secret";
+  if (t.is === "turn") return character ? voice.answerAs(character) : "Take your turn";
+  if (t.is === "path") return character ? voice.sayAs(character) : "Say it to the party";
+  if (t.name === "the table") return voice.sayAtTable;
+  return t.path && character ? voice.replyAs(character, t.name) : `Reply to ${t.name}`;
+}
 
 /**
  * Always at the bottom, and always works: on your turn it takes your turn, and
@@ -28,6 +39,7 @@ export function TalkDock({
   about,
   round,
   character,
+  companions,
   pressed,
   below,
   busy,
@@ -45,6 +57,8 @@ export function TalkDock({
   round: number;
   /** Who they play here. Undefined until they've brought someone. */
   character: string | undefined;
+  /** Who else is on the path, to say something to. */
+  companions: { did: string; name: string }[];
   /** The seal their answer has just made, the first time. */
   pressed: Seal | null;
   /** Something new has arrived further down than they've read. */
@@ -57,6 +71,7 @@ export function TalkDock({
   onSend: ((target: Target, audio: Blob, note: string) => Promise<void>) | null;
 }) {
   const turn = target.is === "turn" ? target.prompt : null;
+  const inCharacter = target.is === "path" || (target.is === "reply" && target.path === true);
   return (
     <section ref={ref} aria-label="Talk" className="surface-felt sticky bottom-0 z-2 flex flex-col gap-2 border-t border-felt-line px-5 pt-3 bc-talk">
       {below && !busy && (
@@ -80,7 +95,24 @@ export function TalkDock({
       {target.is === "reply" && (
         <div className="flex flex-col gap-0.5">
           {about && <p className="truncate font-display text-plain">{about}</p>}
-          <p className="type-small">Everyone in the campaign hears this. It's you talking, so it stays out of the story.</p>
+          <p className="type-small">
+            Everyone in the campaign hears this. {inCharacter ? (character ? `It's ${character} talking, so it can end up in the story.` : "It's you talking, as the DM.") : "It's you talking, so it stays out of the story."}
+          </p>
+        </div>
+      )}
+      {target.is === "path" && (
+        // Holds its place while they talk, as below.
+        <div className={`flex flex-col gap-2 ${busy ? "invisible" : ""}`}>
+          <p className="type-small">{character ? `Everyone in the campaign hears this. It's ${character} talking, so it can end up in the story.` : "Give them something to talk about. Everyone hears it, and nobody has to answer."}</p>
+          {companions.length > 0 && (
+            <div role="group" aria-label="Who you're saying it to" className="flex flex-wrap items-center gap-1.5">
+              {[{ did: undefined, name: "Everyone" }, ...companions].map(({ did, name }) => (
+                <Button key={name + (did ?? "")} look="bare" aria-pressed={target.asks === did} className={`min-h-9 rounded-chip px-2.5 py-1 text-note ${target.asks === did ? "bg-chalk text-felt" : "border border-felt-worn text-chalk"}`} onClick={() => onTarget({ is: "path", asks: did })}>
+                  {name}
+                </Button>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {target.is === "secret" && (
@@ -89,9 +121,11 @@ export function TalkDock({
       {onSend ? (
         <AnswerRecorder
           key={`${round} ${targetKey(target)}`}
-          label={target.is === "turn" ? (character ? voice.answerAs(character) : "Take your turn") : target.is === "secret" ? "Tell your DM a secret" : target.name === "the table" ? "Talk to the table" : `Reply to ${target.name}`}
+          label={labelOf(target, character)}
           sendLabel={target.is === "secret" ? "Send to your DM" : "Send"}
           withNote={target.is === "turn"}
+          // What's asked of them, and what they're trusting the DM with, they hear back first.
+          quick={target.is === "path" || target.is === "reply"}
           onBusy={(on) => {
             if (on) hush();
             onBusy(on);

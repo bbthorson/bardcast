@@ -23,7 +23,7 @@ import {
   type RpgActorSpriteView,
 } from "@bardcast/domain";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { fetchCampaignDetail, fetchCampaignPrompts, fetchMyRpgActor, fetchPartyReadiness, fetchPlace, submitPromptReplyApi, talkApi, tellSecretApi } from "../api.js";
+import { fetchCampaignDetail, fetchCampaignPrompts, fetchMyRpgActor, fetchPartyReadiness, fetchPlace, moveToTableApi, sayOnPathApi, submitPromptReplyApi, talkApi, tellSecretApi } from "../api.js";
 import { chapterViews } from "../components/campaign/chapterView.js";
 import { GatheringChapter, ToldChapter } from "../components/campaign/chapters.js";
 import { notesIn, useChat } from "../components/campaign/chat.js";
@@ -31,6 +31,7 @@ import { PlayThrough } from "../components/campaign/notes.js";
 import { NotePost, QuestionPost, Replies, TablePost, WidePost, type Speaker } from "../components/campaign/Post.js";
 import { TalkDock, targetKey, type Target } from "../components/campaign/TalkDock.js";
 import { PlaceScene, type SceneCharacter } from "../components/place/PlaceScene.js";
+import { PassingWoods } from "../components/Backdrop.js";
 import { Narration } from "../components/Stage.js";
 import { campaign, dm, party, type ChapterView, type PartyMember } from "../fixtures/gawain.js";
 import { useLiveCampaign } from "../live.js";
@@ -65,7 +66,8 @@ const SAMPLE_POSTS: ChatPost[] = [
  * A campaign as a group chat (docs/table-talk.md): oldest at the top, newest at
  * the bottom, and the wax to talk into always under your thumb. Main posts are
  * the game: the DM's questions, what the characters say, places and episodes.
- * Under each, people talk as themselves.
+ * Under each, people talk as themselves. Between places they're on the path
+ * (docs/play.md), where it's the characters talking, to each other.
  *
  * Connects to the orchestrator for live campaign state. Only the sample table
  * (`campaign.id`) falls back to the Sir Gawain fixture; a real campaign shows
@@ -250,24 +252,32 @@ export function CampaignProgress({
     return prompt?.antiphonyPromptUri ? { is: "turn", prompt } : null;
   }, [isSample, mySeat, prompts, campaignData, player.did, sent, question]);
 
+  /** On the path, and there's somebody for them to say it as. A DM who isn't playing speaks as the DM. */
+  const canSpeak = Boolean(mySeat?.profile) || (isDm && !mySeat);
+  const onPath = chat.path !== undefined && canSpeak;
+  const starter = onPath ? chat.path?.starter : undefined;
+
   /** The newest thing somebody else said, to answer without going looking for it. */
   const newest = ((): Target => {
     const mine = (did: string | undefined) => did === player.did;
     for (const p of [...(posts ?? [])].reverse()) {
-      if (!p.replies) continue;
+      if (!p.replies || (p.path && !canSpeak)) continue;
       const by = p.kind === "question" ? dmDid : p.note?.player;
       if (p.kind === "table") return TABLE;
+      const path = p.path !== undefined;
       if (!by) return { is: "reply", under: p.key, name: "the episode" };
-      if (!mine(by)) return { is: "reply", under: p.key, name: nameFor(by) };
+      if (!mine(by)) return { is: "reply", under: p.key, name: nameFor(by), path };
       const back = [...p.replies.latest].reverse().find((n) => !mine(n.player));
-      if (back) return { is: "reply", under: p.key, to: back.uri, name: nameFor(back.player) };
+      if (back) return { is: "reply", under: p.key, to: back.uri, name: nameFor(back.player), path };
     }
     return TABLE;
   })();
 
-  const target = pinned ?? chosen ?? waiting ?? newest;
+  // When it's gone quiet, what's offered is a new thing to say, not an old one to answer.
+  const walking: Target | null = onPath ? { is: "path", asks: starter?.asks } : null;
+  const target = pinned ?? chosen ?? waiting ?? (starter ? walking! : newest);
   const turn = target.is === "turn" ? target.prompt : null;
-  const others = [waiting, newest, TABLE, mySeat ? ({ is: "secret" } as const) : null].flatMap((t, i, all) =>
+  const others = [waiting, walking, newest, TABLE, mySeat ? ({ is: "secret" } as const) : null].flatMap((t, i, all) =>
     t && targetKey(t) !== targetKey(target) && all.findIndex((x) => x && targetKey(x) === targetKey(t)) === i ? [t] : [],
   );
 
@@ -394,8 +404,10 @@ export function CampaignProgress({
       onAnswered(promptUri);
     } else if (to.is === "secret") {
       await tellSecretApi(liveCampaignId, audio);
+    } else if (to.is === "path") {
+      await sayOnPathApi(liveCampaignId, { asks: to.asks, audio });
     } else {
-      await talkApi(liveCampaignId, { under: to.under, to: to.to, audio });
+      await talkApi(liveCampaignId, { under: to.under, to: to.to, inCharacter: to.path === true, audio });
     }
     // Sent, whatever happens to the page after this.
     if (to.is === "reply") goAfter.current = to.under;
@@ -426,16 +438,25 @@ export function CampaignProgress({
     );
   }
 
+  /** "That was me". It's somewhere else in the chat now, so look at all of it again. */
+  const move = pinned
+    ? undefined
+    : async (note: ChatNote) => {
+        await moveToTableApi(liveCampaignId, note.uri);
+        setChosen(null);
+        await chat.renew().catch(reload);
+      };
+
   const told = campaignData?.chapters ?? [];
-  const replyTo = (p: ChatPost, name: string) => (n?: ChatNote) => setChosen({ is: "reply", under: p.key, to: n?.uri, name: n ? nameFor(n.player) : name });
+  const replyTo = (p: ChatPost, name: string) => (n?: ChatNote) => setChosen({ is: "reply", under: p.key, to: n?.uri, name: n ? nameFor(n.player) : name, path: p.path !== undefined });
   const show = (p: ChatPost) => {
     const replies = (name: string) => <Replies post={p} whole={chat.whole.has(p.key)} whoIs={whoIs} onOpen={async () => {
       atEnd.current = false;
       await openThread(p.key);
-    }} onReply={pinned ? undefined : replyTo(p, name)} />;
+    }} onMove={move} onReply={pinned || (p.path && !canSpeak) ? undefined : replyTo(p, name)} />;
 
     if (p.kind === "table") return <TablePost key={p.key} post={p}>{replies("the table")}</TablePost>;
-    if (p.kind === "answer" || p.kind === "secret") return <NotePost key={p.key} post={p} whoIs={whoIs}>{replies(p.note!.player === player.did ? "your own" : nameFor(p.note!.player))}</NotePost>;
+    if (p.kind === "answer" || p.kind === "secret") return <NotePost key={p.key} post={p} whoIs={whoIs} onMove={move}>{replies(p.note!.player === player.did ? "your own" : nameFor(p.note!.player))}</NotePost>;
     if (p.kind === "place") {
       // Only the place they're in now is drawn. The ones before it are part of the story.
       const here = room && p.place === room.name && p.key === posts!.filter((x) => x.kind === "place").at(-1)?.key;
@@ -507,6 +528,7 @@ export function CampaignProgress({
   return (
     // Here they speak as their character, in its colour.
     <SpeakingAs value={(mySeat && seals[mySeat.id]) ?? (isDm ? dmSeal : null)}>
+      {chat.path && <PassingWoods />}
       <PlayThrough notes={notesIn(posts ?? [])} renew={async () => notesIn(await chat.renew())}>
         <Page className="flex flex-1 flex-col p-0">
           <div className="surface-felt sticky top-0 z-2 flex items-center gap-3 border-b border-felt-line px-5 py-1.5">
@@ -536,6 +558,12 @@ export function CampaignProgress({
             {partyList.length === 0 && <p className="card type-muted">No one has joined yet. Your players will show up here once they do.</p>}
             {posts ? posts.map(show) : chat.failed ? <LoadFailed what="what's been said" onRetry={reload} /> : <p className="type-muted">Loading…</p>}
             {making && <Narration>{making.pipelineStatus === "writing" ? "The next chapter is being written." : "The next chapter is being recorded."}</Narration>}
+            {starter && (
+              <Narration>
+                <span className="type-eyebrow block">On the path</span>
+                {starter.line}
+              </Narration>
+            )}
           </div>
 
             <TalkDock
@@ -545,6 +573,7 @@ export function CampaignProgress({
               round={round}
               about={target.is === "reply" ? aboutOf(target) : undefined}
               character={isSample ? partyList.find((p) => p.id === campaign.prompt.to)?.shortName : mySeat?.profile ? memberShortName(mySeat) : undefined}
+              companions={partyList.flatMap((p) => (p.player && p.player !== player.did && campaignData?.party.some((m) => m.id === p.id && m.profile) ? [{ did: p.player, name: p.shortName }] : []))}
               pressed={(sealPressed && mySeat && seals[mySeat.id]) || null}
               below={below}
               busy={pinned !== null}

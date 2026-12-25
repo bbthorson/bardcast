@@ -67,6 +67,8 @@ at the bottom.
 - **Main posts are cards; replies are on smoked glass under them**, smaller. You're on the right, as on the stage.
 - **The dock says what it answers and who will hear before anyone speaks**, and nothing below the wax moves while
   they're talking, or letting go would never be heard. `onBusy` says when to leave it alone.
+- **Just talking is `AnswerRecorder`'s `quick`**: it's sent when they let go, with four seconds to take it back. What's asked
+  of them, and secrets, they hear back first.
 - Every note goes through `VoiceNote` inside `PlayThrough`. Anything else that makes a sound uses `playAlone`
   (`sound.ts`), so two things never talk at once.
 

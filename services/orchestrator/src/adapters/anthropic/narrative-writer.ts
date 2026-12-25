@@ -481,6 +481,10 @@ function campaignContextBlock(
               .map((r) => `  ${r.characterName} (${r.characterId}): <player>${r.transcript}</player>`)
               .join("\n")
           : "  (no transcripts recorded yet)";
+      if (p.path) {
+        const { askedOf, dmSaid } = p.path;
+        return `The characters talking to each other on the road${askedOf ? `, starting with something said to ${askedOf}` : ""}:${dmSaid ? `\n  The DM: <player>${dmSaid}</player>` : ""}\n${replyLines}`;
+      }
       return `DM Prompt [${p.intent}]: ${p.title}${p.scene ? ` (${p.scene})` : ""}\n${replyLines}`;
     });
     parts.push(`This round's prompts & player replies (fixed canon anchors):\n${promptLines.join("\n\n")}`);

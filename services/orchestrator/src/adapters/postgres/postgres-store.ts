@@ -475,7 +475,7 @@ export class PostgresStore implements Store {
   }
 
   async putTalk(campaignId: string, note: TalkNote): Promise<void> {
-    await this.sql.query("INSERT INTO table_talk (uri, campaign_id, data, created_at) VALUES ($1, $2, $3::jsonb, $4)", [note.uri, campaignId, JSON.stringify(note), note.createdAt]);
+    await this.sql.query("INSERT INTO table_talk (uri, campaign_id, data, created_at) VALUES ($1, $2, $3::jsonb, $4) ON CONFLICT (uri) DO UPDATE SET data = excluded.data", [note.uri, campaignId, JSON.stringify(note), note.createdAt]);
   }
 
   async deleteTalk(uri: string): Promise<void> {

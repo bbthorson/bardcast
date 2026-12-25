@@ -178,6 +178,12 @@ describe("ClaudeNarrativeWriter", () => {
             { characterId: "char.wren", characterName: "Wren Ashdown", transcript: "I test the rope before anyone steps on." },
           ],
         },
+        {
+          title: "On the path",
+          intent: "story",
+          path: { askedOf: "Bram", dmSaid: "You pass a burned mill." },
+          replies: [{ characterId: "char.wren", characterName: "Wren Ashdown", transcript: "Why did you leave home?" }],
+        },
       ],
       directorNote: "End on a knocking sound under the planks.",
     });
@@ -190,6 +196,9 @@ describe("ClaudeNarrativeWriter", () => {
 
     const promptText = calls[0]!.body.messages[0].content.map((c: { text: string }) => c.text).join("\n");
     expect(promptText).toContain("<player>I test the rope before anyone steps on.</player>");
+    // What they say to each other isn't told as an answer to the DM.
+    expect(promptText).toContain("talking to each other on the road, starting with something said to Bram:\n  The DM: <player>You pass a burned mill.</player>\n  Wren Ashdown (char.wren): <player>Why did you leave home?</player>");
+    expect(promptText).not.toContain("DM Prompt [story]: On the path");
     expect(promptText).toContain("End on a knocking sound under the planks.");
     expect(promptText).toContain("Use char.wren: it goes round the party.");
   });

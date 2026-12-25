@@ -116,13 +116,27 @@ export async function fetchTalk(campaignId: string, under: string): Promise<Chat
   return (await find(campaignPath(campaignId, `/chat/replies?under=${encodeURIComponent(under)}`), RepliesResponse))?.replies ?? [];
 }
 
-/** Say something under a post, as yourself. */
-export async function talkApi(campaignId: string, params: { under: string; to?: string | undefined; audio: Blob }): Promise<void> {
+/** Say something under a post: as yourself, or on the path as your character. */
+export async function talkApi(campaignId: string, params: { under: string; to?: string | undefined; inCharacter: boolean; audio: Blob }): Promise<void> {
   const form = new FormData();
   form.append("audio", params.audio, "talk.webm");
   form.append("under", params.under);
   if (params.to) form.append("to", params.to);
+  if (params.inCharacter) form.append("as", "character");
   await send(campaignPath(campaignId, "/chat/replies"), { method: "POST", form, failed: "We couldn't send that. Try again." });
+}
+
+/** Say something on the path, to everyone or to one player's character. */
+export async function sayOnPathApi(campaignId: string, params: { asks?: string | undefined; audio: Blob }): Promise<void> {
+  const form = new FormData();
+  form.append("audio", params.audio, "path.webm");
+  if (params.asks) form.append("asks", params.asks);
+  await send(campaignPath(campaignId, "/chat/path"), { method: "POST", form, failed: "We couldn't send that. Try again." });
+}
+
+/** "That was me": it goes to the table, with its replies, and doesn't count. */
+export function moveToTableApi(campaignId: string, uri: string): Promise<void> {
+  return send(campaignPath(campaignId, "/chat/path/move"), { method: "POST", json: { uri }, failed: "We couldn't move that. Try again." });
 }
 
 /** Secrets told to the DM: every one for the DM, only your own for a player. The links expire, as above. */

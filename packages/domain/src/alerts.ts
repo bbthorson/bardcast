@@ -8,7 +8,7 @@ export type AlertKind = z.infer<typeof AlertKind>;
 export const ALERT_KINDS: Record<AlertKind, { label: string; only?: "dm" | "operator" }> = {
   episode: { label: "New episodes" },
   question: { label: "Questions from your DM" },
-  reply: { label: "Replies to you" },
+  reply: { label: "When someone talks to you" },
   answered: { label: "When all your answers are in", only: "dm" },
   secret: { label: "Secrets your players tell you", only: "dm" },
   failure: { label: "When something breaks in Bardcast", only: "operator" },

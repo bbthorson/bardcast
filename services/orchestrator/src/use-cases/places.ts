@@ -16,6 +16,7 @@ import {
 import type { CoreServices, StoryPromptIdea } from "../ports/index.js";
 import { checkReadiness } from "./check-readiness.js";
 import { asks } from "./prompt-answers.js";
+import { settlePath } from "./path.js";
 import { publishPrompt } from "./publish-prompt.js";
 import { partyOf, type PartyMember } from "./seats.js";
 import { storyIdeas } from "./suggest-prompts.js";
@@ -225,8 +226,11 @@ export async function openPlace(svc: CoreServices, input: { campaignId: string; 
     moment.promptUri = prompt.antiphonyPromptUri!;
     await svc.store.putPlace(campaignId, place);
   }
+  const arriving = !place.openedAt;
   place.openedAt ??= svc.clock().toISOString();
   await svc.store.putPlace(campaignId, place);
+  // That's the end of the path, so what they said on it counts now.
+  if (arriving) await settlePath(svc, campaignId);
 
   // It's open whether or not anyone's phone rings.
   try {

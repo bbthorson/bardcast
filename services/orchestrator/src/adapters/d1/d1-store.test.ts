@@ -338,8 +338,11 @@ describe("D1Store (node:sqlite stand-in)", () => {
     await store.putTalk("camp.t", note(1));
     await store.putTalk("camp.u", note(3));
     expect(await store.listTalk("camp.t")).toEqual([note(1), note(2)]);
+    // Saying it again changes what's kept about it, and not when it was said.
+    await store.putTalk("camp.t", { ...note(2), settled: "2026-12-25T01:00:00.000Z" });
+    expect(await store.listTalk("camp.t")).toEqual([note(1), { ...note(2), settled: "2026-12-25T01:00:00.000Z" }]);
     await store.deleteTalk(note(1).uri);
-    expect(await store.listTalk("camp.t")).toEqual([note(2)]);
+    expect(await store.listTalk("camp.t")).toMatchObject([note(2)]);
   });
 
   it("persists chapters and prompts", async () => {
