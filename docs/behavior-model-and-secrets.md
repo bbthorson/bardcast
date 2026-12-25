@@ -142,6 +142,9 @@ requires every reply to name the prompt it answers, so the cheapest way is a
 created with the space, that the player can answer at any time. It needs no
 change to Antiphony; a new prompt-less post type would.
 
+**Since 2026-12-25** the whisper space is in the DM's account, and a secret needs no standing prompt there
+([`play.md`](play.md), "Spaces"). What follows is how it works at Antiphony, for whoever's account can't.
+
 **Built 2026-12-22.** The whisper space is `app.bardcast.space.whisper`, keyed `{campaignId}:{did}`
 (`whisperSpace`), and `checkSpaceAccess` opens it to that player and the DM. The standing prompt is
 made the first time a player tells a secret (`use-cases/secrets.ts`), not with the space.

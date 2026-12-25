@@ -138,6 +138,8 @@ The player makes and owns their characters; a campaign seats them. Design and de
       The client refuses a member's post an older Antiphony sealed under Bardcast's DID.
 - [x] **Creation recordings in a private space in the player's own account** (2026-12-24), or with
       Antiphony if it can't hold them (`docs/spaces-beta-readiness.md`, "The player's own space").
+- [x] **What's said in a campaign in its speaker's own account** (2026-12-24, `docs/campaign-recordings.md`), and since
+      2026-12-25 in a space for exactly who may hear it, the DM's questions included (`docs/play.md`, "Spaces").
 - [ ] **Tables as Atmosphere Groups (`org.atgrp.*`, optional)** (G4): standalone campaigns run in a
       campaign space under `BARDCAST_DID` (`did:web:bardcast.app`); an Atmosphere Group DID
       (`campaign.groupDid`) is only needed when a table runs multiple campaigns sharing one identity

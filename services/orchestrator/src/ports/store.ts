@@ -137,10 +137,13 @@ export interface Store {
   isHost(did: string): Promise<boolean>;
   putHost(host: Host): Promise<void>;
   deleteHost(did: string): Promise<void>;
-  /** Each player's own copy of a question the DM asked several of them privately, by their DID (use-cases/private-questions.ts). */
+  /** The other copies of a question, by whose each is (use-cases/private-questions.ts). */
   listQuestionCopies(promptUri: string): Promise<Map<string, Whisper>>;
-  /** Keep this copy unless the player already has one. Returns the one that's kept. */
-  claimQuestionCopy(promptUri: string, playerDid: string, copy: Whisper): Promise<Whisper>;
+  /** Keep this copy unless they already have one. Returns the one that's kept. */
+  claimQuestionCopy(promptUri: string, whose: string, copy: Whisper): Promise<Whisper>;
+  /** A player's private space with their DM, in the DM's account, once there is one (use-cases/campaign-space.ts). */
+  getPrivateSpace(campaignId: string, playerDid: string): Promise<string | null>;
+  putPrivateSpace(campaignId: string, playerDid: string, space: string): Promise<void>;
   /** A player's open line to a campaign's DM, once they've used it. Never among `listPrompts`. */
   getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null>;
   /** Keep this line unless the player already has one. Returns the one that's kept. */

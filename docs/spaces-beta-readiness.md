@@ -25,7 +25,7 @@ sign-in is asked again without. Read the granted scope before relying on it.
 
 1. **Publish the space type** (`lexicons/app/bardcast/space/player.json`), so the sign-in page names it "Your
    Bardcast recordings" instead of `app.bardcast.space.player`. It works without ("Publishing our lexicons").
-   The same goes for `space/campaign.json`.
+   The same goes for `space/campaign.json` and `space/whisper.json`.
 2. **Leaving a campaign.** What players say in one is saved in their own accounts since 2026-12-24, in a space the DM's
    account owns. What happens to it when they leave is decided, not built: [`campaign-recordings.md`](campaign-recordings.md).
 

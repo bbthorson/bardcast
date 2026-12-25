@@ -46,6 +46,7 @@ export class InMemoryStore implements Store {
   private imprints = new Map<string, SealImprint>();
   private handles = new Map<string, { handle: string; signedInAt: string }>();
   private heard = new Map<string, number>();
+  private privateSpaces = new Map<string, string>();
   private questionCopies = new Map<string, Map<string, Whisper>>();
   private publications = new Map<string, Publication>();
   private hosts = new Map<string, Host>();
@@ -266,6 +267,12 @@ export class InMemoryStore implements Store {
     const kept = copies.get(playerDid) ?? copy;
     this.questionCopies.set(promptUri, copies.set(playerDid, kept));
     return kept;
+  }
+  async getPrivateSpace(campaignId: string, playerDid: string) {
+    return this.privateSpaces.get(`${campaignId}/${playerDid}`) ?? null;
+  }
+  async putPrivateSpace(campaignId: string, playerDid: string, space: string) {
+    this.privateSpaces.set(`${campaignId}/${playerDid}`, space);
   }
   async getWhisper(campaignId: string, playerDid: string) {
     return this.whispers.get(`${campaignId}/${playerDid}`) ?? null;

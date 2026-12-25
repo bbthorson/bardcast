@@ -4,7 +4,7 @@
     "defs": {
         "main": {
             "type": "space",
-            "description": "One campaign's private space, under its DM's account. Holds the answers and secrets its players record, each saved in that player's own account. Only the DM and Bardcast may read it.",
+            "description": "One campaign's private space, under its DM's account. Holds the DM's questions and the answers the whole table may hear, each saved in its author's own account. Only the DM and Bardcast may read it.",
             "key": "any",
             "title": "Your Bardcast campaigns",
             "collections": [

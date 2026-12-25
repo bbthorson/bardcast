@@ -37,11 +37,13 @@ const hostsCampaign = (campaign: Campaign, authority: string, appDid: string) =>
  *  - A campaign's space in its DM's account: the DM and Bardcast itself read,
  *    and the party writes. The party doesn't read: they hear answers through
  *    Bardcast, and any app one of them signs in to could otherwise download
- *    everyone's voice.
+ *    everyone's voice. Campaigns from before 2026-12-26 have secrets in it too,
+ *    so don't open it to the party without leaving those out.
  *  - A campaign's space at Antiphony: its DM and its party, both read and write
  *    (the DM posts prompts; players post replies).
  *  - A player's space: that player alone.
  *  - A whisper space: that player, while they're in the campaign, and its DM.
+ *    In the DM's account, Bardcast reads it too.
  *  - Without `repo`, the host is asking about public reads. None of Bardcast's
  *    spaces is public.
  *  - A space Bardcast isn't the authority of, or doesn't know: no access.
@@ -81,7 +83,10 @@ export async function checkSpaceAccess(
     case SpaceTypes.whisper: {
       const whisper = parseWhisperKey(space.key);
       const campaign = whisper && (await svc.store.getCampaign(whisper.campaignId));
-      if (!campaign || !hostsCampaign(campaign, space.authority, input.appDid)) return NONE;
+      if (!campaign) return NONE;
+      if (space.authority === campaign.dm) {
+        if (repo === input.appDid) return { read: true, write: false };
+      } else if (!hostsCampaign(campaign, space.authority, input.appDid)) return NONE;
       const role = campaignRole(campaign, repo);
       return role === "dm" || (role === "member" && whisper.did === repo) ? MEMBER : NONE;
     }

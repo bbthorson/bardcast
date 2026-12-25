@@ -8,13 +8,13 @@ import {
   nsid,
   RpgActorCollections,
 } from "@bardcast/domain";
-import { AUDIO_POST, BARDCAST_GROUP_SCOPE, BARDCAST_SCOPE, CAMPAIGN_HOST_SCOPE, CAMPAIGN_PLAYER_SCOPE, PLAYER_SPACE_SCOPE } from "./scopes.js";
+import { AUDIO_POST, BARDCAST_GROUP_SCOPE, BARDCAST_SCOPE, CAMPAIGN_HOST_SCOPE, CAMPAIGN_PLAYER_SCOPE, PLAYER_SPACE_SCOPE, PRIVATE_HOST_SCOPE, PRIVATE_PLAYER_SCOPE } from "./scopes.js";
 
 const TABLE = "did:plc:table";
 
 describe("sign-in scopes", () => {
   it("are all scopes @atproto/oauth-scopes parses", () => {
-    for (const token of `${BARDCAST_SCOPE} ${PLAYER_SPACE_SCOPE} ${CAMPAIGN_PLAYER_SCOPE} ${CAMPAIGN_HOST_SCOPE} ${BARDCAST_GROUP_SCOPE}`.split(" ")) {
+    for (const token of `${BARDCAST_SCOPE} ${PLAYER_SPACE_SCOPE} ${CAMPAIGN_PLAYER_SCOPE} ${CAMPAIGN_HOST_SCOPE} ${PRIVATE_PLAYER_SCOPE} ${PRIVATE_HOST_SCOPE} ${BARDCAST_GROUP_SCOPE}`.split(" ")) {
       if (token === "atproto") continue;
       expect(new ScopePermissions(token).scopes.size, token).toBe(1);
     }
@@ -53,17 +53,21 @@ describe("sign-in scopes", () => {
     expect(granted.allowsRepo({ collection: AUDIO_POST, action: "create" })).toBe(false);
   });
 
-  it("let a player save and delete answers in any DM's campaign, and read none", () => {
-    const granted = new ScopePermissions(CAMPAIGN_PLAYER_SCOPE);
-    const campaign = { spaceType: "app.bardcast.space.campaign", spaceDid: TABLE, skey: "campaign.1a2b" } as const;
+  it.each([
+    ["to the table", CAMPAIGN_PLAYER_SCOPE, CAMPAIGN_HOST_SCOPE, "app.bardcast.space.campaign", "app.bardcast.space.whisper"],
+    ["to the DM alone", PRIVATE_PLAYER_SCOPE, PRIVATE_HOST_SCOPE, "app.bardcast.space.whisper", "app.bardcast.space.campaign"],
+  ] as const)("let a player save and delete what they say %s in any DM's campaign, and read none", (_, player, host, spaceType, other) => {
+    const granted = new ScopePermissions(player);
+    const campaign = { spaceType, spaceDid: TABLE, skey: "campaign.1a2b" } as const;
+    expect(granted.allowsSpace({ ...campaign, spaceType: other }, { action: "create", collection: AUDIO_POST })).toBe(false);
     expect(granted.allowsSpace(campaign, { action: "create", collection: AUDIO_POST })).toBe(true);
     expect(granted.allowsSpace(campaign, { action: "delete", collection: AUDIO_POST })).toBe(true);
     expect(granted.allowsSpace(campaign, { action: "read" })).toBe(false);
     expect(granted.allowsSpace({ ...campaign, spaceType: "app.bardcast.space.player" }, { action: "create", collection: AUDIO_POST })).toBe(false);
     // A DM is asked to make campaigns' spaces in their own account, and nobody else's.
-    expect(CAMPAIGN_HOST_SCOPE).toContain("manage=create");
-    expect(CAMPAIGN_HOST_SCOPE).not.toContain("authority=");
-    expect(CAMPAIGN_PLAYER_SCOPE).not.toContain("manage=");
+    expect(host).toContain("manage=create");
+    expect(host).not.toContain("authority=");
+    expect(player).not.toContain("manage=");
   });
 
   it("let a player request to join, cancel, and leave an Atmosphere Group on any group host", () => {

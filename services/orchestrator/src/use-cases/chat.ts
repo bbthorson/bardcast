@@ -184,7 +184,7 @@ export async function sayUnder(
   if (to !== undefined && !follows) throw new ChatError("not_found", NO_POST);
 
   const line = await tableLine(svc, campaignId);
-  const kept = await keepInCampaign(svc, { campaignId, campaign, did, audio, title: "Table talk", promptUri: line.promptUri });
+  const kept = await keepInCampaign(svc, { campaignId, campaign, heardBy: "party", did, audio, title: "Table talk", promptUri: line.promptUri });
   const uri =
     kept ??
     (await svc.antiphony.createReply({ promptUri: line.promptUri, promptCid: line.promptCid, space: campaignSpace(campaignId), audioBlob: audio, actingDid: did, spaceAuthor: "actor" }));

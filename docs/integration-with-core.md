@@ -37,8 +37,8 @@ table's DID.
 
 | Records | `at://` authority | Author segment (in a space) | Kept by |
 | :--- | :--- | :--- | :--- |
-| A DM's campaign prompts | the table's DID, in the campaign's space | the DM's DID | the DM |
-| A player's campaign replies and secrets | the DM's DID, in the campaign's space in their account | the player's DID | the player: if they delete one or leave, it goes |
+| A DM's campaign prompts | the DM's DID, in the campaign's space or a player's private one, in their account | the DM's DID | the DM |
+| A player's campaign replies and secrets | the DM's DID, in the campaign's space, or the player's private one, in the DM's account | the player's DID | the player: if they delete one or leave, it goes |
 | Chapters, seats, the action log, state events | the table's DID, in the campaign's space | the table's DID | the table, including after a player leaves |
 | Character-creation recordings | the player's DID, in their personal space | the player's DID | the player |
 | The character: profile, sheet versions | the player's own DID, in their own repo | — | the player |
@@ -77,8 +77,9 @@ instead, so the client reads every member's post back and refuses one without th
 
 ## Visibility
 
-Every recording goes into a space (`packages/domain/src/spaces.ts`): a player's answers in the campaign's space in
-the DM's account, which only the DM and Bardcast may read; a campaign's prompts, and any answers that couldn't go there, in
+Every recording goes into a space (`packages/domain/src/spaces.ts`): a campaign's prompts, and the answers everyone
+hears, in the campaign's space in the DM's account, which only the DM and Bardcast may read; what's between one player and the DM
+in that player's private space there; whatever couldn't go in either, in
 `campaignSpace(campaignId)` or a whisper space at Antiphony; a player's creation recordings in a space in their own account, or
 `playerSpace(did)` if it can't hold them.
 Bardcast creates each space with `managing-app` read and write policies: it is the managing app,

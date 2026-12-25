@@ -1,4 +1,4 @@
-import { parseSpaceUri, rkeyOfRecordUri, UNCLEAR_TRAIT_VALUE, spaceOfRecordUri, spaceRecordUri, spaceUri, SpaceTypes, type SpaceKey, type StrongRef } from "@bardcast/domain";
+import { campaignSpace, parseSpaceUri, rkeyOfRecordUri, UNCLEAR_TRAIT_VALUE, spaceOfRecordUri, spaceRecordUri, spaceUri, SpaceTypes, whisperSpace, type SpaceKey, type StrongRef } from "@bardcast/domain";
 import { TID } from "@atproto/common-web";
 import { cidForLex, type LexValue } from "@atproto/lex-cbor";
 import type { AntiphonyGateway, AntiphonyReply, SpaceAuthor } from "../ports/antiphony-gateway.js";
@@ -210,12 +210,12 @@ export class TestAccounts implements PlayerRepo, PlayerSpace {
     return { uri, cid: (await cidForLex(input.record as LexValue)).toString() };
   }
 
-  async save({ did, audio, title, text, campaignSpace }: Parameters<PlayerSpace["save"]>[0]): Promise<StrongRef | null> {
+  async save({ did, audio, title, text, space: into }: Parameters<PlayerSpace["save"]>[0]): Promise<StrongRef | null> {
     if (await this.shelf.find("signed out", did)) return null;
     const rkey = TID.nextStr();
-    const space = (campaignSpace && parseSpaceUri(campaignSpace)) || { authority: did, type: SpaceTypes.player, key: "self" };
+    const space = (into && parseSpaceUri(into)) || { authority: did, type: SpaceTypes.player, key: "self" };
     const uri = spaceRecordUri({ ...space, author: did, collection: "dev.antiphony.audio.post", rkey });
-    await this.shelf.put(`recordings/${rkey}`, new Uint8Array(await audio.arrayBuffer()), audio.type || "audio/webm");
+    if (audio) await this.shelf.put(`recordings/${rkey}`, new Uint8Array(await audio.arrayBuffer()), audio.type || "audio/webm");
     await this.shelf.set("own recording", uri, { title, ...(text ? { text } : {}) });
     return { uri, cid: `bafytest${rkey}` };
   }
@@ -232,8 +232,9 @@ export class TestAccounts implements PlayerRepo, PlayerSpace {
 
 /** Campaigns' spaces in their DMs' accounts. */
 export class TestCampaignSpaces implements CampaignSpaces {
-  async open({ dm, campaignId }: { dm: string; campaignId: string }) {
-    return spaceUri({ authority: dm, type: SpaceTypes.campaign, key: campaignId });
+  async open({ dm, campaignId, player }: { dm: string; campaignId: string; player?: string }) {
+    const { type, skey } = player ? whisperSpace(campaignId, player as `did:${string}`) : campaignSpace(campaignId);
+    return spaceUri({ authority: dm, type, key: skey });
   }
   async pass() {
     return "a pass";

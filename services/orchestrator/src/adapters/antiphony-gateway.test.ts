@@ -507,12 +507,12 @@ describe("recordings kept in players' own accounts", () => {
     await expect(answering(() => Response.json({ error: "Oops" }, { status: 500 })).gateway.read(REMOTE)).rejects.toMatchObject({ status: 500 });
   });
 
-  it("lists each player's and campaign's space once, and no other app's or kind", async () => {
+  it("lists each player's space and each of a campaign's once, and no other app's or kind", async () => {
     const { gateway } = answering((_, __, query) =>
       query.get("cursor")
-        ? Response.json({ posts: [{ uri: REMOTE.replace(/3k$/, "3m") }, { uri: REMOTE.replace("space.player", "space.campaign") }, { uri: "at://did:plc:bob/dev.antiphony.audio.post/3k" }] })
+        ? Response.json({ posts: [{ uri: REMOTE.replace(/3k$/, "3m") }, { uri: REMOTE.replace("space.player", "space.campaign") }, { uri: REMOTE.replace("space.player", "space.whisper") }, { uri: "at://did:plc:bob/dev.antiphony.audio.post/3k" }] })
         : Response.json({ posts: [{ uri: REMOTE }, { uri: REMOTE.replace("space.player", "space.playerTest") }], cursor: "next" }),
     );
-    expect(await gateway.spaces()).toEqual([SPACE_URI, SPACE_URI.replace("space.player", "space.campaign")]);
+    expect(await gateway.spaces()).toEqual([SPACE_URI, ...["space.campaign", "space.whisper"].map((type) => SPACE_URI.replace("space.player", type))]);
   });
 });

@@ -3,9 +3,10 @@
 **Status:** both recommendations agreed on 2026-12-24. Saving answers and secrets in the campaign's space is built (steps 1
 and 2 of "What building A involves"). Leaving a campaign isn't.
 
-**To change (decided 2026-12-25, not built):** the campaign's space will hold only what the whole table may hear. Secrets and
-answers only the DM hears get a private space per player, also in the DM's account, and the DM's questions move from
-Antiphony to the DM's account. See [`play.md`](play.md), "Spaces". What's below describes what's built.
+**Changed since (built 2026-12-25):** the campaign's space holds only what the whole table may hear. Secrets and answers only
+the DM hears go in a private space for each player, also in the DM's account, and the DM's questions are in the DM's account
+too, not at Antiphony. See [`play.md`](play.md), "Spaces". What's below is how the first version was decided. A campaign
+started before then keeps its older secrets in its own space, so that space must never be opened to the party.
 
 What a player says while making a character is saved privately in their own account. This page is how what they say in a
 campaign (answers to the DM, secrets) came to be too, and what happens to it when they leave.

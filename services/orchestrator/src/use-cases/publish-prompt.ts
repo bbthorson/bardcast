@@ -1,6 +1,7 @@
 import { campaignPath, campaignSpace, questionKey, whisperSpace, type Prompt } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
 import { openCampaignSpace } from "./campaign-space.js";
+import { askInAccount } from "./private-questions.js";
 import { asks } from "./prompt-answers.js";
 import { partyOf } from "./seats.js";
 import { reportFailure } from "./failures.js";
@@ -22,36 +23,36 @@ export interface PublishPromptInput {
 }
 
 /**
- * Step 1 of the loop: the DM publishes a prompt. We create the backing audio
- * prompt in Antiphony, in the campaign's private space (so the players' replies
- * land there too) or, when only the DM will hear the answers, in a whisper space
- * (private-questions.ts). Then we persist the Bardcast Prompt with the link, then hand it to
+ * Step 1 of the loop: the DM publishes a prompt. We save the question in
+ * the DM's own account, or if that can't be, at Antiphony (private-questions.ts
+ * says in which space). Then we persist the Bardcast Prompt with the link, then hand it to
  * the engagement channel for delivery to the players.
  */
 export async function publishPrompt(svc: CoreServices, input: PublishPromptInput): Promise<Prompt> {
   const audience = input.audience.map((id) => `at://${id}` as const);
   const heardBy = input.heardBy ?? "dm";
-  const [campaign, party] = await Promise.all([svc.store.getCampaign(input.campaignId), partyOf(svc, input.campaignId)]);
+  const [found, party] = await Promise.all([svc.store.getCampaign(input.campaignId), partyOf(svc, input.campaignId)]);
   const asked = party.filter((m) => asks({ audience }, m));
   // What only the DM hears never goes in the campaign's space (private-questions.ts).
   const whisperTo = heardBy === "party" ? undefined : audience.length === 1 && asked.length === 1 ? asked[0]!.player : input.dmDid;
 
   // If their DM couldn't have the campaign's space before, they may since.
-  if (!campaign?.space) await openCampaignSpace(svc, input.campaignId);
+  if (found && !found.space) await openCampaignSpace(svc, input.campaignId);
+  const campaign = found?.space ? found : await svc.store.getCampaign(input.campaignId);
 
-  const vp = await svc.antiphony.createPrompt({
-    title: input.title,
-    ...(input.scene !== undefined ? { scene: input.scene } : {}),
+  const words = { title: input.title, ...(input.scene !== undefined ? { scene: input.scene } : {}) };
+  const kept = campaign && (await askInAccount(svc, { campaignId: input.campaignId, campaign, ...words, heardBy, toAll: audience.length === 0, asked }));
+  const vp = kept ?? (await svc.antiphony.createPrompt({
+    ...words,
     actingDid: input.dmDid,
     space: whisperTo ? whisperSpace(input.campaignId, whisperTo) : campaignSpace(input.campaignId),
     // The DM's prompt is the DM's own record at the table.
     spaceAuthor: "actor",
-  });
+  }));
 
   const prompt: Prompt = {
     campaign: `at://${input.campaignId}`,
-    title: input.title,
-    ...(input.scene !== undefined ? { scene: input.scene } : {}),
+    ...words,
     audience,
     intent: input.intent ?? "story",
     heardBy,

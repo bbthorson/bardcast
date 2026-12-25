@@ -1,15 +1,15 @@
-import type { Campaign } from "@bardcast/domain";
+import { privateTo, type Campaign, type HeardBy, type StrongRef } from "@bardcast/domain";
 import type { AntiphonyReply } from "../ports/antiphony-gateway.js";
 import type { CoreServices } from "../ports/index.js";
 import { reportFailure } from "./failures.js";
 import { needsSignIn, readFromAccount, saveInAccount } from "./own-space.js";
 
 /**
- * What players say in a campaign is saved in their own accounts, in the
- * campaign's space, which the DM's account owns (docs/campaign-recordings.md).
- * Only the DM and Bardcast may read that space, so one holds everything:
- * answers the party hears, answers only the DM does, and secrets. Who hears
- * what is Bardcast's to say (prompt-answers.ts, secrets.ts).
+ * What's said in a campaign is saved in its speaker's own account, in a space
+ * the DM's account owns (docs/play.md, "Spaces"). A space is who may hear
+ * something: the campaign's holds only what the whole table may, and what's
+ * between one player and the DM goes in that player's private one. The party
+ * hears through Bardcast (prompt-answers.ts, secrets.ts).
  */
 
 /** A recorded answer, wherever it's kept. */
@@ -35,26 +35,60 @@ export async function openCampaignSpace(svc: CoreServices, campaignId: string): 
 }
 
 /**
- * Save an answer, or without `promptUri` a secret, in the player's account.
- * Undefined if it can't be: the caller then keeps it with Antiphony. The caller
- * has checked that they're in the campaign, and may answer this.
+ * A player's private space with their DM, made the first time it's needed.
+ * Undefined if the DM's account can't have one yet: what's said is then kept in
+ * their whisper space at Antiphony, and never in the campaign's.
+ */
+export async function privateSpace(svc: CoreServices, input: { campaignId: string; campaign: Campaign; did: string }): Promise<string | undefined> {
+  const { campaignId, campaign, did } = input;
+  if (!svc.campaignSpaces || campaign.groupDid) return undefined;
+  const has = await svc.store.getPrivateSpace(campaignId, did);
+  if (has) return has;
+  try {
+    const space = await svc.campaignSpaces.open({ dm: campaign.dm, campaignId, player: did });
+    if (space) await svc.store.putPrivateSpace(campaignId, did, space);
+    return space ?? undefined;
+  } catch (err) {
+    if (!needsSignIn(err)) await reportFailure(svc, "recording", campaignId, err);
+    return undefined;
+  }
+}
+
+/**
+ * Save an answer, or without `promptUri` a secret, in the player's account, in
+ * the space for whoever may hear it. Undefined if it can't be: the caller then
+ * keeps it with Antiphony. The caller has checked that they're in the campaign,
+ * and may answer this.
  */
 export async function keepInCampaign(
   svc: CoreServices,
-  input: { campaignId: string; campaign: Campaign; did: string; audio: Blob; title: string; text?: string; promptUri?: string },
+  input: { campaignId: string; campaign: Campaign; heardBy: HeardBy; did: string; audio: Blob; title: string; text?: string; promptUri?: string; answers?: StrongRef },
 ): Promise<string | undefined> {
-  const { campaignId, campaign, promptUri, ...recording } = input;
+  const { campaignId, campaign, heardBy, promptUri, ...recording } = input;
   const { campaignSpaces } = svc;
-  if (!campaignSpaces || !campaign.space) return undefined;
-  return saveInAccount(svc, { ...recording, campaignSpace: campaign.space }, {
-    pass: (space) => campaignSpaces.pass(space),
+  const space = heardBy === "party" ? campaign.space : await privateSpace(svc, input);
+  if (!campaignSpaces || !space) return undefined;
+  return saveInAccount(svc, { ...recording, space }, {
+    pass: (into) => campaignSpaces.pass(into),
     keep: ({ uri, cid }) => svc.store.putKeptAnswer(campaignId, promptUri, { uri, cid, player: recording.did, createdAt: svc.clock().toISOString() }),
   });
 }
 
-/** The answers to a question, or without one the secrets, that are in the players' own accounts. */
-export async function keptReplies(svc: CoreServices, campaignId: string, promptUri?: string): Promise<Reply[]> {
-  const kept = await svc.store.listKeptAnswers(campaignId, promptUri);
+/**
+ * The answers to a question, or without one the secrets, that are in the
+ * players' own accounts. `from` is who the caller may hear, and `open` says the
+ * whole table is listening. Nothing else is even looked up, and a recording
+ * from a private space never goes to the table, whatever the list says.
+ */
+export async function keptReplies(
+  svc: CoreServices,
+  input: { campaignId: string; promptUri?: string } & ({ open: true; from?: string[] } | { open: boolean; from: string[] }),
+): Promise<Reply[]> {
+  const { campaignId, promptUri, open, from } = input;
+  const kept = (await svc.store.listKeptAnswers(campaignId, promptUri)).filter(({ uri, player }) => {
+    const space = privateTo(uri);
+    return (!from || from.includes(player)) && (!space || (!open && space.did === player));
+  });
   const replies = await Promise.all(
     kept.map(async ({ uri, cid, player, createdAt }): Promise<Reply[]> => {
       const has = await readFromAccount(svc, uri);
@@ -65,9 +99,4 @@ export async function keptReplies(svc: CoreServices, campaignId: string, promptU
     }),
   );
   return replies.flat();
-}
-
-/** Every answer to a question the whole party may hear, wherever it's kept. */
-export async function repliesTo(svc: CoreServices, campaignId: string, promptUri: string): Promise<Reply[]> {
-  return (await Promise.all([svc.antiphony.listReplies(promptUri), keptReplies(svc, campaignId, promptUri)])).flat();
 }

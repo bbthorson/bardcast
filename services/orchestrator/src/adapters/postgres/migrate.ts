@@ -175,6 +175,14 @@ CREATE TABLE IF NOT EXISTS whispers (
     PRIMARY KEY (campaign_id, player_did)
 );
 
+-- Each player's private space with their DM, in the DM's account.
+CREATE TABLE IF NOT EXISTS private_spaces (
+    campaign_id VARCHAR(128) NOT NULL,
+    player_did VARCHAR(256) NOT NULL,
+    data JSONB NOT NULL,
+    PRIMARY KEY (campaign_id, player_did)
+);
+
 -- Answers and secrets saved in players' own accounts, by the question ('' for a secret).
 CREATE TABLE IF NOT EXISTS kept_answers (
     uri VARCHAR(512) PRIMARY KEY,

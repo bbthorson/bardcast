@@ -6,7 +6,7 @@ import { reportFailure } from "./failures.js";
 
 /**
  * Recordings kept in the player's own account, in a private space of theirs
- * (docs/spaces-beta-readiness.md) or a campaign's (campaign-space.ts). Antiphony has a working copy of each, so
+ * (docs/spaces-beta-readiness.md) or one of a campaign's (campaign-space.ts). Antiphony has a working copy of each, so
  * whatever is deleted has to go from both.
  */
 
@@ -22,10 +22,10 @@ export async function keepInAccount(svc: CoreServices, input: { did: string; aud
   return saveInAccount(svc, input, { pass: (space) => svc.ownSpace!.account.pass({ did: input.did, space }) });
 }
 
-/** The same, for either space: `pass` lets Antiphony in, and `keep` notes where the recording went. */
+/** The same, for any space: `pass` lets Antiphony in, and `keep` notes where the recording went. */
 export async function saveInAccount(
   svc: CoreServices,
-  input: Parameters<PlayerSpace["save"]>[0],
+  input: Parameters<PlayerSpace["save"]>[0] & { audio: Blob },
   how: { pass: (space: string) => Promise<string>; keep?: (saved: StrongRef) => Promise<void> },
 ): Promise<string | undefined> {
   if (!svc.ownSpace) return undefined;
@@ -69,7 +69,7 @@ const SPACES_AT_ONCE = 25;
 /**
  * Have Antiphony look again at players' and campaigns' spaces, so a recording
  * someone deletes from their own account goes from its copy too. It can look in
- * a campaign's whenever it likes, on Bardcast's own pass. For a player's own it
+ * one of a campaign's whenever it likes, on Bardcast's own pass. For a player's own it
  * needs one from their sign-in, so if they've signed out it waits until they're back.
  * Runs hourly (worker.ts); Antiphony wants to see a recording gone twice, an hour apart.
  */
@@ -80,7 +80,7 @@ export async function recheckSpaces(svc: CoreServices): Promise<void> {
   for (const space of spaces) {
     const { authority: did, type } = parseSpaceUri(space)!;
     try {
-      const pass = type === SpaceTypes.campaign ? await svc.campaignSpaces?.pass(space) : await account.pass({ did, space });
+      const pass = type === SpaceTypes.player ? await account.pass({ did, space }) : await svc.campaignSpaces?.pass(space);
       if (pass) await antiphony.recheck({ space, pass });
     } catch (err) {
       if (!needsSignIn(err)) await reportFailure(svc, "recording", did, err);

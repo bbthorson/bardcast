@@ -1,4 +1,4 @@
-import { spaceRecordUri, spaceUri, SpaceTypes } from "@bardcast/domain";
+import { campaignSpace, spaceOfRecordUri, spaceRecordUri, spaceUri, SpaceTypes, whisperSpace, type StrongRef } from "@bardcast/domain";
 import { PwaEngagementChannel } from "@bardcast/engagement";
 import { beforeEach, describe, expect, it } from "vitest";
 import { InMemoryStore } from "./adapters/in-memory-store.js";
@@ -18,14 +18,18 @@ const BRAM = "did:plc:bram";
 const DM = "did:plc:dm";
 const CAMPAIGN = "campaign.vigil";
 const SPACE = spaceUri({ authority: DM, type: SpaceTypes.campaign, key: CAMPAIGN });
+const privately = (did: string) => spaceUri({ authority: DM, type: SpaceTypes.whisper, key: `${CAMPAIGN}:${did}` });
 
 let store: InMemoryStore;
 let svc: CoreServices;
 /** Recordings in players' accounts, and Antiphony's copies of them. */
-let accounts: Map<string, { did: string; title: string }>;
+let accounts: Map<string, { did: string; title: string; answers?: StrongRef }>;
+/** The DM's questions, in the DM's account. */
+let questions: Map<string, { title: string; text?: string }>;
 let copies: Set<string>;
 /** What Antiphony holds itself. */
 let withAntiphony: AntiphonyReply[];
+let askedThere: Array<{ type: string; skey: string }>;
 let passes: string[];
 /** Who was told to look again, and what was sent to whose phone. */
 let changes: string[];
@@ -34,7 +38,7 @@ let pushes: Array<{ kind: string; to: string; title: string; body: string; tag: 
 let transcribed: boolean;
 /** Whose account can't take a recording, and what else goes wrong. */
 let cannot: Set<string>;
-let broken: { open?: Error | "refused"; take?: Error };
+let broken: { open?: Error | "refused"; private?: Error | "refused"; take?: Error };
 
 const as = (did: string, path: string, init: RequestInit = {}) =>
   createApp(svc).request(`/api/campaigns/${CAMPAIGN}${path}`, { ...init, headers: { "X-Acting-Did": did, ...(init.headers as Record<string, string>) } });
@@ -61,8 +65,10 @@ const secrets = async (did: string) => (await read<{ secrets: Array<{ characterI
 beforeEach(async () => {
   store = new InMemoryStore();
   accounts = new Map();
+  questions = new Map();
   copies = new Set();
   withAntiphony = [];
+  askedThere = [];
   passes = [];
   changes = [];
   pushes = [];
@@ -75,11 +81,16 @@ beforeEach(async () => {
     antiphony: {
       requestTranscript: async () => {},
       ensureSpace: async () => {},
-      createPrompt: async () => {
+      createPrompt: async ({ space }) => {
+        askedThere.push(space);
         const uri = `at://dev.antiphony.audio.post/p${++n}`;
         return { uri, cid: `cid-${uri}`, postId: "p", createdAt: "" };
       },
-      listReplies: async (promptUri) => withAntiphony.filter((r) => r.promptUri === promptUri),
+      listReplies: async (promptUri) => {
+        // It has never heard of a question that's in somebody's account.
+        if (questions.has(promptUri)) throw new Error("POST_NOT_FOUND");
+        return withAntiphony.filter((r) => r.promptUri === promptUri);
+      },
       playbackUrl: async () => undefined,
       createReply: async ({ promptUri, actingDid, space }) => {
         const uri = spaceRecordUri({ authority: "did:web:bardcast.app", type: space!.type, key: space!.skey, author: actingDid, collection: "dev.antiphony.audio.post", rkey: `r${++n}` });
@@ -89,10 +100,11 @@ beforeEach(async () => {
     },
     ownSpace: {
       account: {
-        save: async ({ did, title, campaignSpace }) => {
+        save: async ({ did, title, text, space, audio, answers }) => {
           if (cannot.has(did)) return null;
-          const uri = `${campaignSpace}/${did}/dev.antiphony.audio.post/k${++n}`;
-          accounts.set(uri, { did, title });
+          const uri = `${space}/${did}/dev.antiphony.audio.post/k${++n}`;
+          if (audio) accounts.set(uri, { did, title, ...(answers ? { answers } : {}) });
+          else questions.set(uri, { title, ...(text ? { text } : {}) });
           return { uri, cid: "bafy" };
         },
         remove: async ({ uri }) => void accounts.delete(uri),
@@ -108,7 +120,7 @@ beforeEach(async () => {
         },
         read: async (uri) => (copies.has(uri) ? { audioUrl: `https://signed/${uri}`, ...(transcribed ? { transcript: "I go over first.", transcription: "ready" } : { transcription: "pending" }) } : null),
         forget: async (uri) => void copies.delete(uri),
-        spaces: async () => (copies.size ? [SPACE] : []),
+        spaces: async () => [...new Set([...copies].map((uri) => spaceOfRecordUri(uri)!))],
         recheck: async ({ pass }) => {
           passes.push(pass);
           for (const uri of copies) if (!accounts.has(uri)) copies.delete(uri);
@@ -116,10 +128,12 @@ beforeEach(async () => {
       },
     },
     campaignSpaces: {
-      open: async ({ dm, campaignId }) => {
-        if (broken.open === "refused") return null;
-        if (broken.open) throw broken.open;
-        return spaceUri({ authority: dm, type: SpaceTypes.campaign, key: campaignId });
+      open: async ({ dm, campaignId, player }) => {
+        const wrong = player ? broken.private : broken.open;
+        if (wrong === "refused") return null;
+        if (wrong) throw wrong;
+        const { type, skey } = player ? whisperSpace(campaignId, player as `did:${string}`) : campaignSpace(campaignId);
+        return spaceUri({ authority: dm, type, key: skey });
       },
       pass: async (space) => `Bardcast's pass to ${space}`,
     },
@@ -170,12 +184,13 @@ describe("what a player says in a campaign", () => {
     const open = await ask({ title: "Who goes first?", heardBy: "party" });
     const closed = await ask({ title: "What haven't you said?", heardBy: "dm" });
     for (const uri of [open, closed]) expect((await reply(WREN, uri)).status).toBe(201);
-    expect([...accounts.values()]).toEqual([
-      { did: WREN, title: "Who goes first?" },
-      { did: WREN, title: "What haven't you said?" },
+    // Each names the question, and only what the table hears is in the table's space.
+    expect([...accounts].map(([uri, kept]) => [spaceOfRecordUri(uri), kept])).toEqual([
+      [SPACE, { did: WREN, title: "Who goes first?", answers: { uri: open, cid: "bafy" } }],
+      [privately(WREN), { did: WREN, title: "What haven't you said?", answers: { uri: closed, cid: "bafy" } }],
     ]);
     expect(withAntiphony).toEqual([]);
-    expect(passes).toEqual([`Bardcast's pass to ${SPACE}`, `Bardcast's pass to ${SPACE}`]);
+    expect(passes).toEqual([`Bardcast's pass to ${SPACE}`, `Bardcast's pass to ${privately(WREN)}`]);
 
     expect(await heard(DM, open)).toEqual([WREN]);
     expect(await heard(BRAM, open)).toEqual([WREN]);
@@ -223,10 +238,12 @@ describe("what a player says in a campaign", () => {
   it("goes from the campaign once they delete it from their account, whoever's signed in", async () => {
     const uri = await ask({ heardBy: "party" });
     await reply(WREN, uri);
+    await send(WREN, "/secrets");
     accounts.clear();
     passes = [];
     await recheckSpaces(svc);
-    expect(passes).toEqual([`Bardcast's pass to ${SPACE}`]);
+    expect(passes.sort()).toEqual([`Bardcast's pass to ${SPACE}`, `Bardcast's pass to ${privately(WREN)}`].sort());
+    expect(await secrets(DM)).toEqual([]);
     expect(await heard(DM, uri)).toEqual([]);
     const { prompts } = await read<{ prompts: Array<{ answers?: object }> }>(DM, "/prompts");
     expect(prompts[0]!.answers).toEqual({ answered: [], waiting: [WREN, BRAM] });
@@ -257,6 +274,123 @@ describe("what a player says in a campaign", () => {
     await store.putVoice(WREN, { consent: true, status: "ivc", modelRef: "v", createdAt: "2026-01-01T00:00:00Z" });
     await as(DM, "/chapters", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ characterIds: [WREN] }) });
     expect(told).toMatchObject([{ title: "Who goes first?", replies: [{ characterName: "Wren", transcript: "I go over first." }] }]);
+  });
+});
+
+describe("the DM's questions", () => {
+  const where = () => [...questions.keys()].map(spaceOfRecordUri);
+
+  it("are saved in the DM's account, where whoever was asked is, and not sent to Antiphony", async () => {
+    await ask({ title: "Who goes first?", scene: "A bridge.", heardBy: "party" });
+    expect([...questions.values()]).toEqual([{ title: "Who goes first?", text: "A bridge." }]);
+    // Put to everyone, even if only the DM hears what they say.
+    await ask({ heardBy: "dm" });
+    await ask({ audience: [WREN], heardBy: "party" });
+    expect(where()).toEqual([SPACE, SPACE, SPACE]);
+    questions.clear();
+    await ask({ audience: [WREN], heardBy: "dm" });
+    expect(where()).toEqual([privately(WREN)]);
+    expect(askedThere).toEqual([]);
+  });
+
+  it("are copied for each of several asked alone, and each answers their own", async () => {
+    const uri = await ask({ audience: [WREN, BRAM], heardBy: "dm" });
+    expect(where().sort()).toEqual([privately(BRAM), privately(WREN)].sort());
+    for (const did of [WREN, BRAM]) await reply(did, uri);
+    for (const [at, { did, answers }] of accounts) {
+      expect(spaceOfRecordUri(at)).toBe(privately(did));
+      expect(spaceOfRecordUri(answers!.uri)).toBe(privately(did));
+    }
+    expect(await heard(DM, uri)).toEqual([BRAM, WREN]);
+    expect(await heard(BRAM, uri)).toEqual([BRAM]);
+  });
+
+  it("stay with Antiphony, in the same kind of space, when the DM's account can't have them", async () => {
+    cannot.add(DM);
+    await ask({ heardBy: "party" });
+    const wrens = await ask({ audience: [WREN], heardBy: "dm" });
+    expect(askedThere).toEqual([campaignSpace(CAMPAIGN), whisperSpace(CAMPAIGN, WREN)]);
+    await reply(WREN, wrens);
+    expect([...accounts].map(([uri, { answers }]) => [spaceOfRecordUri(uri), answers])).toEqual([[privately(WREN), undefined]]);
+    expect(await heard(DM, wrens)).toEqual([WREN]);
+  });
+
+  it("are copied to Antiphony once for whoever's account can't take their answer", async () => {
+    cannot.add(WREN).add(BRAM);
+    for (const [heardBy, spaces] of [
+      ["party", [campaignSpace(CAMPAIGN)]],
+      ["dm", [whisperSpace(CAMPAIGN, WREN), whisperSpace(CAMPAIGN, BRAM)]],
+    ] as const) {
+      askedThere = [];
+      const uri = await ask({ heardBy });
+      for (const did of [WREN, BRAM, WREN]) expect((await reply(did, uri)).status).toBe(201);
+      expect(askedThere).toEqual(spaces);
+      expect(await heard(DM, uri)).toEqual([BRAM, WREN, WREN]);
+      expect(await heard(BRAM, uri)).toEqual(heardBy === "party" ? [BRAM, WREN, WREN] : [BRAM]);
+    }
+  });
+});
+
+describe("a player's private space with the DM", () => {
+  it("holds their secrets, and is made once", async () => {
+    let made = 0;
+    const open = svc.campaignSpaces!.open.bind(svc.campaignSpaces);
+    svc.campaignSpaces!.open = (input) => (made++, open(input));
+    await send(WREN, "/secrets");
+    await send(WREN, "/secrets");
+    expect([...accounts.keys()].map(spaceOfRecordUri)).toEqual([privately(WREN), privately(WREN)]);
+    expect(made).toBe(1);
+  });
+
+  it("is never stood in for by the campaign's: until there is one, what's private stays with Antiphony", async () => {
+    broken.private = "refused";
+    const all = await ask({ heardBy: "dm" });
+    const wrens = await ask({ audience: [WREN], heardBy: "dm" });
+    for (const uri of [all, wrens]) expect((await reply(WREN, uri)).status).toBe(201);
+    await send(WREN, "/secrets");
+    expect(accounts.size).toBe(0);
+    expect(new Set(withAntiphony.map((r) => spaceOfRecordUri(r.uri)))).toEqual(new Set([spaceUri({ authority: "did:web:bardcast.app", type: SpaceTypes.whisper, key: `${CAMPAIGN}:${WREN}` })]));
+    expect(await store.listFailures()).toEqual([]);
+    // Once the DM's account can, the next one goes there, and the earlier ones are still heard.
+    delete broken.private;
+    await send(WREN, "/secrets");
+    expect([...accounts.keys()].map(spaceOfRecordUri)).toEqual([privately(WREN)]);
+    expect(await secrets(DM)).toEqual([WREN, WREN]);
+    expect(await secrets(BRAM)).toEqual([]);
+  });
+
+  it("tells whoever runs Bardcast when it can't be made for no good reason, and loses nothing", async () => {
+    broken.private = new PlayerRepoError("upstream", "down");
+    expect((await send(WREN, "/secrets")).status).toBe(201);
+    expect((await store.listFailures()).map((f) => f.kind)).toEqual(["recording"]);
+    expect(await secrets(DM)).toEqual([WREN]);
+  });
+
+  it("is never read for anyone else, wherever they look", async () => {
+    const all = await ask({ heardBy: "dm" });
+    const wrens = await ask({ audience: [WREN], heardBy: "dm" });
+    const open = await ask({ heardBy: "party" });
+    for (const uri of [all, wrens]) await reply(WREN, uri);
+    await send(WREN, "/secrets");
+    // A record in the wrong place, as if Bardcast had got its list wrong.
+    const [strayed] = [...accounts.keys()];
+    await store.putKeptAnswer(CAMPAIGN, open, { uri: `${strayed}x`, cid: "bafy", player: WREN, createdAt: "2026-01-01T00:00:00Z" });
+    await store.putKeptAnswer(CAMPAIGN, all, { uri: `${strayed}y`, cid: "bafy", player: BRAM, createdAt: "2026-01-01T00:00:00Z" });
+    copies.add(`${strayed}x`).add(`${strayed}y`);
+
+    const looked: string[] = [];
+    const readOne = svc.ownSpace!.antiphony.read;
+    svc.ownSpace!.antiphony.read = async (uri) => (looked.push(uri), readOne(uri));
+    const said = [];
+    for (const path of ["/prompts", "/chat", "/secrets", ...[all, wrens, open].map((uri) => `/answers?promptUri=${encodeURIComponent(uri)}`)]) said.push(await (await as(BRAM, path)).text());
+    for (const uri of accounts.keys()) expect(said.join()).not.toContain(uri);
+    expect(said.join()).not.toContain(strayed);
+    expect(looked).toEqual([]);
+    // Everything Wren said is still there for the two of them.
+    for (const did of [WREN, DM]) {
+      const { posts } = await read<{ posts: Array<{ kind: string }> }>(did, "/chat");
+      expect(posts.filter((p) => p.kind === "answer" || p.kind === "secret")).toHaveLength(3);
+    }
   });
 });
 

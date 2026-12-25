@@ -173,6 +173,13 @@ export const D1_SCHEMA: readonly string[] = [
     created_at TEXT NOT NULL,
     PRIMARY KEY (campaign_id, player_did)
   )`,
+  // Each player's private space with their DM, in the DM's account (use-cases/campaign-space.ts).
+  `CREATE TABLE IF NOT EXISTS private_spaces (
+    campaign_id TEXT NOT NULL,
+    player_did TEXT NOT NULL,
+    data TEXT NOT NULL,
+    PRIMARY KEY (campaign_id, player_did)
+  )`,
   // Answers and secrets saved in players' own accounts, by the question ('' for a secret) (use-cases/campaign-space.ts).
   `CREATE TABLE IF NOT EXISTS kept_answers (
     uri TEXT PRIMARY KEY,

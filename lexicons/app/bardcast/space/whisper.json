@@ -1,0 +1,15 @@
+{
+    "lexicon": 1,
+    "id": "app.bardcast.space.whisper",
+    "defs": {
+        "main": {
+            "type": "space",
+            "description": "What passes between one player and the DM of one Bardcast campaign, under the DM's account: secrets, and questions and answers only the two of them hear. Each recording is saved in its speaker's own account. Only that player, the DM and Bardcast may read it.",
+            "key": "any",
+            "title": "Between you and your DM",
+            "collections": [
+                "dev.antiphony.audio.post"
+            ]
+        }
+    }
+}

@@ -118,6 +118,19 @@ describe("com.atproto.managedspace.checkAccess", () => {
     expect(await read(DM, { ...whisperSpace("campaign.whispers", ALICE), skey: "campaign.whispers" })).toBe(false);
   });
 
+  it("lets the DM, that player and Bardcast into a private space in the DM's account, and nobody else", async () => {
+    const BRAM = "did:plc:bram";
+    await store.putCampaign("campaign.whispers", { title: "W", dm: DM, party: [`at://${ALICE}`, `at://${BRAM}`], createdAt: "2026-12-22T00:00:00Z" });
+    const may = async (repo: string, authority = DM) => {
+      const jwt = await serviceJwt(host, { iss: authority, aud: managingAppRef(APP) });
+      return (await check(svc, { space: ref(whisperSpace("campaign.whispers", ALICE), authority), repo }, jwt)).body;
+    };
+    for (const did of [DM, ALICE]) expect(await may(did)).toEqual({ read: true, write: true });
+    expect(await may(APP)).toEqual({ read: true, write: false });
+    for (const did of [BRAM, STRANGER]) expect(await may(did)).toEqual({ read: false, write: false });
+    for (const did of [DM, ALICE, APP]) expect(await may(did, otherAuthority)).toEqual({ read: false, write: false });
+  });
+
   it("answers no for public reads (no repo), an unknown campaign, or a space type it doesn't make", async () => {
     expect((await check(svc, { space: ref(campaignSpace(CAMPAIGN)) })).body).toEqual({ read: false, write: false });
     expect((await check(svc, { space: ref(campaignSpace("campaign.gone")), repo: DM })).body).toEqual({ read: false, write: false });

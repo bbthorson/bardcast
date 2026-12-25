@@ -3,19 +3,29 @@ import type { StrongRef } from "@bardcast/domain";
 /**
  * The recordings in a player's own account: in a private space of their own,
  * where they are its authority and nobody reads it without their say-so, or in
- * a campaign's (`CampaignSpaces`). Private, not encrypted: their provider, and
+ * one of a campaign's (`CampaignSpaces`). Private, not encrypted: their provider, and
  * any app they let in, can read them. Throws `PlayerRepoError`.
  */
 export interface PlayerSpace {
   /**
-   * Save a recording in `campaignSpace`, or in their own space, making it if they
+   * Save a recording, or without `audio` a question somebody typed, in `space`
+   * (one of a campaign's), or in their own space, making it if they
    * have none. Null when their account can't take it: they're signed out,
    * haven't been asked yet, or their provider has no spaces.
    *
    * Their provider doesn't ask before saving into someone else's space, so the
    * caller checks that they're in the campaign.
    */
-  save(input: { did: string; audio: Blob; /** What they were answering. */ title: string; text?: string; campaignSpace?: string }): Promise<StrongRef | null>;
+  save(input: {
+    did: string;
+    audio?: Blob;
+    /** The question, asked or answered. */
+    title: string;
+    text?: string;
+    space?: string;
+    /** The question's own record, if it's in an account too. */
+    answers?: StrongRef;
+  }): Promise<StrongRef | null>;
   /** Take a recording out of their account, sound and all. One that's already gone is fine. */
   remove(input: { did: string; uri: string }): Promise<void>;
   /** A pass to read their own space, good for about a minute and one use. */
