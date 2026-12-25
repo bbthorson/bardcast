@@ -235,7 +235,8 @@ The player makes and owns their characters; a campaign seats them. Design and de
 Play between chapters. Decisions, data and build order in [`docs/places.md`](places.md).
 
 - [x] The tavern: every campaign starts in one, with things to do that Bardcast drafts and the DM approves. Places are drawn from templates.
-- [ ] Setting out together: "I'm ready", the nudge, whole-party checks on the server, leaving a table.
+- [ ] Setting out together: "I'm ready", the nudge, whole-party checks on the server.
+- [x] Leaving a campaign, and the DM taking a player out ([`docs/campaign-recordings.md`](campaign-recordings.md)).
 - [ ] Camp: between chapters the party stays where the last one ended.
 - [ ] The map: stops and forks, from the DM's notes.
 - [x] The path: between places the characters talk to each other, and it counts ([`docs/play.md`](play.md)).

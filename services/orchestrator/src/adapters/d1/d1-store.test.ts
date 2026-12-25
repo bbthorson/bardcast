@@ -117,6 +117,9 @@ describe("D1Store (node:sqlite stand-in)", () => {
 
     await store.deleteInvite("INVITE123");
     expect(await store.getInvite("INVITE123")).toBeNull();
+    for (const code of ["A1", "A2"]) await store.createInvite(code, campaignId, "did:example:dm-alice");
+    await store.deleteInvites(campaignId);
+    expect([await store.getInvite("A1"), await store.getInvite("A2")]).toEqual([null, null]);
   });
 
   it("isolates seats per campaign", async () => {
@@ -324,12 +327,23 @@ describe("D1Store (node:sqlite stand-in)", () => {
     expect(await store.findKeptAnswer("at://nobody/x")).toBeNull();
     expect(await store.listKeptAnswers("camp.k", "at://p/1")).toEqual([answer(1), answer(2)]);
     expect(await store.listKeptAnswers("camp.k")).toEqual([answer(3)]);
+    expect(await store.listKeptBy("camp.k", "did:plc:a")).toEqual([answer(1), answer(2), answer(3)]);
+    expect(await store.listKeptBy("camp.k", "did:plc:b")).toEqual([]);
     await store.deleteKeptAnswer(answer(1).uri);
     expect(await store.getPrivateSpace("camp.k", "did:plc:a")).toBeNull();
     for (const space of ["at:space/one", "at:space/two"]) await store.putPrivateSpace("camp.k", "did:plc:a", space);
     expect(await store.getPrivateSpace("camp.k", "did:plc:a")).toBe("at:space/two");
     expect(await store.getPrivateSpace("camp.k", "did:plc:b")).toBeNull();
     expect(await store.listKeptAnswers("camp.k", "at://p/1")).toEqual([answer(2)]);
+  });
+
+  it("remembers what's still to be deleted, longest waiting first", async () => {
+    const recording = (n: number) => ({ uri: `at:space/f/${n}`, onlyCopy: n === 1 });
+    for (const n of [1, 2, 3]) await store.putToForget(recording(n), `2026-12-25T00:00:0${n}Z`);
+    await store.putToForget(recording(1), "2026-12-25T00:00:09Z");
+    expect(await store.listToForget(2)).toEqual([recording(2), recording(3)]);
+    await store.deleteToForget(recording(2).uri);
+    expect(await store.listToForget(9)).toEqual([recording(3), recording(1)]);
   });
 
   it("lists what's said under a campaign's posts, oldest first, and forgets one", async () => {

@@ -19,6 +19,8 @@ export * from "./own-space.js";
 export * from "./campaign-space.js";
 export * from "./space-access.js";
 export * from "./seats.js";
+export * from "./leaving.js";
+export * from "./forgetting.js";
 export * from "./voice.js";
 export * from "./rpg-actor.js";
 export * from "./groups.js";

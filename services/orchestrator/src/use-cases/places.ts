@@ -124,6 +124,20 @@ export function removeMoment(svc: CoreServices, campaignId: string, id: string):
   });
 }
 
+/** They've left: nothing players haven't seen yet waits on them. One that was only for them goes, or it would become everyone's. */
+export async function forgetMomentsFor(svc: CoreServices, campaignId: string, member: Pick<PartyMember, "id" | "player">): Promise<void> {
+  const theirs = (id: string) => id === member.id || id === member.player;
+  const place = await currentPlace(svc, campaignId);
+  if (!place.moments.some((m) => !m.promptUri && m.audience.some(theirs))) return;
+  await change(svc, campaignId, (now) => {
+    now.moments = now.moments.flatMap((m) => {
+      if (m.promptUri || !m.audience.some(theirs)) return [m];
+      const audience = m.audience.filter((id) => !theirs(id));
+      return audience.length > 0 ? [{ ...m, audience }] : [];
+    });
+  });
+}
+
 /** Another idea in its place: same spot, same people, and back to waiting on the DM. */
 export async function swapMoment(svc: CoreServices, campaignId: string, id: string): Promise<Place> {
   const place = await currentPlace(svc, campaignId);

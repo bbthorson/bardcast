@@ -8,15 +8,16 @@ import {
   InvitePreview,
   InviteResponse,
   JoinResponse,
+  LeavingPreview,
   ReadinessPreset,
   RulesResponse,
 } from "@bardcast/domain";
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
-import { changed, mayHost, openCampaignSpace, partyOf, SeatError, takeSeat } from "../use-cases/index.js";
+import { changed, leaveCampaign, LeavingError, mayHost, openCampaignSpace, partyOf, previewLeaving, SeatError, takeSeat } from "../use-cases/index.js";
 import { respond } from "./respond.js";
-import { afterAnswering, refuseNonHost, requireCampaignMember, SEAT_ERROR_STATUS, resolvePlayer } from "./shared.js";
+import { afterAnswering, refuseNonHost, requireCampaignMember, SEAT_ERROR_STATUS, resolvePlayer, seeItThrough } from "./shared.js";
 
 const CreateCampaignSchema = z.object({
   title: z.string().min(1).max(200),
@@ -34,6 +35,10 @@ const JoinCampaignSchema = z.object({
 });
 
 const TakeSeatSchema = z.object({ characterId: z.string().min(1).max(128) });
+
+const LeaveSchema = z.object({ deleteRecordings: z.boolean().optional() });
+
+const LEAVING_STATUS = { not_found: 404, conflict: 409 } as const;
 
 /** Invite codes expire after 14 days. */
 const INVITE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
@@ -276,5 +281,42 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
       if (err instanceof SeatError) return c.json({ error: err.code, message: err.message }, SEAT_ERROR_STATUS[err.code]);
       throw err;
     }
+  });
+
+  // A player leaves, or the DM takes one out. Whoever it is, first what would go.
+  const mayTakeOut = async (c: Context) => {
+    const campaignId = c.req.param("campaignId")!;
+    const did = Did.safeParse(c.req.param("did"));
+    const access = await requireCampaignMember(c, svc, campaignId);
+    if (access instanceof Response) return access;
+    if (!did.success || (access.role !== "dm" && access.player.did !== did.data)) {
+      return c.json({ error: "forbidden", message: "Only the DM can take somebody else out." }, 403);
+    }
+    return { campaignId, campaign: access.campaign, did: did.data as `did:${string}`, by: access.role === "dm" ? ("dm" as const) : ("player" as const) };
+  };
+  const leaving = async (c: Context, work: () => Promise<Response>): Promise<Response> => {
+    try {
+      return await work();
+    } catch (err) {
+      if (err instanceof LeavingError) return c.json({ error: err.code, message: err.message }, LEAVING_STATUS[err.code]);
+      throw err;
+    }
+  };
+
+  app.get("/api/campaigns/:campaignId/players/:did/leaving", async (c) => {
+    const who = await mayTakeOut(c);
+    if (who instanceof Response) return who;
+    return leaving(c, async () => respond(c, LeavingPreview, await previewLeaving(svc, who)));
+  });
+
+  app.post("/api/campaigns/:campaignId/players/:did/leave", async (c) => {
+    const who = await mayTakeOut(c);
+    if (who instanceof Response) return who;
+    const parsed = LeaveSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+    return leaving(c, async () => {
+      await seeItThrough(c, leaveCampaign(svc, { campaignId: who.campaignId, did: who.did, by: who.by, deleteRecordings: parsed.data.deleteRecordings === true }));
+      return c.body(null, 204);
+    });
   });
 }

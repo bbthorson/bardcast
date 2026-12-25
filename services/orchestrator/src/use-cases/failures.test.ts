@@ -30,6 +30,7 @@ beforeEach(async () => {
     store: new InMemoryStore(),
     antiphony: {
       requestTranscript: async () => {},
+      deleteReply: async () => {},
       ensureSpace: async () => {},
       createPrompt: async () => Promise.reject(new Error("antiphony is down")),
       listReplies: async () => [],

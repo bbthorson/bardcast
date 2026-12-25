@@ -1,4 +1,4 @@
-import { campaignSpace, spaceOfRecordUri, spaceRecordUri, spaceUri, SpaceTypes, whisperSpace, type StrongRef } from "@bardcast/domain";
+import { campaignSpace, parseSpaceUri, spaceOfRecordUri, spaceRecordUri, spaceUri, SpaceTypes, whisperSpace, type StrongRef } from "@bardcast/domain";
 import { PwaEngagementChannel } from "@bardcast/engagement";
 import { beforeEach, describe, expect, it } from "vitest";
 import { InMemoryStore } from "./adapters/in-memory-store.js";
@@ -11,7 +11,7 @@ import { createApp } from "./app.js";
 import type { AntiphonyReply } from "./ports/antiphony-gateway.js";
 import type { CoreServices } from "./ports/index.js";
 import { PlayerRepoError } from "./ports/player-repo.js";
-import { answerHeard, recheckSpaces } from "./use-cases/index.js";
+import { answerHeard, checkSpaceAccess, forgetWaiting, recheckSpaces } from "./use-cases/index.js";
 
 const WREN = "did:plc:wren";
 const BRAM = "did:plc:bram";
@@ -38,7 +38,7 @@ let pushes: Array<{ kind: string; to: string; title: string; body: string; tag: 
 let transcribed: boolean;
 /** Whose account can't take a recording, and what else goes wrong. */
 let cannot: Set<string>;
-let broken: { open?: Error | "refused"; private?: Error | "refused"; take?: Error };
+let broken: { open?: Error | "refused"; private?: Error | "refused"; take?: Error; remove?: Error; forget?: Error };
 
 const as = (did: string, path: string, init: RequestInit = {}) =>
   createApp(svc).request(`/api/campaigns/${CAMPAIGN}${path}`, { ...init, headers: { "X-Acting-Did": did, ...(init.headers as Record<string, string>) } });
@@ -80,6 +80,10 @@ beforeEach(async () => {
     store,
     antiphony: {
       requestTranscript: async () => {},
+      deleteReply: async (uri) => {
+        if (broken.forget) throw broken.forget;
+        withAntiphony = withAntiphony.filter((r) => r.uri !== uri);
+      },
       ensureSpace: async () => {},
       createPrompt: async ({ space }) => {
         askedThere.push(space);
@@ -107,7 +111,10 @@ beforeEach(async () => {
           else questions.set(uri, { title, ...(text ? { text } : {}) });
           return { uri, cid: "bafy" };
         },
-        remove: async ({ uri }) => void accounts.delete(uri),
+        remove: async ({ uri }) => {
+          if (broken.remove) throw broken.remove;
+          accounts.delete(uri);
+        },
         pass: async () => {
           throw new Error("a campaign's space isn't the player's to let anyone into");
         },
@@ -119,7 +126,10 @@ beforeEach(async () => {
           copies.add(uri);
         },
         read: async (uri) => (copies.has(uri) ? { audioUrl: `https://signed/${uri}`, ...(transcribed ? { transcript: "I go over first.", transcription: "ready" } : { transcription: "pending" }) } : null),
-        forget: async (uri) => void copies.delete(uri),
+        forget: async (uri) => {
+          if (broken.forget) throw broken.forget;
+          copies.delete(uri);
+        },
         spaces: async () => [...new Set([...copies].map((uri) => spaceOfRecordUri(uri)!))],
         recheck: async ({ pass }) => {
           passes.push(pass);
@@ -817,5 +827,186 @@ describe("the path", () => {
       before = got.older;
     }
     expect(seen).toEqual(said);
+  });
+});
+
+describe("leaving a campaign", () => {
+  const json = { "content-type": "application/json" };
+  const leave = (by: string, did: string, body: object = {}) => as(by, `/players/${did}/leave`, { method: "POST", headers: json, body: JSON.stringify(body) });
+  const leaving = (by: string, did: string) => read<{ inAccount: number; onlyHere: number; unsure?: boolean }>(by, `/players/${did}/leaving`);
+  const chat = (did: string) => read<{ posts: Array<{ key: string; kind: string; note?: { player: string; audioUrl?: string; transcript?: string; gone?: boolean }; replies?: { count: number } }> }>(did, "/chat");
+  const uriOf = async (res: Response) => ((await res.json()) as { replyUri: string }).replyUri;
+  const join = async (did: string, code: string) =>
+    (await createApp(svc).request("/api/campaigns/join", { method: "POST", headers: { ...json, "X-Acting-Did": did }, body: JSON.stringify({ code }) })).status;
+  const invite = async () => ((await (await as(DM, "/invites", { method: "POST" })).json()) as { code: string }).code;
+  const access = async (did: string, space: string) => checkSpaceAccess(svc, { space: parseSpaceUri(space)!, appDid: "did:web:bardcast.app", repo: did });
+  let open: string;
+
+  /** Everything there is to say, once each: an answer to all, one to the DM, a secret, a reply, and something on the path. */
+  const sayEverything = async (did: string) => {
+    await reply(did, open);
+    await reply(did, await ask({ audience: [did], heardBy: "dm" }));
+    await send(did, "/secrets");
+    await send(did, "/chat/replies", { under: "table" });
+    return uriOf(await send(did, "/chat/path"));
+  };
+
+  beforeEach(async () => {
+    let now = Date.parse("2026-01-01T00:00:00Z");
+    svc.clock = () => new Date((now += 60_000));
+    for (const [did, displayName] of [[WREN, "Wren"], [BRAM, "Bram"]] as const) await store.putCharacter(did, { player: did, displayName, drives: [], createdAt: "2026-01-01T00:00:00Z" } as never);
+    open = await ask({ heardBy: "party" });
+  });
+
+  it("is for the player and the DM, and never for the DM themselves", async () => {
+    expect((await leave(BRAM, WREN)).status).toBe(403);
+    expect((await as(BRAM, `/players/${WREN}/leaving`)).status).toBe(403);
+    expect((await leave("did:plc:stranger", "did:plc:stranger")).status).toBe(403);
+    expect((await leave(DM, "did:plc:stranger")).status).toBe(404);
+    expect((await leave(DM, DM)).status).toBe(409);
+    expect((await store.getCampaign(CAMPAIGN))!.party).toHaveLength(2);
+  });
+
+  it("takes what they said from the table and from Antiphony, and leaves it in their account", async () => {
+    await sayEverything(WREN);
+    await sayEverything(BRAM);
+    expect(await leaving(WREN, WREN)).toEqual({ inAccount: 5, onlyHere: 0 });
+    pushes = [];
+    expect((await leave(WREN, WREN)).status).toBe(204);
+
+    for (const did of [DM, BRAM]) {
+      const { posts } = await chat(did);
+      expect(posts.flatMap((p) => p.note?.player ?? []).filter((p) => p === WREN)).toEqual([]);
+      expect(posts.find((p) => p.key === "table")!.replies!.count).toBe(1);
+      expect(await heard(did, open)).toEqual([BRAM]);
+    }
+    expect(await secrets(DM)).toEqual([BRAM]);
+    expect([...accounts.values()].filter((a) => a.did === WREN)).toHaveLength(5);
+    expect([...copies].filter((uri) => uri.includes(`/${WREN}/`))).toEqual([]);
+    expect(copies.size).toBe(5);
+    expect(await store.listKeptBy(CAMPAIGN, BRAM)).toHaveLength(4 + 1);
+    // They're out, everywhere.
+    expect((await as(WREN, "/chat")).status).toBe(403);
+    for (const space of [SPACE, privately(WREN)]) expect(await access(WREN, space)).toEqual({ read: false, write: false });
+    expect(await access(BRAM, SPACE)).toMatchObject({ write: true });
+    // Nobody waits for them.
+    const { prompts } = await read<{ prompts: Array<{ answers?: object }> }>(DM, "/prompts");
+    expect(prompts[0]!.answers).toEqual({ answered: [BRAM], waiting: [] });
+    // Their character is still theirs.
+    expect(await store.getCharacter(WREN)).toMatchObject({ displayName: "Wren" });
+    expect(pushes).toEqual([expect.objectContaining({ kind: "party", to: DM, title: "Wren has left" })]);
+    expect(await store.listFailures()).toEqual([]);
+  });
+
+  it("deletes what's in their account too if they ask, and only if they do", async () => {
+    await sayEverything(WREN);
+    await sayEverything(BRAM);
+    // The DM can't decide that for them.
+    expect((await leave(DM, BRAM, { deleteRecordings: true })).status).toBe(204);
+    expect([...accounts.values()].filter((a) => a.did === BRAM)).toHaveLength(5);
+    expect((await leave(WREN, WREN, { deleteRecordings: true })).status).toBe(204);
+    expect([...accounts.values()].map((a) => a.did)).toEqual([BRAM, BRAM, BRAM, BRAM, BRAM]);
+    expect(copies.size).toBe(0);
+  });
+
+  it("doesn't let them go half done: if their account can't be reached, they're still in", async () => {
+    await sayEverything(WREN);
+    broken.remove = new PlayerRepoError("signed_out" as never, "no");
+    const res = await leave(WREN, WREN, { deleteRecordings: true });
+    expect([res.status, ((await res.json()) as { message: string }).message]).toEqual([409, expect.stringContaining("Sign out and in again")]);
+    expect(await heard(DM, open)).toEqual([WREN]);
+    // Keeping them needs nothing of their account.
+    expect((await leave(WREN, WREN)).status).toBe(204);
+  });
+
+  it("says first what only Antiphony has, and deletes that for good", async () => {
+    cannot.add(WREN);
+    await sayEverything(WREN);
+    await reply(BRAM, open);
+    expect(await leaving(WREN, WREN)).toEqual({ inAccount: 0, onlyHere: 5 });
+    expect((await leave(WREN, WREN)).status).toBe(204);
+    expect(withAntiphony).toEqual([]);
+    expect(await heard(DM, open)).toEqual([BRAM]);
+  });
+
+  it("says when it couldn't look everywhere", async () => {
+    cannot.add(WREN);
+    await reply(WREN, open);
+    const { listReplies } = svc.antiphony;
+    svc.antiphony.listReplies = async () => {
+      throw new Error("down");
+    };
+    expect(await leaving(WREN, WREN)).toEqual({ inAccount: 0, onlyHere: 0, unsure: true });
+    svc.antiphony.listReplies = listReplies;
+  });
+
+  it("silences them at once though Antiphony is away, and carries on deleting until it's done", async () => {
+    for (let i = 0; i < 15; i++) await send(WREN, "/chat/replies", { under: "table" });
+    broken.forget = new Error("down");
+    expect((await leave(WREN, WREN)).status).toBe(204);
+    expect((await chat(BRAM)).posts.find((p) => p.key === "table")!.replies!.count).toBe(0);
+    expect(copies.size).toBe(15);
+    delete broken.forget;
+    await forgetWaiting(svc);
+    // Not more than Antiphony takes in one go.
+    expect(copies.size).toBe(3);
+    await forgetWaiting(svc);
+    expect([copies.size, await store.listToForget(9)]).toEqual([0, []]);
+  });
+
+  it("keeps the place of something others replied to", async () => {
+    const uri = await uriOf(await send(WREN, "/chat/path"));
+    await send(BRAM, "/chat/replies", { under: uri, as: "character" });
+    await leave(WREN, WREN);
+    const post = (await chat(DM)).posts.find((p) => p.key === uri)!;
+    expect(post).toMatchObject({ note: { player: WREN, gone: true }, replies: { count: 1 } });
+    expect([post.note!.audioUrl, post.note!.transcript]).toEqual([undefined, undefined]);
+  });
+
+  it("lets somebody the DM took out back in only on a new invite, and somebody who left on their old one", async () => {
+    const code = await invite();
+    pushes = [];
+    expect((await leave(DM, WREN)).status).toBe(204);
+    expect(pushes).toEqual([expect.objectContaining({ kind: "party", to: WREN, tag: `left.${CAMPAIGN}.${WREN}` })]);
+    expect(await join(WREN, code)).toBe(404);
+    const next = await invite();
+    expect(await join(WREN, next)).toBe(200);
+    await leave(WREN, WREN);
+    expect(await join(WREN, next)).toBe(200);
+  });
+
+  it("takes back what the DM was only going to ask them, and never puts it to everyone", async () => {
+    const moment = (title: string, audience: string[]) => as(DM, "/place/moments", { method: "POST", headers: json, body: JSON.stringify({ title, audience, heardBy: "party", intent: "story" }) });
+    await moment("Wren's", [WREN]);
+    await moment("Both", [WREN, BRAM]);
+    await moment("Bram's", [BRAM]);
+    await leave(DM, WREN);
+    const place = (await store.listPlaces(CAMPAIGN)).at(-1)!;
+    expect(place.moments.map((m) => [m.title, m.audience])).toEqual([["Both", [BRAM]], ["Bram's", [BRAM]]]);
+    expect((await as(DM, "/place/open", { method: "POST" })).status).toBe(200);
+  });
+
+  it("leaves them out of the next chapter, and never uses their voice again", async () => {
+    await sayEverything(WREN);
+    await sayEverything(BRAM);
+    for (const did of [WREN, BRAM]) await store.putVoice(did, { consent: true, status: "ivc", modelRef: `voice of ${did}`, createdAt: "2026-01-01T00:00:00Z" });
+    const write = (characterIds: string[]) => as(DM, "/chapters", { method: "POST", headers: json, body: JSON.stringify({ characterIds, mode: "script_only" }) });
+    // Written while they were here, voiced after they'd gone.
+const wrote = svc.narrative.writeChapter.bind(svc.narrative);
+    svc.narrative.writeChapter = async (input) => ({ ...(await wrote(input)), script: [{ speaker: WREN, text: "I'm off." }, { speaker: BRAM, text: "Go well." }] });
+    const drafted = await write([WREN, BRAM]);
+    expect(drafted.status).toBe(201);
+    const { chapterId } = (await drafted.json()) as { chapterId: string };
+    await leave(WREN, WREN);
+    let voices: object = {};
+    const render = svc.audio.render.bind(svc.audio);
+    svc.audio.render = async (input) => {
+      voices = input.voices;
+      return render(input);
+    };
+    const rendered = await as(DM, `/chapters/${encodeURIComponent(chapterId)}/render`, { method: "POST", headers: json, body: "{}" });
+    expect(rendered.status).toBeLessThan(300);
+    expect(voices).toEqual({ [BRAM]: `voice of ${BRAM}` });
+    expect((await write([WREN, BRAM])).status).toBeGreaterThanOrEqual(400);
   });
 });

@@ -89,8 +89,8 @@ server should use everyone in `campaign.party`, and refuse if someone hasn't bro
 behind:
 
 - A nudge, sent to the players the place is waiting on.
-- A way for a player to leave the table, or the DM to give up their seat. **Neither exists today.**
-  Once they've left, the party is complete without them. What they recorded stays theirs, and the
+- A way for a player to leave the table, or the DM to give up their seat. **Built**
+  ([`campaign-recordings.md`](campaign-recordings.md), "Decision 2"). Once they've left, the party is complete without them. What they recorded stays theirs, and the
   action log keeps what their character did.
 
 ## Build order
@@ -122,7 +122,7 @@ scratch.
 
 - "I'm ready" for players, who's still to come for the DM, and the nudge.
 - Both gates checked on the server, for the whole party.
-- Leaving a table, and the DM giving up a seat.
+- Built: leaving a table, and the DM giving up a seat.
 
 ### 3. Camp
 

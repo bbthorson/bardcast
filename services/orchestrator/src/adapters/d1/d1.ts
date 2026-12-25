@@ -197,6 +197,12 @@ export const D1_SCHEMA: readonly string[] = [
     created_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_table_talk_campaign ON table_talk (campaign_id, created_at)`,
+  // What Antiphony has still to delete: where each recording is, and nothing about it (use-cases/forgetting.ts).
+  `CREATE TABLE IF NOT EXISTS to_forget (
+    uri TEXT PRIMARY KEY,
+    data TEXT NOT NULL,
+    added_at TEXT NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS campaign_invites (
     code TEXT PRIMARY KEY,
     campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,

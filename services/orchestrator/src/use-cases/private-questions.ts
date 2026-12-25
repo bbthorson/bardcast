@@ -161,6 +161,10 @@ export async function howOftenAnswered(svc: CoreServices, at: AskedIn, did: stri
   return kept.filter((k) => k.player === did).length + others.length;
 }
 
+/** This player's answers that only Antiphony has. */
+export const heldByAntiphony = (svc: CoreServices, at: AskedIn, did: string): Promise<Reply[]> =>
+  at.prompt.antiphonyPromptUri ? repliesAtAntiphony(svc, at, at.prompt.antiphonyPromptUri, [{ player: did as `did:${string}` }]) : Promise.resolve([]);
+
 interface AskedIn {
   campaignId: string;
   prompt: Prompt;

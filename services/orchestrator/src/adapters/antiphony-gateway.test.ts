@@ -275,6 +275,27 @@ describe("ClientAntiphonyGateway (XRPC via @antiphony/client + ES256 service-aut
     expect(playback).toBe("https://signed.antiphony.test/p1.mp3");
   });
 
+  it("deletes a reply, and takes one that's already gone as done", async () => {
+    const answers = [{ status: "deleted", complete: true, deleted: [], kept: [] }, null, { status: "pending", complete: false, deleted: [], kept: [] }];
+    const asked: unknown[] = [];
+    const client = buildAntiphonyClient({
+      baseUrl: BASE_URL,
+      auth: {},
+      fetch: async (input, init) => {
+        expect(new URL(String(input)).pathname).toBe(`/xrpc/${XRPC_NSID.DeletePost}`);
+        asked.push(JSON.parse(init!.body as string));
+        const body = answers.shift();
+        return new Response(JSON.stringify(body ?? { error: "RecordNotFound", message: "no" }), { status: body ? 200 : 404, headers: { "content-type": "application/json" } });
+      },
+    });
+    const gw = new ClientAntiphonyGateway(client);
+    const uri = postUri("r9", SPACE, "did:plc:alice");
+    await gw.deleteReply(uri);
+    await gw.deleteReply(uri);
+    expect(asked[0]).toEqual({ id: "r9", replies: "keep" });
+    await expect(gw.deleteReply(uri)).rejects.toMatchObject({ code: "DELETE_PENDING" });
+  });
+
   it("refuses audio whose bytes already live in a different space (AUDIO_PLACEMENT)", async () => {
     uploadedElsewhere = { type: "app.bardcast.space.campaign", skey: "campaign.other" };
     const client = buildAntiphonyClient({

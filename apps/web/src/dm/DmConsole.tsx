@@ -16,6 +16,7 @@ import { CharacterCard } from "./CharacterCard.js";
 import { Panel } from "./Panel.js";
 import { PlaceSection } from "./PlaceSection.js";
 import { Questions } from "./Questions.js";
+import { LeaveDialog } from "../components/campaign/LeaveDialog.js";
 import { createInviteApi, fetchCampaignDetail, fetchCampaignPrompts, fetchPartyReadiness, fetchSecrets } from "../api.js";
 import { memberName } from "../names.js";
 import type { Table } from "../tables.js";
@@ -75,6 +76,8 @@ export default function DmConsole({
   const [inviteCode, setInviteCode] = useState<string | null>(null);
   const [isMintingInvite, setIsMintingInvite] = useState(false);
   const [copiedInvite, setCopiedInvite] = useState(false);
+  /** Who's being taken out, while the DM makes sure. */
+  const [removing, setRemoving] = useState<{ did: string; name: string } | null>(null);
 
   const fetchCampaignState = useCallback(async (cId: string) => {
     const [detail, p, told] = await Promise.all([fetchCampaignDetail(cId), fetchCampaignPrompts(cId), fetchSecrets(cId).catch(() => null)]);
@@ -322,6 +325,22 @@ export default function DmConsole({
           </div>
         )}
 
+        {removing && campaignDetail && (
+          <LeaveDialog
+            campaignId={campaignDetail.id}
+            campaignTitle={campaignDetail.campaign.title}
+            did={removing.did}
+            removing={removing.name}
+            onClose={() => setRemoving(null)}
+            onDone={() => {
+              setRemoving(null);
+              // The link on screen stopped working with them.
+              setInviteCode(null);
+              void refreshCampaign(campaignDetail.id);
+            }}
+          />
+        )}
+
         {/* Readiness Gate Section */}
         <Panel
           title="Next chapter"
@@ -380,15 +399,20 @@ export default function DmConsole({
             <p className="type-muted">No players yet. Make an invite link above and send it to them.</p>
           ) : readiness ? (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(min(--spacing(62.5),100%),1fr))] gap-3.5">
-              {Object.entries(readiness.perCharacter).map(([id, r]) => (
-                <CharacterCard
-                  key={id}
-                  id={id}
-                  campaignId={selectedCampaignId}
-                  displayName={nameById[id] ?? id}
-                  r={r}
-                />
-              ))}
+              {Object.entries(readiness.perCharacter).map(([id, r]) => {
+                const player = party.find((m) => m.id === id)?.player;
+                const name = nameById[id] ?? "a player";
+                return (
+                  <CharacterCard
+                    key={id}
+                    id={id}
+                    campaignId={selectedCampaignId}
+                    displayName={name}
+                    r={r}
+                    onRemove={isOwner && player && player !== did ? () => setRemoving({ did: player, name }) : undefined}
+                  />
+                );
+              })}
             </div>
           ) : (
             <p className="type-muted">Loading the party…</p>

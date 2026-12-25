@@ -204,6 +204,13 @@ CREATE TABLE IF NOT EXISTS table_talk (
 
 CREATE INDEX IF NOT EXISTS idx_table_talk_campaign ON table_talk (campaign_id, created_at);
 
+-- What Antiphony has still to delete.
+CREATE TABLE IF NOT EXISTS to_forget (
+    uri VARCHAR(512) PRIMARY KEY,
+    data JSONB NOT NULL,
+    added_at TIMESTAMPTZ NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS campaign_invites (
     code VARCHAR(64) PRIMARY KEY,
     campaign_id VARCHAR(128) NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,

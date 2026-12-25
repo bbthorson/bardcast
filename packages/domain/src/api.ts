@@ -57,6 +57,17 @@ export const RulesResponse = z.object({ campaign: Campaign });
 
 export const InviteResponse = z.object({ code: z.string(), campaignId: z.string() });
 
+/** What somebody has recorded in a campaign, counted, before they leave it or are taken out. */
+export const LeavingPreview = z.object({
+  /** Kept in their own account. */
+  inAccount: z.number().int(),
+  /** Kept only by Bardcast's audio service, so leaving deletes them for good. */
+  onlyHere: z.number().int(),
+  /** Some couldn't be counted just now. */
+  unsure: z.boolean().optional(),
+});
+export type LeavingPreview = z.infer<typeof LeavingPreview>;
+
 /** Where an invite leads, before joining. */
 export const InvitePreview = z.object({
   campaignId: z.string(),

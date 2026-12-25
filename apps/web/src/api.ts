@@ -13,6 +13,7 @@ import {
   InvitePreview,
   InviteResponse,
   JoinResponse,
+  LeavingPreview,
   AccountCopyResponse,
   OwnCharactersResponse,
   PartyReadiness,
@@ -82,6 +83,16 @@ export async function joinCampaignApi(code: string, did?: string, characterId?: 
     did,
     failed: "We couldn't add you to that campaign. Try again.",
   });
+}
+
+/** What somebody has recorded in a campaign, before they leave it. */
+export function fetchLeavingApi(campaignId: string, did: string): Promise<LeavingPreview> {
+  return request(campaignPath(campaignId, `/players/${encodeURIComponent(did)}/leaving`), LeavingPreview);
+}
+
+/** Leave a campaign, or as its DM take a player out of it. */
+export function leaveCampaignApi(campaignId: string, did: string, options: { deleteRecordings: boolean }): Promise<void> {
+  return send(campaignPath(campaignId, `/players/${encodeURIComponent(did)}/leave`), { method: "POST", json: options, failed: "That didn't work, so nothing's changed. Try again." });
 }
 
 export function fetchCampaignDetail(campaignId: string): Promise<CampaignDetail | null> {

@@ -52,6 +52,7 @@ beforeEach(async () => {
     store: new InMemoryStore(),
     antiphony: {
       requestTranscript: async () => {},
+      deleteReply: async () => {},
       ensureSpace: async () => {},
       createPrompt: async (input) => {
         if (input.title === failOn) throw new Error("antiphony is down");

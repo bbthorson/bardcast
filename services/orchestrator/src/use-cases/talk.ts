@@ -85,8 +85,8 @@ export async function hearTalk(svc: CoreServices, campaignId: string, notes: Tal
   return heard.flat();
 }
 
-/** They deleted it. If people had replied to it, its place is kept, or what they said would go too. */
-async function letGo(svc: CoreServices, campaignId: string, note: TalkNote): Promise<Heard[]> {
+/** They deleted it, or left the campaign. If people had replied to it, its place is kept, or what they said would go too. */
+export async function letGo(svc: CoreServices, campaignId: string, note: TalkNote): Promise<Heard[]> {
   await svc.store.deleteKeptAnswer(note.uri);
   if (!(await svc.store.listTalk(campaignId)).some((t) => t.under === note.uri)) {
     await svc.store.deleteTalk(note.uri);

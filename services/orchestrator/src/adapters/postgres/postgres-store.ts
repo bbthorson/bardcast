@@ -19,6 +19,7 @@ import type {
   VoiceProfile,
   KeptAnswer,
   TalkNote,
+  ToForget,
   Whisper,
 } from "@bardcast/domain";
 import type { SqlClient } from "../../ports/sql-client.js";
@@ -86,6 +87,10 @@ export class PostgresStore implements Store {
 
   async deleteInvite(code: string): Promise<void> {
     await this.sql.query("DELETE FROM campaign_invites WHERE code = $1", [code]);
+  }
+
+  async deleteInvites(campaignId: string): Promise<void> {
+    await this.sql.query("DELETE FROM campaign_invites WHERE campaign_id = $1", [campaignId]);
   }
 
   async getCharacter(id: string): Promise<CharacterProfile | null> {
@@ -469,6 +474,14 @@ export class PostgresStore implements Store {
     return rows.map((r) => r.data);
   }
 
+  async listKeptBy(campaignId: string, playerDid: string): Promise<KeptAnswer[]> {
+    const rows = await this.sql.query<{ data: KeptAnswer }>(
+      "SELECT data FROM kept_answers WHERE campaign_id = $1 AND data->>'player' = $2 ORDER BY created_at, uri",
+      [campaignId, playerDid],
+    );
+    return rows.map((r) => r.data);
+  }
+
   async listTalk(campaignId: string): Promise<TalkNote[]> {
     const rows = await this.sql.query<{ data: TalkNote }>("SELECT data FROM table_talk WHERE campaign_id = $1 ORDER BY created_at, uri", [campaignId]);
     return rows.map((r) => r.data);
@@ -480,6 +493,21 @@ export class PostgresStore implements Store {
 
   async deleteTalk(uri: string): Promise<void> {
     await this.sql.query("DELETE FROM table_talk WHERE uri = $1", [uri]);
+  }
+
+  async listToForget(limit: number): Promise<ToForget[]> {
+    return (await this.sql.query<{ data: ToForget }>("SELECT data FROM to_forget ORDER BY added_at, uri LIMIT $1", [limit])).map((r) => r.data);
+  }
+
+  async putToForget(recording: ToForget, addedAt: string): Promise<void> {
+    await this.sql.query(
+      "INSERT INTO to_forget (uri, data, added_at) VALUES ($1, $2::jsonb, $3) ON CONFLICT (uri) DO UPDATE SET data = EXCLUDED.data, added_at = EXCLUDED.added_at",
+      [recording.uri, JSON.stringify(recording), addedAt],
+    );
+  }
+
+  async deleteToForget(uri: string): Promise<void> {
+    await this.sql.query("DELETE FROM to_forget WHERE uri = $1", [uri]);
   }
 
   async findKeptAnswer(uri: string): Promise<{ campaignId: string; promptUri?: string } | null> {

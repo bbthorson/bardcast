@@ -60,6 +60,7 @@ class FakeAntiphony implements AntiphonyGateway {
       .map((r) => ({ ...r, ...(this.transcripts.has(r.uri) ? { transcript: this.transcripts.get(r.uri)! } : {}) }))
       .map((r) => ({ ...r, ...(this.transcription.has(r.uri) ? { transcription: this.transcription.get(r.uri)! } : {}) }));
   }
+  async deleteReply() {}
   async requestTranscript(input: Parameters<AntiphonyGateway["requestTranscript"]>[0]) {
     this.requested.push(input);
     this.transcription.set(input.replyUri, "pending");

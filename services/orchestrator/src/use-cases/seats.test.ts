@@ -8,6 +8,7 @@ import { StubIdentityProvider } from "../adapters/stub-identity-provider.js";
 import { StubNarrativeWriter } from "../adapters/stub-narrative-writer.js";
 import { StubVoiceCloner } from "../adapters/stub-voice-cloner.js";
 import type { CoreServices } from "../ports/index.js";
+import { leaveCampaign } from "./leaving.js";
 import { charactersOf, partyOf, takeSeat } from "./seats.js";
 import { writeSheetVersion } from "./sheets.js";
 
@@ -21,6 +22,7 @@ function services(): CoreServices {
     store: new InMemoryStore(),
     antiphony: {
       requestTranscript: async () => {},
+      deleteReply: async () => {},
       ensureSpace: async () => {},
       createPrompt: async () => {
         throw new Error("unused");
@@ -100,6 +102,28 @@ describe("taking a seat", () => {
       code: "conflict",
       message: "you're already at this table as Wren",
     });
+  });
+
+  it("lets somebody who left come back as the same character, where they were, or as another", async () => {
+    const svc = services();
+    await made(svc, ALICE, "char.wren", "Wren");
+    await made(svc, ALICE, "char.ash", "Ash");
+    await table(svc);
+    const sit = (characterId: string) => takeSeat(svc, { campaignId: TABLE, did: ALICE, characterId });
+    const { seat } = await sit("char.wren");
+    await svc.store.putSeat(TABLE, "char.wren", { ...seat, traits: [{ name: "bold", confidence: 0.9 }] as never });
+    const leave = () => leaveCampaign(svc, { campaignId: TABLE, did: ALICE, by: "player" });
+
+    await leave();
+    expect((await svc.store.getSeat(TABLE, "char.wren"))!.closedAt).toBeDefined();
+    expect(await partyOf(svc, TABLE)).toEqual([]);
+    await sit("char.wren");
+    expect(await partyOf(svc, TABLE)).toMatchObject([{ player: ALICE, id: "char.wren", seat: { traits: [{ name: "bold" }] } }]);
+    expect((await svc.store.getSeat(TABLE, "char.wren"))!.closedAt).toBeUndefined();
+
+    await leave();
+    await sit("char.ash");
+    expect((await partyOf(svc, TABLE)).map((m) => m.id)).toEqual(["char.ash"]);
   });
 
   it("only seats your own characters", async () => {

@@ -19,6 +19,7 @@ import type {
   VoiceProfile,
   KeptAnswer,
   TalkNote,
+  ToForget,
   Whisper,
 } from "@bardcast/domain";
 import { PROCESSING_STATUSES } from "@bardcast/domain";
@@ -43,6 +44,7 @@ export class InMemoryStore implements Store {
   private whispers = new Map<string, Whisper>();
   private talk: Array<{ campaignId: string; note: TalkNote }> = [];
   private keptAnswers: Array<{ campaignId: string; promptUri: string | undefined; answer: KeptAnswer }> = [];
+  private toForget = new Map<string, { recording: ToForget; addedAt: string }>();
   private imprints = new Map<string, SealImprint>();
   private handles = new Map<string, { handle: string; signedInAt: string }>();
   private heard = new Map<string, number>();
@@ -88,6 +90,9 @@ export class InMemoryStore implements Store {
   }
   async deleteInvite(code: string) {
     this.invites.delete(code);
+  }
+  async deleteInvites(campaignId: string) {
+    for (const [code, invite] of this.invites) if (invite.campaignId === campaignId) this.invites.delete(code);
   }
 
   async getCharacter(id: string) {
@@ -287,6 +292,9 @@ export class InMemoryStore implements Store {
   async listKeptAnswers(campaignId: string, promptUri?: string) {
     return this.keptAnswers.filter((k) => k.campaignId === campaignId && k.promptUri === promptUri).map((k) => k.answer);
   }
+  async listKeptBy(campaignId: string, playerDid: string) {
+    return this.keptAnswers.filter((k) => k.campaignId === campaignId && k.answer.player === playerDid).map((k) => k.answer);
+  }
   async listTalk(campaignId: string) {
     return this.talk.filter((t) => t.campaignId === campaignId).map((t) => t.note);
   }
@@ -297,6 +305,15 @@ export class InMemoryStore implements Store {
   }
   async deleteTalk(uri: string) {
     this.talk = this.talk.filter((t) => t.note.uri !== uri);
+  }
+  async listToForget(limit: number) {
+    return [...this.toForget.values()].sort((a, b) => a.addedAt.localeCompare(b.addedAt)).slice(0, limit).map((f) => f.recording);
+  }
+  async putToForget(recording: ToForget, addedAt: string) {
+    this.toForget.set(recording.uri, { recording, addedAt });
+  }
+  async deleteToForget(uri: string) {
+    this.toForget.delete(uri);
   }
   async findKeptAnswer(uri: string) {
     const kept = this.keptAnswers.find((k) => k.answer.uri === uri);

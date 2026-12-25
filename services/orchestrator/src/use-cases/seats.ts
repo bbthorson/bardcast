@@ -35,13 +35,14 @@ export interface PartyMember {
   seat: CampaignSeat | null;
 }
 
-/** The player's character at this table, if they've taken a seat. */
+/** The player's character at this table, if they're sitting there. A seat they've left is closed, and doesn't count. */
 export async function seatOf(
   svc: CoreServices,
   campaignId: string,
   did: string,
 ): Promise<{ characterId: string; seat: CampaignSeat; profile: CharacterProfile } | null> {
   for (const { characterId, seat } of await svc.store.listSeats(campaignId)) {
+    if (seat.closedAt) continue;
     const profile = await svc.store.getCharacter(characterId);
     if (profile?.player === did) return { characterId, seat, profile };
   }
@@ -75,7 +76,8 @@ export async function tableCharacterIds(svc: CoreServices, campaignId: string): 
 /**
  * Sit `characterId` down at the table. The player joins the party if they
  * weren't in it. One seat per player per table: bringing the same character
- * again is a no-op, bringing a different one is refused.
+ * again is a no-op, bringing a different one is refused. Somebody who left and
+ * comes back as the same character picks up where that character was.
  */
 export async function takeSeat(
   svc: CoreServices,
@@ -96,7 +98,9 @@ export async function takeSeat(
   const current = await currentSheet(svc, input.characterId);
   if (!current) throw new SeatError(`${profile.displayName} has no sheet yet`, "conflict");
 
-  const seat = joinCampaign({
+  const { closedAt: left, ...before } = (await svc.store.getSeat(input.campaignId, input.characterId)) ?? {};
+  // TODO(bardcast): once players can bring progress home, this seat must remember what they already did.
+  const seat = left ? (before as CampaignSeat) : joinCampaign({
     campaign: `at://${input.campaignId}`,
     sheet: current.sheet,
     sheetRef: current.ref,

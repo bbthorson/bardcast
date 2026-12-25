@@ -58,6 +58,11 @@ export class Shelf implements AudioStorage {
     await this.db.prepare("DELETE FROM test_things WHERE kind = ?1 AND key = ?2").bind(kind, key).run();
   }
 
+  /** Whatever kind of thing it is. */
+  async removeKey(key: string): Promise<void> {
+    await this.db.prepare("DELETE FROM test_things WHERE key = ?1").bind(key).run();
+  }
+
   async put(key: string, data: Uint8Array, contentType: string): Promise<void> {
     const insert = "INSERT INTO test_sounds (key, part, type, bytes) VALUES (?1, ?2, ?3, ?4)";
     const parts = Array.from({ length: Math.max(1, Math.ceil(data.length / PART_BYTES)) }, (_, i) => data.slice(i * PART_BYTES, (i + 1) * PART_BYTES));
