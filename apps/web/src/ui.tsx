@@ -3,7 +3,6 @@ import {
   color,
   episodeWaveform,
   ringStain,
-  splatter,
   waveform,
   type SpeakerSegment,
 } from "@bardcast/brand";
@@ -139,14 +138,9 @@ export function Die({
   );
 }
 
-/** A chapter stop on the trail: a hexagon with a Roman numeral. */
-export function Stop({ numeral, state, className = "" }: { numeral: string; state: "told" | "gathering" | "sealed"; className?: string }) {
-  const tone = { told: "bg-chalk text-felt", gathering: "bg-felt-worn text-chalk", sealed: "bg-felt-raised text-chalk-dim" }[state];
-  return (
-    <div className={`flex size-11 items-center justify-center font-mono text-note font-medium hex ${tone} ${className}`}>
-      {numeral}
-    </div>
-  );
+/** A told chapter's number, on a hexagon over the top of its sheet. */
+export function Stop({ numeral, className = "" }: { numeral: string; className?: string }) {
+  return <div className={`flex size-11 items-center justify-center bg-chalk font-mono text-note font-medium text-felt hex ${className}`}>{numeral}</div>;
 }
 
 /** The DM's handwriting. Chalk on felt, pencil on vellum. Never more than a line. */
@@ -173,19 +167,6 @@ export function RingStain({ seed, tone, className }: { seed: string; tone: "ale"
     <svg viewBox="0 0 100 100" aria-hidden className={`pointer-events-none absolute ${tone === "tea" ? "mix-blend-multiply" : ""} ${className}`}>
       {strokes.map((s, i) => (
         <path key={i} d={s.d} stroke={tone === "ale" ? color.ale : color.tea} strokeWidth={s.width} opacity={s.opacity} fill="none" strokeLinecap="round" />
-      ))}
-    </svg>
-  );
-}
-
-/** Blood, where the story turns dangerous. */
-export function SplatterStain({ seed, className }: { seed: string; className: string }) {
-  const s = useMemo(() => splatter(seed), [seed]);
-  return (
-    <svg viewBox="0 0 100 100" aria-hidden className={`pointer-events-none absolute opacity-60 ${className}`}>
-      <path d={s.main} fill={color.blood} />
-      {s.drops.map((d, i) => (
-        <circle key={i} cx={d.cx} cy={d.cy} r={d.r} fill={color.blood} />
       ))}
     </svg>
   );

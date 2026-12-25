@@ -328,6 +328,16 @@ describe("D1Store (node:sqlite stand-in)", () => {
     expect(await store.listKeptAnswers("camp.k", "at://p/1")).toEqual([answer(2)]);
   });
 
+  it("lists what's said under a campaign's posts, oldest first, and forgets one", async () => {
+    const note = (n: number) => ({ uri: `at:space/t/${n}`, player: "did:plc:a", under: "table", kept: n === 1, createdAt: `2026-12-25T00:00:0${n}.000Z`, ...(n === 2 ? { to: "at:space/t/1" } : {}) });
+    await store.putTalk("camp.t", note(2));
+    await store.putTalk("camp.t", note(1));
+    await store.putTalk("camp.u", note(3));
+    expect(await store.listTalk("camp.t")).toEqual([note(1), note(2)]);
+    await store.deleteTalk(note(1).uri);
+    expect(await store.listTalk("camp.t")).toEqual([note(2)]);
+  });
+
   it("persists chapters and prompts", async () => {
     const campaignId = "camp.chapters";
     const now = new Date().toISOString();

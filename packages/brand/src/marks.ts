@@ -218,28 +218,6 @@ export function ringStain(seed: string, r0 = 35): StainStroke[] {
   });
 }
 
-export interface Splatter {
-  main: string;
-  drops: Array<{ cx: number; cy: number; r: number }>;
-}
-
-/** A blood splatter: a spiky blob plus thrown drops (100×100 box). */
-export function splatter(seed: string): Splatter {
-  const r = rng(seed);
-  const pts: Array<[number, number]> = [];
-  for (let i = 0; i < 28; i++) {
-    const a = (i / 28) * TAU;
-    const rad = 10 * (0.75 + r() * 0.4) + (r() < 0.28 ? 4 + r() * 12 : 0);
-    pts.push([50 + Math.cos(a) * rad, 50 + Math.sin(a) * rad]);
-  }
-  const drops = Array.from({ length: 14 }, () => {
-    const a = r() * TAU;
-    const dist = 20 + r() * 26;
-    return { cx: 50 + Math.cos(a) * dist, cy: 50 + Math.sin(a) * dist, r: Math.max(0.5, 3.2 - dist / 16) * (0.6 + r() * 0.7) };
-  });
-  return { main: smoothClosed(pts), drops };
-}
-
 /** A sheet torn down one side, as a CSS clip-path. */
 export function tornSide(seed: string, side: "left" | "right", teeth = 70, depth = 10): string {
   const r = rng(seed);

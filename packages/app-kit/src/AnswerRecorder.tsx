@@ -1,7 +1,7 @@
 import { useAudioRecorder } from "@antiphony/capture-kit";
 import { pressInto } from "@bardcast/brand";
 import { MAX_AUDIO_DURATION_MS } from "@bardcast/domain";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Button } from "./Button.js";
 import { useReportMicrophone } from "./failures.js";
 import { Notice } from "./Notice.js";
@@ -35,12 +35,14 @@ export interface AnswerRecorderProps {
    */
   onSend: (answer: Answer) => Promise<void>;
   onCancel?: (() => void) | undefined;
+  /** They've started, or have something they haven't sent: leave this where it is until they're done. */
+  onBusy?: ((busy: boolean) => void) | undefined;
   /** Straight on the woods, in the middle, with the question on a card of its own above (`QuestionSheet`'s `apart`). */
   apart?: boolean;
 }
 
 /** Answering, wherever a player is asked something: record, listen back, send. */
-export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send answer", typing, withNote = false, onSend, onCancel, apart = false }: AnswerRecorderProps) {
+export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send answer", typing, withNote = false, onSend, onCancel, onBusy, apart = false }: AnswerRecorderProps) {
   const recorder = useAudioRecorder({ maxDurationMs: MAX_AUDIO_DURATION_MS, analyser: true, fftSize: 4096 });
   useReportMicrophone(recorder);
   const levels = useLevels(recorder.analyser);
@@ -63,6 +65,13 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
       setSending(false);
     }
   }
+
+  const tellBusy = useRef(onBusy);
+  useEffect(() => {
+    tellBusy.current = onBusy;
+  }, [onBusy]);
+  const busy = byHand || (recorder.status !== "idle" && recorder.status !== "error");
+  useEffect(() => tellBusy.current?.(busy), [busy]);
 
   const speaking = useContext(SpeakingAs);
 

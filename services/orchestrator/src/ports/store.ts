@@ -18,6 +18,7 @@ import type {
   StrongRef,
   VoiceProfile,
   KeptAnswer,
+  TalkNote,
   Whisper,
 } from "@bardcast/domain";
 
@@ -150,4 +151,8 @@ export interface Store {
   findKeptAnswer(uri: string): Promise<{ campaignId: string; promptUri?: string } | null>;
   putKeptAnswer(campaignId: string, promptUri: string | undefined, answer: KeptAnswer): Promise<void>;
   deleteKeptAnswer(uri: string): Promise<void>;
+  /** What people have said under a campaign's posts, oldest first (use-cases/chat.ts). */
+  listTalk(campaignId: string): Promise<TalkNote[]>;
+  putTalk(campaignId: string, note: TalkNote): Promise<void>;
+  deleteTalk(uri: string): Promise<void>;
 }

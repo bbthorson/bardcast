@@ -334,6 +334,7 @@ function SignedIn({
             onHeard={onHeard}
             episode={Number(query.get("episode")) || undefined}
             question={query.get("question") ?? undefined}
+            post={query.get("post") ?? undefined}
           />
         );
       case "dm":

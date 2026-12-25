@@ -58,6 +58,18 @@ The home page and the mist use it. Making a character and campaigns still use `P
 - It fills the screen and stays put, clear of a phone's notch and home bar. On a screen too short to share (580px or
   less), it's an ordinary page that scrolls.
 
+## The chat
+
+A campaign's page (`screens/CampaignProgress.tsx`, `components/campaign`; the rules are in
+[`table-talk.md`](table-talk.md)). It's a page that scrolls, oldest first, with its title held at the top and `TalkDock`
+at the bottom.
+
+- **Main posts are cards; replies are on smoked glass under them**, smaller. You're on the right, as on the stage.
+- **The dock says what it answers and who will hear before anyone speaks**, and nothing below the wax moves while
+  they're talking, or letting go would never be heard. `onBusy` says when to leave it alone.
+- Every note goes through `VoiceNote` inside `PlayThrough`. Anything else that makes a sound uses `playAlone`
+  (`sound.ts`), so two things never talk at once.
+
 ## The two menus
 
 The bar's two ends open a log each (`SidePanel`, with an `Entry` per line). **Left is where you are**: the

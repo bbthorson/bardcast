@@ -5,6 +5,7 @@ import {
   CampaignsResponse,
   CampaignSummary,
   CharacterDetail,
+  ChatPage,
   DeviceResponse,
   FailuresResponse,
   Host,
@@ -17,6 +18,7 @@ import {
   PartyReadiness,
   PlayerPlaceResponse,
   PromptsResponse,
+  RepliesResponse,
   RpgActorImportResponse,
   RpgActorLookup,
   RpgActorSyncResponse,
@@ -24,6 +26,7 @@ import {
   SecretsResponse,
   SentResponse,
   type AlertKind,
+  type ChatNote,
   type Failure,
   type FailureKind,
   type AccountCopy,
@@ -101,6 +104,25 @@ export async function fetchPlace(campaignId: string): Promise<PlaceForPlayer | n
 /** The recorded answers to a question, as far as this player may hear them. The links expire: fetch when someone listens. */
 export async function fetchAnswers(campaignId: string, promptUri: string): Promise<PromptAnswer[]> {
   return (await find(campaignPath(campaignId, `/answers?promptUri=${encodeURIComponent(promptUri)}`), AnswersResponse))?.answers ?? [];
+}
+
+/** The campaign as a chat: its newest page, or the one before `before`. The links in it expire, as above. */
+export function fetchChat(campaignId: string, before?: string): Promise<ChatPage> {
+  return request(campaignPath(campaignId, `/chat${before ? `?before=${encodeURIComponent(before)}` : ""}`), ChatPage, { failed: "We couldn't load that. Try again." });
+}
+
+/** Everything said under one post. */
+export async function fetchTalk(campaignId: string, under: string): Promise<ChatNote[]> {
+  return (await find(campaignPath(campaignId, `/chat/replies?under=${encodeURIComponent(under)}`), RepliesResponse))?.replies ?? [];
+}
+
+/** Say something under a post, as yourself. */
+export async function talkApi(campaignId: string, params: { under: string; to?: string | undefined; audio: Blob }): Promise<void> {
+  const form = new FormData();
+  form.append("audio", params.audio, "talk.webm");
+  form.append("under", params.under);
+  if (params.to) form.append("to", params.to);
+  await send(campaignPath(campaignId, "/chat/replies"), { method: "POST", form, failed: "We couldn't send that. Try again." });
 }
 
 /** Secrets told to the DM: every one for the DM, only your own for a player. The links expire, as above. */

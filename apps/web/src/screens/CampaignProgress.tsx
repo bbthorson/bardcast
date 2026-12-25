@@ -1,102 +1,76 @@
-import { Button, HearAnswers, Page, SealMark, ShareButton, Sheet, SpeakingAs } from "@bardcast/app-kit";
-import { voice, voiceHues, type SpeakerSegment } from "@bardcast/brand";
-import { answersOf, HEARD_BY_LINE, isAnswered, myQuestions, promptIsFor, toldSince, PROCESSING_STATUSES, episodeMessage, questionKey, questionMessage, placeTemplate, type CampaignDetail, type PartyReadiness, type PlaceForPlayer, type Player, type PromptWithAnswers, type RollLogEntry, type RpgActorSpriteView, type ScriptLine } from "@bardcast/domain";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Button, Dialog, Page, SealMark, SpeakingAs } from "@bardcast/app-kit";
+import { voiceHues } from "@bardcast/brand";
 import {
-  fetchAnswers,
-  fetchCampaignDetail,
-  fetchCampaignPrompts,
-  fetchPartyReadiness,
-  fetchMyRpgActor,
-  fetchPlace,
-  submitPromptReplyApi,
-} from "../api.js";
-import { AnswerStatus, Secrets } from "../components/campaign/Answers.js";
-import { InlineRecorder } from "../components/campaign/InlineRecorder.js";
-import { ToldChapter, GatheringChapter, SealedChapter } from "../components/campaign/chapters.js";
+  answersOf,
+  chapterPost,
+  episodeMessage,
+  isAnswered,
+  myQuestions,
+  placeTemplate,
+  PROCESSING_STATUSES,
+  promptIsFor,
+  questionKey,
+  questionMessage,
+  TABLE_POST,
+  toldSince,
+  type CampaignDetail,
+  type ChatNote,
+  type ChatPost,
+  type PartyReadiness,
+  type PlaceForPlayer,
+  type Player,
+  type PromptWithAnswers,
+  type RpgActorSpriteView,
+} from "@bardcast/domain";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { fetchCampaignDetail, fetchCampaignPrompts, fetchMyRpgActor, fetchPartyReadiness, fetchPlace, submitPromptReplyApi, talkApi, tellSecretApi } from "../api.js";
+import { chapterViews } from "../components/campaign/chapterView.js";
+import { GatheringChapter, ToldChapter } from "../components/campaign/chapters.js";
+import { notesIn, useChat } from "../components/campaign/chat.js";
+import { PlayThrough } from "../components/campaign/notes.js";
+import { NotePost, QuestionPost, Replies, TablePost, WidePost, type Speaker } from "../components/campaign/Post.js";
+import { TalkDock, targetKey, type Target } from "../components/campaign/TalkDock.js";
 import { PlaceScene, type SceneCharacter } from "../components/place/PlaceScene.js";
-import { campaign, dm, party, type Beat, type ChapterView, type PartyMember, type Roll } from "../fixtures/gawain.js";
-import { imprintFrom, playerSeal, type MySeal } from "../seal.js";
+import { Narration } from "../components/Stage.js";
+import { campaign, dm, party, type ChapterView, type PartyMember } from "../fixtures/gawain.js";
 import { useLiveCampaign } from "../live.js";
-import { path } from "../routes.js";
-import { LoadFailed, Stop } from "../ui.js";
 import { memberName, memberShortName } from "../names.js";
+import { path } from "../routes.js";
+import { imprintFrom, playerSeal, type MySeal } from "../seal.js";
+import { answerCount } from "../tables.js";
+import { LoadFailed, Stop } from "../ui.js";
 
-const ABILITY_SHORT: Record<string, string> = {
-  strength: "str",
-  dexterity: "dex",
-  constitution: "con",
-  intelligence: "int",
-  wisdom: "wis",
-  charisma: "cha",
-};
+const EMPTY_PROMPTS: PromptWithAnswers[] = [];
+/** How far back a link to one post is followed. */
+const PAGES_BACK = 6;
+const TABLE: Target = { is: "reply", under: TABLE_POST, name: "the table" };
+/** This close to the end counts as being there. */
+const NEAR_END = 150;
 
-function segmentsFromScript(script: readonly ScriptLine[]): SpeakerSegment[] {
-  const out: Array<[string, number]> = [];
-  for (const line of script) {
-    if (line.spoken === false) continue;
-    const words = line.text.trim().split(/\s+/).filter(Boolean).length;
-    const weight = Math.max(1, Math.min(8, Math.round(words / 12) || 1));
-    const prev = out[out.length - 1];
-    if (prev && prev[0] === line.speaker) {
-      prev[1] = Math.min(12, prev[1] + weight);
-    } else {
-      out.push([line.speaker, weight]);
-    }
-  }
-  return out;
-}
-
-function rollToDie(roll: RollLogEntry, index: number): Roll {
-  const abilityShort = roll.ability ? (ABILITY_SHORT[roll.ability.toLowerCase()] ?? "chk") : "chk";
-  const mod = roll.modifier >= 0 ? `+${roll.modifier}` : String(roll.modifier);
-  const modeSuffix = roll.mode !== "normal" ? ` (${roll.mode})` : "";
-  const detail = `d20 ${roll.d20}${mod} = ${roll.total} vs DC ${roll.dc}${modeSuffix}`;
-  const rotate = (index % 2 === 0 ? -1 : 1) * (4 + (Math.abs(roll.seed) % 7));
-  if (roll.outcome === "critical-success") {
-    return { value: roll.d20, tone: "crit", label: "nat", rotate, detail };
-  }
-  if (roll.outcome === "critical-failure") {
-    return { value: roll.d20, tone: "fail", label: "nat", rotate, detail };
-  }
-  return {
-    value: roll.total,
-    tone: roll.outcome === "success" ? "success" : "fail",
-    label: abilityShort,
-    rotate,
-    detail,
-  };
-}
-
-function formatBeatForParty(
-  summary: string,
-  partyList: readonly PartyMember[],
-  fallbackSpeaker: string,
-): { who: string; text: string } {
-  for (const member of partyList) {
-    const prefix = `${member.id}: `;
-    if (summary.startsWith(prefix)) {
-      return { who: member.id, text: `${member.shortName}: ${summary.slice(prefix.length)}` };
-    }
-  }
-  return { who: fallbackSpeaker, text: summary };
-}
+/** The sample campaign's own question and chapters. There's nobody to ask for them. */
+const SAMPLE_QUESTION = {
+  campaign: "at://did:web:bardcast.app/app.bardcast.campaign/sample",
+  title: campaign.prompt.text,
+  audience: [],
+  intent: "story",
+  heardBy: "party",
+  createdAt: "",
+} as unknown as PromptWithAnswers;
+const SAMPLE_POSTS: ChatPost[] = [
+  ...campaign.chapters.flatMap((ch, i): ChatPost[] => (ch.state === "told" ? [{ key: chapterPost(i + 1), kind: "chapter", chapter: i + 1, at: "" }] : [])),
+  { key: "question", kind: "question", at: "" },
+];
 
 /**
- * Campaign progress: the quest spine as a hand-drawn trail with a stop per
- * chapter. Told chapters carry a real episode player and the beats that
- * happened; the chapter being gathered shows who's ready to be heard across the
- * readiness gate's three axes.
+ * A campaign as a group chat (docs/table-talk.md): oldest at the top, newest at
+ * the bottom, and the wax to talk into always under your thumb. Main posts are
+ * the game: the DM's questions, what the characters say, places and episodes.
+ * Under each, people talk as themselves.
  *
  * Connects to the orchestrator for live campaign state. Only the sample table
  * (`campaign.id`) falls back to the Sir Gawain fixture; a real campaign shows
  * what the orchestrator has, even when that is an empty party or no chapters.
- *
- * The candle rule: "Answer as <character>" on the DM's question is the single
- * lit action on this screen.
  */
-const EMPTY_PROMPTS: PromptWithAnswers[] = [];
-
 export function CampaignProgress({
   campaignId,
   player,
@@ -107,6 +81,7 @@ export function CampaignProgress({
   onHeard,
   episode,
   question,
+  post: cameForPost,
 }: {
   campaignId?: string;
   player: Player;
@@ -121,6 +96,8 @@ export function CampaignProgress({
   episode: number | undefined;
   /** Came for this question (`questionKey`): ask it before any newer one. */
   question: string | undefined;
+  /** Came for what's been said under this post. */
+  post: string | undefined;
 }) {
   const cId = campaignId || campaign.id;
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
@@ -137,9 +114,14 @@ export function CampaignProgress({
   const readiness = isCurrent ? loadedState.readiness : null;
   const place = isCurrent ? loadedState.place : null;
   const load = isCurrent ? loadedState.load : "loading";
-  const [answering, setAnswering] = useState(false);
-  // The question just answered stays up, finished, until the player moves on.
+  const isSample = !campaignId || campaignId === campaign.id;
+  /** What they've picked to say next, over what the button would do by itself. */
+  const [chosen, setChosen] = useState<Target | null>(null);
+  /** What they're saying right now: a newer message mustn't take its place. */
+  const [pinned, setPinned] = useState<Target | null>(null);
+  const [round, setRound] = useState(0);
   const [sealPressed, setSealPressed] = useState(false);
+  const [seeingParty, setSeeingParty] = useState(false);
   /**
    * Someone's first answer to the whole party also presses their seal. Only those: a
    * mark everyone sees is never made from something said in private.
@@ -150,12 +132,6 @@ export function CampaignProgress({
     await mySeal.press(imprint);
     setSealPressed(true);
   };
-  const [justSent, setJustSent] = useState<string | null>(null);
-  /** The question at the spot they went over to. */
-  const [picked, setPicked] = useState<string | null>(null);
-  // Telling a secret borrows the candle from the DM's question, so only one is ever open.
-  const [telling, setTelling] = useState(false);
-  const isSample = !campaignId || campaignId === campaign.id;
 
   const [attempt, setAttempt] = useState(0);
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
@@ -204,12 +180,8 @@ export function CampaignProgress({
     };
   }, [inRoom, player.did]);
 
-  const arrivedFor = useRef<number | null>(null);
-  useEffect(() => {
-    if (load !== "ready" || !episode || arrivedFor.current === episode) return;
-    arrivedFor.current = episode;
-    document.getElementById(`chapter-${episode}`)?.scrollIntoView();
-  }, [load, episode]);
+  const chat = useChat(isSample ? null : cId, attempt);
+  const posts = isSample ? SAMPLE_POSTS : chat.posts;
 
   const partyList: PartyMember[] = useMemo(() => {
     if (!campaignData?.party || campaignData.party.length === 0) {
@@ -240,151 +212,13 @@ export function CampaignProgress({
 
   const isDm = Boolean(campaignData && campaignData.campaign.dm === player.did);
 
-  /**
-   * The question on the table. A player sees the newest one still waiting on
-   * them, and can answer it as their own character; once they have, it says so
-   * and who the party is waiting on. A DM sees what they last asked and who has
-   * answered, with nothing to press: only the character's own player can answer. Nobody is shown a question meant for someone else.
-   */
-  const activePrompt = useMemo(() => {
-    const sorted = [...prompts].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    const { ask, answered } = mySeat
-      ? myQuestions({ prompts, chapters: campaignData?.chapters ?? [] }, player.did, mySeat.id, sent)
-      : { ask: [], answered: null };
-    const finished = sorted.find((p) => justSent !== null && p.antiphonyPromptUri === justSent);
-    const wentTo = mySeat ? sorted.find((p) => picked !== null && p.antiphonyPromptUri === picked) : undefined;
-    // Once it's answered, or if it was never theirs, the link has done its job.
-    const cameFor = question ? ask.find((p) => questionKey(p) === question) : undefined;
-    const forMe = finished ?? wentTo ?? cameFor ?? ask[0] ?? (isDm ? undefined : answered) ?? undefined;
-    const p = forMe ?? (isDm ? sorted[0] : undefined);
-    if (p) {
-      const nameOf = (id: string) => partyList.find((m) => m.id === id)?.shortName;
-      const asked = p.audience.map((uri) => nameOf(uri.replace(/^at:\/\//, ""))).filter(Boolean);
-      // Until they bring a character, they answer as themselves.
-      const character = mySeat?.profile ? nameOf(mySeat.id) : undefined;
-      const me = forMe && mySeat ? { id: mySeat.id, name: character ?? "yourself" } : null;
-      const done = Boolean(me && (finished || !ask.length || (p === wentTo && isAnswered(p, me.id, sent))));
-      const answers = toldSince(p, campaignData?.chapters ?? []) ? undefined : answersOf(p, mySeat?.id ?? null, sent);
-      return {
-        done,
-        more: done ? ask.length : 0,
-        answers,
-        heading: me && done ? `You answered as ${me.name}.` : me ? voice.promptNotification(character ?? "you") : `You asked ${asked.length > 0 ? asked.join(" and ") : "the party"}`,
-        asked: `asked ${new Date(p.createdAt).toLocaleDateString()}`,
-        text: p.title,
-        scene: p.scene,
-        intent: p.intent ?? ("story" as const),
-        antiphonyPromptUri: p.antiphonyPromptUri,
-        heardBy: p.heardBy,
-        // What there is to listen to: everyone's if it was asked in the open (or you're the DM), otherwise your own.
-        hear: !answers || answers.answered.length === 0 ? null : isDm || p.heardBy === "party" ? "Hear the answers" : done ? "Hear your answer" : null,
-        answerAs: me,
-        // While someone still has to answer, the DM can nudge them where they already talk.
-        share: isDm && campaignData && answers?.waiting.length ? questionMessage(campaignData.id, campaignData.campaign.title, p) : null,
-      };
-    }
-    // The sample table's own question, only when there's no real one.
-    if (!isSample || prompts.length > 0) return null;
-    const sampleName = partyList.find((m) => m.id === campaign.prompt.to)?.shortName ?? "Gawain";
-    return {
-      done: false,
-      more: 0,
-      answers: undefined,
-      heading: voice.promptNotification(sampleName),
-      asked: campaign.prompt.asked,
-      text: campaign.prompt.text,
-      scene: undefined,
-      intent: "story" as const,
-      antiphonyPromptUri: undefined,
-      heardBy: undefined,
-      hear: null,
-      share: null,
-      answerAs: { id: campaign.prompt.to, name: sampleName },
-    };
-  }, [prompts, partyList, isSample, isDm, player.did, mySeat, campaignData, sent, justSent, picked, question]);
-
-  /** Questions put to someone else in the open, once there's something to hear. The DM has these in the console. */
-  const overheard = useMemo(
-    () =>
-      isDm
-        ? []
-        : prompts
-            .filter((p) => p.heardBy === "party" && p.antiphonyPromptUri && p.answers?.answered.length && !promptIsFor(p, player.did, mySeat?.id) && !toldSince(p, campaignData?.chapters ?? []))
-            .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    [prompts, isDm, player.did, mySeat, campaignData],
-  );
-
-  const chapterList: ChapterView[] = useMemo(() => {
-    if (isSample && !campaignData?.chapters.length) return campaign.chapters;
-    const romanNumerals = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
-    const chapters: ChapterView[] = (campaignData?.chapters ?? []).map((ch, idx) => {
-      const state: ChapterView["state"] =
-        ch.status === "ready"
-          ? "told"
-          : PROCESSING_STATUSES.has(ch.status) || ch.status === "awaiting_input"
-            ? "gathering"
-            : "sealed";
-      const when =
-        ch.status === "ready"
-          ? (ch.storyDate ?? "recorded")
-          : PROCESSING_STATUSES.has(ch.status)
-            ? ch.status === "writing"
-              ? "writing chapter…"
-              : "recording the voices…"
-            : ch.status === "script_ready"
-              ? "script ready"
-              : ch.status === "awaiting_input"
-                ? "waiting on the party"
-                : ch.status === "failed"
-                  ? "didn't finish"
-                  : (ch.storyDate ?? "drafting");
-      const spokenWords = ch.script
-        .filter((line) => line.spoken !== false)
-        .reduce((sum, line) => sum + line.text.trim().split(/\s+/).filter(Boolean).length, 0);
-      const minutes = ch.script.length > 0 ? Math.max(1, Math.round(spokenWords / 150)) : 1;
-      const fallbackSpeaker = ch.script.find((l) => l.spoken !== false)?.speaker ?? "narrator";
-      const beats: Beat[] = ch.beats.map((b, bi) => {
-        const formatted = formatBeatForParty(b.summary, partyList, fallbackSpeaker);
-        const roll = ch.rollLog[bi];
-        return {
-          who: formatted.who,
-          text: formatted.text,
-          ...(roll ? { roll: rollToDie(roll, bi) } : {}),
-          ...(b.decisionNode ? { decisionNode: true } : {}),
-        };
-      });
-      return {
-        index: ch.index,
-        numeral: romanNumerals[idx] ?? String(ch.index),
-        title: ch.title,
-        state,
-        when,
-        minutes,
-        segments: segmentsFromScript(ch.script),
-        beats,
-        script: ch.script,
-        pipelineStatus: ch.status,
-        played: 0,
-        ...(ch.audioRef ? { audioRef: ch.audioRef } : {}),
-      };
-    });
-    // The trail always ends at the chapter the party is gathering voices for,
-    // so the readiness gate has somewhere to sit.
-    if (partyList.length > 0 && !chapters.some((c) => c.state === "gathering")) {
-      const n = chapters.length;
-      chapters.push({
-        numeral: romanNumerals[n] ?? String(n + 1),
-        title: n === 0 ? "The first chapter" : "The next chapter",
-        state: "gathering",
-        when: "not yet told",
-      });
-    }
-    return chapters;
+  const chapterList = useMemo((): ChapterView[] => {
+    if (isSample && !campaignData?.chapters.length) return campaign.chapters.map((ch, i) => ({ ...ch, index: i + 1 }));
+    return chapterViews(campaignData?.chapters ?? [], partyList);
   }, [campaignData, isSample, partyList]);
 
   const title = campaignData?.campaign.title || (isSample ? campaign.title : "");
   const eyebrow = campaignData?.campaign.premise || (isSample ? campaign.eyebrow : "");
-  const dmHandle = campaignData ? campaignData.dmHandle && `@${campaignData.dmHandle}` : dm.handle;
 
   const seals = useMemo(
     () => Object.fromEntries(partyList.map((p) => [p.id, playerSeal(p.player ?? p.id, p.imprint, { hue: p.hue, bars: 29 })])),
@@ -393,7 +227,49 @@ export function CampaignProgress({
   const dmDid = campaignData?.campaign.dm;
   const dmImprint = (dmDid === player.did ? mySeal.imprint : null) ?? campaignData?.dmImprint;
   const dmSeal = useMemo(() => playerSeal(dmDid ?? dm.seed, dmImprint, { bone: true, bars: 29 }), [dmDid, dmImprint]);
-  const answerAs = activePrompt?.answerAs ?? null;
+  const dmSpeaker: Speaker = { name: isDm ? "DM" : "Your DM", handle: campaignData ? campaignData.dmHandle : dm.handle.slice(1), seal: dmSeal, you: isDm };
+
+  const whoIs = (did: string): Speaker => {
+    const member = partyList.find((p) => p.player === did);
+    if (member) return { name: member.shortName, handle: campaignData?.party.find((p) => p.player === did)?.handle, hue: member.hue, seal: seals[member.id]!, you: did === player.did };
+    return did === dmDid ? dmSpeaker : { name: "Someone who left", seal: playerSeal(did, null), you: false };
+  };
+
+  /** The same, in the middle of a sentence. */
+  const nameFor = (did: string) => whoIs(did).name.replace(/^(Your DM|Someone)/, (n) => (n === "Your DM" ? "your DM" : "someone"));
+
+  const byUri = useMemo(() => new Map(prompts.map((p) => [p.antiphonyPromptUri, p])), [prompts]);
+  const nameOf = (id: string) => partyList.find((p) => p.id === id)?.shortName ?? "a new player";
+
+  /** The question waiting on them: the one a link brought them for, or the newest. */
+  const waiting = useMemo((): Target | null => {
+    if (isSample) return { is: "turn", prompt: SAMPLE_QUESTION };
+    if (!mySeat) return null;
+    const { ask } = myQuestions({ prompts, chapters: campaignData?.chapters ?? [] }, player.did, mySeat.id, sent);
+    const prompt = (question && ask.find((p) => questionKey(p) === question)) || ask[0];
+    return prompt?.antiphonyPromptUri ? { is: "turn", prompt } : null;
+  }, [isSample, mySeat, prompts, campaignData, player.did, sent, question]);
+
+  /** The newest thing somebody else said, to answer without going looking for it. */
+  const newest = ((): Target => {
+    const mine = (did: string | undefined) => did === player.did;
+    for (const p of [...(posts ?? [])].reverse()) {
+      if (!p.replies) continue;
+      const by = p.kind === "question" ? dmDid : p.note?.player;
+      if (p.kind === "table") return TABLE;
+      if (!by) return { is: "reply", under: p.key, name: "the episode" };
+      if (!mine(by)) return { is: "reply", under: p.key, name: nameFor(by) };
+      const back = [...p.replies.latest].reverse().find((n) => !mine(n.player));
+      if (back) return { is: "reply", under: p.key, to: back.uri, name: nameFor(back.player) };
+    }
+    return TABLE;
+  })();
+
+  const target = pinned ?? chosen ?? waiting ?? newest;
+  const turn = target.is === "turn" ? target.prompt : null;
+  const others = [waiting, newest, TABLE, mySeat ? ({ is: "secret" } as const) : null].flatMap((t, i, all) =>
+    t && targetKey(t) !== targetKey(target) && all.findIndex((x) => x && targetKey(x) === targetKey(t)) === i ? [t] : [],
+  );
 
   /** The place the party is in: who's there, and a marker for each spot with something for this player. */
   const room = useMemo(() => {
@@ -419,31 +295,118 @@ export function CampaignProgress({
       characters,
       markers: [...new Set(moments.map((m) => m.spot))].map((spot) => {
         const here = moments.filter((m) => m.spot === spot);
-        return { spot, done: here.every((m) => m.done), selected: here.some((m) => m.promptUri === activePrompt?.antiphonyPromptUri) };
+        return { spot, done: here.every((m) => m.done), selected: here.some((m) => m.promptUri === turn?.antiphonyPromptUri) };
       }),
       line: moments.length === 0 ? "Nothing for you here yet." : left === 0 ? "You've done everything here for now." : left === 1 ? "One thing left for you to do here." : `${left} things to do here. Tap one to go over.`,
     };
-  }, [place, mySeat, prompts, sent, partyList, mySprite, activePrompt]);
+  }, [place, mySeat, prompts, sent, partyList, mySprite, turn]);
 
   /** Go over to a spot: whatever's still unanswered there first. Tapping it again shows the next thing there. */
   const goTo = (spot: string) => {
     const here = room?.moments.filter((m) => m.spot === spot) ?? [];
     const open = here.filter((m) => !m.done);
     const among = open.length > 0 ? open : here;
-    const next = among[(among.findIndex((m) => m.promptUri === activePrompt?.antiphonyPromptUri) + 1) % among.length];
+    const next = among[(among.findIndex((m) => m.promptUri === turn?.antiphonyPromptUri) + 1) % among.length];
     if (!next) return;
-    setJustSent(null);
-    setPicked(next.promptUri);
+    const prompt = prompts.find((p) => p.antiphonyPromptUri === next.promptUri);
+    if (prompt) setChosen({ is: "turn", prompt });
   };
-  /** Hold on to this question while they answer it: a newer one arriving mid-recording mustn't take its place. */
-  const startAnswering = () => {
-    setPicked(activePrompt?.antiphonyPromptUri ?? null);
-    setTelling(false);
-    setAnswering(true);
-  };
-  const spotOf = room?.moments.find((m) => m.promptUri === activePrompt?.antiphonyPromptUri)?.spot;
-  const whereAsked = room && spotOf ? placeTemplate(room.template).spots.find((s) => s.id === spotOf)?.label : undefined;
   const liveCampaignId = campaignData?.id ?? campaignId ?? campaign.id;
+
+  // --- Where on the chat they are. It opens at the end, and stays there unless they've scrolled up. ---
+  const atEnd = useRef(true);
+  const arrived = useRef(false);
+  const looked = useRef(0);
+  /** Go here once it's on the page. */
+  const goAfter = useRef<string | null>(null);
+  /** Measured from the end, so what's fetched above doesn't move what they're reading. */
+  const keepPlace = useRef<number | null>(null);
+  const lastSeen = useRef<string | undefined>(undefined);
+  const [below, setBelow] = useState(false);
+  const toEnd = useCallback(() => window.scrollTo(0, document.documentElement.scrollHeight), []);
+  const wants = cameForPost ?? (episode ? chapterPost(episode) : undefined);
+  const { earlier, openThread } = chat;
+  const lastKey = posts?.at(-1)?.key;
+  const ready = posts !== null && (isSample || load === "ready");
+
+  useEffect(() => {
+    const onScroll = () => {
+      atEnd.current = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - NEAR_END;
+      if (atEnd.current) setBelow(false);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!ready) return;
+    if (!arrived.current) {
+      const found = wants ? document.getElementById(wants) : null;
+      if (wants && !found && earlier && looked.current++ < PAGES_BACK) {
+        void earlier().catch(() => undefined);
+        return;
+      }
+      arrived.current = true;
+      if (found) {
+        atEnd.current = false;
+        found.scrollIntoView();
+        if (cameForPost) void openThread(cameForPost).catch(() => undefined);
+      } else toEnd();
+    } else if (goAfter.current && document.getElementById(goAfter.current)) {
+      document.getElementById(goAfter.current)!.scrollIntoView({ block: "end" });
+      goAfter.current = null;
+    } else if (keepPlace.current !== null) {
+      window.scrollTo(0, document.documentElement.scrollHeight - keepPlace.current);
+      keepPlace.current = null;
+    } else if (atEnd.current) toEnd();
+    else if (lastSeen.current !== undefined && lastKey !== lastSeen.current) setBelow(true);
+    lastSeen.current = lastKey;
+    // A question is only drawn once `prompts` has it, and a chapter once `chapterList` does.
+  }, [ready, chat.posts, prompts, chapterList, lastKey, wants, cameForPost, earlier, openThread, toEnd]);
+
+  // The dock grows while they record. The last message shouldn't slide under it.
+  const dock = useCallback(
+    (el: HTMLElement | null) => {
+      if (!el) return undefined;
+      const seen = new ResizeObserver(() => {
+        if (atEnd.current) toEnd();
+      });
+      seen.observe(el);
+      return () => seen.disconnect();
+    },
+    [toEnd],
+  );
+
+  const [fetching, setFetching] = useState<"no" | "yes" | "failed">("no");
+  const seeEarlier = async () => {
+    if (!earlier) return;
+    setFetching("yes");
+    keepPlace.current = document.documentElement.scrollHeight - window.scrollY;
+    setFetching(await earlier().then(() => "no" as const, () => "failed" as const));
+  };
+
+  const send = async (to: Target, audio: Blob, note: string) => {
+    setSealPressed(false);
+    if (to.is === "turn") {
+      const promptUri = to.prompt.antiphonyPromptUri!;
+      await submitPromptReplyApi({ campaignId: liveCampaignId, characterId: mySeat!.id, promptUri, audio, ...(note ? { text: note } : {}) }, player.did);
+      if (to.prompt.heardBy === "party" && mySeal.imprint === null) void pressSeal(audio).catch(() => undefined);
+      onAnswered(promptUri);
+    } else if (to.is === "secret") {
+      await tellSecretApi(liveCampaignId, audio);
+    } else {
+      await talkApi(liveCampaignId, { under: to.under, to: to.to, audio });
+    }
+    // Sent, whatever happens to the page after this.
+    if (to.is === "reply") goAfter.current = to.under;
+    else atEnd.current = true;
+    setChosen(null);
+    setPinned(null);
+    setRound((n) => n + 1);
+    // A reply can be under something further back than the newest page.
+    if (to.is === "reply") void chat.renew().catch(reload);
+    else reload();
+  };
 
   if (!isSample && load !== "ready") {
     return (
@@ -463,209 +426,145 @@ export function CampaignProgress({
     );
   }
 
+  const told = campaignData?.chapters ?? [];
+  const replyTo = (p: ChatPost, name: string) => (n?: ChatNote) => setChosen({ is: "reply", under: p.key, to: n?.uri, name: n ? nameFor(n.player) : name });
+  const show = (p: ChatPost) => {
+    const replies = (name: string) => <Replies post={p} whole={chat.whole.has(p.key)} whoIs={whoIs} onOpen={async () => {
+      atEnd.current = false;
+      await openThread(p.key);
+    }} onReply={pinned ? undefined : replyTo(p, name)} />;
+
+    if (p.kind === "table") return <TablePost key={p.key} post={p}>{replies("the table")}</TablePost>;
+    if (p.kind === "answer" || p.kind === "secret") return <NotePost key={p.key} post={p} whoIs={whoIs}>{replies(p.note!.player === player.did ? "your own" : nameFor(p.note!.player))}</NotePost>;
+    if (p.kind === "place") {
+      // Only the place they're in now is drawn. The ones before it are part of the story.
+      const here = room && p.place === room.name && p.key === posts!.filter((x) => x.kind === "place").at(-1)?.key;
+      return (
+        <article key={p.key} id={p.key} className="flex scroll-mt-20 flex-col gap-2">
+          <Narration>
+            <span className="type-eyebrow block">The party reached</span>
+            {p.place}
+          </Narration>
+          {here && (
+            <section aria-label={room.name} className="overflow-hidden rounded-card shadow-card">
+              <PlaceScene template={room.template} characters={room.characters} markers={room.markers} onPick={goTo} disabled={pinned !== null} />
+              <p className="surface-vellum type-muted px-4 py-3">{room.line}</p>
+            </section>
+          )}
+        </article>
+      );
+    }
+    if (p.kind === "chapter") {
+      const ch = chapterList.find((c) => c.index === p.chapter);
+      if (!ch) return null;
+      return (
+        <WidePost key={p.key} id={p.key} under={replies("the episode")}>
+          <Stop numeral={ch.numeral} className="absolute -top-5.5 left-1/2 z-1 -ml-5.5" />
+          <ToldChapter
+            ch={ch}
+            partyList={partyList}
+            share={campaignData ? episodeMessage(campaignData.id, campaignData.campaign.title, { index: p.chapter!, title: ch.title }) : null}
+            isNew={!isDm && campaignData !== null && p.chapter! > Math.max(heard, campaignData.heardThrough ?? 0)}
+            onStart={() => {
+              if (campaignData) onHeard(campaignData.id, p.chapter!);
+            }}
+          />
+        </WidePost>
+      );
+    }
+    const prompt = isSample ? SAMPLE_QUESTION : byUri.get(p.key);
+    if (!prompt) return null;
+    const over = toldSince(prompt, told);
+    const answers = over ? undefined : answersOf(prompt, mySeat?.id ?? null, sent);
+    const mine = Boolean(mySeat && promptIsFor(prompt, player.did, mySeat.id));
+    const spot = room?.moments.find((m) => m.promptUri === p.key)?.spot;
+    const askedOf = prompt.audience.map((uri) => partyList.find((m) => uri === `at://${m.id}` || uri === `at://${m.player}`)).flatMap((m) => (m ? [m.player === player.did ? "you" : m.shortName] : []));
+    return (
+      <QuestionPost
+        key={p.key}
+        post={p}
+        prompt={prompt}
+        dm={dmSpeaker}
+        meta={(spot && room && placeTemplate(room.template).spots.find((s) => s.id === spot)?.label.toLowerCase()) || (askedOf.length > 0 ? `to ${askedOf.join(" and ")}` : undefined)}
+        status={answers && (answers.answered.length > 0 || isDm) ? answerCount(answers, nameOf) : undefined}
+        share={isDm && campaignData && answers?.waiting.length ? questionMessage(campaignData.id, campaignData.campaign.title, prompt) : null}
+        onAnswer={mine && !over && !pinned && turn !== prompt ? () => setChosen({ is: "turn", prompt }) : undefined}
+        again={Boolean(mySeat && isAnswered(prompt, mySeat.id, sent))}
+      >
+        {replies(isDm ? "your own question" : "your DM")}
+      </QuestionPost>
+    );
+  };
+  /** The words a reply answers, so it's never mistaken for another by the same person. */
+  const aboutOf = (t: Target & { is: "reply" }) => {
+    const p = posts?.find((x) => x.key === t.under);
+    const said = t.to ? p?.replies?.latest.find((n) => n.uri === t.to)?.transcript : p?.kind === "question" ? byUri.get(p.key)?.title : p?.kind === "chapter" ? chapterList.find((c) => c.index === p.chapter)?.title : p?.note?.transcript;
+    return said && `“${said}”`;
+  };
+  const coming = chapterList.find((c) => c.state === "gathering");
+  const making = coming?.pipelineStatus && PROCESSING_STATUSES.has(coming.pipelineStatus) ? coming : undefined;
+
   return (
     // Here they speak as their character, in its colour.
-    <SpeakingAs value={(mySeat && seals[mySeat.id]) ?? null}>
-    <Page className="p-0">
-      <div className="flex flex-col gap-2.5 px-6 pt-2 pb-0">
-        <span className="type-eyebrow">{eyebrow}</span>
-        <h1 className="type-h1 text-campaign">{title}</h1>
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex">
-              {partyList.map((p) => (
-                <SealMark key={p.id} seal={seals[p.id]!} size={34} label={p.name} className="-mr-1" />
-              ))}
-            </div>
-            <span className="ml-2 text-label text-on-dim">
-              {partyList.length} {partyList.length === 1 ? "player" : "players"}
-              {dmHandle && (
-                <>
-                  {" "}
-                  · DM <span className="font-mono wrap-anywhere">{dmHandle}</span>
-                </>
-              )}
-            </span>
-          </div>
-          {isDm && (
-            <Button look="paper" href={path.dm(liveCampaignId)}>
-              DM console ›
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {partyList.length === 0 && (
-        <p className="card type-muted mx-4 mt-5.5">
-          No one has joined yet. Your players will show up here once they do.
-        </p>
-      )}
-
-      {room && (
-        <section aria-label={room.name} className="mt-4.5">
-          <PlaceScene template={room.template} characters={room.characters} markers={room.markers} onPick={goTo} disabled={answering || telling} />
-          <div className="flex flex-col gap-0.5 px-6 pt-3 pb-0">
-            <h2 className="type-h2">{room.name}</h2>
-            <p className="type-muted">{room.line}</p>
-          </div>
-        </section>
-      )}
-
-      {/* The DM's question, on paper. */}
-      {activePrompt && (
-        <Sheet className="mx-4 mt-5.5 gap-3.5">
-          <div className="flex items-center gap-2.5">
-            <SealMark seal={dmSeal} size={36} />
-            <div className="flex flex-col">
-              <span className="text-label font-semibold">{whereAsked && !activePrompt.done ? whereAsked : activePrompt.heading}</span>
-              <span className="type-meta">{whereAsked && activePrompt.done ? whereAsked.toLowerCase() : activePrompt.asked}</span>
-            </div>
-          </div>
-          {/* In a place, you find something before you're asked about it. */}
-          {whereAsked && activePrompt.scene && <p className="type-muted">{activePrompt.scene}</p>}
-          <p className="font-display text-prompt leading-[1.35] text-pretty">
-            {activePrompt.text}
-          </p>
-          {!whereAsked && activePrompt.scene && <p className="type-muted">{activePrompt.scene}</p>}
-
-          {(activePrompt.done || !answerAs) && !answering && (
-            <AnswerStatus answers={activePrompt.answers} mine={activePrompt.done} seals={seals} partyList={partyList} />
-          )}
-
-          {sealPressed && activePrompt.done && !answering && mySeat && seals[mySeat.id] && (
-            <div role="status" className="flex items-center gap-3.5">
-              <SealMark seal={seals[mySeat.id]!} size={64} />
-              <p className="type-small">
-                That answer pressed your seal: the shape of your voice, and nothing you said. You can make a new one under You.
-              </p>
-            </div>
-          )}
-
-          {!answering && activePrompt.hear && activePrompt.antiphonyPromptUri && (
-            <HearAnswers key={activePrompt.antiphonyPromptUri} label={activePrompt.hear} count={activePrompt.answers?.answered.length} load={() => fetchAnswers(liveCampaignId, activePrompt.antiphonyPromptUri!)} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} />
-          )}
-
-          {activePrompt.share && !answering && <ShareButton key={activePrompt.share.path} message={activePrompt.share} />}
-
-          {/* Said before recording, not after: who will hear this. */}
-          {answerAs && activePrompt.heardBy && (answering || !activePrompt.done) && (
-            <p className="type-small">
-              {HEARD_BY_LINE[activePrompt.heardBy]}
-            </p>
-          )}
-
-          {!answerAs ? null : answering ? (
-            <InlineRecorder
-              label={`Record as ${answerAs.name}`}
-              sendLabel="Send answer"
-              withNote
-              submit={
-                activePrompt.antiphonyPromptUri
-                  ? async (audio, note) => {
-                      await submitPromptReplyApi(
-                        {
-                          campaignId: liveCampaignId,
-                          characterId: answerAs.id,
-                          promptUri: activePrompt.antiphonyPromptUri!,
-                          audio,
-                          ...(note ? { text: note } : {}),
-                        },
-                        player.did,
-                      );
-                      if (activePrompt.heardBy === "party" && mySeal.imprint === null) void pressSeal(audio).catch(() => undefined);
-                    }
-                  : null
-              }
-              onCancel={() => setAnswering(false)}
-              onSent={() => {
-                setAnswering(false);
-                if (activePrompt.antiphonyPromptUri) {
-                  setJustSent(activePrompt.antiphonyPromptUri);
-                  onAnswered(activePrompt.antiphonyPromptUri);
-                }
-                reload();
-              }}
-            />
-          ) : activePrompt.done ? (
-            <div className="flex flex-wrap gap-2">
-              {activePrompt.more > 0 && (
-                <Button look={telling ? "secondary" : "candle"} onClick={() => { setJustSent(null); setPicked(null); }}>
-                  {activePrompt.more === 1 ? "One more question" : `${activePrompt.more} more questions`}
-                </Button>
-              )}
-              <Button look="quiet" className={activePrompt.more > 0 ? "ml-0" : "-ml-2.5"} onClick={() => startAnswering()}>
-                Record another answer
+    <SpeakingAs value={(mySeat && seals[mySeat.id]) ?? (isDm ? dmSeal : null)}>
+      <PlayThrough notes={notesIn(posts ?? [])} renew={async () => notesIn(await chat.renew())}>
+        <Page className="flex flex-1 flex-col p-0">
+          <div className="surface-felt sticky top-0 z-2 flex items-center gap-3 border-b border-felt-line px-5 py-1.5">
+            <h1 className="min-w-0 flex-1 truncate font-display text-name">{title}</h1>
+            {partyList.length > 0 && (
+              <Button look="bare" aria-haspopup="dialog" aria-label="The party, and who's ready" className="flex min-h-11 items-center" onClick={() => setSeeingParty(true)}>
+                {partyList.map((p) => (
+                  <SealMark key={p.id} seal={seals[p.id]!} size={30} className="-ml-1.5" />
+                ))}
               </Button>
-            </div>
-          ) : (
-            /* The one candle on this screen. */
-            <Button
-              look={telling ? "secondary" : "candle"}
-              onClick={() => startAnswering()}
-            >
-              <span className={`size-3 rounded-full ${telling ? "bg-chalk" : "bg-felt"}`} />
-              {voice.answerAs(answerAs.name)}
+            )}
+            {isDm && (
+              <Button look="tiny" href={path.dm(liveCampaignId)}>
+                Console ›
+              </Button>
+            )}
+          </div>
+
+          <div className="flex flex-1 flex-col gap-6 px-4 pt-5 pb-6">
+            {earlier ? (
+              <Button look="paper" className="self-center" disabled={fetching === "yes"} onClick={() => void seeEarlier()}>
+                {fetching === "yes" ? "Loading…" : fetching === "failed" ? "That didn't load. Try again" : "Earlier"}
+              </Button>
+            ) : (
+              eyebrow && <Narration>{eyebrow}</Narration>
+            )}
+            {partyList.length === 0 && <p className="card type-muted">No one has joined yet. Your players will show up here once they do.</p>}
+            {posts ? posts.map(show) : chat.failed ? <LoadFailed what="what's been said" onRetry={reload} /> : <p className="type-muted">Loading…</p>}
+            {making && <Narration>{making.pipelineStatus === "writing" ? "The next chapter is being written." : "The next chapter is being recorded."}</Narration>}
+          </div>
+
+            <TalkDock
+              ref={dock}
+              target={target}
+              others={others}
+              round={round}
+              about={target.is === "reply" ? aboutOf(target) : undefined}
+              character={isSample ? partyList.find((p) => p.id === campaign.prompt.to)?.shortName : mySeat?.profile ? memberShortName(mySeat) : undefined}
+              pressed={(sealPressed && mySeat && seals[mySeat.id]) || null}
+              below={below}
+              busy={pinned !== null}
+              onBelow={toEnd}
+              onTarget={setChosen}
+              onBusy={(on) => setPinned(on ? target : null)}
+              onSend={isSample ? null : send}
+            />
+        </Page>
+      </PlayThrough>
+      {seeingParty && (
+        <Dialog label="The party" className="w-dialog" onClose={() => setSeeingParty(false)}>
+          <div className="sheet">
+            {coming && <GatheringChapter ch={coming} seals={seals} partyList={partyList} readiness={readiness} hrefOf={(id) => path.character(liveCampaignId, id)} />}
+            <Button look="quiet" className="self-start" onClick={() => setSeeingParty(false)}>
+              Close
             </Button>
-          )}
-        </Sheet>
+          </div>
+        </Dialog>
       )}
-
-      {overheard.length > 0 && (
-        <Sheet className="mx-4 mt-6.5 gap-4">
-          <h2 className="type-h2">Said in front of everyone</h2>
-          {overheard.map((p) => (
-            <div key={p.antiphonyPromptUri} className="flex flex-col items-start gap-1.5">
-              <span className="type-meta">
-                {p.answers!.answered.map((id) => partyList.find((m) => m.id === id)?.shortName ?? "a new player").join(" and ")} answered
-              </span>
-              <p className="font-display text-button leading-[1.35]">{p.title}</p>
-              <HearAnswers label="Hear the answer" count={p.answers!.answered.length} load={() => fetchAnswers(liveCampaignId, p.antiphonyPromptUri!)} nameOf={(id) => partyList.find((p) => p.id === id)?.shortName} />
-            </div>
-          ))}
-        </Sheet>
-      )}
-
-      {(isDm || mySeat) && (
-        <Secrets
-          key={liveCampaignId}
-          campaignId={liveCampaignId}
-          isDm={isDm}
-          partyList={partyList}
-          telling={telling}
-          version={attempt}
-          onTelling={(on) => {
-            if (on) setAnswering(false);
-            setTelling(on);
-          }}
-        />
-      )}
-
-      {/* Up is forward: what's next is at the top, and the start of the story at the foot of the trail. */}
-      <ol className="flex list-none flex-col gap-11 px-4 pt-10 pb-16">
-        {[...chapterList].reverse().map((ch) => (
-          <li key={ch.numeral} id={ch.index ? `chapter-${ch.index}` : undefined} className="relative scroll-mt-6">
-            <Stop numeral={ch.numeral} state={ch.state} className="absolute -top-5.5 left-1/2 z-1 -ml-5.5" />
-            <Sheet className="pt-8">
-              {ch.state === "told" ? (
-                <ToldChapter
-                  ch={ch}
-                  partyList={partyList}
-                  share={campaignData && ch.index !== undefined ? episodeMessage(campaignData.id, campaignData.campaign.title, { index: ch.index, title: ch.title }) : null}
-                  isNew={!isDm && ch.index !== undefined && campaignData !== null && ch.index > Math.max(heard, campaignData.heardThrough ?? 0)}
-                  onStart={() => {
-                    if (ch.index !== undefined && campaignData) onHeard(campaignData.id, ch.index);
-                  }}
-                />
-              ) : ch.state === "gathering" ? (
-                <GatheringChapter ch={ch} seals={seals} partyList={partyList} readiness={readiness} hrefOf={(id) => path.character(liveCampaignId, id)} />
-              ) : (
-                <SealedChapter ch={ch} />
-              )}
-            </Sheet>
-          </li>
-        ))}
-      </ol>
-    </Page>
     </SpeakingAs>
   );
 }

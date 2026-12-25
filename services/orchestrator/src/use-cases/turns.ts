@@ -43,8 +43,8 @@ async function learnFrom(svc: CoreServices, { campaignId, characterId, prompt, r
   }
 }
 
-/** The campaign a recording was made in, who by, and the question it answers if it answers one. Null if it wasn't in a campaign. */
-async function whereSaid(svc: CoreServices, replyUri: string): Promise<{ campaignId: string; member?: PartyMember; prompt?: Prompt } | null> {
+/** The campaign a recording was made in, who by, and the question it answers if it answers one. Null if it wasn't in a campaign, or by nobody in it. */
+export async function whereSaid(svc: CoreServices, replyUri: string): Promise<{ campaignId: string; member?: PartyMember; prompt?: Prompt } | null> {
   const at = parseSpaceRecordUri(replyUri);
   if (!at) return null;
   const kept = await svc.store.findKeptAnswer(replyUri);
@@ -53,7 +53,8 @@ async function whereSaid(svc: CoreServices, replyUri: string): Promise<{ campaig
   if (!campaignId || !campaign) return null;
   const [party, prompts] = await Promise.all([partyOf(svc, campaignId), svc.store.listPrompts(campaignId)]);
   const member = party.find((m) => m.player === at.author);
-  if (!member) return null;
+  // A DM only ever talks as themselves.
+  if (!member) return at.author === campaign.dm ? { campaignId } : null;
   if (kept) {
     const prompt = prompts.find((p) => p.antiphonyPromptUri === kept.promptUri);
     return { campaignId, member, ...(prompt ? { prompt } : {}) };

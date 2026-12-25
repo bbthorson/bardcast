@@ -3,7 +3,8 @@ import { color, on, voiceColor, type Seal } from "@bardcast/brand";
 import type { GroupMessage, PartyReadiness } from "@bardcast/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readinessOf, type ChapterView, type PartyMember } from "../../fixtures/gawain.js";
-import { Die, EpisodeWave, HandNote, SplatterStain } from "../../ui.js";
+import { playAlone } from "../../sound.js";
+import { Die, EpisodeWave, HandNote } from "../../ui.js";
 
 export function ToldChapter({ ch, partyList, share, isNew, onStart }: { ch: ChapterView; partyList: PartyMember[]; share: GroupMessage | null; isNew: boolean; onStart: () => void }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -59,7 +60,7 @@ export function ToldChapter({ ch, partyList, share, isNew, onStart }: { ch: Chap
       el.pause();
       setPlaying(false);
     } else {
-      el.play()
+      playAlone(el)
         .then(() => {
           setPlaying(true);
           if (isNew) onStart();
@@ -251,17 +252,6 @@ export function GatheringChapter({
           <span>voice</span>
         </div>
       </section>
-    </div>
-  );
-}
-
-export function SealedChapter({ ch }: { ch: ChapterView }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="type-meta">{ch.when}</span>
-      <h2 className="type-h2 text-on-dim">{ch.title}</h2>
-      {/* The one stain on this screen: blood, where the story turns dangerous. */}
-      <SplatterStain seed="chapel" className="-top-14.5 -right-6 size-42.5" />
     </div>
   );
 }

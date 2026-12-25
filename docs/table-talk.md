@@ -1,14 +1,29 @@
 # Table talk: a campaign as a group chat
 
-**Status: proposed 2026-12-25. Nothing here is built.** Playing should feel like a group text where everyone
-answers with voice notes. This is what that takes, what it reuses, and what has to be decided first.
+**Status: the chat and replying are built (steps 1 and 2 below). The DM's side, initiative and the way into the
+story aren't.** Playing should feel like a group text where everyone answers with voice notes. The rules below were
+agreed on 2026-12-25.
+
+## The rules
+
+1. **Main posts are your character, and count. Replies are you, and don't.** Taking your turn puts a main post in the
+   chat. Anything said under a post is people talking: Bardcast learns nothing from it and it never reaches a chapter,
+   so nobody has to flip a switch before joking.
+2. **The button always works.** On your turn it says "Take your turn as Wren". Otherwise it says "Reply to Bram" and
+   answers the newest post, with nothing to open first. It always says what it's answering, and who will hear.
+3. **The latest two replies show under each post** and play there. Only a longer thread has to be opened, and it opens
+   in place.
+4. **"At the table" is always open**, for what isn't a reply to anything ("running late tonight").
+5. **Hear others first if you like.** A question can still be asked privately.
+6. **Alerts:** a question that's waiting on you, always as its own kind. A reply, only to whoever was replied to.
+   Nobody's phone rings for other people's chatter.
 
 ## What changes
 
-A campaign's page is a stack of cards today: the question, a secret, the next chapter, the last one. It becomes one
-chat, oldest at the top and newest at the bottom, with a hold-to-talk button always under your thumb.
+A campaign's page was a stack of cards: the question, a secret, the next chapter, the last one. It's one chat now,
+oldest at the top and newest at the bottom, with a hold-to-talk button always under your thumb.
 
-| In the chat | Today |
+| In the chat | Before |
 |---|---|
 | The DM's question, as a message from them | a `Prompt` |
 | Answers, as voice notes under it, with their words | replies, behind "Hear the answers" |
@@ -21,61 +36,57 @@ Notes play one after another, as in any group chat, so catching up is one tap.
 
 ## Threads
 
-Any message can be replied to, and its replies stay together under it.
-
-- **A question is a thread already.** Its answers are its replies, and so is the banter about them: Bram can react to
-  what Wren said without it counting as his answer. Answering is the big button; replying to a note is on the note.
-- **Small in the campaign, whole when opened.** There it's one line under the message: "4 replies" with the seals of
-  who's in it, and a mark if any are new to you. Opening it plays it through from the first one you haven't heard.
-- **One level deep.** A reply to a reply joins the same thread and says whose note it follows. Voice can't be skimmed,
-  so branches inside branches would lose people.
-- **It's heard by whoever heard the message.** A thread under a question only the DM hears stays between that player
-  and the DM. A thread can't be more open, or more private, than what started it.
-- **Alerts go to people in the thread**, when someone replies to them. Nobody else is alerted.
+- **One level deep.** A reply to a reply joins the same thread and says whose it follows ("to Bram"). Voice can't be
+  skimmed, so branches inside branches would lose people.
+- **Only under what the whole party can see.** A question only the DM hears, its answers, and secrets can't be replied
+  to, so nothing said to everyone can hang off something they weren't told.
 
 ## What it reuses
 
-- **Where recordings live.** Table talk is a recording said to the whole party, so it's kept as any party answer is:
-  in the player's own account, in the campaign's space, or at Antiphony if that can't be. Antiphony needs every
-  recording to answer a prompt, so each campaign gets one standing "At the table" prompt in `campaignSpace`, made the
-  first time somebody talks, as secrets have (`use-cases/secrets.ts`). Saving,
-  reading and deleting work as they do for answers. It must not be listed as a question anyone still has to answer.
-- **What replies to what.** The recording's own record can say it: Antiphony's posts carry `reply.root` and
-  `reply.parent`, and today Bardcast sets both to the question. The root stays the question or the standing prompt,
-  and the parent becomes the note it follows. Bardcast keeps the same beside its uri. Check first that Antiphony takes
-  a parent that lives in another player's account. If a note is deleted, its thread shows a gap and carries on.
-- **Not an answer.** Talk under a question must be told apart from answers wherever they're read (`whoAnswered`,
-  `ingestReplies`, the chapter), or a joke would mark someone as having had their turn.
+- **Where recordings live.** A reply is said to the whole party, so it's kept as any party answer is: in the player's
+  own account, in the campaign's space, or at Antiphony if that can't be. Antiphony needs every recording to answer a
+  prompt, so each campaign has one standing "At the table" prompt, made the first time somebody talks, as secrets have.
+  Every reply answers that one, whichever post it's under. It's never listed as a question.
+- **What it's under.** Bardcast keeps that beside the recording's uri (`table_talk`, `use-cases/chat.ts`). The
+  recording's own record names only the standing prompt. Having it name the note it follows would let another app show
+  the same threads, but whether Antiphony takes a parent in another player's account hasn't been checked.
+- **Not an answer.** Because a reply answers the standing prompt and never the question, nothing that reads answers can
+  mistake a joke for somebody's turn.
 - **Showing up by itself.** Every change in a campaign already has everyone look again (`use-cases/turns.ts`), and
   words arrive the same way.
 - **Who may hear.** The same rule as an answer the party hears. Secrets, and questions only the DM hears, never show
   for anyone else, not even as "Wren said something".
 
-## To decide
+## Initiative
 
-1. **Does table talk count as the story?** Proposed: no, unless you say so. The button speaks as you, and a switch
-   beside it says "as Wren". Only what's said as the character teaches Bardcast about them or can reach a chapter.
-   People have to be able to joke without it ending up in an episode.
-2. **Alerts.** Proposed: a new kind, off by default, with several notes close together making one alert. A question
-   that's waiting on you always alerts separately, so chatter never buries your turn.
-3. **Typing.** Proposed: voice first, with typing as the quiet way in, for someone on a train or who can't speak.
-4. **Until you've answered, do you see others' answers?** Proposed: yes. It's a conversation, and hearing Bram go
-   first is what makes Wren want to answer. The DM can still ask privately.
-5. **Threads or one long chat?** Proposed: both, as above. A quick remark goes in the campaign's chat, and a reply
-   goes under what it's about. The hold-to-talk button always says which: "To the table", or "Reply to Bram".
+A mode the DM calls for a fight or a tense scene, not how the campaign always runs. The rest of the time anyone the DM
+has asked can take their turn when they like.
+
+- Bardcast rolls it from the character sheets and shows the order in the chat.
+- Only whoever's up can make a main post. Everyone can still reply to anything, so waiting is when the banter happens.
+- **A turn can't get stuck.** After a time the DM picks, it passes on. That person can still act later in the round, and
+  the DM can skip someone.
+
+## Into the story
+
+A reply can be marked as part of the story, by a player or the DM, and only counts once whoever said it agrees.
 
 ## Order
 
-1. **The chat.** The campaign's page as one chat of what already exists, each question a thread with its answers
-   inside, notes that play through, and the question waiting on you held at the bottom. No new data.
-2. **Talking.** The hold-to-talk button, the standing prompt, replying to any message, and the "as Wren" switch.
-3. **The DM in the same chat.** They ask by talking, and the one next step (ask, wait, write, listen, share) sits
-   at the top. The console keeps the settings.
-4. **Into the story.** What's said in character feeds the next chapter, and quick reactions with your seal.
+1. **Built: the chat.** The campaign's page is one chat of what was already there, notes play through, and the question
+   waiting on you is held at the bottom.
+2. **Built: replying**, under any post the party can see, and at the table.
+3. **The DM in the same chat.** They ask by talking, and the one next step (ask, wait, write, listen, share) sits at the
+   top. The console keeps the settings.
+4. **Initiative.**
+5. **Into the story**, and quick reactions with your seal.
+
+Still open: typing, as the quiet way in for someone on a train or who can't speak. Campaigns only take recordings today.
 
 ## Watch for
 
-- A chat that's long: load the newest first and page back. Signed links last under an hour, so fetch a note's link
-  when it's played.
+- A chat that's long: the newest six questions and everything since load first, and "Earlier" goes back. Signed links
+  last under an hour, so a note that won't play gets a new one and tries again.
+- Each recording on the page is one lookup at Antiphony. If a page gets slow, that's where to look.
 - Every note is transcribed, which costs something each time. Keep the 90-second limit.
 - A player who leaves takes their notes with them, so a chat has to read well with gaps.

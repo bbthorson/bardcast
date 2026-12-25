@@ -182,6 +182,14 @@ export const D1_SCHEMA: readonly string[] = [
     created_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_kept_answers_prompt ON kept_answers (campaign_id, prompt_uri, created_at)`,
+  // What people say under a campaign's posts: where each is and whose, not what was said (use-cases/chat.ts).
+  `CREATE TABLE IF NOT EXISTS table_talk (
+    uri TEXT PRIMARY KEY,
+    campaign_id TEXT NOT NULL,
+    data TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_table_talk_campaign ON table_talk (campaign_id, created_at)`,
   `CREATE TABLE IF NOT EXISTS campaign_invites (
     code TEXT PRIMARY KEY,
     campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
