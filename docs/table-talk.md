@@ -2,7 +2,8 @@
 
 **Status: the chat and replying are built (steps 1 and 2 below). The DM's side, initiative and the way into the
 story aren't.** Playing should feel like a group text where everyone answers with voice notes. The rules below were
-agreed on 2026-12-25.
+agreed on 2026-12-25. Where the party is, rolling, and talking alone with the DM are planned in
+[`play.md`](play.md).
 
 ## The rules
 

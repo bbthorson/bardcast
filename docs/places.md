@@ -2,7 +2,8 @@
 
 **Status: decided 2026-12-22. The tavern (step 1) is built; the rest isn't.** How a campaign stays playable between chapters, and the
 order to build it in. Mocked up on one canvas: character creation as a path, the tavern, and the
-DM's map.
+DM's map. What happens in dangerous places, in battle and on the path between places is
+[`play.md`](play.md).
 
 ## What we decided
 
@@ -142,9 +143,7 @@ told. Still to do:
 
 ### 5. More to do
 
-- Choices and rolls. An action must name a chapter (`CampaignAction.chapter`), so a roll made in a
-  place is staged there and committed with the chapter written from it. The player sees the result
-  right away, and the chapter must honor it.
+- Choices and rolls: planned in [`play.md`](play.md), "Rolling".
 - Questions players leave for each other. Only the DM can ask today.
 - Overhearing a snippet of a friend's `party` moment.
 - Character creation as the path, ending at the tavern door.
