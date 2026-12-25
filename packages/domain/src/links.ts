@@ -1,9 +1,9 @@
 import type { Prompt } from "./campaign.js";
 import { rkeyOfRecordUri } from "./space-uri.js";
 
-/** A campaign's page, opened at one question or one told chapter. */
-export function campaignPath(campaignId: string, at: { question?: string; episode?: number } = {}): string {
-  const query = at.question ? `?question=${encodeURIComponent(at.question)}` : at.episode ? `?episode=${at.episode}` : "";
+/** A campaign's page, opened at one question, one told chapter, or one post in its chat. */
+export function campaignPath(campaignId: string, at: { question?: string; episode?: number; post?: string } = {}): string {
+  const query = at.question ? `?question=${encodeURIComponent(at.question)}` : at.episode ? `?episode=${at.episode}` : at.post ? `?post=${encodeURIComponent(at.post)}` : "";
   return `/campaigns/${encodeURIComponent(campaignId)}${query}`;
 }
 

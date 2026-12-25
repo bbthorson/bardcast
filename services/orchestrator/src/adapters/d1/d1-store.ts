@@ -18,6 +18,7 @@ import type {
   StrongRef,
   VoiceProfile,
   KeptAnswer,
+  TalkNote,
   Whisper,
 } from "@bardcast/domain";
 import type { CampaignInvite, SheetVersion, Store, StoredCreation } from "../../ports/store.js";
@@ -489,6 +490,18 @@ export class D1Store implements Store {
 
   async listKeptAnswers(campaignId: string, promptUri = ""): Promise<KeptAnswer[]> {
     return this.many<KeptAnswer>("SELECT data FROM kept_answers WHERE campaign_id = ?1 AND prompt_uri = ?2 ORDER BY created_at, uri", campaignId, promptUri);
+  }
+
+  async listTalk(campaignId: string): Promise<TalkNote[]> {
+    return this.many<TalkNote>("SELECT data FROM table_talk WHERE campaign_id = ?1 ORDER BY created_at, uri", campaignId);
+  }
+
+  async putTalk(campaignId: string, note: TalkNote): Promise<void> {
+    await this.exec("INSERT INTO table_talk (uri, campaign_id, data, created_at) VALUES (?1, ?2, ?3, ?4)", note.uri, campaignId, JSON.stringify(note), note.createdAt);
+  }
+
+  async deleteTalk(uri: string): Promise<void> {
+    await this.exec("DELETE FROM table_talk WHERE uri = ?1", uri);
   }
 
   async findKeptAnswer(uri: string): Promise<{ campaignId: string; promptUri?: string } | null> {

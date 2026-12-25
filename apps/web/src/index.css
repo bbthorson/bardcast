@@ -46,6 +46,10 @@
     padding: 0 20px max(16px, env(safe-area-inset-bottom));
     gap: 10px;
   }
+  /* The same, in a campaign, where the page scrolls behind it. */
+  .bc-talk {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
   .bc-story {
     flex: 1 0 0;
     padding: 16px 20px 32px;

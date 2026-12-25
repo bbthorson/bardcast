@@ -29,7 +29,7 @@ voices.
 | `felt` | `#111A16` | Page ground. |
 | `feltRaised` | `#18231E` | Cards on felt. |
 | `feltLine` | `#26352E` | Dividers, tracks, alternative buttons. |
-| `feltWorn` | `#4A5C53` | The trail ahead; a chapter being gathered. |
+| `feltWorn` | `#4A5C53` | The path ahead; the edge of what you said in the chat. |
 | `chalk` | `#ECE7DB` | Text on felt; the DM; chalk handwriting. |
 | `chalkDim` | `#A2AA9E` | Secondary text on felt. |
 | `vellum` | `#EFE8D8` | Sheets, episodes. |
@@ -78,7 +78,7 @@ Apps load all four from Google Fonts in `index.html`.
   (the `surface-felt` and `surface-vellum` classes). Character sheets
   have a torn top edge (`tornEdge(seed)`).
 - **Stains.** Allow at most one per screen, placed where nobody is reading: an ale ring on felt, a cup
-  ring on sheets, blood where the story turns dangerous (`ringStain`, `splatter`).
+  ring on sheets (`ringStain`).
 - **Spacing** runs on 4s, with a 24px page gutter on mobile.
 
 ## Voice seals (the mark)
@@ -162,8 +162,8 @@ reset (`base.css`) come from `app-kit` as well, so pages can't drift apart.
   needs you is in the room, looking as they do on that campaign's page. The bar is your characters, the
   board joins or hosts, the door is your campaigns, and the Keeper by the fire is you and your settings.
   What's waiting on you is under it, and the menu goes everywhere the room does.
-- **A campaign's chapters are stops on the trail.** Up is forward, as on the home page: what's next is
-  at the top, and the first chapter is at the bottom.
+- **A campaign is a group chat** (`docs/table-talk.md`): the oldest at the top, the newest at the bottom where
+  you talk.
 
 ## Places: the tavern and the camp
 
@@ -184,8 +184,8 @@ ones with a look of their own:
 - **Episode player.** Each bar of the waveform is tinted by whoever is speaking at that moment, so you
   can scrub to your own lines (`episodeWaveform`). The part already played is full ink; the part
   ahead is at 35%.
-- **Journey.** Chapters are Roman numerals on the trail, each with its sheet, newest at the top. Stops are chalk when a
-  chapter is told, worn felt while it is gathering, and dark once sealed. Story beats are
+- **Chapters** drop into the campaign's chat, each on its own sheet with its Roman numeral on a chalk hexagon over the
+  top. Story beats are
   listed on the sheet as dots in the colour of the character they happened to. The roll that decided a beat sits
   beside it as a thrown die: hearth for a failure, chalk for a success, moss for a natural 20.
 

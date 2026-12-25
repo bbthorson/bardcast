@@ -37,3 +37,4 @@ export * from "./alerts.js";
 export * from "./links.js";
 export * from "./questions.js";
 export * from "./seal-imprint.js";
+export * from "./chat.js";

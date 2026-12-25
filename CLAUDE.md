@@ -54,6 +54,9 @@ kit, not the private repo.
   take them; the narrator's questions are always there. Antiphony keeps a copy of the ones in accounts, so
   delete from both, with `removeFromAccount`. Never post audio flat. Audio in a space plays only from
   signed links that expire within the hour: read one when you need it, never store it.
+- **A reply isn't an answer.** A campaign is a group chat (`docs/table-talk.md`): what's said under a post is people
+  talking (`use-cases/chat.ts`), answers the campaign's standing "At the table" prompt and never the question, and must
+  teach nothing and reach no chapter. Nothing can be replied to that the whole party can't see.
 - **Space URIs are spelled in one file.** Build, parse and validate record URIs only through
   `packages/domain/src/space-uri.ts` (and the `AtUri` schema, which uses it): no
   `startsWith("at://")`, no hand-split paths. Bardcast uses the Spaces beta `at:space/…` format

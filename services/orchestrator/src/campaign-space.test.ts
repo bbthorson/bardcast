@@ -344,3 +344,126 @@ describe("taking turns", () => {
     expect((await as("did:plc:stranger", "/live")).status).toBe(403);
   });
 });
+
+describe("the campaign as a group chat", () => {
+  interface Post {
+    key: string;
+    kind: string;
+    note?: { player: string; audioUrl?: string };
+    replies?: { count: number; latest: Array<{ uri: string; player: string; to?: string }> };
+  }
+  const chat = async (did: string, before = "") => read<{ posts: Post[]; older?: string }>(did, `/chat${before && `?before=${encodeURIComponent(before)}`}`);
+  const post = async (did: string, key: string) => (await chat(did)).posts.find((p) => p.key === key);
+  const talk = async (did: string, under: string, to?: string) => {
+    const res = await send(did, "/chat/replies", { under, ...(to ? { to } : {}) });
+    return { status: res.status, uri: ((await res.json()) as { replyUri?: string }).replyUri };
+  };
+  const answerTo = async (did: string, promptUri: string) => ((await (await reply(did, promptUri)).json()) as { replyUri: string }).replyUri;
+
+  beforeEach(async () => {
+    // Each thing a minute after the last, so there's an order to them.
+    let now = Date.parse("2026-01-01T00:00:00Z");
+    svc.clock = () => new Date((now += 60_000));
+    await as(DM, "");
+  });
+
+  it("has the question, then each answer, and the table always", async () => {
+    const q = await ask({ heardBy: "party" });
+    await reply(WREN, q);
+    const { posts } = await chat(BRAM);
+    expect(posts.map((p) => p.kind).sort()).toEqual(["answer", "question", "table"]);
+    expect(posts.find((p) => p.kind === "answer")!.note).toMatchObject({ player: WREN, audioUrl: expect.stringContaining("signed") });
+  });
+
+  it("shows a private question, its answers and a secret to nobody but that player and the DM", async () => {
+    const q = await ask({ heardBy: "dm", audience: [WREN] });
+    await reply(WREN, q);
+    await send(WREN, "/secrets");
+    expect((await chat(BRAM)).posts.map((p) => p.kind)).toEqual(["table"]);
+    for (const did of [WREN, DM]) expect((await chat(did)).posts.map((p) => p.kind).sort()).toEqual(["answer", "question", "secret", "table"]);
+  });
+
+  it("doesn't let a player hear another's answer to a question the DM asked everyone privately", async () => {
+    const q = await ask({ heardBy: "dm" });
+    await reply(WREN, q);
+    expect((await chat(BRAM)).posts.map((p) => p.kind).sort()).toEqual(["question", "table"]);
+  });
+
+  it("refuses a reply under anything the party can't all see, whoever asks", async () => {
+    const q = await ask({ heardBy: "dm" });
+    const answer = await answerTo(WREN, q);
+    const secret = ((await (await send(WREN, "/secrets")).json()) as { replyUri: string }).replyUri;
+    for (const under of [q, answer, secret, "chapter.1", "nothing"]) {
+      for (const did of [BRAM, WREN, DM]) expect((await talk(did, under)).status, under).toBe(404);
+      expect((await as(BRAM, `/chat/replies?under=${encodeURIComponent(under)}`)).status).toBe(404);
+    }
+    expect((await talk("did:plc:stranger", "table")).status).not.toBe(201);
+    expect((await as("did:plc:stranger", "/chat")).status).not.toBe(200);
+  });
+
+  it("keeps a reply apart from the answers: nobody's turn is taken by a joke", async () => {
+    const q = await ask({ heardBy: "party" });
+    expect((await talk(BRAM, q)).status).toBe(201);
+    expect(await heard(DM, q)).toEqual([]);
+    expect(await secrets(DM)).toEqual([]);
+    const asked = await read<{ prompts: Array<{ answers: { waiting: string[] } }> }>(DM, "/prompts");
+    expect(asked.prompts).toHaveLength(1);
+    expect(asked.prompts[0]!.answers.waiting.sort()).toEqual([BRAM, WREN]);
+    expect((await post(WREN, q))!.replies).toMatchObject({ count: 1, latest: [{ player: BRAM }] });
+  });
+
+  it("brings the latest two replies, and the rest when asked", async () => {
+    const said = [await talk(WREN, "table"), await talk(BRAM, "table"), await talk(DM, "table")].map((r) => r.uri);
+    expect((await post(WREN, "table"))!.replies).toMatchObject({ count: 3, latest: [{ uri: said[1] }, { uri: said[2] }] });
+    const { replies } = await read<{ replies: Array<{ uri: string }> }>(WREN, "/chat/replies?under=table");
+    expect(replies.map((r) => r.uri)).toEqual(said);
+  });
+
+  it("keeps it with Antiphony for someone whose account can't, and it's still no answer or secret", async () => {
+    cannot.add(BRAM);
+    const q = await ask({ heardBy: "party" });
+    await talk(BRAM, q);
+    expect((await post(WREN, q))!.replies).toMatchObject({ count: 1, latest: [{ player: BRAM }] });
+    expect(await heard(DM, q)).toEqual([]);
+    expect(await secrets(DM)).toEqual([]);
+  });
+
+  it("tells whoever was replied to, once, and nobody else", async () => {
+    const q = await ask({ heardBy: "party" });
+    const answer = await answerTo(WREN, q);
+    pushes.length = 0;
+    const first = await talk(BRAM, answer);
+    expect(pushes).toMatchObject([{ kind: "reply", to: WREN, title: expect.stringMatching(/replied to you$/) }]);
+    pushes.length = 0;
+    await talk(WREN, answer, first.uri);
+    expect(pushes.map((p) => p.to)).toEqual([BRAM]);
+    pushes.length = 0;
+    await talk(BRAM, "table");
+    await talk(WREN, answer);
+    expect(pushes).toEqual([]);
+    // One can't be said to follow something in another thread.
+    expect((await talk(BRAM, "table", first.uri)).status).toBe(404);
+  });
+
+  it("loses a reply its player deleted from their account, and carries on", async () => {
+    const { uri } = await talk(WREN, "table");
+    await talk(BRAM, "table");
+    accounts.delete(uri!);
+    copies.delete(uri!);
+    expect((await post(DM, "table"))!.replies).toMatchObject({ count: 1, latest: [{ player: BRAM }] });
+    expect((await store.listTalk(CAMPAIGN)).map((t) => t.player)).toEqual([BRAM]);
+  });
+
+  it("goes back a page at a time without losing or repeating anything", async () => {
+    const asked: string[] = [];
+    for (let i = 0; i < 8; i++) asked.push(await ask({ heardBy: "party", title: `Q${i}` }));
+    await reply(WREN, asked[0]!);
+    const newest = await chat(WREN);
+    const before = await chat(WREN, newest.older);
+    expect(before.older).toBeUndefined();
+    const all = [...before.posts, ...newest.posts].map((p) => p.key);
+    expect(new Set(all).size).toBe(all.length);
+    for (const uri of asked) expect(all).toContain(uri);
+    expect(all.filter((k) => k === "table")).toHaveLength(1);
+  });
+});

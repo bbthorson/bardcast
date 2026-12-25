@@ -148,5 +148,5 @@ export const voice = {
   /** The DM's way in, wherever it's offered. */
   host: "Host a campaign",
   promptNotification: (characterName: string) => `The DM has a question for ${characterName}.`,
-  answerAs: (characterName: string) => `Answer as ${characterName}`,
+  answerAs: (characterName: string) => `Take your turn as ${characterName}`,
 } as const;

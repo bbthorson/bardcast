@@ -29,7 +29,7 @@ export interface Reader {
 }
 
 /** A question put to someone else privately is not even mentioned to the rest of the party. */
-function maySee(prompt: Prompt, reader: Reader, party: PartyMember[]): boolean {
+export function maySee(prompt: Prompt, reader: Reader, party: PartyMember[]): boolean {
   return reader.isDm || prompt.heardBy !== "dm" || party.some((m) => m.player === reader.did && asks(prompt, m));
 }
 

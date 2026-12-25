@@ -186,6 +186,16 @@ CREATE TABLE IF NOT EXISTS kept_answers (
 
 CREATE INDEX IF NOT EXISTS idx_kept_answers_prompt ON kept_answers (campaign_id, prompt_uri, created_at);
 
+-- What people say under a campaign's posts: where each is and whose, not what was said.
+CREATE TABLE IF NOT EXISTS table_talk (
+    uri VARCHAR(512) PRIMARY KEY,
+    campaign_id VARCHAR(128) NOT NULL,
+    data JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_table_talk_campaign ON table_talk (campaign_id, created_at);
+
 CREATE TABLE IF NOT EXISTS campaign_invites (
     code VARCHAR(64) PRIMARY KEY,
     campaign_id VARCHAR(128) NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,

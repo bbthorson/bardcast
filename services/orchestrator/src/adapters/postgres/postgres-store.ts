@@ -18,6 +18,7 @@ import type {
   StrongRef,
   VoiceProfile,
   KeptAnswer,
+  TalkNote,
   Whisper,
 } from "@bardcast/domain";
 import type { SqlClient } from "../../ports/sql-client.js";
@@ -454,6 +455,19 @@ export class PostgresStore implements Store {
       [campaignId, promptUri],
     );
     return rows.map((r) => r.data);
+  }
+
+  async listTalk(campaignId: string): Promise<TalkNote[]> {
+    const rows = await this.sql.query<{ data: TalkNote }>("SELECT data FROM table_talk WHERE campaign_id = $1 ORDER BY created_at, uri", [campaignId]);
+    return rows.map((r) => r.data);
+  }
+
+  async putTalk(campaignId: string, note: TalkNote): Promise<void> {
+    await this.sql.query("INSERT INTO table_talk (uri, campaign_id, data, created_at) VALUES ($1, $2, $3::jsonb, $4)", [note.uri, campaignId, JSON.stringify(note), note.createdAt]);
+  }
+
+  async deleteTalk(uri: string): Promise<void> {
+    await this.sql.query("DELETE FROM table_talk WHERE uri = $1", [uri]);
   }
 
   async findKeptAnswer(uri: string): Promise<{ campaignId: string; promptUri?: string } | null> {
