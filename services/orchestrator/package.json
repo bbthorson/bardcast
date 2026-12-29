@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.20.0",
-    "@antiphony/client": "0.6.1",
+    "@antiphony/client": "0.6.3",
     "@antiphony/shared": "0.20.2",
     "@atproto-labs/did-resolver": "0.4.0",
     "@atproto/common-web": "0.5.22",
@@ -25,7 +25,7 @@
     "@atproto/space": "0.1.2",
     "@bardcast/domain": "*",
     "@bardcast/engagement": "*",
-    "@bbthorson/atproto-cf-auth": "0.9.0",
+    "@bbthorson/atproto-cf-auth": "0.10.0",
     "@bbthorson/pinakes": "2.7.0",
     "@hono/node-server": "^2.1.11",
     "@neondatabase/serverless": "1.2.2",
