@@ -1,5 +1,7 @@
 # CLAUDE.md — Bardcast
 
+Shared rules for every Phonic Factory repo: [engineering standard](https://github.com/phonicfactory/.github/blob/main/FACTORY.md) and [philosophy](https://github.com/phonicfactory/.github/blob/main/PHILOSOPHY.md). Where they disagree with this file, this file wins.
+
 Orientation for an agent or contributor working in this repo. Read this before changing anything.
 
 ## What this is
