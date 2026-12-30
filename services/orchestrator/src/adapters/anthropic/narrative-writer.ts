@@ -420,7 +420,7 @@ ${
   }
 
   private parsed<T extends z.ZodType>(
-    message: { stop_reason: string | null; stop_details?: { category?: string | null } | null; parsed_output?: unknown },
+    message: { stop_reason: string | null; stop_details?: { type: string; category?: string | null } | null; parsed_output?: unknown },
     schema: T,
   ): z.infer<T> {
     if (message.stop_reason === "refusal") throw new NarrativeRefusedError(message.stop_details?.category ?? null);

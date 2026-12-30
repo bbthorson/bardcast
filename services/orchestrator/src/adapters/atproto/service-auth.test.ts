@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { P256Keypair, Secp256k1Keypair } from "@atproto/crypto";
 import { ServiceAuthError } from "../../ports/service-auth.js";
-import { AtprotoServiceAuthVerifier } from "./service-auth.js";
+import { AtprotoServiceAuthVerifier, httpsFetch } from "./service-auth.js";
 import { AUD, didDoc, HOST, LXM, NOW, resolver, serviceJwt } from "./service-auth.fixtures.js";
 
 async function failure(p: Promise<unknown>): Promise<string> {
@@ -74,5 +74,31 @@ describe("AtprotoServiceAuthVerifier", () => {
     const err = await v.verify(await serviceJwt(key), expect_).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(Error);
     expect(err).not.toBeInstanceOf(ServiceAuthError);
+  });
+});
+
+describe("the resolver it runs with", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // Every other test passes its own resolver, so only this one sees what production builds.
+  it("looks up a did:web issuer's document over HTTPS, without following redirects", async () => {
+    const iss = "did:web:pds.example.com";
+    const key = await P256Keypair.create();
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(didDoc(iss, key)));
+    vi.stubGlobal("fetch", fetchImpl);
+
+    const v = new AtprotoServiceAuthVerifier({ now: () => NOW * 1000 });
+    expect(await v.verify(await serviceJwt(key, { iss }), { aud: AUD, lxm: LXM })).toEqual({ iss });
+    const [input, init] = fetchImpl.mock.calls[0]!;
+    const asked = new Request(input, init);
+    expect(asked.url).toBe("https://pds.example.com/.well-known/did.json");
+    expect(asked.redirect).toBe("error");
+  });
+
+  it("asks nothing of a host that isn't HTTPS", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchImpl);
+    await expect(httpsFetch("http://localhost:3000/.well-known/did.json")).rejects.toThrow("not HTTPS");
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

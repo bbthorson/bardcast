@@ -35,8 +35,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@atproto/jwk-jose": "0.3.0",
-    "@atproto/oauth-client": "0.12.0",
+    "@atproto/jwk-jose": "0.2.5",
+    "@atproto/oauth-client": "0.10.2",
     "@electric-sql/pglite": "0.6.4",
     "@types/node": "^26.6.12",
     "tsx": "^4.23.16",
