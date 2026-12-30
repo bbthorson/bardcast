@@ -88,6 +88,14 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
+      # setup-node ignores `packageManager`, and Node 26 bundles npm 11.
+      - name: Use the pinned npm
+        run: |
+          set -euo pipefail
+          WANT="$(node -p "require('./package.json').packageManager" | sed 's/^npm@//; s/+.*//')"
+          if [ "$(npm --version)" != "$WANT" ]; then npm install -g "npm@$WANT"; fi
+          npm --version
+
       - run: npm ci
 
       # The Worker serves apps/web/dist as its static assets.

@@ -40,16 +40,17 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      # Files, exports and dependencies nothing uses.
-      - run: npm run knip
-      - run: npm run lint:lore
-      - run: npm test
-      - run: npm run build
+      # setup-node ignores `packageManager`, and Node 26 bundles npm 11.
+      - name: Use the pinned npm
+        run: |
+          set -euo pipefail
+          WANT="$(node -p "require('./package.json').packageManager" | sed 's/^npm@//; s/+.*//')"
+          if [ "$(npm --version)" != "$WANT" ]; then npm install -g "npm@$WANT"; fi
+          npm --version
 
-      # Bundles the Worker as deploy.yml will, but uploads nothing and needs no
-      # Cloudflare credentials. After the build: it packs apps/web/dist.
-      - name: Check the Worker bundles
-        run: npx wrangler deploy --dry-run
+      - run: npm ci
+
+      # Types, lint, knip, lore lint, tests, build, then a dry-run Worker bundle.
+      # The bundle comes last because it packs apps/web/dist. It uploads nothing
+      # and needs no Cloudflare credentials.
+      - run: npm run verify
