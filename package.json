@@ -25,7 +25,7 @@
     "deploy:test-copy": "npm run build -w @bardcast/web && wrangler deploy -c wrangler.test-copy.jsonc"
   },
   "devDependencies": {
-    "@bbthorson/pinakes": "2.7.0",
+    "@bbthorson/pinakes": "2.8.0",
     "@eslint/js": "10.0.1",
     "eslint": "10.16.0",
     "eslint-plugin-react-hooks": "7.1.1",
