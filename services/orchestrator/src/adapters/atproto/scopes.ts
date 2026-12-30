@@ -7,7 +7,7 @@ import {
   SpaceTypes,
 } from "@bardcast/domain";
 import { BlobPermission, RepoPermission, RpcPermission } from "@atproto/oauth-scopes";
-import { spaceScope } from "@bbthorson/atproto-cf-auth/spaces";
+import { spaceScope } from "@phonicfactory/atproto-cf-auth/spaces";
 
 /**
  * What Bardcast asks a player's PDS for at sign-in.

@@ -1,13 +1,13 @@
 import { AtUri } from "@atproto/syntax";
-import { parseSpaceRecordUri, parseSpaceUri, spaceUri } from "@bbthorson/atproto-cf-auth/spaces";
+import { parseSpaceRecordUri, parseSpaceUri, spaceUri } from "@phonicfactory/atproto-cf-auth/spaces";
 
-export { parseSpaceRecordUri, parseSpaceUri, spaceRecordUri, spaceUri, type SpaceParts } from "@bbthorson/atproto-cf-auth/spaces";
+export { parseSpaceRecordUri, parseSpaceUri, spaceRecordUri, spaceUri, type SpaceParts } from "@phonicfactory/atproto-cf-auth/spaces";
 
 /**
  * The one place Bardcast reads or builds an atproto record URI.
  *
  * Bardcast doesn't spell URIs itself. Space URIs come from
- * `@bbthorson/atproto-cf-auth/spaces`, shared with our other apps, and the rest
+ * `@phonicfactory/atproto-cf-auth/spaces`, shared with our other apps, and the rest
  * from `@atproto/syntax`. Both take the Spaces public beta `at:space/{authority}/{spaceType}/{skey}/{author}/{collection}/{rkey}`
  * format (adopted in Antiphony contract 0.11.0 / `@antiphony/shared` 0.16.0
  * and graduated to `@atproto/syntax` 0.8.0).

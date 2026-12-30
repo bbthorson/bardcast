@@ -22,7 +22,7 @@ import {
   durableObjectLock,
   memoryStore,
   type DurableObjectNamespaceLike,
-} from "@bbthorson/atproto-cf-auth/server";
+} from "@phonicfactory/atproto-cf-auth/server";
 import { ElevenLabsVoiceCloner } from "./elevenlabs/voice-cloner.js";
 import { ElevenLabsAudioRenderer, type AudioStorageAdapter } from "./elevenlabs/audio-renderer.js";
 import { ClaudeNarrativeWriter } from "./anthropic/narrative-writer.js";

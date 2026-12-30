@@ -6,7 +6,7 @@ import {
   type AtprotoAuth,
   type AtprotoAuthOptions,
   type AuthStore,
-} from "@bbthorson/atproto-cf-auth/server";
+} from "@phonicfactory/atproto-cf-auth/server";
 import { Hono } from "hono";
 import type { IdentityProvider } from "../../ports/identity-provider.js";
 import { BARDCAST_GROUP_SCOPE, BARDCAST_SCOPE, CAMPAIGN_HOST_SCOPE, CAMPAIGN_PLAYER_SCOPE, PLAYER_SPACE_SCOPE, PRIVATE_HOST_SCOPE, PRIVATE_PLAYER_SCOPE } from "./scopes.js";
@@ -42,7 +42,7 @@ export interface AtprotoConfig {
 
 /**
  * Bardcast's AT-Protocol identity layer, on the shared
- * `@bbthorson/atproto-cf-auth` package (also used by Brad's other Bluesky apps).
+ * `@phonicfactory/atproto-cf-auth` package (also used by Brad's other Bluesky apps).
  * The package runs the OAuth flow, the session cookie and the stores; this
  * adapter maps its user onto Bardcast's `Player` and mounts its routes at
  * `/atproto`, where the web app expects them.

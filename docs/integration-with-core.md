@@ -2,14 +2,14 @@
 
 How Bardcast relates to the call/response engine (**Antiphony**). Updated 2026-10-11, after a
 design review across Antiphony, Vox Pop and Bardcast. The platform side is in Antiphony's
-[`specs/atproto-authority-model.md`](https://github.com/bbthorson/antiphony/blob/master/specs/atproto-authority-model.md)
+[`specs/atproto-authority-model.md`](https://github.com/phonicfactory/antiphony/blob/master/specs/atproto-authority-model.md)
 (D1, D2, D6, D8, replaced in part by `audio-service-and-groups.md`) and
-[`specs/cross-repo-design.md`](https://github.com/bbthorson/antiphony/blob/master/specs/cross-repo-design.md).
+[`specs/cross-repo-design.md`](https://github.com/phonicfactory/antiphony/blob/master/specs/cross-repo-design.md).
 
 ## Calling Antiphony
 
 Antiphony is a **headless** store for AT-Protocol-shaped audio posts. It holds no user data and
-does no user sign-in: AT-Proto OAuth is Bardcast's job (`@bbthorson/atproto-cf-auth`).
+does no user sign-in: AT-Proto OAuth is Bardcast's job (`@phonicfactory/atproto-cf-auth`).
 
 - **One credential: AT Protocol ES256 signed service-auth JWTs.** Bardcast authenticates every
   XRPC call with `Authorization: Bearer <jwt>`, signed per request with its P-256 key
@@ -28,7 +28,7 @@ does no user sign-in: AT-Proto OAuth is Bardcast's job (`@bbthorson/atproto-cf-a
 
 ## Who keeps what
 
-**Decided 2026-11-01** (Antiphony's [`specs/audio-service-and-groups.md`](https://github.com/bbthorson/antiphony/blob/master/specs/audio-service-and-groups.md)): **members own what they write, and work Bardcast
+**Decided 2026-11-01** (Antiphony's [`specs/audio-service-and-groups.md`](https://github.com/phonicfactory/antiphony/blob/master/specs/audio-service-and-groups.md)): **members own what they write, and work Bardcast
 generates belongs to the table.** A standalone campaign runs directly in a campaign space under
 `BARDCAST_DID` (`did:web:bardcast.app`). When a table wants to share identity and membership across
 multiple campaigns (or carry the group across apps), it can optionally link an Atmosphere Group

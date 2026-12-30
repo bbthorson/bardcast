@@ -25,7 +25,7 @@
     "@atproto/space": "0.1.2",
     "@bardcast/domain": "*",
     "@bardcast/engagement": "*",
-    "@bbthorson/atproto-cf-auth": "0.10.0",
+    "@phonicfactory/atproto-cf-auth": "0.10.0",
     "@bbthorson/pinakes": "2.8.0",
     "@hono/node-server": "^2.1.11",
     "@neondatabase/serverless": "1.2.2",

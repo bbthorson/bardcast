@@ -1,5 +1,5 @@
 import { OAuthClient } from "@atproto/oauth-client";
-import { d1Store, memoryStore } from "@bbthorson/atproto-cf-auth/server";
+import { d1Store, memoryStore } from "@phonicfactory/atproto-cf-auth/server";
 import { PwaEngagementChannel } from "@bardcast/engagement";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../app.js";

@@ -1,4 +1,4 @@
-import type { DurableObjectNamespaceLike } from "@bbthorson/atproto-cf-auth/server";
+import type { DurableObjectNamespaceLike } from "@phonicfactory/atproto-cf-auth/server";
 import type { Hono } from "hono";
 import { buildServices, migrateD1, type D1Database, type R2Bucket, type WorkersAiBinding } from "./adapters/index.js";
 import { watching } from "./adapters/live-room.js";
@@ -7,7 +7,7 @@ import type { CoreServices } from "./ports/index.js";
 import { forgetWaiting, freeStuckChapters, publishDueCharacters, recheckSpaces, reportFailure } from "./use-cases/index.js";
 
 // The Durable Object behind sign-in's refresh lock (`AUTH_LOCK` in wrangler.jsonc).
-export { AuthLock } from "@bbthorson/atproto-cf-auth/server";
+export { AuthLock } from "@phonicfactory/atproto-cf-auth/server";
 // The one behind watching a campaign, or a character being made (`LIVE`).
 export { LiveRoom } from "./adapters/live-room.js";
 

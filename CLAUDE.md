@@ -123,7 +123,7 @@ into the loop. `apps/web` is the live PWA; `packages/engagement/src/adapters/blu
   console is its `/dm` page (`src/dm`), loaded only when opened. Decided 2026-12-22: no second app.
 - Rules data: `@bardcast/srd`, a generated, typed subset of the D&D SRD 5.2.
 - Validation: **Zod** (matches Antiphony).
-- Identity: **@bbthorson/atproto-cf-auth** (AT-Proto OAuth on Workers: players sign in with their own PDS; Bardcast never handles passwords). See `docs/hosting.md`.
+- Identity: **@phonicfactory/atproto-cf-auth** (AT-Proto OAuth on Workers: players sign in with their own PDS; Bardcast never handles passwords). See `docs/hosting.md`.
 
 ## Conventions
 

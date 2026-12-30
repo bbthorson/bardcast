@@ -1,4 +1,4 @@
-import { durableObjectLock, type DurableObjectNamespaceLike } from "@bbthorson/atproto-cf-auth/server";
+import { durableObjectLock, type DurableObjectNamespaceLike } from "@phonicfactory/atproto-cf-auth/server";
 import type { Live } from "../ports/live.js";
 
 /** Workers' own globals, which the Node types don't know. */

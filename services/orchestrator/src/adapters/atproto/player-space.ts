@@ -1,5 +1,5 @@
 import { parseSpaceRecordUri, parseSpaceUri, spaceOfRecordUri, SpaceTypes, type StrongRef } from "@bardcast/domain";
-import { grantsScope } from "@bbthorson/atproto-cf-auth/spaces";
+import { grantsScope } from "@phonicfactory/atproto-cf-auth/spaces";
 import { PlayerRepoError } from "../../ports/player-repo.js";
 import type { PlayerSpace } from "../../ports/player-space.js";
 import { refusalCode, type OAuthSessionLike } from "./put-record.js";

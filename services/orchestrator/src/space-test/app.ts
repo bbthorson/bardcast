@@ -1,5 +1,5 @@
 import type { AntiphonyClient } from "@antiphony/client";
-import { type AuthStore, createAtprotoAuth, grantsScope } from "@bbthorson/atproto-cf-auth/server";
+import { type AuthStore, createAtprotoAuth, grantsScope } from "@phonicfactory/atproto-cf-auth/server";
 import { type Context, Hono } from "hono";
 import { streamText } from "hono/streaming";
 import { type Account, type Check, OWNER_SCOPE, type Saved, SpaceTest, STRANGER_SCOPE } from "./checks.js";

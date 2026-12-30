@@ -38,7 +38,7 @@ export interface ConfirmationResult {
  * TODO(bardcast): add group-account OAuth operations (`prompt=create`,
  * `com.atproto.space.createSpace` with `org.atgrp.policy`, shared app sessions,
  * and `org.atgrp.invite` delivery) once group-account OAuth is wired into
- * `@bbthorson/atproto-cf-auth`.
+ * `@phonicfactory/atproto-cf-auth`.
  */
 export interface GroupHostGateway {
   /**

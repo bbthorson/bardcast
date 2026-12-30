@@ -6,7 +6,7 @@ import {
   type HandleSuggestion,
   type RecentAccount,
   type SignInController,
-} from "@bbthorson/atproto-cf-auth/client";
+} from "@phonicfactory/atproto-cf-auth/client";
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { recentAccounts } from "../session.js";
 
@@ -14,7 +14,7 @@ import { recentAccounts } from "../session.js";
  * The sign-in dialog. Sign-in lives behind a header button now (not a full-page
  * gate), so the marketing landing stays visible behind this overlay.
  *
- * The state is `@bbthorson/atproto-cf-auth`'s sign-in controller (handle
+ * The state is `@phonicfactory/atproto-cf-auth`'s sign-in controller (handle
  * normalising and checking, one sign-in at a time, leaving "loading" when the
  * page comes back from the back/forward cache, remembered accounts); the markup
  * is ours, in Felt & Vellum. Handles are suggested as they type, which sends
