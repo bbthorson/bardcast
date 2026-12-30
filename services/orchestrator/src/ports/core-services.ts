@@ -15,6 +15,7 @@ import type { RpgActorWriter } from "./rpg-actor-writer.js";
 import type { GroupHostGateway } from "./group-host.js";
 import type { PlayerRepo } from "./player-repo.js";
 import type { CampaignSpaces } from "./campaign-space.js";
+import type { SpacePolicies } from "./space-policies.js";
 import type { PlayerSpace, SpaceRecordings } from "./player-space.js";
 
 /**
@@ -55,6 +56,8 @@ export interface CoreServices {
   ownSpace?: { account: PlayerSpace; antiphony: SpaceRecordings };
   /** Campaigns' spaces in their DMs' accounts. Absent without real sign-in, or a key to come in with, and then answers stay with Antiphony. */
   campaignSpaces?: CampaignSpaces;
+  /** Who may use those, kept at Bouncer. Absent without `BOUNCER_DID`, and then their hosts ask Bardcast itself (`managingApp`). */
+  spacePolicies?: SpacePolicies;
   /** Alerts on players' devices. Absent without a `VAPID_PRIVATE_KEY`, and then nobody is offered them. */
   alerts?: { publicKey(): string; accepts(endpoint: string): boolean };
   /** DIDs of whoever runs Bardcast: told when something fails, and nobody else is. */

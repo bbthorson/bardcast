@@ -89,37 +89,29 @@ function isoDate(value: string | Date | undefined): string {
   return value ?? new Date().toISOString();
 }
 
-/**
- * Build a `ServiceAuthSigner` for `@phonicfactory/antiphony-client` when `serviceAuthKey` + `appDid`
- * are configured: mints short-lived ES256 AT Protocol service-auth JWTs bound to each
- * XRPC method (`lxm`), sent as `Authorization: Bearer <jwt>`.
- */
-export function buildAntiphonyServiceAuthSigner(
-  config: AntiphonyServiceAuthConfig,
-): ServiceAuthSigner | undefined {
-  if (config.serviceAuthKey && config.appDid) {
-    const rawKey = config.serviceAuthKey.trim();
-    let signerPromise: Promise<ServiceAuthSigner> | undefined;
-    const getSigner = (): Promise<ServiceAuthSigner> => {
-      if (!signerPromise) {
-        signerPromise = (async () => {
-          const privateKey = rawKey.startsWith("{")
-            ? await importPrivateKeyJwk(JSON.parse(rawKey) as JwkInput)
-            : await importPrivateKeyPkcs8(rawKey);
-          return createServiceAuthSigner({
-            iss: config.appDid!,
-            aud: config.antiphonyServiceDid ?? "did:web:api.antiphony.dev",
-            kid: config.serviceAuthKid ?? "atproto",
-            privateKey,
-          });
-        })();
-      }
-      return signerPromise;
-    };
-    return async (operation) => (await getSigner())(operation);
-  }
+/** Mints short-lived ES256 AT Protocol service-auth JWTs from Bardcast to one service, each bound to one XRPC method (`lxm`). */
+export function buildServiceAuthSigner(config: { appDid: `did:${string}`; key: string; kid?: string | undefined; aud: string }): ServiceAuthSigner {
+  const rawKey = config.key.trim();
+  let signer: Promise<ServiceAuthSigner> | undefined;
+  const load = async (): Promise<ServiceAuthSigner> =>
+    createServiceAuthSigner({
+      iss: config.appDid,
+      aud: config.aud,
+      kid: config.kid ?? "atproto",
+      privateKey: rawKey.startsWith("{") ? await importPrivateKeyJwk(JSON.parse(rawKey) as JwkInput) : await importPrivateKeyPkcs8(rawKey),
+    });
+  return async (operation) => (await (signer ??= load()))(operation);
+}
 
-  return undefined;
+/** The signer for `@phonicfactory/antiphony-client`, when `serviceAuthKey` and `appDid` are configured. */
+export function buildAntiphonyServiceAuthSigner(config: AntiphonyServiceAuthConfig): ServiceAuthSigner | undefined {
+  if (!config.serviceAuthKey || !config.appDid) return undefined;
+  return buildServiceAuthSigner({
+    appDid: config.appDid,
+    key: config.serviceAuthKey,
+    kid: config.serviceAuthKid,
+    aud: config.antiphonyServiceDid ?? "did:web:api.antiphony.dev",
+  });
 }
 
 export function buildAntiphonyClient(config: {

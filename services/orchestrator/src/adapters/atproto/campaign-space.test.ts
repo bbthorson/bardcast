@@ -5,6 +5,7 @@ import { CAMPAIGN_HOST_SCOPE, PLAYER_SPACE_SCOPE, PRIVATE_HOST_SCOPE } from "./s
 
 const DM = "did:plc:dm";
 const APP = "did:web:bardcast.app";
+const BOUNCER = "did:web:bouncer.example#bouncer";
 const SPACE = `at:space/${DM}/app.bardcast.space.campaign/campaign.1a2b`;
 
 async function spaces(opts: { scope?: string; answer?: Response; signedIn?: boolean } = {}) {
@@ -18,14 +19,14 @@ async function spaces(opts: { scope?: string; answer?: Response; signedIn?: bool
       return opts.answer ?? Response.json({ space: SPACE });
     },
   };
-  const made = new AtprotoCampaignSpaces({ restoreSession: async () => (opts.signedIn === false ? null : session), appDid: APP, appKey: JSON.stringify(jwk) });
+  const made = new AtprotoCampaignSpaces({ restoreSession: async () => (opts.signedIn === false ? null : session), appDid: APP, managingApp: BOUNCER, appKey: JSON.stringify(jwk) });
   const key = await P256Keypair.import(new Uint8Array(Buffer.from(jwk.d!, "base64url")));
   return { made, asked, key };
 }
 const campaign = { dm: DM, campaignId: "campaign.1a2b" };
 
 describe("a campaign's space in its DM's account", () => {
-  it("is keyed by the campaign, and has Bardcast say who may come in", async () => {
+  it("is keyed by the campaign, and has its managing app say who may come in", async () => {
     const { made, asked } = await spaces();
     expect(await made.open(campaign)).toBe(SPACE);
     expect(asked).toEqual([
@@ -34,7 +35,7 @@ describe("a campaign's space in its DM's account", () => {
         body: {
           spaceType: "app.bardcast.space.campaign",
           skey: "campaign.1a2b",
-          policy: { $type: "com.atproto.managedspace.policy", managingApp: `${APP}#bardcast_spaces` },
+          policy: { $type: "com.atproto.managedspace.policy", managingApp: BOUNCER },
         },
       },
     ]);
@@ -45,7 +46,7 @@ describe("a campaign's space in its DM's account", () => {
     const answer = () => Response.json({ error: "SpaceAlreadyExists" }, { status: 400 });
     const { made, asked } = await spaces({ scope: `atproto ${PRIVATE_HOST_SCOPE}`, answer: answer() });
     expect(await made.open({ ...campaign, player })).toBe(`at:space/${DM}/app.bardcast.space.whisper/campaign.1a2b:${player}`);
-    expect(asked[0]!.body).toMatchObject({ spaceType: "app.bardcast.space.whisper", skey: `campaign.1a2b:${player}`, policy: { managingApp: `${APP}#bardcast_spaces` } });
+    expect(asked[0]!.body).toMatchObject({ spaceType: "app.bardcast.space.whisper", skey: `campaign.1a2b:${player}`, policy: { managingApp: BOUNCER } });
     const before = await spaces();
     expect(await before.made.open({ ...campaign, player })).toBeNull();
     expect(before.asked).toEqual([]);

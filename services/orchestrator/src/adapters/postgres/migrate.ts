@@ -211,6 +211,12 @@ CREATE TABLE IF NOT EXISTS to_forget (
     added_at TIMESTAMPTZ NOT NULL
 );
 
+-- Campaigns Bouncer has still to hear about.
+CREATE TABLE IF NOT EXISTS access_changes (
+    campaign_id VARCHAR(128) PRIMARY KEY,
+    added_at TIMESTAMPTZ NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS campaign_invites (
     code VARCHAR(64) PRIMARY KEY,
     campaign_id VARCHAR(128) NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,

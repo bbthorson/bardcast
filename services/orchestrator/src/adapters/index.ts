@@ -1,4 +1,5 @@
 import { PwaEngagementChannel } from "@bardcast/engagement";
+import { managingAppRef } from "@bardcast/domain";
 import type { CoreServices, Store, SqlClient } from "../ports/index.js";
 import type { IdentityProvider } from "../ports/identity-provider.js";
 import { AtprotoIdentityProvider } from "./atproto/identity-provider.js";
@@ -11,7 +12,8 @@ import { StubVoiceCloner } from "./stub-voice-cloner.js";
 import { StubDecisionModel } from "./stub-decision-model.js";
 import { WorkersAiDecisionModel, type WorkersAiBinding } from "./workers-ai-decision-model.js";
 import { AntiphonyWebhooks } from "./antiphony-events.js";
-import { buildAntiphonyClient, ClientAntiphonyGateway } from "./antiphony-gateway.js";
+import { buildAntiphonyClient, buildServiceAuthSigner, ClientAntiphonyGateway } from "./antiphony-gateway.js";
+import { bouncerRef, BouncerSpacePolicies } from "./bouncer.js";
 import { durableObjectLive } from "./live-room.js";
 import { PostgresStore } from "./postgres/postgres-store.js";
 import { neonSqlClient, pgSqlClient } from "./postgres/client.js";
@@ -89,6 +91,8 @@ export interface BuildServicesConfig {
   antiphonyServiceDid?: string;
   /** Key fragment in Bardcast's DID doc for Antiphony service-auth (defaults to `atproto`). */
   antiphonyServiceAuthKid?: string;
+  /** Bouncer's DID (`BOUNCER_DID`): the managing app of new campaign spaces. Without it, or `appDid` and `antiphonyServiceAuthKey` to tell it who's in, Bardcast is its own. */
+  bouncerDid?: `did:web:${string}`;
   /** Anthropic API key for the NarrativeWriter (Claude). Without it, the writer is a stub. */
   anthropicApiKey?: string;
   /** Claude model for the NarrativeWriter; defaults to Claude Opus 5.5. */
@@ -264,8 +268,19 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
 
   const campaignSpaces =
     identity instanceof AtprotoIdentityProvider && config.appDid && config.antiphonyServiceAuthKey
-      ? new AtprotoCampaignSpaces({ restoreSession: (did) => identity.auth.restore(did), appDid: config.appDid, appKey: config.antiphonyServiceAuthKey })
+      ? new AtprotoCampaignSpaces({
+          restoreSession: (did) => identity.auth.restore(did),
+          appDid: config.appDid,
+          managingApp: config.bouncerDid ? bouncerRef(config.bouncerDid) : managingAppRef(config.appDid),
+          appKey: config.antiphonyServiceAuthKey,
+        })
       : undefined;
+
+  let spacePolicies: BouncerSpacePolicies | undefined;
+  if (config.bouncerDid && config.appDid && config.antiphonyServiceAuthKey) {
+    const sign = buildServiceAuthSigner({ appDid: config.appDid, key: config.antiphonyServiceAuthKey, kid: config.antiphonyServiceAuthKid, aud: bouncerRef(config.bouncerDid) });
+    spacePolicies = new BouncerSpacePolicies({ bouncerDid: config.bouncerDid, sign: (lxm) => sign({ kind: "xrpc", lxm }) });
+  }
 
   let cachedDidDoc: Promise<Record<string, unknown>> | undefined;
   const managingApp = config.appDid
@@ -312,6 +327,7 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
     ...(playerRepo ? { playerRepo } : {}),
     ...(ownSpace ? { ownSpace } : {}),
     ...(campaignSpaces ? { campaignSpaces } : {}),
+    ...(spacePolicies ? { spacePolicies } : {}),
     ...(config.liveRooms && config.authLock ? { live: durableObjectLive({ rooms: config.liveRooms, locks: config.authLock }) } : {}),
     ...(config.appDid && config.antiphonyServiceAuthKey
       ? {

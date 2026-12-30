@@ -48,7 +48,7 @@ kit, not the private repo.
   Never put anything public there that came from a campaign, a recording or a voice clone.
 - **Every recording goes into a space.** A space is who may hear something: never put anything in one that somebody it's for
   mayn't hear. What's said in a campaign is saved in its speaker's own account, in a space the DM's account owns
-  (`use-cases/campaign-space.ts`): the campaign's (`campaign.space`) for the DM's questions and the answers everyone
+  (`use-cases/campaign-space.ts`; who may use one is `whoMayUse`, kept at Bouncer): the campaign's (`campaign.space`) for the DM's questions and the answers everyone
   hears, or a player's private one (`privateSpace`) for secrets and what only the DM hears. The party hears through
   Bardcast, so Bardcast checks who may hear what. If an account can't, it goes to Antiphony under the same rule:
   `campaignSpace(campaignId)`, or `whisperSpace(campaignId, did)`. What's private never falls back to the campaign's space.
@@ -90,7 +90,7 @@ The orchestrator's `src/use-cases/*` express the loop in terms of **ports** (int
 real capability, write an adapter — do not reach into a use-case and call a vendor SDK directly.
 
 Ports: `AntiphonyGateway`, `PlayerRepo` (writes to a player's own account), `PlayerSpace` and `SpaceRecordings`
-(the recordings there, and Antiphony's copies), `CampaignSpaces` (a campaign's spaces in its DM's account), `GroupHostGateway` (Atmosphere Groups `org.atgrp.*`), `NarrativeWriter`,
+(the recordings there, and Antiphony's copies), `CampaignSpaces` (a campaign's spaces in its DM's account), `SpacePolicies` (who may use those, at Bouncer), `GroupHostGateway` (Atmosphere Groups `org.atgrp.*`), `NarrativeWriter`,
 `VoiceCloner`, `AudioRenderer`, `IdentityProvider`, `EngagementChannel`, `DecisionModel`, `Store`,
 `AntiphonyEvents` (Antiphony's signed webhooks), `Live` (one at a time, and telling whoever's watching; `docs/hosting.md`),
 `ServiceAuthVerifier` (atproto service auth a space host sends Bardcast as managing app). Unimplemented

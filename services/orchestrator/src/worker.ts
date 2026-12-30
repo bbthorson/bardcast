@@ -4,7 +4,7 @@ import { buildServices, migrateD1, type D1Database, type R2Bucket, type WorkersA
 import { watching } from "./adapters/live-room.js";
 import { createApp } from "./app.js";
 import type { CoreServices } from "./ports/index.js";
-import { forgetWaiting, freeStuckChapters, publishDueCharacters, recheckSpaces, reportFailure } from "./use-cases/index.js";
+import { forgetWaiting, freeStuckChapters, publishDueCharacters, recheckSpaces, reportFailure, settleAccess } from "./use-cases/index.js";
 
 // The Durable Object behind sign-in's refresh lock (`AUTH_LOCK` in wrangler.jsonc).
 export { AuthLock } from "@phonicfactory/atproto-cf-auth/server";
@@ -81,6 +81,8 @@ export interface Env {
    * `com.atproto.managedspace.checkAccess` (docs/spaces-beta-readiness.md).
    */
   BARDCAST_DID?: string;
+  /** Bouncer's DID: who DMs' PDSes ask about new campaign spaces (docs/spaces-beta-readiness.md). Unset, they ask Bardcast. */
+  BOUNCER_DID?: string;
 }
 
 let migrated: Promise<void> | undefined;
@@ -128,6 +130,7 @@ function appFor(origin: string, env: Env): { svc: CoreServices; app: Hono } {
       ...(env.ANTHROPIC_API_KEY !== undefined ? { anthropicApiKey: env.ANTHROPIC_API_KEY } : {}),
       ...(env.NARRATIVE_MODEL !== undefined ? { narrativeModel: env.NARRATIVE_MODEL } : {}),
       ...(env.AI_GATEWAY_TOKEN !== undefined ? { aiGatewayToken: env.AI_GATEWAY_TOKEN } : {}),
+      ...(env.BOUNCER_DID?.startsWith("did:web:") ? { bouncerDid: env.BOUNCER_DID as `did:web:${string}` } : {}),
       ...(env.BARDCAST_DID?.startsWith("did:") ? { appDid: env.BARDCAST_DID as `did:${string}` } : {}),
     });
     built = { svc, app: createApp(svc, { allowedOrigins: [origin] }) };
@@ -191,7 +194,7 @@ export default {
     const { svc } = appFor(origin, env);
     // One failing doesn't stop the other.
     // It runs every 15 minutes, and rechecking spaces is hourly.
-    const jobs = [freeStuckChapters, publishDueCharacters, forgetWaiting, subscribeToAntiphony, ...(new Date().getUTCMinutes() < 15 ? [recheckSpaces] : [])];
+    const jobs = [freeStuckChapters, publishDueCharacters, forgetWaiting, settleAccess, subscribeToAntiphony, ...(new Date().getUTCMinutes() < 15 ? [recheckSpaces] : [])];
     for (const job of jobs) await job(svc).catch((err: unknown) => reportFailure(svc, "server", job.name, err));
   },
 };

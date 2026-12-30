@@ -1,5 +1,6 @@
 import type { Campaign, LeavingPreview, Prompt } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
+import { accessChanged } from "./access-changes.js";
 import { closeSeat } from "./actions.js";
 import { reportFailure } from "./failures.js";
 import { forgetRecordings } from "./forgetting.js";
@@ -117,6 +118,7 @@ export async function leaveCampaign(
   // From here nobody at the table can hear them, whatever goes wrong below.
   const now = (await svc.store.getCampaign(campaignId)) ?? campaign;
   await svc.store.putCampaign(campaignId, { ...now, party: now.party.filter((uri) => uri !== `at://${did}`) });
+  await accessChanged(svc, campaignId);
   if (member?.seat) await closeSeat(svc, campaignId, member.id);
   for (const note of await svc.store.listTalk(campaignId)) if (note.player === did && !note.gone) await letGo(svc, campaignId, note);
   for (const uri of said.inAccount) await svc.store.deleteKeptAnswer(uri);

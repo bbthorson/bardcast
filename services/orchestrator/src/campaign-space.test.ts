@@ -11,7 +11,7 @@ import { createApp } from "./app.js";
 import type { AntiphonyReply } from "./ports/antiphony-gateway.js";
 import type { CoreServices } from "./ports/index.js";
 import { PlayerRepoError } from "./ports/player-repo.js";
-import { answerHeard, checkSpaceAccess, forgetWaiting, recheckSpaces } from "./use-cases/index.js";
+import { answerHeard, checkSpaceAccess, forgetWaiting, recheckSpaces, settleAccess } from "./use-cases/index.js";
 
 const WREN = "did:plc:wren";
 const BRAM = "did:plc:bram";
@@ -827,6 +827,79 @@ describe("the path", () => {
       before = got.older;
     }
     expect(seen).toEqual(said);
+  });
+});
+
+describe("telling Bouncer who's in", () => {
+  const APP = "did:web:bardcast.app";
+  /** What Bouncer would answer a space's host. */
+  let policies: Map<string, { readers: string[]; writers: string[] }>;
+  let down: Error | undefined;
+  const json = { "content-type": "application/json" };
+  const post = (did: string, path: string, body: object) => createApp(svc).request(path, { method: "POST", headers: { ...json, "X-Acting-Did": did }, body: JSON.stringify(body) });
+  const leave = async (did: string) => (await post(did, `/api/campaigns/${CAMPAIGN}/players/${did}/leave`, {})).status;
+  const join = async (did: string) => {
+    const { code } = (await (await as(DM, "/invites", { method: "POST" })).json()) as { code: string };
+    return (await post(did, "/api/campaigns/join", { code })).status;
+  };
+
+  beforeEach(() => {
+    policies = new Map();
+    down = undefined;
+    svc.managingApp = { appDid: APP, serviceAuth: {} as never };
+    svc.spacePolicies = {
+      put: async (space, may) => {
+        if (down) throw down;
+        policies.set(space, may);
+      },
+    };
+  });
+
+  it("lets the party save in the campaign's space and never read it, and only the two of them into a private one", async () => {
+    await store.putCampaign(CAMPAIGN, { ...(await store.getCampaign(CAMPAIGN))!, space: undefined as never });
+    await ask({});
+    expect((await send(WREN, "/secrets")).status).toBe(201);
+    expect(Object.fromEntries(policies)).toEqual({
+      [SPACE]: { readers: [APP, DM], writers: [DM, WREN, BRAM] },
+      [privately(WREN)]: { readers: [APP, DM, WREN], writers: [DM, WREN] },
+    });
+  });
+
+  it("answers as Bardcast would, for everyone, in every space", async () => {
+    await send(WREN, "/secrets");
+    await send(BRAM, "/secrets");
+    expect(policies.size).toBe(3);
+    for (const [space, may] of policies) {
+      for (const repo of [APP, DM, WREN, BRAM, "did:plc:stranger"]) {
+        expect([space, repo, { read: may.readers.includes(repo), write: may.writers.includes(repo) }]).toEqual([space, repo, await checkSpaceAccess(svc, { space: parseSpaceUri(space)!, appDid: APP, repo })]);
+      }
+    }
+  });
+
+  it("lets somebody in when they join, and out of everything when they leave", async () => {
+    const LARK = "did:plc:lark";
+    expect(await join(LARK)).toBe(200);
+    expect(policies.get(SPACE)!.writers).toEqual([DM, WREN, BRAM, LARK]);
+    await send(WREN, "/secrets");
+    expect(await leave(WREN)).toBe(204);
+    expect(policies.get(SPACE)!.writers).toEqual([DM, BRAM, LARK]);
+    expect(policies.get(privately(WREN))).toEqual({ readers: [APP, DM], writers: [DM] });
+    expect(await store.listAccessChanges(9)).toEqual([]);
+  });
+
+  it("doesn't keep anyone in because Bouncer is away: they've left, somebody is told, and it hears later", async () => {
+    await join("did:plc:lark");
+    down = new Error("down");
+    expect(await leave(WREN)).toBe(204);
+    expect((await store.getCampaign(CAMPAIGN))!.party).not.toContain(`at://${WREN}`);
+    expect(policies.get(SPACE)!.writers).toContain(WREN);
+    expect((await store.listFailures()).map((f) => f.kind)).toEqual(["access"]);
+    await settleAccess(svc);
+    expect(await store.listAccessChanges(9)).toEqual([CAMPAIGN]);
+    down = undefined;
+    await settleAccess(svc);
+    expect(policies.get(SPACE)!.writers).not.toContain(WREN);
+    expect(await store.listAccessChanges(9)).toEqual([]);
   });
 });
 

@@ -71,6 +71,10 @@ the package Brad's Bluesky apps share. Its README covers how it works. In Bardca
   publishing `#atproto_space_host` and `#bardcast_spaces`) and answers
   `GET /xrpc/com.atproto.managedspace.checkAccess` (both routed to the Worker by
   `run_worker_first`). Without `BARDCAST_DID`, `did.json` answers 404 and `checkAccess` answers 501.
+- **Bouncer.** `BOUNCER_DID` in `wrangler.jsonc` `vars` names the shared [Bouncer](https://github.com/phonicfactory/bouncer) as the
+  managing app of campaign spaces made from now on, and Bardcast tells it who's in each, signed with `ANTIPHONY_SERVICE_AUTH_KEY`.
+  Bouncer has to allow it: `did:web:bardcast.app` needs `app.bardcast.space` in Bouncer's `SPACE_POLICY_WRITERS`. The DID is written into
+  each space, so changing it leaves the spaces already made asking the old one. Without it, new spaces ask Bardcast's own `checkAccess`.
 - **Confidential client (optional).** With the `OAUTH_PRIVATE_KEY` secret (an ES256 private JWK,
   as JSON, with a `kid`), token requests are signed (`private_key_jwt`) and the public half is
   served at `/atproto/jwks.json`. Authorization servers give confidential clients much longer
