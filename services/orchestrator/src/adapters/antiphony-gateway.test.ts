@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach } from "vitest";
 import { verifySignature } from "@atproto/crypto";
-import { XRPC_NSID } from "@antiphony/shared/nsid";
+import { XRPC_NSID } from "@phonicfactory/antiphony-shared/nsid";
 import { AntiphonyError } from "../ports/antiphony-gateway.js";
 import { deriveP256PublicKeyMultibase } from "./atproto/did-document.js";
 import {
@@ -12,7 +12,7 @@ import {
 } from "./antiphony-gateway.js";
 
 /**
- * Integration test: drive ClientAntiphonyGateway + published `@antiphony/client`
+ * Integration test: drive ClientAntiphonyGateway + published `@phonicfactory/antiphony-client`
  * against a mock Antiphony XRPC server (`/xrpc/dev.antiphony.audio.*`), asserting:
  *  - ES256 AT Protocol signed service-auth JWTs (`Authorization: Bearer <jwt>` with `iss`, `aud`, `lxm`)
  *  - Acting-actor headers (`x-antiphony-acting-actor`, `x-antiphony-acting-actor-did`)
@@ -53,7 +53,7 @@ async function generateTestJwk(): Promise<string> {
   return JSON.stringify(jwk);
 }
 
-describe("ClientAntiphonyGateway (XRPC via @antiphony/client + ES256 service-auth)", () => {
+describe("ClientAntiphonyGateway (XRPC via @phonicfactory/antiphony-client + ES256 service-auth)", () => {
   let captured: Captured[];
   let uploadedElsewhere: { type: string; skey: string } | undefined;
   let ignoresSpaceAuthor: boolean;
@@ -231,7 +231,7 @@ describe("ClientAntiphonyGateway (XRPC via @antiphony/client + ES256 service-aut
     expect(authorSegmentOfUri(prompt.uri)).toBe("did:plc:dm");
     expect(prompt.audioUrl).toBe("https://signed.antiphony.test/p1.mp3");
 
-    // Verify ES256 JWT claims on putSpace (sent in Authorization: Bearer on @antiphony/client 0.3.0)
+    // Verify ES256 JWT claims on putSpace (sent in Authorization: Bearer on @phonicfactory/antiphony-client 0.3.0)
     const putSpaceCall = captured.find((c) => c.path === `/xrpc/${XRPC_NSID.PutSpace}`);
     const authHeader = putSpaceCall?.headers["authorization"] ?? "";
     expect(authHeader).toMatch(/^Bearer [^.]+\.[^.]+\.[^.]+$/);

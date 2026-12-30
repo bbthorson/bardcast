@@ -115,7 +115,7 @@ The rest of this page is the record of that work. Where it disagrees with the ab
 The Spaces public beta starts on **2026-12-01**. That day the reference PDS and Bluesky's PDS
 fleet switch to the November 12 protocol, and earlier alphas stop working with them. This page
 records what Bardcast had to do for it. It was first audited on 2026-11-14 and redone on
-2026-11-22, against Antiphony contract `0.10.9` / `@antiphony/shared` `0.14.1` and the
+2026-11-22, against Antiphony contract `0.10.9` / `@phonicfactory/antiphony-shared` `0.14.1` and the
 `0.0.0-spaces-alpha-20261117141222` packages. Sources: the
 [announcement](https://atproto.com/blog/getting-ready-for-the-spaces-public-beta), the protocol's
 [November 12 migration prompt](https://github.com/bluesky-social/atproto/blob/permissioned-data/alpha-migrations/prompt-11-12-26.md),
@@ -191,7 +191,7 @@ The service's `type` isn't read by the reference PDS, which matches on `id` alon
 ## Space URIs
 
 Adopted in the Spaces public beta: `at:space/{spaceDid}/{spaceType}/{skey}/{authorDid}/{collection}/{rkey}`
-(Antiphony contract `0.11.0` / `@antiphony/shared` `0.16.0+`). Bardcast updated `space-uri.ts` and
+(Antiphony contract `0.11.0` / `@phonicfactory/antiphony-shared` `0.16.0+`). Bardcast updated `space-uri.ts` and
 its test fixtures to `at:space/…` and graduated the four Spaces packages off `0.0.0-spaces-alpha-*`
 onto their stable releases (`@atproto/syntax` `0.8.0`, `@atproto/oauth-scopes` `0.6.0`,
 `@atproto/crypto` `0.5.9`, `@atproto-labs/did-resolver` `0.4.0`).

@@ -1,5 +1,5 @@
 import { Button, Notice, SealMark, useReportMicrophone } from "@bardcast/app-kit";
-import { useAudioRecorder } from "@antiphony/capture-kit";
+import { useAudioRecorder } from "@phonicfactory/antiphony-capture-kit";
 import type { SealImprint } from "@bardcast/domain";
 import { useEffect, useMemo, useState } from "react";
 import { imprintFrom, playerSeal, PRESS_MS, type MySeal } from "../seal.js";

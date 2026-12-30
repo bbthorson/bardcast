@@ -1,4 +1,4 @@
-import { useAudioRecorder } from "@antiphony/capture-kit";
+import { useAudioRecorder } from "@phonicfactory/antiphony-capture-kit";
 import { pressInto } from "@bardcast/brand";
 import { MAX_AUDIO_DURATION_MS } from "@bardcast/domain";
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";

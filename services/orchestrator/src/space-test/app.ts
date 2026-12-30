@@ -1,4 +1,4 @@
-import type { AntiphonyClient } from "@antiphony/client";
+import type { AntiphonyClient } from "@phonicfactory/antiphony-client";
 import { type AuthStore, createAtprotoAuth, grantsScope } from "@phonicfactory/atproto-cf-auth/server";
 import { type Context, Hono } from "hono";
 import { streamText } from "hono/streaming";
