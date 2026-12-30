@@ -56,7 +56,7 @@ describe("space record URIs", () => {
   });
 
   // The pre-11-24 Spaces alpha spelling (`at://{authority}/space/…`) was retired
-  // in favor of `at:space/…` with Antiphony contract 0.11 / @antiphony/shared 0.16.0.
+  // in favor of `at:space/…` with Antiphony contract 0.11 / @phonicfactory/antiphony-shared 0.16.0.
   it("refuses the retired at://.../space/ spelling", () => {
     const legacy = "at://did:web:bardcast.app/space/app.bardcast.space.campaign/campaign.thornwood/did:plc:alice/dev.antiphony.audio.post/3k2a";
     expect(isRecordUri(legacy)).toBe(false);

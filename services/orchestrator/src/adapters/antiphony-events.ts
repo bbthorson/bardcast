@@ -1,5 +1,5 @@
-import type { AntiphonyClient } from "@antiphony/client";
-import { extractAtprotoMultikey, verifyWebhookSignature, WEBHOOK_EVENT_TYPES, WebhookEventSchema } from "@antiphony/shared";
+import type { AntiphonyClient } from "@phonicfactory/antiphony-client";
+import { extractAtprotoMultikey, verifyWebhookSignature, WEBHOOK_EVENT_TYPES, WebhookEventSchema } from "@phonicfactory/antiphony-shared";
 import type { AntiphonyEvents, AntiphonyNews } from "../ports/antiphony-events.js";
 
 /** Where Antiphony sends them (routes/antiphony.ts). */

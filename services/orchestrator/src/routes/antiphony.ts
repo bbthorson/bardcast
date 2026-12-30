@@ -1,4 +1,4 @@
-import { WEBHOOK_SIGNATURE_HEADER } from "@antiphony/shared";
+import { WEBHOOK_SIGNATURE_HEADER } from "@phonicfactory/antiphony-shared";
 import type { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { ANTIPHONY_EVENTS_PATH } from "../adapters/antiphony-events.js";

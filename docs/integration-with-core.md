@@ -14,7 +14,7 @@ does no user sign-in: AT-Proto OAuth is Bardcast's job (`@phonicfactory/atproto-
 - **One credential: AT Protocol ES256 signed service-auth JWTs.** Bardcast authenticates every
   XRPC call with `Authorization: Bearer <jwt>`, signed per request with its P-256 key
   (`ANTIPHONY_SERVICE_AUTH_KEY`), `iss: BARDCAST_DID`, `aud: ANTIPHONY_SERVICE_DID`, and
-  `lxm` bound to the called XRPC method (`@antiphony/client` `0.5.0`). That also establishes its
+  `lxm` bound to the called XRPC method (`@phonicfactory/antiphony-client` `0.5.0`). That also establishes its
   tenancy (`originAppId`). Static `ANTIPHONY_SERVICE_TOKEN` bearers are retired.
 - **The acting player is asserted per request.** Writes carry `X-Antiphony-Acting-Actor` and
   `X-Antiphony-Acting-Actor-Did`, both the player's DID. Antiphony stamps it on the post as
@@ -22,9 +22,9 @@ does no user sign-in: AT-Proto OAuth is Bardcast's job (`@phonicfactory/atproto-
 - **One post record.** `dev.antiphony.audio.post`: no `reply` makes it a prompt, a `reply`
   (root and parent StrongRefs) makes it a reply. Audio is uploaded first
   (`dev.antiphony.audio.uploadAudio`), then referenced as a `dev.antiphony.embed.audio`.
-- **One way in.** Bardcast reaches Antiphony only through `@antiphony/client` behind the
+- **One way in.** Bardcast reaches Antiphony only through `@phonicfactory/antiphony-client` behind the
   `AntiphonyGateway` port (`services/orchestrator/src/adapters/antiphony-gateway.ts`). The client
-  imports the canonical codecs and NSIDs from `@antiphony/shared`.
+  imports the canonical codecs and NSIDs from `@phonicfactory/antiphony-shared`.
 
 ## Who keeps what
 

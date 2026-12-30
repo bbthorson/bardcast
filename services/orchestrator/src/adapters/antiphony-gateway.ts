@@ -2,14 +2,14 @@ import {
   AntiphonyClientError,
   createAntiphonyClient,
   type AntiphonyClient,
-} from "@antiphony/client";
+} from "@phonicfactory/antiphony-client";
 import {
   createServiceAuthSigner,
   importPrivateKeyJwk,
   importPrivateKeyPkcs8,
   type ServiceAuthSigner,
-} from "@antiphony/client/service-auth";
-import { EMBED_NSID } from "@antiphony/shared";
+} from "@phonicfactory/antiphony-client/service-auth";
+import { EMBED_NSID } from "@phonicfactory/antiphony-shared";
 import { parseSpaceRecordUri, parseSpaceUri, rkeyOfRecordUri, spaceOfRecordUri, SpaceTypes, type AtUri, type SpaceKey } from "@bardcast/domain";
 import {
   AntiphonyError,
@@ -90,7 +90,7 @@ function isoDate(value: string | Date | undefined): string {
 }
 
 /**
- * Build a `ServiceAuthSigner` for `@antiphony/client` when `serviceAuthKey` + `appDid`
+ * Build a `ServiceAuthSigner` for `@phonicfactory/antiphony-client` when `serviceAuthKey` + `appDid`
  * are configured: mints short-lived ES256 AT Protocol service-auth JWTs bound to each
  * XRPC method (`lxm`), sent as `Authorization: Bearer <jwt>`.
  */
@@ -136,7 +136,7 @@ export function buildAntiphonyClient(config: {
 }
 
 /**
- * Default AntiphonyGateway adapter: wraps the published `@antiphony/client`
+ * Default AntiphonyGateway adapter: wraps the published `@phonicfactory/antiphony-client`
  * XRPC client with AT Protocol ES256 service-auth and Bardcast's space/author
  * placement guards.
  */

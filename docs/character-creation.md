@@ -411,7 +411,7 @@ what's left.
      ("pick up where you left off").
    - **Answering.** Each question has a play key that fetches a fresh link to the narrator's voice
      (`GET /api/creations/:id/turns/:n/audio`; never stored). The player answers out loud with the
-     shared recorder (`@antiphony/capture-kit`) or types instead. A choose question also has tap
+     shared recorder (`@phonicfactory/antiphony-capture-kit`) or types instead. A choose question also has tap
      buttons, and the screen checks back while an answer is being transcribed and read.
    - **The name and the reveal.** The player confirms the name the narrator heard. The card has
      "not quite" on every line of its front. On its back the player places the standard array and

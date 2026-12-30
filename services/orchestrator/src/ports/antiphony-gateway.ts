@@ -3,7 +3,7 @@ import type { AtUri, SpaceKey } from "@bardcast/domain";
 /** Whose DID a post carries in its space URI's author segment (Antiphony 0.10.1+). */
 export type SpaceAuthor = "authority" | "actor";
 
-/** Error raised by the Antiphony gateway (wraps `@antiphony/client`'s `AntiphonyClientError` and domain placement guards). */
+/** Error raised by the Antiphony gateway (wraps `@phonicfactory/antiphony-client`'s `AntiphonyClientError` and domain placement guards). */
 export class AntiphonyError extends Error {
   constructor(
     message: string,
@@ -48,7 +48,7 @@ export interface AntiphonyReply {
 }
 
 /**
- * The loop's view of the Antiphony engine. Wraps `@antiphony/client` so
+ * The loop's view of the Antiphony engine. Wraps `@phonicfactory/antiphony-client` so
  * use-cases depend on this small interface, not the concrete XRPC client —
  * keeps them unit-testable and the engine swappable.
  *

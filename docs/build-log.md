@@ -29,13 +29,13 @@ No external dependencies; can start immediately.
 - [x] **Antiphony rename**: the engine was separated from VoxPop, so retired the old name —
       `VoxPopGateway` port → `AntiphonyGateway`, `@bardcast/voxpop-client` → `@bardcast/antiphony-client`,
       the `VoxPopPrompt`/`VoxPopReply` types → `AntiphonyPrompt`/`AntiphonyReply`, the `voxpop`
-      service field → `antiphony`, gateway file names, and a doc sweep. Also bumped `@antiphony/shared`
+      service field → `antiphony`, gateway file names, and a doc sweep. Also bumped `@phonicfactory/antiphony-shared`
       to `^0.7.0` and dropped the local `BlobRef` mirror in favour of its `BlobRefSchema`.
 - [x] **Finish the voxpop→antiphony purge**: purged `voxPopPromptUri`/
       `voxPopReplyUri` domain + engagement-port field names to `antiphonyPromptUri`/
       `antiphonyReplyUri`, the `VOXPOP_BASE_URL`/`VOXPOP_SERVICE_TOKEN` env vars to
       `ANTIPHONY_BASE_URL`/`ANTIPHONY_SERVICE_TOKEN`, updated config fields, and
-      bumped `@antiphony/shared` to `^0.7.0`.
+      bumped `@phonicfactory/antiphony-shared` to `^0.7.0`.
 - [x] Zod-validate orchestrator request bodies and gate writes behind an authenticated DID session
       (`services/orchestrator/src/app.ts`).
 - [x] Handle cross-origin cookie posture (`SameSite=None; Secure` in prod, `Lax` in dev) with CORS credentials
@@ -173,9 +173,9 @@ The player makes and owns their characters; a campaign seats them. Design and de
       published (with `_lexicon` DNS TXT records on `bardcast.app`) before adding space scopes.
 - [x] At Antiphony 1.0, move from REST to XRPC through the generated client (Antiphony's
       `specs/xrpc-surface.md`, rollout phase C).
-- [x] Move onto the shared `@antiphony/client` when Antiphony publishes it, replacing
+- [x] Move onto the shared `@phonicfactory/antiphony-client` when Antiphony publishes it, replacing
       `packages/antiphony-client` (Antiphony's `specs/cross-repo-design.md` §5).
-- [x] Adopt `@antiphony/shared` 0.9.0 (pinned exactly), and drop the local space shapes in
+- [x] Adopt `@phonicfactory/antiphony-shared` 0.9.0 (pinned exactly), and drop the local space shapes in
       `packages/antiphony-client/src/types.ts` for its `SpaceKeySchema`, `SpacePolicySchema` and
       `SpaceViewSchema`.
 - [ ] Decide campaigns with fixed characters (the Green Knight casting Gawain): a `characterPolicy`.
@@ -217,7 +217,7 @@ The player makes and owns their characters; a campaign seats them. Design and de
       (`packages/domain/src/links.ts`), opening at that question or chapter. A Bardcast number that posts in a text
       thread itself waits on whether what players type there should count as story.
 - [x] Share one recorder hook between `apps/web` and `apps/player`: both now use `useAudioRecorder`
-      from `@antiphony/capture-kit`.
+      from `@phonicfactory/antiphony-capture-kit`.
 
 ## M7 — DM console + first episode
 

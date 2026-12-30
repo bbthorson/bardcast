@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { AntiphonyClient } from "@antiphony/client";
+import type { AntiphonyClient } from "@phonicfactory/antiphony-client";
 import { BlobPermission } from "@atproto/oauth-scopes";
 import { P256Keypair } from "@atproto/crypto";
 import { nsid } from "@bardcast/domain";
