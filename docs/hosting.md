@@ -40,7 +40,7 @@ with its in-memory store (or Postgres when `DATABASE_URL` is set).
 
 ## Sign-in (AT-Proto OAuth) on Workers
 
-Sign-in uses [`@bbthorson/atproto-cf-auth`](https://github.com/bbthorson/atproto-cf-auth),
+Sign-in uses [`@phonicfactory/atproto-cf-auth`](https://github.com/phonicfactory/atproto-cf-auth),
 the package Brad's Bluesky apps share. Its README covers how it works. In Bardcast:
 
 - **Server.** `AtprotoIdentityProvider` creates the package's auth with `basePath: "/atproto"`

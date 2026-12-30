@@ -3,7 +3,7 @@ import type { AntiphonyClient } from "@antiphony/client";
 import { BlobPermission } from "@atproto/oauth-scopes";
 import { P256Keypair } from "@atproto/crypto";
 import { nsid } from "@bardcast/domain";
-import { spaceScope } from "@bbthorson/atproto-cf-auth/spaces";
+import { spaceScope } from "@phonicfactory/atproto-cf-auth/spaces";
 
 /**
  * Can a player's recordings live in a private space on their own PDS, with

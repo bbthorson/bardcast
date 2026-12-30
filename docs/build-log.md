@@ -54,7 +54,7 @@ Everything downstream is fake until state survives a restart.
       see `docs/hosting.md`.
 - [x] Real `Store` adapter (`PostgresStore`) replacing `in-memory-store.ts`, with auto-migration (`migrate.ts`)
       and bootstrap for the *Sir Gawain and the Green Knight* seed.
-- [x] Persistent AT-Proto sessions: now the shared `@bbthorson/atproto-cf-auth` package with a D1
+- [x] Persistent AT-Proto sessions: now the shared `@phonicfactory/atproto-cf-auth` package with a D1
       store (see `docs/hosting.md`).
 
 ## M3 — Campaign lifecycle API + wiring the front door

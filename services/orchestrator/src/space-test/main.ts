@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
-import { memoryStore } from "@bbthorson/atproto-cf-auth/server";
+import { memoryStore } from "@phonicfactory/atproto-cf-auth/server";
 import { buildAntiphonyClient } from "../adapters/antiphony-gateway.js";
 import { spaceTestApp } from "./app.js";
 

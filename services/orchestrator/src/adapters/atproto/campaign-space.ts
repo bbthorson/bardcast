@@ -1,7 +1,7 @@
 import { P256Keypair } from "@atproto/crypto";
 import { createDelegationToken, spaceHostAud } from "@atproto/space";
 import { campaignSpace, managingAppRef, parseSpaceUri, spaceUri, whisperSpace } from "@bardcast/domain";
-import { grantsScope } from "@bbthorson/atproto-cf-auth/spaces";
+import { grantsScope } from "@phonicfactory/atproto-cf-auth/spaces";
 import type { CampaignSpaces } from "../../ports/campaign-space.js";
 import { privateKeyBytes } from "./did-document.js";
 import { callPds, jsonBody, type SpaceSession } from "./player-space.js";

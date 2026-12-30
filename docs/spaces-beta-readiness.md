@@ -29,7 +29,7 @@ sign-in is asked again without. Read the granted scope before relying on it.
 2. **Leaving a campaign.** What players say in one is saved in their own accounts since 2026-12-24, in a space the DM's
    account owns. What happens to it when they leave is decided, not built: [`campaign-recordings.md`](campaign-recordings.md).
 
-Vox Pop (`bbthorson/vox-pop-open`) is ahead of us and worth copying. For a group-hosted reply it:
+Vox Pop (`phonicfactory/vox-pop`) is ahead of us and worth copying. For a group-hosted reply it:
 uploads the audio to Antiphony with `remoteSpace`, writes the record on its host with
 `com.atproto.space.createRecord`, then calls `dev.antiphony.audio.registerPost` with
 `bytesFrom: "upload"`, so Antiphony transcribes audio whose record it doesn't hold
@@ -80,7 +80,7 @@ Worker of its own that the live one signed for (#87); both are gone. What it sho
 - A space scope that names its collections is granted without the space type being published. Only a scope
   that leaves them out needs the lexicon.
 - The PDS may write the granted scope differently from how it was asked: the reference PDS adds `authority=<their DID>` to
-  a space scope that leaves it out. Check a grant with `grantsScope` (`@bbthorson/atproto-cf-auth`), not by its text.
+  a space scope that leaves it out. Check a grant with `grantsScope` (`@phonicfactory/atproto-cf-auth`), not by its text.
 - Uploading takes a `blob:audio/*` scope besides the space's.
 - The PDS works out the type of a blob itself: a browser's `audio/webm` recording comes back as `video/webm`.
   Antiphony goes by the bytes, so it takes it.
@@ -133,7 +133,7 @@ the reference PDS at the alpha pin (`space-policy/manager.js`, for how a host ca
   are unchanged.
 - **Bardcast is the managing app of its spaces.** It answers
   `com.atproto.managedspace.checkAccess` for a space host (below).
-- **Sign-in** (`@bbthorson/atproto-cf-auth`) asks for the scopes in
+- **Sign-in** (`@phonicfactory/atproto-cf-auth`) asks for the scopes in
   `services/orchestrator/src/adapters/atproto/scopes.ts`. No space scope is asked at an ordinary sign-in.
 - **Bardcast doesn't** create spaces on a PDS or group host, add or remove members, mint
   delegation tokens, register remote posts, or read space records itself.
@@ -197,7 +197,7 @@ onto their stable releases (`@atproto/syntax` `0.8.0`, `@atproto/oauth-scopes` `
 `@atproto/crypto` `0.5.9`, `@atproto-labs/did-resolver` `0.4.0`).
 
 Every read and build of a record URI is in `packages/domain/src/space-uri.ts`, which goes through
-`@bbthorson/atproto-cf-auth/spaces` (ours, for every app) and `@atproto/syntax` instead of splitting strings, and explicitly rejects the
+`@phonicfactory/atproto-cf-auth/spaces` (ours, for every app) and `@atproto/syntax` instead of splitting strings, and explicitly rejects the
 retired `at://{authority}/space/…` spelling. Where each use stands:
 
 | Where | What it reads | Now |

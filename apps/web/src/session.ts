@@ -6,7 +6,7 @@ import {
   createRecentAccounts,
   takeAuthError,
   type User,
-} from "@bbthorson/atproto-cf-auth/client";
+} from "@phonicfactory/atproto-cf-auth/client";
 import { useCallback, useEffect, useState } from "react";
 import { leaveThroughSmoke } from "./smoke.js";
 
@@ -14,7 +14,7 @@ import { leaveThroughSmoke } from "./smoke.js";
  * The web front door's view of AT-Proto sign-in.
  *
  * Sign-in runs on the orchestrator (`AtprotoIdentityProvider`, mounted at
- * `/atproto`) using `@bbthorson/atproto-cf-auth`; this hook is the browser half,
+ * `/atproto`) using `@phonicfactory/atproto-cf-auth`; this hook is the browser half,
  * on the same package's headless client:
  *
  *  - `signIn(handle)` cleans up the handle, POSTs to `/atproto/login` and sends

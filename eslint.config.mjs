@@ -116,7 +116,7 @@ export default tseslint.config(
               group: [
                 "@anthropic-ai/*",
                 "@atproto/oauth-client*",
-                "@bbthorson/atproto-cf-auth*",
+                "@phonicfactory/atproto-cf-auth*",
                 "@neondatabase/*",
                 "pg",
                 "hono",
