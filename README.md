@@ -118,5 +118,5 @@ npm test           # srd + domain + orchestrator tests
 
 ## License
 
-MIT. Includes material from the D&D System Reference Document 5.2 under CC-BY-4.0; see
+[MIT](./LICENSE). Includes material from the D&D System Reference Document 5.2 under CC-BY-4.0; see
 [`NOTICE`](./NOTICE).
