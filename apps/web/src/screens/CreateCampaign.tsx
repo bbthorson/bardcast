@@ -79,18 +79,18 @@ export function CreateCampaign({
   if (created) {
     const shareUrl = window.location.origin + path.joinWith(created.inviteCode);
     return (
-      <Page back={onBack} eyebrow="Campaign created" title={created.campaign.title} lede="Send your players this link or code. They'll sign in, pick a character and join.">
+      <Page back={onBack} eyebrow="Campaign created" title={created.campaign.title} lede="Send your players this link or code. They'll sign in, find out who they are and join. Then just talk: a story can wait.">
         <Sheet className="gap-1.5">
           <p className="type-label">Invite code</p>
           <p className="font-mono text-headline tracking-code wrap-anywhere">{created.inviteCode}</p>
           <p className="type-meta wrap-anywhere">{shareUrl}</p>
         </Sheet>
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Button look="candle" href={path.dm(created.id)}>
-            Open the DM console
+          <Button look="candle" href={path.campaign(created.id)}>
+            Go to the campaign
           </Button>
-          <Button look="paper" href={path.campaign(created.id)}>
-            View campaign
+          <Button look="paper" href={path.dm(created.id)}>
+            Open the DM console
           </Button>
         </div>
       </Page>

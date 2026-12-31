@@ -1,8 +1,11 @@
-import { Button, Section, Sheet } from "@bardcast/app-kit";
+import { Button, Field, Section, Sheet } from "@bardcast/app-kit";
 import { voice } from "@bardcast/brand";
 import {
   ABILITY_SCORES,
+  attributeOptions,
+  optionLabel,
   playOwnSheet,
+  REQUIRED_ATTRIBUTES,
   STANDARD_ARRAY,
   startingFeatures,
   startingKitFor,
@@ -10,6 +13,8 @@ import {
   type AbilityScores,
   type BackgroundIncreases,
   type CardLine,
+  type Creation,
+  type CreationAttribute,
   type CreationView,
   type SrdClass,
 } from "@bardcast/domain";
@@ -29,6 +34,7 @@ export function RevealCard({
   busy,
   keep,
   onRevise,
+  onChange,
   onConfirm,
 }: {
   view: CreationView;
@@ -36,11 +42,15 @@ export function RevealCard({
   /** What the button that saves them says. */
   keep: string;
   onRevise: (line: CardLine) => void;
+  /** Something suggested isn't them: they're this instead, and the card's written again. */
+  onChange: (attribute: CreationAttribute, value: string) => void;
   onConfirm: (abilities: AbilityScores, increases: BackgroundIncreases) => void;
 }) {
   const { creation } = view;
   const card = creation.card!;
   const name = creation.name.confirmed ?? "They";
+  /** Some of this is our guess, from someone who'd sooner be in there than answer more. They can go in from the first page. */
+  const suggested = REQUIRED_ATTRIBUTES.some((a) => creation.settled[a]?.suggested);
   const [side, setSide] = useState<"front" | "back">("front");
   const top = useRef<HTMLDivElement>(null);
   // Each page is read from its top, wherever the last one was left.
@@ -71,6 +81,28 @@ export function RevealCard({
                 <span className="font-display text-headline leading-tight">{card.concept}</span>
               </Line>
             </Section>
+            {suggested && (
+              <Section title="Our best guess: change what's off">
+                {REQUIRED_ATTRIBUTES.map((a) => (
+                  <Field key={a} label={KIND_OF[a]}>
+                    {(control) => (
+                      <select {...control} value={creation.settled[a]?.value} disabled={busy !== null} onChange={(e) => onChange(a, e.target.value)} className="field">
+                        {Object.keys(attributeOptions(a)).map((value) => (
+                          <option key={value} value={value}>
+                            {optionLabel(a, value)}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </Field>
+                ))}
+                {busy === "change" && (
+                  <p role="status" className="type-small">
+                    Working out who that makes them…
+                  </p>
+                )}
+              </Section>
+            )}
             <Section title="Quirks">
               {card.quirks.map((q, i) => (
                 <Line key={i} action={notQuite({ field: "quirk", index: i })}>
@@ -91,6 +123,15 @@ export function RevealCard({
               </Line>
               <figcaption className="type-eyebrow mt-1.5">in your own words</figcaption>
             </figure>
+            {suggested && (
+              <>
+                <p className="text-body">We've placed their scores too. These are set once {name} is kept, so change anything that's off now.</p>
+                <p className="text-body">{voice.savingIsPublic}</p>
+                <Button look="candle" className="self-start" disabled={busy !== null} onClick={() => onConfirm(placed(creation), firstIncreases(creation))}>
+                  {busy === "confirm" ? "Going in…" : keep}
+                </Button>
+              </>
+            )}
           </>
         ) : (
           <Back view={view} busy={busy === "confirm"} keep={keep} onConfirm={onConfirm} />
@@ -98,7 +139,7 @@ export function RevealCard({
       </Sheet>
       <div className="flex flex-wrap gap-3">
         {side === "front" ? (
-          <Button look="candle" onClick={() => turnTo("back")}>
+          <Button look={suggested ? "quietWoods" : "candle"} onClick={() => turnTo("back")}>
             Their character sheet
           </Button>
         ) : (
@@ -110,6 +151,18 @@ export function RevealCard({
       {busy === "revise" && <p className="type-meta">Trying another way to put it…</p>}
     </div>
   );
+}
+
+const KIND_OF = { species: "Species", class: "Class", background: "What they did before" } as const;
+
+/** The scores as the narrator suggests them. */
+const placed = ({ suggestedAbilities }: Creation): AbilityScores =>
+  suggestedAbilities ?? (Object.fromEntries(ABILITY_SCORES.map((a, i) => [a, STANDARD_ARRAY[i]])) as AbilityScores);
+
+/** What their background raises, until they say otherwise. */
+function firstIncreases({ settled }: Creation): BackgroundIncreases {
+  const [two, one] = getBackground(settled.background?.value ?? "")?.abilityScores ?? [];
+  return two && one ? { [two]: 2, [one]: 1 } : {};
 }
 
 function Line({ children, action }: { children: ReactNode; action: ReactNode }) {
@@ -140,11 +193,7 @@ function Back({
   const background = creation.settled.background?.value;
   const bg = background ? getBackground(background) : undefined;
 
-  const [abilities, setAbilities] = useState<AbilityScores>(
-    () =>
-      creation.suggestedAbilities ??
-      (Object.fromEntries(ABILITY_SCORES.map((a, i) => [a, STANDARD_ARRAY[i]])) as AbilityScores),
-  );
+  const [abilities, setAbilities] = useState<AbilityScores>(() => placed(creation));
   const [mode, setMode] = useState<"two-one" | "ones">("two-one");
   const [plusTwo, setPlusTwo] = useState<AbilityScore | undefined>(bg?.abilityScores[0] as AbilityScore | undefined);
   const [plusOne, setPlusOne] = useState<AbilityScore | undefined>(bg?.abilityScores[1] as AbilityScore | undefined);

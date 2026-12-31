@@ -575,6 +575,8 @@ describe("the campaign as a group chat", () => {
   it("tells whoever was replied to, once, and nobody else", async () => {
     const q = await ask({ heardBy: "party" });
     const answer = await answerTo(WREN, q);
+    // The first thing said after a quiet spell tells everybody.
+    await talk(DM, "table");
     pushes.length = 0;
     const first = await talk(BRAM, answer);
     expect(pushes).toMatchObject([{ kind: "reply", to: WREN, title: expect.stringMatching(/replied to you$/) }]);
@@ -667,7 +669,9 @@ describe("the path", () => {
   it("lets a character put something to everyone or to one of them, and only that one is told", async () => {
     const toAll = await say(WREN);
     expect(toAll.status).toBe(201);
-    expect(pushes).toEqual([]);
+    // It had been quiet, so everybody hears there's talking. After that, only whoever it's put to.
+    expect(pushes.map((p) => p.kind)).toEqual(["chat", "chat"]);
+    pushes.length = 0;
     const toBram = await say(WREN, BRAM);
     expect(pushes).toMatchObject([{ kind: "reply", to: BRAM, title: "Wren is talking to you" }]);
     for (const did of [WREN, BRAM, DM]) {
@@ -849,6 +853,25 @@ describe("the chat as one stream", () => {
     let now = Date.parse("2026-01-01T00:00:00Z");
     svc.clock = () => new Date((now += 60_000));
     for (const [did, displayName] of [[WREN, "Wren"], [BRAM, "Bram"]] as const) await store.putCharacter(did, { player: did, displayName, drives: [], createdAt: "2026-01-01T00:00:00Z" } as never);
+  });
+
+  it("tells everybody else when a quiet campaign gets talking, once, and never what was said", async () => {
+    const told = () => pushes.map(({ kind, to, title, body }) => [kind, to, title, body]);
+    await path(WREN);
+    expect(told()).toEqual([DM, BRAM].map((to) => ["chat", to, "Wren is talking", "Vigil"]));
+    await path(BRAM);
+    await under(DM, "table");
+    expect(pushes).toHaveLength(2);
+
+    // Hours later. Whoever it's said to hears that, and not both.
+    let now = Date.parse("2026-01-01T09:00:00Z");
+    svc.clock = () => new Date((now += 60_000));
+    pushes = [];
+    await path(BRAM, WREN);
+    expect(told()).toEqual([
+      ["reply", WREN, "Bram is talking to you", "Vigil"],
+      ["chat", DM, "Bram is talking", "Vigil"],
+    ]);
   });
 
   it("has everything in the order it was said, whatever it answers", async () => {

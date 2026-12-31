@@ -34,7 +34,9 @@ reply went in under an old post, where nobody saw it.
 4. **"At the table" is always open**, for what isn't a reply to anything ("running late tonight").
 5. **Hear others first if you like.** A question can still be asked privately.
 6. **Alerts:** a question that's waiting on you, always as its own kind. A reply, only to whoever was replied to.
-   Nobody's phone rings for other people's chatter.
+   Nobody's phone rings for other people's chatter, except the first thing said after three quiet hours (2026-12-31,
+   `wakeQuietChat` in `use-cases/talk.ts`): "Wren is talking", once, to everyone else, and never what was said. In a
+   chat people drop in and out of, nobody would know to come back. It has its own switch.
 
 ## What changes
 

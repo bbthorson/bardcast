@@ -203,6 +203,8 @@ export const SettledAttribute = z.object({
   /** clef: the player's answers clearly said it. player: the player picked it. */
   by: z.enum(["clef", "player"]),
   confidence: z.number().min(0).max(1).optional(),
+  /** Clef's best guess, not something they clearly said: shown to them to change before they keep it. */
+  suggested: z.boolean().optional(),
   at: IsoDateTime,
 });
 export type SettledAttribute = z.infer<typeof SettledAttribute>;
@@ -335,6 +337,16 @@ function candidatesFor(creation: Pick<Creation, "turns" | "refused">, attribute:
   if (top) return top;
   const keys = Object.keys(openOptions(creation, attribute));
   return [keys[0]!, keys[1]!];
+}
+
+/**
+ * Somebody they could be, from what they've said so far: the likeliest of each
+ * thing a character has to have that isn't settled. Only a suggestion, which
+ * they're shown and can change. Who they are inside is never guessed at.
+ */
+export function suggestRest(creation: Pick<Creation, "turns" | "settled" | "refused">, at: string): Creation["settled"] {
+  const rest = REQUIRED_ATTRIBUTES.filter((a) => !creation.settled[a]).map((a) => [a, { value: candidatesFor(creation, a)[0], by: "clef" as const, suggested: true, at }]);
+  return { ...creation.settled, ...Object.fromEntries(rest) };
 }
 
 /**

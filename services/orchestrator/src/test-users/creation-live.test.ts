@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { sqliteD1 } from "../adapters/d1/sqlite-d1.js";
 import type { Live } from "../ports/live.js";
 import { TEST_USERS, testWorld } from "./index.js";
-import { advanceCreation, answerCreation, getCreation, refuseAttribute, replyHeard, startCreation } from "../use-cases/index.js";
+import { advanceCreation, answerCreation, getCreation, pickAttribute, refuseAttribute, replyHeard, startCreation, suggestCharacter } from "../use-cases/index.js";
 
 const did = TEST_USERS.noor.did;
 
@@ -138,5 +138,52 @@ describe("a creation somebody's watching", () => {
     expect(creation.turns.at(-1)!.question).toBe(written);
     expect(write).toHaveBeenCalledTimes(1);
     expect(post).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("somebody who'd rather say hello", () => {
+  it("is suggested the rest, keeps what they said, and can change it", async () => {
+    const { svc, me, uri, transcribed } = await answered();
+    await expect(suggestCharacter(svc, { ...me, name: "Tamsin" })).rejects.toThrow("nothing to go on");
+    transcribed();
+    await replyHeard(svc, uri);
+    await expect(suggestCharacter(svc, me)).rejects.toThrow("name first");
+
+    const { creation } = await suggestCharacter(svc, { ...me, name: " Tamsin " });
+    expect(creation).toMatchObject({ status: "ready", name: { confirmed: "Tamsin" } });
+    expect(creation.card).toBeDefined();
+    expect(creation.suggestedAbilities).toBeDefined();
+    // They said these.
+    expect(creation.settled.species).toMatchObject({ value: "elf" });
+    expect(creation.settled.species!.suggested).toBeUndefined();
+    expect(creation.settled.class).toMatchObject({ value: "ranger" });
+    // They didn't say this, and it's marked so.
+    expect(creation.settled.background).toMatchObject({ suggested: true });
+
+    const changed = await pickAttribute(svc, { ...me, attribute: "background", value: "sage" });
+    expect(changed.creation.settled.background).toMatchObject({ value: "sage", by: "player" });
+    await expect(suggestCharacter(svc, me)).rejects.toThrow("over");
+  });
+
+  it("isn't asked anything more, even if a question was on its way", async () => {
+    const { svc, me, uri, transcribed } = await answered();
+    transcribed();
+    await replyHeard(svc, uri);
+    const { writeQuestion } = svc.narrative;
+    let write = () => {};
+    const slow = new Promise<void>((done) => (write = done));
+    svc.narrative.writeQuestion = async (input) => {
+      await slow;
+      return writeQuestion.call(svc.narrative, input);
+    };
+    const asking = answerCreation(svc, { ...me, text: "Tamsin" });
+    await vi.waitFor(async () => expect((await getCreation(svc, me)).creation.name.heard).toBe("Tamsin"));
+    await suggestCharacter(svc, { ...me, name: "Tamsin" });
+    write();
+    await asking;
+    const { creation } = await getCreation(svc, me);
+    expect(creation.status).toBe("ready");
+    expect(creation.asking).toBeUndefined();
+    expect(creation.card).toBeDefined();
   });
 });

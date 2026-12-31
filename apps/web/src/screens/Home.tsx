@@ -31,8 +31,8 @@ export interface UpNextAction {
 /**
  * What needs you now, derived from your tables and your voice seal. Order is
  * priority: episodes you haven't heard (the next question may follow from one),
- * then the DM's open questions to you, then tables waiting on you
- * as DM, then your voice seal.
+ * then the DM's open questions to you, then tables you run with nobody in them,
+ * then your voice seal.
  */
 export function upNextActions(
   player: Player,
@@ -89,20 +89,11 @@ export function upNextActions(
         cta: "Open the campaign",
         href: path.campaign(t.id),
       });
-    } else if (t.prompts.length === 0) {
-      actions.push({
-        key: `first-prompt:${t.id}`,
-        campaignId: t.id,
-        context: `${t.campaign.title} · you're the DM`,
-        title: "Ask the party their first question",
-        body: `${t.campaign.party.length} ${t.campaign.party.length === 1 ? "player is" : "players are"} ready when you are.`,
-        cta: "Open the campaign",
-        href: path.campaign(t.id),
-      });
     }
   }
 
-  if (voice !== "unknown" && (!voice || voice.status === "unlinked")) {
+  // Only where there's a story to tell in it. A campaign can be friends talking, and never want more.
+  if (tables.some((t) => t.prompts.length > 0 || t.chapters.length > 0) && voice !== "unknown" && (!voice || voice.status === "unlinked")) {
     actions.push({
       key: "voice",
       context: "your voice",
@@ -262,7 +253,19 @@ export function Home({
           )}
 
           {hasTables && !failed && actions.length === 0 && answered.length === 0 && (
-            <p className="type-muted">Your DM's next question will show up here.</p>
+            <Sheet className="gap-1.5">
+              <h2 className="type-h2">{inWith!.campaign.title}</h2>
+              <p className="type-muted">Nobody's waiting on you. Drop in and say something.</p>
+              <Button look="candle" href={path.campaign(inWith!.id)} className="mt-2.5 self-start">
+                Join the party
+              </Button>
+            </Sheet>
+          )}
+
+          {hasTables && answered.length === 0 && (alerts.state === "off" || alerts.state === "install") && (
+            <div className="card">
+              <AlertsControl alerts={alerts} />
+            </div>
           )}
         </section>
       )}

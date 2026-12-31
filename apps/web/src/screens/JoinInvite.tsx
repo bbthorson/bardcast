@@ -118,6 +118,7 @@ export function JoinInvite({
       >
         {invite.characterGuidance && <HandNote ground="felt">“{invite.characterGuidance}” — your DM</HandNote>}
 
+        {mine.length === 0 && <p className="mt-5">Two questions, out loud or typed, and you're somebody. Then you're in.</p>}
         {mine.length > 0 && (
           <div role="radiogroup" aria-label="Who are you bringing?" className="mt-5 flex flex-col gap-2.5">
             <p className="type-label">Who are you bringing?</p>

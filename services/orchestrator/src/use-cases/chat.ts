@@ -6,7 +6,7 @@ import { repliesFrom } from "./private-questions.js";
 import { asks, maySee, type Reader } from "./prompt-answers.js";
 import { listSecrets } from "./secrets.js";
 import { partyOf, type PartyMember } from "./seats.js";
-import { hearTalk, saveTalk, type Heard } from "./talk.js";
+import { hearTalk, saveTalk, wakeQuietChat, type Heard } from "./talk.js";
 import { whereSaid } from "./turns.js";
 
 /**
@@ -204,11 +204,12 @@ export async function sayUnder(
 
   const party = await partyOf(svc, campaignId);
   const me = post.path && inCharacter ? speaksAs(party, did) : undefined;
-  const { uri } = await saveTalk(svc, { campaignId, campaign, line: me ? "path" : "table", did, audio, note: { under, ...(to ? { to } : {}), ...(me ? { as: me.id } : {}) } });
+  const said = await saveTalk(svc, { campaignId, campaign, line: me ? "path" : "table", did, audio, note: { under, ...(to ? { to } : {}), ...(me ? { as: me.id } : {}) } });
 
+  const { uri } = said;
+  const answered = follows?.player ?? post.by;
   // It's said, whether or not anyone's phone rings.
   try {
-    const answered = follows?.player ?? post.by;
     if (answered && answered !== did) {
       const name = party.find((m) => m.player === did)?.profile?.displayName ?? (did === campaign.dm ? "Your DM" : "Someone");
       await svc.engagement.notify({
@@ -224,5 +225,6 @@ export async function sayUnder(
   } catch (err) {
     await reportFailure(svc, "alerts", uri, err);
   }
+  await wakeQuietChat(svc, { campaignId, campaign, said, to: answered });
   return uri;
 }
