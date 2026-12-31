@@ -80,7 +80,7 @@
   "vars": {
     "APP_NAME": "Bardcast",
     "BARDCAST_DID": "did:web:bardcast.app",
-    "BOUNCER_DID": "did:web:bouncer.bbthorson.workers.dev",
+    "BOUNCER_DID": "did:web:bouncer.phonicfactory.com",
     "CLOUDFLARE_ACCOUNT_ID": "dd03fe171a20e2a1728b90c2f16ae4f4"
   }
   // Secrets (dashboard → Worker → Settings → Variables and Secrets, or
