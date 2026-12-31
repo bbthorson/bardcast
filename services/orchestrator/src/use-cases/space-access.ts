@@ -1,5 +1,5 @@
 import { parseWhisperKey, SpaceTypes, type Campaign, type SpaceParts } from "@bardcast/domain";
-import type { CoreServices } from "../ports/index.js";
+import type { CoreServices, SpaceAccessList } from "../ports/index.js";
 
 /** Who an account is in a campaign's space: its DM, a party member, or nobody. */
 export type CampaignRole = "dm" | "member";
@@ -31,19 +31,42 @@ const hostsCampaign = (campaign: Campaign, authority: string, appDid: string) =>
   authority === appDid || (campaign.groupDid !== undefined && authority === campaign.groupDid);
 
 /**
+ * Who may use one of a campaign's spaces in its DM's account, or null if this
+ * isn't one. Bouncer is told this (use-cases/access-changes.ts), and
+ * `checkSpaceAccess` answers from it for spaces made before Bouncer was asked.
+ *
+ *  - The campaign's: the DM and Bardcast itself read, and the DM and the party
+ *    write. The party doesn't read: they hear answers through Bardcast, and any
+ *    app one of them signs in to could otherwise download everyone's voice.
+ *    Campaigns from before 2026-12-26 have secrets in it too, so don't open it to
+ *    the party without leaving those out.
+ *  - A player's private one: that player, while they're in the campaign, and the
+ *    DM, both read and write. Bardcast reads it.
+ */
+export function whoMayUse(campaign: Campaign, space: SpaceParts, appDid: string): SpaceAccessList | null {
+  if (space.authority !== campaign.dm) return null;
+  if (space.type === SpaceTypes.campaign) {
+    const party = campaign.party.map((uri) => uri.slice("at://".length));
+    return { readers: [appDid, campaign.dm], writers: [campaign.dm, ...party] };
+  }
+  const whisper = space.type === SpaceTypes.whisper ? parseWhisperKey(space.key) : null;
+  if (!whisper) return null;
+  const both = [campaign.dm, ...(campaignRole(campaign, whisper.did) === "member" ? [whisper.did] : [])];
+  return { readers: [appDid, ...both], writers: both };
+}
+
+const asListed = (may: SpaceAccessList, did: string): SpaceAccess => ({ read: may.readers.includes(did), write: may.writers.includes(did) });
+
+/**
  * Bardcast's answer, as the managing app of its spaces, to "may this account
  * read or write this space?" (`com.atproto.managedspace.checkAccess`).
  *
- *  - A campaign's space in its DM's account: the DM and Bardcast itself read,
- *    and the party writes. The party doesn't read: they hear answers through
- *    Bardcast, and any app one of them signs in to could otherwise download
- *    everyone's voice. Campaigns from before 2026-12-26 have secrets in it too,
- *    so don't open it to the party without leaving those out.
+ *  - A campaign's spaces in its DM's account: `whoMayUse`. New ones name Bouncer
+ *    as their managing app instead, where it's configured.
  *  - A campaign's space at Antiphony: its DM and its party, both read and write
  *    (the DM posts prompts; players post replies).
  *  - A player's space: that player alone.
  *  - A whisper space: that player, while they're in the campaign, and its DM.
- *    In the DM's account, Bardcast reads it too.
  *  - Without `repo`, the host is asking about public reads. None of Bardcast's
  *    spaces is public.
  *  - A space Bardcast isn't the authority of, or doesn't know: no access.
@@ -73,10 +96,8 @@ export async function checkSpaceAccess(
     case SpaceTypes.campaign: {
       const campaign = await svc.store.getCampaign(space.key);
       if (!campaign) return NONE;
-      if (space.authority === campaign.dm) {
-        const role = campaignRole(campaign, repo);
-        return { read: role === "dm" || repo === input.appDid, write: role !== null };
-      }
+      const may = whoMayUse(campaign, space, input.appDid);
+      if (may) return asListed(may, repo);
       if (!hostsCampaign(campaign, space.authority, input.appDid)) return NONE;
       return campaignRole(campaign, repo) ? MEMBER : NONE;
     }
@@ -84,9 +105,9 @@ export async function checkSpaceAccess(
       const whisper = parseWhisperKey(space.key);
       const campaign = whisper && (await svc.store.getCampaign(whisper.campaignId));
       if (!campaign) return NONE;
-      if (space.authority === campaign.dm) {
-        if (repo === input.appDid) return { read: true, write: false };
-      } else if (!hostsCampaign(campaign, space.authority, input.appDid)) return NONE;
+      const may = whoMayUse(campaign, space, input.appDid);
+      if (may) return asListed(may, repo);
+      if (!hostsCampaign(campaign, space.authority, input.appDid)) return NONE;
       const role = campaignRole(campaign, repo);
       return role === "dm" || (role === "member" && whisper.did === repo) ? MEMBER : NONE;
     }

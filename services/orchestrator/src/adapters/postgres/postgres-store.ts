@@ -448,6 +448,10 @@ export class PostgresStore implements Store {
     );
   }
 
+  async listPrivateSpaces(campaignId: string): Promise<string[]> {
+    return (await this.sql.query<{ data: string }>("SELECT data FROM private_spaces WHERE campaign_id = $1 ORDER BY player_did", [campaignId])).map((r) => r.data);
+  }
+
   async getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null> {
     const rows = await this.sql.query<{ data: Whisper }>(
       "SELECT data FROM whispers WHERE campaign_id = $1 AND player_did = $2",
@@ -508,6 +512,19 @@ export class PostgresStore implements Store {
 
   async deleteToForget(uri: string): Promise<void> {
     await this.sql.query("DELETE FROM to_forget WHERE uri = $1", [uri]);
+  }
+
+  async listAccessChanges(limit: number): Promise<string[]> {
+    const rows = await this.sql.query<{ campaign_id: string }>("SELECT campaign_id FROM access_changes ORDER BY added_at, campaign_id LIMIT $1", [limit]);
+    return rows.map((r) => r.campaign_id);
+  }
+
+  async putAccessChange(campaignId: string, at: string): Promise<void> {
+    await this.sql.query("INSERT INTO access_changes (campaign_id, added_at) VALUES ($1, $2) ON CONFLICT (campaign_id) DO UPDATE SET added_at = EXCLUDED.added_at", [campaignId, at]);
+  }
+
+  async deleteAccessChange(campaignId: string): Promise<void> {
+    await this.sql.query("DELETE FROM access_changes WHERE campaign_id = $1", [campaignId]);
   }
 
   async findKeptAnswer(uri: string): Promise<{ campaignId: string; promptUri?: string } | null> {

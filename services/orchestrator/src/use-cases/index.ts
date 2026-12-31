@@ -18,6 +18,7 @@ export * from "./watching.js";
 export * from "./own-space.js";
 export * from "./campaign-space.js";
 export * from "./space-access.js";
+export * from "./access-changes.js";
 export * from "./seats.js";
 export * from "./leaving.js";
 export * from "./forgetting.js";

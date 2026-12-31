@@ -80,6 +80,7 @@
   "vars": {
     "APP_NAME": "Bardcast",
     "BARDCAST_DID": "did:web:bardcast.app",
+    "BOUNCER_DID": "did:web:bouncer.bbthorson.workers.dev",
     "CLOUDFLARE_ACCOUNT_ID": "dd03fe171a20e2a1728b90c2f16ae4f4"
   }
   // Secrets (dashboard → Worker → Settings → Variables and Secrets, or
@@ -89,6 +90,7 @@
   //   VAPID_PRIVATE_KEY            optional; ES256 private JWK that signs alerts (not offered without it)
   //   BARDCAST_OPERATORS           optional; your DID (comma-separated for more): sees what failed, and can be alerted
   //   BARDCAST_DID                 Bardcast's app DID (iss for Antiphony service-auth & checkAccess; not a secret, can go in "vars")
+  //   BOUNCER_DID                  Bouncer's DID: who DMs' PDSes ask about campaign spaces made from now on (they ask Bardcast without it; not a secret)
   //   ANTIPHONY_BASE_URL           optional; Antiphony API base URL (defaults to https://api.antiphony.dev)
   //   ANTIPHONY_SERVICE_AUTH_KEY   ES256 P-256 private key (PKCS#8 PEM or JWK) matching #atproto in BARDCAST_DID's DID doc
   //   ANTIPHONY_SERVICE_DID        optional; target Antiphony service DID (defaults to did:web:api.antiphony.dev)

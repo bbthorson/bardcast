@@ -1,6 +1,6 @@
 import { P256Keypair } from "@atproto/crypto";
 import { createDelegationToken, spaceHostAud } from "@atproto/space";
-import { campaignSpace, managingAppRef, parseSpaceUri, spaceUri, whisperSpace } from "@bardcast/domain";
+import { campaignSpace, parseSpaceUri, spaceUri, whisperSpace } from "@bardcast/domain";
 import { grantsScope } from "@phonicfactory/atproto-cf-auth/spaces";
 import type { CampaignSpaces } from "../../ports/campaign-space.js";
 import { privateKeyBytes } from "./did-document.js";
@@ -15,6 +15,8 @@ export class AtprotoCampaignSpaces implements CampaignSpaces {
     private readonly config: {
       restoreSession: (did: string) => Promise<SpaceSession | null>;
       appDid: `did:${string}`;
+      /** Who the DM's PDS asks about each space made here: Bouncer, or Bardcast itself. A `did#serviceId`. */
+      managingApp: string;
       /** The private half of `#atproto` in Bardcast's DID document (`ANTIPHONY_SERVICE_AUTH_KEY`). */
       appKey: string;
     },
@@ -31,7 +33,7 @@ export class AtprotoCampaignSpaces implements CampaignSpaces {
       jsonBody({
         spaceType: type,
         skey,
-        policy: { $type: "com.atproto.managedspace.policy", managingApp: managingAppRef(this.config.appDid) },
+        policy: { $type: "com.atproto.managedspace.policy", managingApp: this.config.managingApp },
       }),
       ["SpaceAlreadyExists"],
     );

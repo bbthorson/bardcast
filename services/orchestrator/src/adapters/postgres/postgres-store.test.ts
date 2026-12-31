@@ -295,6 +295,9 @@ describe("PostgresStore & AT-Proto Stores (PGlite in-process)", () => {
     for (const space of ["at:space/one", "at:space/two"]) await store.putPrivateSpace("camp.k", "did:plc:a", space);
     expect(await store.getPrivateSpace("camp.k", "did:plc:a")).toBe("at:space/two");
     expect(await store.getPrivateSpace("camp.k", "did:plc:b")).toBeNull();
+    await store.putPrivateSpace("camp.k", "did:plc:b", "at:space/b");
+    await store.putPrivateSpace("camp.other", "did:plc:a", "at:space/other");
+    expect(await store.listPrivateSpaces("camp.k")).toEqual(["at:space/two", "at:space/b"]);
     expect(await store.listKeptAnswers("camp.k", "at://p/1")).toEqual([answer(2)]);
   });
 
@@ -305,6 +308,14 @@ describe("PostgresStore & AT-Proto Stores (PGlite in-process)", () => {
     expect(await store.listToForget(2)).toEqual([recording(2), recording(3)]);
     await store.deleteToForget(recording(2).uri);
     expect(await store.listToForget(9)).toEqual([recording(3), recording(1)]);
+  });
+
+  it("remembers whose access has still to be passed on, once each, longest waiting first", async () => {
+    for (const n of [1, 2, 3]) await store.putAccessChange(`camp.${n}`, `2026-12-30T00:00:0${n}Z`);
+    await store.putAccessChange("camp.1", "2026-12-30T00:00:09Z");
+    expect(await store.listAccessChanges(2)).toEqual(["camp.2", "camp.3"]);
+    await store.deleteAccessChange("camp.2");
+    expect(await store.listAccessChanges(9)).toEqual(["camp.3", "camp.1"]);
   });
 
   it("lists what's said under a campaign's posts, oldest first, and forgets one", async () => {

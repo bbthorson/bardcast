@@ -15,7 +15,7 @@ import {
 import type { Context, Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
-import { changed, leaveCampaign, LeavingError, mayHost, openCampaignSpace, partyOf, previewLeaving, SeatError, takeSeat } from "../use-cases/index.js";
+import { accessChanged, changed, leaveCampaign, LeavingError, mayHost, openCampaignSpace, partyOf, previewLeaving, SeatError, takeSeat } from "../use-cases/index.js";
 import { respond } from "./respond.js";
 import { afterAnswering, refuseNonHost, requireCampaignMember, SEAT_ERROR_STATUS, resolvePlayer, seeItThrough } from "./shared.js";
 
@@ -243,6 +243,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     if (!campaign.party.includes(playerUri)) {
       campaign.party.push(playerUri);
       await svc.store.putCampaign(invite.campaignId, campaign);
+      await accessChanged(svc, invite.campaignId);
     }
 
     afterAnswering(c, changed(svc, invite.campaignId));

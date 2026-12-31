@@ -44,6 +44,7 @@ export class InMemoryStore implements Store {
   private whispers = new Map<string, Whisper>();
   private talk: Array<{ campaignId: string; note: TalkNote }> = [];
   private keptAnswers: Array<{ campaignId: string; promptUri: string | undefined; answer: KeptAnswer }> = [];
+  private accessChanges = new Map<string, string>();
   private toForget = new Map<string, { recording: ToForget; addedAt: string }>();
   private imprints = new Map<string, SealImprint>();
   private handles = new Map<string, { handle: string; signedInAt: string }>();
@@ -279,6 +280,9 @@ export class InMemoryStore implements Store {
   async putPrivateSpace(campaignId: string, playerDid: string, space: string) {
     this.privateSpaces.set(`${campaignId}/${playerDid}`, space);
   }
+  async listPrivateSpaces(campaignId: string) {
+    return [...this.privateSpaces].filter(([key]) => key.startsWith(`${campaignId}/`)).map(([, space]) => space);
+  }
   async getWhisper(campaignId: string, playerDid: string) {
     return this.whispers.get(`${campaignId}/${playerDid}`) ?? null;
   }
@@ -314,6 +318,15 @@ export class InMemoryStore implements Store {
   }
   async deleteToForget(uri: string) {
     this.toForget.delete(uri);
+  }
+  async listAccessChanges(limit: number) {
+    return [...this.accessChanges].sort(([, a], [, b]) => a.localeCompare(b)).slice(0, limit).map(([campaignId]) => campaignId);
+  }
+  async putAccessChange(campaignId: string, at: string) {
+    this.accessChanges.set(campaignId, at);
+  }
+  async deleteAccessChange(campaignId: string) {
+    this.accessChanges.delete(campaignId);
   }
   async findKeptAnswer(uri: string) {
     const kept = this.keptAnswers.find((k) => k.answer.uri === uri);

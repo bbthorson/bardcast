@@ -7,6 +7,7 @@ import { z } from "zod";
  */
 export const FAILURE_KINDS = {
   recording: { label: "Saving or fetching a recording" },
+  access: { label: "Telling Bouncer who's in a campaign" },
   transcript: { label: "Getting the words of a recording" },
   creation: { label: "Making a character" },
   reading: { label: "Learning from an answer" },
