@@ -203,6 +203,11 @@ export const D1_SCHEMA: readonly string[] = [
     data TEXT NOT NULL,
     added_at TEXT NOT NULL
   )`,
+  // Campaigns Bouncer has still to hear about (use-cases/access-changes.ts).
+  `CREATE TABLE IF NOT EXISTS access_changes (
+    campaign_id TEXT PRIMARY KEY,
+    added_at TEXT NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS campaign_invites (
     code TEXT PRIMARY KEY,
     campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,

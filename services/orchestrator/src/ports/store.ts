@@ -147,6 +147,8 @@ export interface Store {
   /** A player's private space with their DM, in the DM's account, once there is one (use-cases/campaign-space.ts). */
   getPrivateSpace(campaignId: string, playerDid: string): Promise<string | null>;
   putPrivateSpace(campaignId: string, playerDid: string, space: string): Promise<void>;
+  /** Every one a campaign has had, those of players who've left included. */
+  listPrivateSpaces(campaignId: string): Promise<string[]>;
   /** A player's open line to a campaign's DM, once they've used it. Never among `listPrompts`. */
   getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null>;
   /** Keep this line unless the player already has one. Returns the one that's kept. */
@@ -167,4 +169,8 @@ export interface Store {
   listToForget(limit: number): Promise<ToForget[]>;
   putToForget(recording: ToForget, addedAt: string): Promise<void>;
   deleteToForget(uri: string): Promise<void>;
+  /** Campaigns Bouncer has still to hear about, longest waiting first (use-cases/access-changes.ts). */
+  listAccessChanges(limit: number): Promise<string[]>;
+  putAccessChange(campaignId: string, at: string): Promise<void>;
+  deleteAccessChange(campaignId: string): Promise<void>;
 }

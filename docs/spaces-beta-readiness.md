@@ -178,7 +178,19 @@ auth signed with the space authority's `#atproto` key (`iss` = the space's DID),
   own reads (its `specs/spaces.md`: "Reads through the tenant need no callback"). No space on a
   PDS names Bardcast as `managingApp`. It's ready for the first one.
 
-To turn it on, `BARDCAST_DID` is set to `did:web:bardcast.app` in `wrangler.jsonc`, and the Worker
+### Bouncer answers for campaigns' spaces
+
+Since 2026-12-30, a space made in a DM's account names Bouncer (`BOUNCER_DID`, `#bouncer`) as its managing app, so the DM's PDS asks
+Bouncer and not Bardcast. Bardcast still decides: `whoMayUse` (`use-cases/space-access.ts`) says who reads and who writes, and
+`use-cases/access-changes.ts` tells Bouncer whenever somebody joins or leaves or a space is made. The party writes and doesn't read.
+
+- **If Bouncer can't be told,** the campaign is written down (`access_changes`), whoever runs Bardcast sees a failure, and it's tried again
+  every 15 minutes. Until then a player who has left could still save in the campaign's space, though never read it, and use their own
+  private one. Bardcast's own pages shut them out at once.
+- **Spaces made before this** still name Bardcast, so its `checkAccess` stays. It answers from the same `whoMayUse`.
+- Spaces at Antiphony aren't Bouncer's: Antiphony asks nobody.
+
+To turn on Bardcast's own `checkAccess`, `BARDCAST_DID` is set to `did:web:bardcast.app` in `wrangler.jsonc`, and the Worker
 serves `GET /.well-known/did.json` directly (publishing `#atproto` derived from
 `ANTIPHONY_SERVICE_AUTH_KEY`, `#atproto_space_host`, and `#bardcast_spaces`):
 

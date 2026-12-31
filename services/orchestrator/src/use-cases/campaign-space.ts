@@ -1,6 +1,7 @@
 import { privateTo, type Campaign, type HeardBy, type StrongRef } from "@bardcast/domain";
 import type { AntiphonyReply } from "../ports/antiphony-gateway.js";
 import type { CoreServices } from "../ports/index.js";
+import { accessChanged } from "./access-changes.js";
 import { reportFailure } from "./failures.js";
 import { needsSignIn, readFromAccount, saveInAccount } from "./own-space.js";
 
@@ -28,7 +29,10 @@ export async function openCampaignSpace(svc: CoreServices, campaignId: string): 
     const space = await svc.campaignSpaces.open({ dm: campaign.dm, campaignId });
     // Read again: someone may have joined meanwhile.
     const now = space && (await svc.store.getCampaign(campaignId));
-    if (now) await svc.store.putCampaign(campaignId, { ...now, space });
+    if (now) {
+      await svc.store.putCampaign(campaignId, { ...now, space });
+      await accessChanged(svc, campaignId);
+    }
   } catch (err) {
     if (!needsSignIn(err)) await reportFailure(svc, "recording", campaignId, err);
   }
@@ -46,7 +50,10 @@ export async function privateSpace(svc: CoreServices, input: { campaignId: strin
   if (has) return has;
   try {
     const space = await svc.campaignSpaces.open({ dm: campaign.dm, campaignId, player: did });
-    if (space) await svc.store.putPrivateSpace(campaignId, did, space);
+    if (space) {
+      await svc.store.putPrivateSpace(campaignId, did, space);
+      await accessChanged(svc, campaignId);
+    }
     return space ?? undefined;
   } catch (err) {
     if (!needsSignIn(err)) await reportFailure(svc, "recording", campaignId, err);

@@ -6,6 +6,7 @@ import {
   startingKitFor,
 } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
+import { accessChanged } from "./access-changes.js";
 import { accountCopyOf } from "./publish-character.js";
 import { currentSheet } from "./sheets.js";
 
@@ -114,6 +115,7 @@ export async function takeSeat(
   const playerUri = `at://${input.did}` as const;
   if (!campaign.party.includes(playerUri)) {
     await svc.store.putCampaign(input.campaignId, { ...campaign, party: [...campaign.party, playerUri] });
+    await accessChanged(svc, input.campaignId);
   }
   return { characterId: input.characterId, seat };
 }

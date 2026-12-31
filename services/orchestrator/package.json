@@ -26,6 +26,8 @@
     "@bardcast/domain": "*",
     "@bardcast/engagement": "*",
     "@phonicfactory/atproto-cf-auth": "0.10.0",
+    "@phonicfactory/bouncer-client": "0.1.0",
+    "@phonicfactory/bouncer-shared": "0.1.1",
     "@bbthorson/pinakes": "2.8.0",
     "@hono/node-server": "^2.1.13",
     "@neondatabase/serverless": "1.2.2",
