@@ -40,6 +40,7 @@ import {
   startingFeatures,
   startingKitFor,
   type StrongRef,
+  suggestRest,
   UNCLEAR_TRAIT_VALUE,
   unsettledAttributes,
 } from "@bardcast/domain";
@@ -300,11 +301,14 @@ async function askNext(svc: CoreServices, input: { id: string; did: string }): P
     if (!asking) {
       asking = await writeQuestion(svc, creation, step);
       creation = await load(svc, input.id, input.did);
+      if (creation.status !== "talking") return creation;
       if (!sameStep(nextStep(creation), step)) continue;
       creation = await save(svc, input.id, { ...creation, asking });
     }
     const turn = await speak(svc, creation, asking);
     creation = await load(svc, input.id, input.did);
+    // They'd said enough, and went to meet who it made.
+    if (creation.status !== "talking") return creation;
     if (sameStep(nextStep(creation), step)) return save(svc, input.id, { ...withoutAsking(creation), turns: [...creation.turns, turn] });
     creation = await save(svc, input.id, withoutAsking(creation));
   }
@@ -374,6 +378,27 @@ export async function confirmName(
   if (!name) throw new CreationError("a name can't be empty", "invalid");
   creation = await save(svc, input.id, { ...creation, name: { ...creation.name, confirmed: name } });
   return creation.status === "talking" ? advanceCreation(svc, input) : view(input.id, creation);
+}
+
+/**
+ * They've said enough, and want to meet somebody: name them, suggest whatever
+ * isn't settled, and write the card. For someone with friends waiting, who
+ * would rather say hello than answer ten questions. Nothing's kept until they
+ * say so, and what was suggested is theirs to change first.
+ */
+export async function suggestCharacter(svc: CoreServices, input: { id: string; did: string; name?: string | undefined }): Promise<CreationView> {
+  const creation = await load(svc, input.id, input.did);
+  if (creation.status !== "talking") throw new CreationError("the conversation is over", "conflict");
+  const confirmed = input.name?.trim() || creation.name.confirmed;
+  if (!confirmed) throw new CreationError("confirm the character's name first", "conflict");
+  if (!creation.turns.some((t) => t.reading)) throw new CreationError("there's nothing to go on yet", "conflict");
+  await save(svc, input.id, {
+    ...withoutAsking(creation),
+    status: "ready",
+    name: { ...creation.name, confirmed },
+    settled: suggestRest(creation, svc.clock().toISOString()),
+  });
+  return proposeCharacter(svc, input);
 }
 
 /**

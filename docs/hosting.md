@@ -83,7 +83,7 @@ the package Brad's Bluesky apps share. Its README covers how it works. In Bardca
   and set it with `npx wrangler secret put OAUTH_PRIVATE_KEY`. Without it Bardcast stays a public
   client. Local development on `127.0.0.1` is always public.
 - **Alerts (optional).** With the `VAPID_PRIVATE_KEY` secret (an ES256 private JWK, as
-  JSON), players can turn on alerts for new episodes and
+  JSON), players can turn on alerts for a quiet campaign getting talking, new episodes and
   questions, and DMs for secrets and for when all their answers are in. Without it nobody is
   offered them; the "new episode" card at home works either way. Generate and set it in one step, so
   the key is never printed:

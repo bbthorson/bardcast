@@ -17,8 +17,8 @@ export function AlertsControl({ alerts }: { alerts: Alerts }) {
               : state === "unsupported"
                 ? "This browser can't show alerts. Try another browser or your phone."
                 : runsCampaign
-                  ? "Get an alert on this device for new episodes, questions from your DM, and secrets your players tell you."
-                  : "Get an alert on this device for new episodes and questions from your DM."}
+                  ? "Get an alert on this device for new episodes, secrets your players tell you, and when someone talks to you or a quiet campaign gets talking."
+                  : "Get an alert on this device when someone talks to you or a quiet campaign gets talking, and for new episodes and questions from your DM."}
       </p>
       {state === "on" &&
         alertKindsFor({ dm: runsCampaign, operator }).map((kind) => (

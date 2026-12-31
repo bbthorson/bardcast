@@ -15,7 +15,7 @@ import type { CoreServices, RoundPromptInput } from "../ports/index.js";
 import { reportFailure } from "./failures.js";
 import { foldReplies } from "./ingest-replies.js";
 import { partyOf, type PartyMember } from "./seats.js";
-import { hearTalk, saveTalk } from "./talk.js";
+import { hearTalk, saveTalk, wakeQuietChat } from "./talk.js";
 
 /**
  * The path (docs/play.md): whenever no place is open, the characters talk. It
@@ -56,7 +56,8 @@ export async function sayOnPath(svc: CoreServices, input: { campaignId: string; 
   if (!me && did !== campaign.dm) throw new PathError("conflict", "Bring a character first: on the path, it's them talking.");
   if (asks !== undefined && (asks === did || !speaksAs(party, asks))) throw new PathError("not_found", "They're not in this campaign.");
 
-  const { uri } = await saveTalk(svc, { campaignId, campaign, line: "path", did, audio, note: { under: PATH_POST, ...(me ? { as: me.id } : {}), ...(asks ? { asks } : {}) } });
+  const said = await saveTalk(svc, { campaignId, campaign, line: "path", did, audio, note: { under: PATH_POST, ...(me ? { as: me.id } : {}), ...(asks ? { asks } : {}) } });
+  const { uri } = said;
   if (asks) {
     // It's said, whether or not their phone rings.
     try {
@@ -72,6 +73,7 @@ export async function sayOnPath(svc: CoreServices, input: { campaignId: string; 
       await reportFailure(svc, "alerts", uri, err);
     }
   }
+  await wakeQuietChat(svc, { campaignId, campaign, said, to: asks });
   return uri;
 }
 

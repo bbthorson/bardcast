@@ -213,6 +213,8 @@ export function SessionZero({
     );
   }
 
+  const quick = Boolean(inviteCode) && creation.status === "talking";
+  const suggest = (as: string) => void run("suggest", () => creations.suggest(did, id, as));
   const picking = view.next.kind === "pick" ? view.next.attribute : null;
   const name = creation.name.confirmed;
   const ink = voiceColor(hue, "vellum");
@@ -294,10 +296,15 @@ export function SessionZero({
 
           <div className={`mt-4 flex-col gap-4 ${goingIn ? "hidden" : "flex"}`}>
             {creation.name.heard && !name && creation.status !== "confirmed" && (
-              <NameCheck heard={creation.name.heard} busy={busy === "name"} onConfirm={(n) => run("name", () => creations.name(did, id, n))} />
+              <NameCheck
+                heard={creation.name.heard}
+                busy={busy === "name" || busy === "suggest"}
+                onConfirm={(n) => run("name", () => creations.name(did, id, n))}
+                onMeet={quick ? suggest : undefined}
+              />
             )}
 
-            {creation.status === "confirmed" ? (
+            {quick && creation.name.heard && !name ? null : creation.status === "confirmed" ? (
               inviteCode &&
               creation.character && <TakeSeat did={did} name={name ?? "them"} code={inviteCode} characterId={creation.character} onSeated={onSeated} />
             ) : creation.status === "ready" ? (
@@ -305,9 +312,20 @@ export function SessionZero({
                 <RevealCard
                   view={view}
                   busy={busy}
-                  keep={inviteCode ? `Keep ${name}` : `Go in as ${name}`}
+                  keep={`Go in as ${name}`}
+                  onChange={(attribute, value) =>
+                    run("change", async () => {
+                      await creations.pick(did, id, attribute, value);
+                      return creations.propose(did, id);
+                    })
+                  }
                   onRevise={(line) => run("revise", () => creations.revise(did, id, line))}
-                  onConfirm={(abilities, increases) => run("confirm", () => creations.confirm(did, id, abilities, increases))}
+                  onConfirm={(abilities, increases) => run("confirm", async () => {
+                    const kept = await creations.confirm(did, id, abilities, increases);
+                    // Their friends are in there. If this fails they're kept, and TakeSeat tries again.
+                    if (inviteCode && kept.creation.character) onSeated((await joinCampaignApi(inviteCode, did, kept.creation.character)).campaignId);
+                    return kept;
+                  })}
                 />
               ) : name ? (
                 <Sheet>
@@ -383,6 +401,12 @@ export function SessionZero({
                   Try again
                 </Button>
               </Sheet>
+            )}
+
+            {quick && name && (
+              <Button look="quietWoods" className="-ml-2.5 self-start" disabled={busy !== null} onClick={() => suggest(name)}>
+                {busy === "suggest" ? "Working out who you are…" : `That's enough. Meet ${name}`}
+              </Button>
             )}
 
             {error && (
@@ -517,14 +541,31 @@ function chipLabel(attribute: CreationAttribute, value: string): string {
 }
 
 /** Names are never guessed: the player confirms what the narrator heard, or spells it right. */
-function NameCheck({ heard, busy, onConfirm }: { heard: string; busy: boolean; onConfirm: (name: string) => void }) {
+function NameCheck({
+  heard,
+  busy,
+  onConfirm,
+  onMeet,
+}: {
+  heard: string;
+  busy: boolean;
+  onConfirm: (name: string) => void;
+  /** They're on their way to friends, so they can meet who they've made now and skip the rest. */
+  onMeet?: ((name: string) => void) | undefined;
+}) {
   const [name, setName] = useState(heard.replace(/[.!?]+$/, ""));
   return (
     <Sheet>
       <Field label="Did we hear that right?">{(control) => <input {...control} value={name} onChange={(e) => setName(e.target.value)} className="field" />}</Field>
+      {onMeet && <p className="type-muted">That's enough to be somebody. We'll suggest the rest, and you can change it.</p>}
       <div className="flex flex-wrap gap-3">
-        <Button disabled={busy || !name.trim()} onClick={() => onConfirm(name.trim())}>
-          {busy ? "Saving…" : "That's their name"}
+        {onMeet && (
+          <Button look="candle" disabled={busy || !name.trim()} onClick={() => onMeet(name.trim())}>
+            {busy ? "Working out who you are…" : `Meet ${name.trim() || "them"}`}
+          </Button>
+        )}
+        <Button look={onMeet ? "quiet" : "secondary"} disabled={busy || !name.trim()} onClick={() => onConfirm(name.trim())}>
+          {onMeet ? "Answer more first" : busy ? "Saving…" : "That's their name"}
         </Button>
       </div>
     </Sheet>

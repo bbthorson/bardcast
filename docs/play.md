@@ -71,7 +71,8 @@ What the party's on whenever no place is open. The woods go by behind the chat, 
   bridge." Being asked to perform with nothing to respond to is what makes people shy, so this matters most.
 - **It fills the waiting.** A chapter being written, somebody who hasn't answered yet: that's time on the path, and it's
   dead time today. The episode arrives here, so people talk about it here.
-- **It's never a chore.** Nothing on it has to be finished, and nobody is alerted to it except whoever was replied to.
+- **It's never a chore.** Nothing on it has to be finished, and nobody is alerted to it except whoever was
+  replied to, and everyone when a quiet campaign gets talking (`table-talk.md`, rule 6).
 - Now and then something stops the party. That's the DM opening a place.
 
 Everywhere else, main posts are your character and replies are you (`table-talk.md`). That can't hold here: characters
@@ -87,7 +88,8 @@ bantering means characters answering each other.
   because that app tells people it won't count.
 - An old thread stays open once the party's moved on. A reply there is still the character, and counts at the end of the
   next stretch.
-- The trees move behind the chat for a minute or so, then rest.
+- **The party walks down the road just above the wax** (2026-12-31, `components/campaign/Party.tsx`), so what's been said falls
+  behind them. They walk for a few seconds after somebody speaks and while a voice plays, then rest. Whoever's playing stands out.
 
 #### Where path talk is kept
 

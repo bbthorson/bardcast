@@ -19,7 +19,6 @@ import {
   PartyReadiness,
   PlayerPlaceResponse,
   PromptsResponse,
-  RepliesResponse,
   RpgActorImportResponse,
   RpgActorLookup,
   RpgActorSyncResponse,
@@ -27,7 +26,6 @@ import {
   SecretsResponse,
   SentResponse,
   type AlertKind,
-  type ChatNote,
   type Failure,
   type FailureKind,
   type AccountCopy,
@@ -119,12 +117,7 @@ export async function fetchAnswers(campaignId: string, promptUri: string): Promi
 
 /** The campaign as a chat: its newest page, or the one before `before`. The links in it expire, as above. */
 export function fetchChat(campaignId: string, before?: string): Promise<ChatPage> {
-  return request(campaignPath(campaignId, `/chat${before ? `?before=${encodeURIComponent(before)}` : ""}`), ChatPage, { failed: "We couldn't load that. Try again." });
-}
-
-/** Everything said under one post. */
-export async function fetchTalk(campaignId: string, under: string): Promise<ChatNote[]> {
-  return (await find(campaignPath(campaignId, `/chat/replies?under=${encodeURIComponent(under)}`), RepliesResponse))?.replies ?? [];
+  return request(campaignPath(campaignId, `/chat?stream=1${before ? `&before=${encodeURIComponent(before)}` : ""}`), ChatPage, { failed: "We couldn't load that. Try again." });
 }
 
 /** Say something under a post: as yourself, or on the path as your character. */

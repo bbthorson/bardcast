@@ -102,7 +102,7 @@ export const shape = {
     `polygon(${inset}px 0, calc(100% - ${inset}px) 0, 100% 50%, calc(100% - ${inset}px) 100%, ${inset}px 100%, 0 50%)`,
   /** A flat-sided hexagon for square keys and dice. */
   hex: "polygon(25% 6%, 75% 6%, 100% 50%, 75% 94%, 25% 94%, 0 50%)",
-  radius: { card: 6, well: 4, chip: 3 },
+  radius: { card: 6, bubble: 18, well: 4, chip: 3 },
 } as const;
 
 /** What things cast on the table. The only shadows there are. */
@@ -149,8 +149,7 @@ export const voice = {
   host: "Host a campaign",
   promptNotification: (characterName: string) => `The DM has a question for ${characterName}.`,
   answerAs: (characterName: string) => `Take your turn as ${characterName}`,
-  /** Where you talk says who you are (docs/play.md): the path is the characters, the table is the players. */
-  sayAs: (characterName: string) => `Say it as ${characterName}`,
-  replyAs: (characterName: string, to: string) => `Reply to ${to} as ${characterName}`,
-  sayAtTable: "Say it at the table",
+  /** The button says who's talking (docs/play.md). Who hears it is above it. */
+  talkAs: (characterName: string) => `Talk as ${characterName}`,
+  talkAsYourself: "Talk as yourself",
 } as const;

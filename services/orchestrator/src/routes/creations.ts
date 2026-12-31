@@ -30,6 +30,7 @@ import {
   reviseLine,
   reportFailure,
   startCreation,
+  suggestCharacter,
 } from "../use-cases/index.js";
 import { respond } from "./respond.js";
 import { afterAnswering, audioBodyLimit, seeItThrough, validateAudioBlob, resolvePlayer } from "./shared.js";
@@ -42,6 +43,8 @@ const PickAttributeSchema = z.object({ attribute: z.string().min(1).max(40), val
 const RefuseAttributeSchema = z.object({ attribute: z.string().min(1).max(40) });
 
 const ConfirmNameSchema = z.object({ name: z.string().min(1).max(120) });
+
+const SuggestSchema = z.object({ name: z.string().min(1).max(120).optional() });
 
 const ReviseLineSchema = z.object({ line: CardLine });
 
@@ -176,6 +179,16 @@ export function creationsRoutes(app: Hono, svc: CoreServices): void {
       const parsed = await parseBody(c, ConfirmNameSchema);
       if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
       return respond(c, CreationView, await confirmName(svc, { id: c.req.param("id")!, did, name: parsed.data.name }));
+    }),
+  );
+
+  // Enough said: somebody they could be, to change or keep.
+  app.post(
+    "/api/creations/:id/suggest",
+    asPlayer(async (c, did) => {
+      const parsed = await parseBody(c, SuggestSchema);
+      if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
+      return respond(c, CreationView, await suggestCharacter(svc, { id: c.req.param("id")!, did, name: parsed.data.name }));
     }),
   );
 

@@ -1,8 +1,9 @@
-import { campaignSpace, PATH_POST, type Campaign, type StrongRef, type TalkNote, type Whisper } from "@bardcast/domain";
+import { campaignPath, campaignSpace, CHAT_QUIET_MS, PATH_POST, type Campaign, type StrongRef, type TalkNote, type Whisper } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
 import { keepInCampaign, type Reply } from "./campaign-space.js";
 import { reportFailure } from "./failures.js";
 import { readFromAccount } from "./own-space.js";
+import { partyOf } from "./seats.js";
 
 /**
  * Where what's said in a campaign's chat is kept, unless it's an answer: people
@@ -110,4 +111,31 @@ async function atAntiphony(svc: CoreServices, campaignId: string): Promise<Reply
     ),
   );
   return replies.flat();
+}
+
+/**
+ * The first thing said after a quiet spell tells everybody there's talking to
+ * join, once, and never what was said. Whoever it's said to hears that instead.
+ */
+export async function wakeQuietChat(svc: CoreServices, input: { campaignId: string; campaign: Campaign; said: TalkNote; to: string | undefined }): Promise<void> {
+  const { campaignId, campaign, said, to } = input;
+  // It's said, whether or not anyone's phone rings.
+  try {
+    const now = Date.parse(said.createdAt);
+    const talk = await svc.store.listTalk(campaignId);
+    if (talk.some((t) => t.uri !== said.uri && now - Date.parse(t.createdAt) < CHAT_QUIET_MS)) return;
+    const party = await partyOf(svc, campaignId);
+    const audience = [...new Set([campaign.dm, ...party.map((m) => m.player)])].filter((did) => did !== said.player && did !== to) as `did:${string}`[];
+    if (audience.length === 0) return;
+    await svc.engagement.notify({
+      about: "chat",
+      ref: `chat.${campaignId}`,
+      campaignTitle: campaign.title,
+      title: party.find((m) => m.player === said.player)?.profile?.displayName ?? (said.player === campaign.dm ? "Your DM" : "Someone"),
+      url: campaignPath(campaignId, { post: said.uri }),
+      audience,
+    });
+  } catch (err) {
+    await reportFailure(svc, "alerts", said.uri, err);
+  }
 }

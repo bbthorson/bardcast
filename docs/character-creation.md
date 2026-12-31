@@ -293,6 +293,14 @@ is pressed from the loudness of those recordings. This is where the `TODO(bardca
 `packages/brand/src/marks.ts` gets real data. If they say no, the character is still saved, and the
 seal stays unpressed.
 
+**Friends are waiting** (2026-12-31). Someone making a character from an invite can stop after the first answer and a
+name: "Meet Wren". Clef's likeliest species, class and background fill in whatever isn't settled (`suggestRest`),
+marked `suggested`, and the card shows them as our best guess, to change there. Personality is never guessed: the
+campaign learns it from what they say. Nothing's kept until they say so, and "Go in as Wren" on that first page
+keeps them and takes their seat. "Answer more first" is the whole conversation, with a way to stop at any question.
+**The walk still goes up the screen**, to a door they can see. In a campaign the party walks down it, because what's been
+said is behind them.
+
 **Joining.** The player picks a character, the seat is created at the table's level, and the DM sees
 them arrive.
 
