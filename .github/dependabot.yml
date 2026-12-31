@@ -2,8 +2,8 @@
 # any other, and nothing merges by itself.
 #
 # A new release waits a week first, so a broken or hijacked one is usually caught
-# before it gets here. Security fixes don't wait, if they're turned on in the
-# repo's settings (Settings > Advanced Security > Dependabot security updates).
+# before it gets here. Security fixes don't wait.
+# This is the shared Phonic Factory setup (phonicfactory/.github, FACTORY.md).
 version: 2
 updates:
   # The actions are pinned to commits; this moves the commit and its version comment.
@@ -25,15 +25,23 @@ updates:
     cooldown:
       default-days: 7
       # Ours: no need to wait.
-      exclude: ["@phonicfactory/*", "@bbthorson/*"]
+      exclude: ["@phonicfactory/*"]
     groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
       ours:
-        patterns: ["@phonicfactory/*", "@bbthorson/*"]
+        applies-to: version-updates
+        patterns: ["@phonicfactory/*"]
       # Everything small arrives together. A major version gets its own pull request.
       minor-and-patch:
+        applies-to: version-updates
         patterns: ["*"]
         update-types: [minor, patch]
     ignore:
       # Follows the Node version in .nvmrc, which is changed by hand.
       - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # Raised across every repo together, once Astro's checker supports 7.
+      - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
