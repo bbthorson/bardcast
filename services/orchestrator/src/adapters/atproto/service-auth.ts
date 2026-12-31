@@ -1,6 +1,19 @@
 import { formatDidVerificationMethod, verifySignature } from "@atproto/crypto";
-import { createDidResolver, type DidResolver } from "@atproto-labs/did-resolver";
+import { type AtprotoDidResolver, createDidResolver } from "@atproto-labs/did-resolver";
 import { ServiceAuthError, type ServiceAuthVerifier } from "../../ports/service-auth.js";
+
+/** Looks up the DID document of an account atproto recognises (`did:plc` or `did:web`). */
+export type DidLookup = Pick<AtprotoDidResolver, "resolve">;
+
+/**
+ * For hosts a caller names: a `did:web` issuer's document. HTTPS only, so never `localhost`; the
+ * resolver itself refuses redirects and limits time and size. A Worker's `fetch` can't reach a private network.
+ */
+export const httpsFetch: typeof fetch = async (input, init) => {
+  const url = new URL(input instanceof Request ? input.url : input);
+  if (url.protocol !== "https:") throw new TypeError(`${url.origin} is not HTTPS`);
+  return fetch(input, init);
+};
 
 /**
  * Verifies atproto service auth, as `@atproto/xrpc-server`'s `verifyJwt` does,
@@ -15,11 +28,11 @@ import { ServiceAuthError, type ServiceAuthVerifier } from "../../ports/service-
  * Spaces alpha Antiphony runs (docs/spaces-beta-readiness.md).
  */
 export class AtprotoServiceAuthVerifier implements ServiceAuthVerifier {
-  private readonly resolver: Pick<DidResolver, "resolve">;
+  private readonly resolver: DidLookup;
   private readonly now: () => number;
 
-  constructor(opts: { resolver?: Pick<DidResolver, "resolve">; now?: () => number } = {}) {
-    this.resolver = opts.resolver ?? createDidResolver({});
+  constructor(opts: { resolver?: DidLookup; now?: () => number } = {}) {
+    this.resolver = opts.resolver ?? createDidResolver({ safeFetch: httpsFetch });
     this.now = opts.now ?? Date.now;
   }
 
@@ -61,7 +74,7 @@ export class AtprotoServiceAuthVerifier implements ServiceAuthVerifier {
 
   private async signedBy(iss: string, msg: Uint8Array, sig: Uint8Array, alg: string, fresh: boolean): Promise<boolean> {
     // A DID that doesn't resolve is thrown as is: we couldn't decide.
-    const doc = await this.resolver.resolve(iss as `did:${string}:${string}`, fresh ? { noCache: true } : {});
+    const doc = await this.resolver.resolve(iss as `did:plc:${string}` | `did:web:${string}`, fresh ? { noCache: true } : {});
     const method = doc.verificationMethod?.find(
       (m) => typeof m === "object" && (m.id === "#atproto" || m.id === `${iss}#atproto`),
     );
