@@ -107,6 +107,8 @@
   --tracking-figure: 0.06em;
 
   --radius-card: 6px;
+  /* Something said in a chat. */
+  --radius-bubble: 18px;
   --radius-well: 4px;
   --radius-chip: 3px;
   --radius-bar: 2px;
@@ -166,6 +168,15 @@
   color: var(--color-ink);
   color-scheme: light;
   text-shadow: none;
+}
+
+/* Glass: something said in passing, with the woods showing through. `--bc-tint` is the voice's colour. */
+@utility glass {
+  background: linear-gradient(160deg, rgba(236, 231, 219, 0.13), rgba(236, 231, 219, 0.03) 45%), color-mix(in oklab, var(--bc-tint, var(--color-chalk)) 13%, rgba(11, 17, 14, 0.5));
+  backdrop-filter: blur(3px) saturate(1.5);
+  border: 1px solid rgba(236, 231, 219, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 14px rgba(0, 0, 0, 0.22);
+  text-shadow: 0 1px 3px rgba(11, 17, 14, 0.8);
 }
 
 /* The side of a d6. `bevel-16` for a button 56px tall, `bevel-13` for 44px. */

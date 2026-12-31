@@ -40,9 +40,11 @@ export function chatRoutes(app: Hono, svc: CoreServices): void {
     const access = await requireCampaignMember(c, svc, campaignId);
     if (access instanceof Response) return access;
     const before = c.req.query("before");
+    // One stream, newest last, for an app that asks. One installed before there was one gets posts with replies under them.
+    const stream = c.req.query("stream") !== undefined;
     // Signed, short-lived links to private recordings.
     c.header("cache-control", "no-store");
-    return respond(c, ChatPage, await chatPage(svc, { campaignId, campaign: access.campaign, reader: { did: access.player.did, isDm: access.role === "dm" }, ...(before ? { before } : {}) }));
+    return respond(c, ChatPage, await chatPage(svc, { campaignId, campaign: access.campaign, reader: { did: access.player.did, isDm: access.role === "dm" }, ...(before ? { before } : {}), stream }));
   });
 
   app.get("/api/campaigns/:campaignId/chat/replies", async (c) => {

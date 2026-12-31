@@ -60,7 +60,7 @@ kit, not the private repo.
 - **When a player leaves, the table stops hearing them** (`use-cases/leaving.ts`, `docs/campaign-recordings.md`): what they said goes from the
   chat and from Antiphony, and no later chapter uses it or their voice. Anything new that keeps or plays what players say has to
   honour that. Have Antiphony delete many recordings with `forgetRecordings`, never in a loop: it takes about twenty a minute.
-- **A reply isn't an answer.** A campaign is a group chat (`docs/table-talk.md`): what's said under a post is people
+- **A reply isn't an answer.** A campaign is a group chat, shown as one stream (`docs/table-talk.md`): what's said under a post is people
   talking (`use-cases/chat.ts`), answers the campaign's standing "At the table" prompt and never the question, and must
   teach nothing and reach no chapter. Nothing can be replied to that the whole party can't see. **The path is the
   exception** (`docs/play.md`, `use-cases/path.ts`): whenever no place is open the characters talk, replies too, and it counts,

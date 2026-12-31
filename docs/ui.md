@@ -64,8 +64,10 @@ A campaign's page (`screens/CampaignProgress.tsx`, `components/campaign`; the ru
 [`table-talk.md`](table-talk.md)). It's a page that scrolls, oldest first, with its title held at the top and `TalkDock`
 at the bottom.
 
-- **Main posts are cards; replies are on smoked glass under them**, smaller. You're on the right, as on the stage.
-- **The dock says what it answers and who will hear before anyone speaks**, and nothing below the wax moves while
+- **It's one stream of glass bubbles** (`SaidPost`), tinted with the speaker's voice. You're on the right, as on the stage.
+  Episodes are still paper. The world (`World`) is straight on the woods.
+- **The wax never moves.** Who it's going to is chosen above it, and nothing goes under it.
+- **The dock says what it answers and who will hear before anyone speaks**, and nothing around the wax moves while
   they're talking, or letting go would never be heard. `onBusy` says when to leave it alone.
 - **Just talking is `AnswerRecorder`'s `quick`**: it's sent when they let go, with four seconds to take it back. What's asked
   of them, and secrets, they hear back first.

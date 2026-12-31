@@ -87,7 +87,8 @@ bantering means characters answering each other.
   because that app tells people it won't count.
 - An old thread stays open once the party's moved on. A reply there is still the character, and counts at the end of the
   next stretch.
-- The trees move behind the chat for a minute or so, then rest.
+- **The party walks down the road just above the wax** (2026-12-31, `components/campaign/Party.tsx`), so what's been said falls
+  behind them. They walk for a few seconds after somebody speaks and while a voice plays, then rest. Whoever's playing stands out.
 
 #### Where path talk is kept
 

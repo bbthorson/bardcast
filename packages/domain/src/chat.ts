@@ -51,6 +51,15 @@ export const ChatPost = z.object({
   missing: z.boolean().optional(),
   /** Absent when it can't be replied to: not everyone knows it's there. */
   replies: z.object({ count: z.number().int(), latest: z.array(ChatNote) }).optional(),
+  /**
+   * In one stream, which has no `replies`: what a reply to this is `under`. Absent when it can't be replied to.
+   * `path` is there too if a character can say that reply.
+   */
+  thread: z.string().optional(),
+  /** In one stream, what this answers, by its `key`, and whoever said that. */
+  answering: z.object({ key: z.string(), player: z.string().optional() }).optional(),
+  /** In one stream: somebody talking as themselves, so it's no part of the story. */
+  aside: z.boolean().optional(),
 });
 export type ChatPost = z.infer<typeof ChatPost>;
 

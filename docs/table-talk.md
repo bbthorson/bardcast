@@ -5,6 +5,22 @@ story aren't.** Playing should feel like a group text where everyone answers wit
 agreed on 2026-12-25. Where the party is, rolling, and talking alone with the DM are planned in
 [`play.md`](play.md).
 
+## One stream (2026-12-31)
+
+**This replaces rules 2 to 4 and "Threads" below, on the screen.** The major thing Bardcast has to get right is friends
+hanging out, dropping in and out through the day; an episode is what they keep from it. Threads worked against that: a
+reply went in under an old post, where nobody saw it.
+
+- **Everything is in the order it was said, newest at the bottom.** A reply quotes what it answers, unless that's right
+  above it. Tap somebody's words to reply to them.
+- **The wax never moves.** Who it's going to is chosen above it: everyone, one of the party, or only the DM. The wax says
+  who's talking. On the path it starts on everyone, and a question waits as "Your turn".
+- **What people say as themselves is in the same stream**, dashed and marked "not in character", and still out of the story.
+- **Messages are glass** (`glass` in `packages/brand/theme.css`), so the woods show through. Paper is for what you hold.
+- **What's kept hasn't changed**: a reply is still `under` a post. `GET …/chat?stream=1` puts it all in one line, and says
+  what to reply under (`thread`), what it answers (`answering`) and who's out of character (`aside`). Without `stream` it's the
+  old shape, for an app installed before this.
+
 ## The rules
 
 1. **Main posts are your character, and count. Replies are you, and don't.** Taking your turn puts a main post in the

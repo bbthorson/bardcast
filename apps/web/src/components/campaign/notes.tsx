@@ -1,5 +1,5 @@
 import { HexKey, Notice, PlayGlyph } from "@bardcast/app-kit";
-import { color, voiceColor } from "@bardcast/brand";
+import { color } from "@bardcast/brand";
 import type { ChatNote } from "@bardcast/domain";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { playAlone } from "../../sound.js";
@@ -22,7 +22,7 @@ const Notes = createContext<Playing | null>(null);
  * tap. One player for all of them: a phone only lets a page go on to another
  * recording with the one that was tapped.
  */
-export function PlayThrough({ notes, renew, children }: { notes: ChatNote[]; /** The same notes with new links, when theirs have expired. */ renew: () => Promise<ChatNote[]>; children: ReactNode }) {
+export function PlayThrough({ notes, renew, onPlaying, children }: { notes: ChatNote[]; /** The same notes with new links, when theirs have expired. */ renew: () => Promise<ChatNote[]>; /** Told which one is being heard, or null. */ onPlaying: (uri: string | null) => void; children: ReactNode }) {
   const [now, setNow] = useState<{ uri: string | null; going: boolean; progress: number; failed: string | null }>({ uri: null, going: false, progress: 0, failed: null });
   const latest = useRef({ notes, renew });
   useEffect(() => {
@@ -94,40 +94,42 @@ export function PlayThrough({ notes, renew, children }: { notes: ChatNote[]; /**
   }, []);
   useEffect(() => () => player.stop(), [player]);
 
+  const hearing = now.going ? now.uri : null;
+  useEffect(() => onPlaying(hearing), [hearing, onPlaying]);
+
   const value = useMemo(() => ({ ...now, toggle: player.toggle, seek: player.seek }), [now, player]);
   return <Notes value={value}>{children}</Notes>;
 }
 
-/** One voice note: play it, see how far it's got, and read it if you can't listen. */
-export function VoiceNote({ note, name, hue, ground, small = false }: { note: ChatNote; name: string; /** Their voice's colour. A DM who isn't playing has none. */ hue?: number | undefined; ground: "felt" | "vellum"; small?: boolean }) {
+/** One voice note, on a line: play it, whose it is (`children`), and how far it's got. Its words go under it. */
+export function VoiceNote({ note, name, tone, children }: { note: ChatNote; name: string; /** Their voice's colour. */ tone: string; children: ReactNode }) {
   const playing = useContext(Notes)!;
   const mine = playing.uri === note.uri;
-  const felt = ground === "felt";
-  const tone = hue === undefined ? (felt ? color.chalk : color.ink) : voiceColor(hue, ground);
   const going = mine && playing.going;
   return (
     <div className="flex flex-col gap-1.5">
-      {note.audioUrl ? (
-        <div className="flex items-center gap-2.5">
-          <HexKey size={small ? 36 : 44} background={tone} label={going ? `Pause ${name}` : `Play ${name}`} onClick={() => playing.toggle(note.uri)}>
-            {going ? <span className="font-mono text-note font-bold" style={{ color: felt ? color.felt : color.vellum }}>||</span> : <PlayGlyph size={small ? 32 : 40} fill={felt ? color.felt : color.vellum} />}
+      <div className="flex min-h-9 items-center gap-2">
+        {note.audioUrl && (
+          <HexKey size={36} background={tone} label={going ? `Pause ${name}` : `Play ${name}`} onClick={() => playing.toggle(note.uri)}>
+            {going ? <span className="font-mono text-note font-bold text-felt">||</span> : <PlayGlyph size={32} fill={color.felt} />}
           </HexKey>
+        )}
+        {children}
+        {note.audioUrl && (
           <EpisodeWave
             seed={note.uri}
-            bars={small ? 22 : 28}
-            height={small ? 18 : 26}
+            bars={16}
+            step={4}
+            height={16}
             segments={[["note", 1]]}
             // Dimmed ahead of where it's got to, and only while it's the one playing.
             played={mine ? playing.progress : 1}
             colorOf={() => tone}
             {...(mine ? { onSeek: (f: number) => playing.seek(note.uri, f) } : {})}
           />
-        </div>
-      ) : (
-        <p className="type-small">{note.gone ? "This one's been deleted." : "This one isn't ready to play yet."}</p>
-      )}
+        )}
+      </div>
       {playing.failed === note.uri && <Notice tone="bad">We couldn't play that. Try again.</Notice>}
-      {note.transcript && <p className={`wrap-anywhere text-pretty ${small ? "text-small" : "font-display text-said"}`}>{note.transcript}</p>}
     </div>
   );
 }

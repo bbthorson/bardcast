@@ -1,5 +1,5 @@
 import { placeScene, walkScene } from "@bardcast/brand";
-import { memo, useMemo, type ReactNode } from "react";
+import { memo, useId, useMemo, type ReactNode } from "react";
 import { useViewport } from "./motion.js";
 
 export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -47,6 +47,13 @@ export function dealer(seed: number): () => number {
   return () => (q = (q * 16807) % 2147483647) / 2147483647;
 }
 
+/** A tree standing at (x, y), as a path. */
+function treeAt(x: number, y: number, h: number): string {
+  const w = h * 0.36;
+  const f = (n: number) => n.toFixed(1);
+  return `M${f(x - w)} ${f(y)}L${f(x)} ${f(y - h * 0.62)}L${f(x + w)} ${f(y)}zM${f(x - w * 0.75)} ${f(y - h * 0.36)}L${f(x)} ${f(y - h)}L${f(x + w * 0.75)} ${f(y - h * 0.36)}z`;
+}
+
 /** One sheet of the drawing, lined up with the others. */
 export function WoodsLayer({ ground, half = ground.half, className, opacity, children }: { ground: Ground; half?: number; className?: string; opacity?: number; children: ReactNode }) {
   const top = -ground.walk.length - ABOVE;
@@ -86,10 +93,9 @@ export const Woods = memo(function Woods({ ground }: { ground: Ground }) {
         const pick = r();
         if (stopYs.some((s) => ty > s - 90 && ty < s + 60 && Math.abs(tx) < 230)) continue;
         if (ty > fireY - 130 && Math.abs(tx) < 160) continue;
-        const w = h * 0.36;
         const f = (n: number) => n.toFixed(1);
         trunks += `M${f(tx - 3)} ${f(ty)}h6v9h-6z`;
-        const tree = `M${f(tx - w)} ${f(ty)}L${f(tx)} ${f(ty - h * 0.62)}L${f(tx + w)} ${f(ty)}zM${f(tx - w * 0.75)} ${f(ty - h * 0.36)}L${f(tx)} ${f(ty - h)}L${f(tx + w * 0.75)} ${f(ty - h * 0.36)}z`;
+        const tree = treeAt(tx, ty, h);
         if (pick > 0.5) near += tree;
         else far += tree;
       }
@@ -111,6 +117,64 @@ export const Woods = memo(function Woods({ ground }: { ground: Ground }) {
       <path d={far} fill={walkScene.trees[1]} />
       <path d={near} fill={walkScene.trees[0]} />
     </WoodsLayer>
+  );
+});
+
+/** How long a stretch of road is before it's the same again: a whole number of the rows trees stand in. */
+const STRETCH = 46 * 24;
+
+/**
+ * The road going by behind a party that's walking down the page, towards you, so
+ * it slides up as they go. It never runs out: one stretch, drawn again as often as
+ * it takes. `walked` only ever goes up, and moving there takes `ms`.
+ */
+export const PassingRoad = memo(function PassingRoad({ walked, ms }: { walked: number; ms: number }) {
+  const { vw, vh } = useViewport();
+  const id = useId();
+  const half = Math.ceil(vw / 2) + 30;
+  const stretch = useMemo(() => {
+    const r = dealer(11);
+    let trunks = "", near = "", far = "", grass = "", stones = "";
+    const f = (n: number) => n.toFixed(1);
+    for (let y = 0; y < STRETCH; y += 46) {
+      for (const side of [-1, 1]) {
+        for (let out = 92 + r() * 80; out < half + 60; out += 80 + r() * 90) {
+          const tx = side * out;
+          const ty = y + r() * 26;
+          const h = 50 + r() * 30;
+          trunks += `M${f(tx - 3)} ${f(ty)}h6v9h-6z`;
+          if (r() > 0.5) near += treeAt(tx, ty, h);
+          else far += treeAt(tx, ty, h);
+        }
+      }
+      grass += `M${((r() - 0.5) * 2 * half).toFixed(0)} ${(y + r() * 40).toFixed(0)}l3 -8l3 8`;
+      stones += `M${((r() - 0.5) * 40).toFixed(0)} ${y}h5v3h-5z`;
+    }
+    return { trunks, near, far, grass, stones };
+  }, [half]);
+  const paint = walkScene.trail;
+  // One more each way than can be seen: they're still coming from where they were.
+  const first = Math.floor(walked / STRETCH) - 1;
+  const copies = Array.from({ length: Math.ceil(vh / STRETCH) + 3 }, (_, i) => first + i);
+  return (
+    <div aria-hidden className="fixed inset-0 -z-1 overflow-hidden" style={{ background: walkScene.ground }}>
+      <svg className="absolute top-0 left-1/2 block overflow-visible will-change-transform" width={1} height={1} style={{ transform: `translateY(${-walked}px)`, transition: `transform ${ms}ms linear` }}>
+        <defs>
+          <g id={id}>
+            <path d={stretch.grass} fill="none" stroke={placeScene.outdoor.grass} strokeWidth={2} />
+            <path d={`M0 0V${STRETCH}`} stroke={paint.edge} strokeWidth={66} />
+            <path d={`M0 0V${STRETCH}`} stroke={paint.path} strokeWidth={54} />
+            <path d={stretch.stones} fill={paint.stone} />
+            <path d={stretch.trunks} fill={placeScene.wood.dark} />
+            <path d={stretch.far} fill={walkScene.trees[1]} />
+            <path d={stretch.near} fill={walkScene.trees[0]} />
+          </g>
+        </defs>
+        {copies.map((n) => (
+          <use key={n} href={`#${id}`} y={n * STRETCH} />
+        ))}
+      </svg>
+    </div>
   );
 });
 

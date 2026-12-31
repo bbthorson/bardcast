@@ -830,6 +830,83 @@ describe("the path", () => {
   });
 });
 
+describe("the chat as one stream", () => {
+  interface Said {
+    key: string;
+    kind: string;
+    path?: { asks?: string };
+    thread?: string;
+    answering?: { key: string; player?: string };
+    aside?: boolean;
+    replies?: object;
+  }
+  const stream = (did: string, before?: string) => read<{ posts: Said[]; older?: string }>(did, `/chat?stream=1${before ? `&before=${encodeURIComponent(before)}` : ""}`);
+  const uriOf = async (res: Response) => ((await res.json()) as { replyUri: string }).replyUri;
+  const path = async (did: string, asks?: string) => uriOf(await send(did, "/chat/path", asks ? { asks } : {}));
+  const under = async (did: string, key: string, to?: string, as?: "character") => uriOf(await send(did, "/chat/replies", { under: key, ...(to ? { to } : {}), ...(as ? { as } : {}) }));
+
+  beforeEach(async () => {
+    let now = Date.parse("2026-01-01T00:00:00Z");
+    svc.clock = () => new Date((now += 60_000));
+    for (const [did, displayName] of [[WREN, "Wren"], [BRAM, "Bram"]] as const) await store.putCharacter(did, { player: did, displayName, drives: [], createdAt: "2026-01-01T00:00:00Z" } as never);
+  });
+
+  it("has everything in the order it was said, whatever it answers", async () => {
+    const first = await path(WREN, BRAM);
+    const second = await path(BRAM);
+    const back = await under(BRAM, first, undefined, "character");
+    const again = await under(WREN, first, back, "character");
+    const late = await under(BRAM, "table");
+    const { posts } = await stream(WREN);
+    expect(posts.map((p) => p.key)).toEqual([first, second, back, again, late]);
+    expect(posts.every((p) => !p.replies)).toBe(true);
+    expect(posts[0]).toMatchObject({ path: { asks: BRAM }, thread: first });
+    expect(posts[2]).toMatchObject({ path: {}, thread: first, answering: { key: first, player: WREN } });
+    expect(posts[3]).toMatchObject({ thread: first, answering: { key: back, player: BRAM } });
+    expect(posts[4]).toMatchObject({ thread: "table", aside: true });
+    expect([posts[4]!.path, posts[4]!.answering]).toEqual([undefined, undefined]);
+  });
+
+  it("says who's talking as themselves, and a DM who isn't playing never is on the path", async () => {
+    const first = await path(DM);
+    const joke = await under(WREN, first);
+    const inIt = await under(WREN, first, undefined, "character");
+    const dm = await under(DM, first, joke);
+    const table = await under(DM, "table");
+    const asides = Object.fromEntries((await stream(BRAM)).posts.map((p) => [p.key, p.aside ?? false]));
+    expect(asides).toEqual({ [first]: false, [joke]: true, [inIt]: false, [dm]: false, [table]: true });
+  });
+
+  it("never says what only the DM hears can be replied to, or shows it to anyone else", async () => {
+    const open = await ask({ heardBy: "party" });
+    await reply(WREN, open);
+    const closed = await ask({ heardBy: "dm" });
+    await reply(WREN, closed);
+    await send(WREN, "/secrets");
+    await under(BRAM, open);
+    const mine = (await stream(WREN)).posts;
+    expect(mine.map((p) => [p.kind, p.thread !== undefined])).toEqual(expect.arrayContaining([["question", true], ["question", false], ["secret", false]]));
+    expect(mine.find((p) => p.answering)).toMatchObject({ thread: open, answering: { key: open, player: DM }, aside: true });
+    const bram = (await stream(BRAM)).posts;
+    expect(bram.filter((p) => p.kind === "secret")).toEqual([]);
+    expect(bram.filter((p) => p.kind === "answer" && !p.aside)).toHaveLength(1);
+  });
+
+  it("goes back a page at a time without losing or repeating anything", async () => {
+    const said = [await path(WREN)];
+    for (let i = 0; i < 60; i++) said.push(i % 3 ? await under(BRAM, said[0]!, undefined, "character") : i % 2 ? await path(WREN) : await under(WREN, "table"));
+    const seen: string[] = [];
+    let before: string | undefined;
+    for (let page = 0; page < 9; page++) {
+      const got = await stream(DM, before);
+      seen.unshift(...got.posts.map((p) => p.key));
+      before = got.older;
+      if (!before) break;
+    }
+    expect(seen).toEqual(said);
+  });
+});
+
 describe("telling Bouncer who's in", () => {
   const APP = "did:web:bardcast.app";
   /** What Bouncer would answer a space's host. */

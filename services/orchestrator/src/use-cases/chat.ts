@@ -14,6 +14,8 @@ import { whereSaid } from "./turns.js";
  * else happened since the first of them. A question counts double: it brings its answers.
  */
 const LOOKED_UP_A_PAGE = 12;
+/** One stream has no replies to fetch as well, so it has more of what was said. */
+const LOOKED_UP_A_STREAM = 24;
 /** Replies shown without opening a thread, and how many a page fetches in all. */
 const LATEST_REPLIES = 2;
 const REPLIES_A_PAGE = 16;
@@ -40,8 +42,8 @@ const toNote = (player: string, r: { uri: string; createdAt: string; audioUrl?: 
 });
 
 /** A page of the campaign's chat, as this member may see it: the newest, or the one before `before`. */
-export async function chatPage(svc: CoreServices, input: { campaignId: string; campaign: Campaign; reader: Reader; before?: string }): Promise<ChatPage> {
-  const { campaignId, campaign, reader, before } = input;
+export async function chatPage(svc: CoreServices, input: { campaignId: string; campaign: Campaign; reader: Reader; before?: string; /** Everything in the order it was said, rather than replies under posts. */ stream?: boolean }): Promise<ChatPage> {
+  const { campaignId, campaign, reader, before, stream = false } = input;
   const [allPrompts, chapters, places, party, secrets, talk] = await Promise.all([
     svc.store.listPrompts(campaignId),
     svc.store.listChapters(campaignId),
@@ -54,19 +56,32 @@ export async function chatPage(svc: CoreServices, input: { campaignId: string; c
     svc.store.listTalk(campaignId),
   ]);
   const questions = allPrompts.filter((p) => p.antiphonyPromptUri && maySee(p, reader, party));
-  const onPath = talk.filter((t) => t.under === PATH_POST);
+  const said = stream ? talk : talk.filter((t) => t.under === PATH_POST);
+  const byUri = new Map(talk.map((t) => [t.uri, t]));
+  const onPath = (under: string) => byUri.get(under)?.under === PATH_POST;
+  /** What something said answers, and where a reply to it goes. */
+  const inStream = ({ uri, player, under, to, as }: TalkNote): Pick<ChatPost, "thread" | "answering" | "aside"> => {
+    const own = under === PATH_POST;
+    const key = to ?? (own || under === TABLE_POST ? undefined : under);
+    const by = key && (byUri.get(key)?.player ?? (questions.some((q) => q.antiphonyPromptUri === key) ? campaign.dm : undefined));
+    // A DM who isn't playing has no character to be out of.
+    const asDm = player === campaign.dm && (own || onPath(under));
+    return { thread: own ? uri : under, ...(key ? { answering: { key, ...(by ? { player: by } : {}) } } : {}), ...(as || asDm ? {} : { aside: true }) };
+  };
   let looked = 0;
-  const all = [...questions.map((q) => ({ at: q.createdAt, costs: 2 })), ...onPath.map((t) => ({ at: t.createdAt, costs: 1 }))].filter(({ at }) => !before || at < before).sort((a, b) => b.at.localeCompare(a.at));
-  const page = all.filter(({ costs }) => (looked += costs) <= LOOKED_UP_A_PAGE);
+  const all = [...questions.map((q) => ({ at: q.createdAt, costs: 2 })), ...said.map((t) => ({ at: t.createdAt, costs: 1 }))].filter(({ at }) => !before || at < before).sort((a, b) => b.at.localeCompare(a.at));
+  const page = all.filter(({ costs }) => (looked += costs) <= (stream ? LOOKED_UP_A_STREAM : LOOKED_UP_A_PAGE));
   const older = all.length > page.length ? page.at(-1)!.at : undefined;
   const here = (at: string) => (!older || at >= older) && (!before || at < before);
 
   const posts: ChatPost[] = (
     await Promise.all(questions.filter((q) => here(q.createdAt)).map((prompt) => questionPosts(svc, { campaignId, dm: campaign.dm, prompt, party, reader })))
   ).flat();
-  for (const heard of await hearTalk(svc, campaignId, onPath.filter((t) => here(t.createdAt)))) {
-    const { uri, createdAt, asks: put } = heard.note;
-    posts.push({ key: uri, kind: "answer", at: createdAt, note: talkNote(heard, reader.did), path: put ? { asks: put } : {}, replies: none() });
+  for (const heard of await hearTalk(svc, campaignId, said.filter((t) => here(t.createdAt)))) {
+    const { uri, createdAt, asks: put, under } = heard.note;
+    const post: ChatPost = { key: uri, kind: "answer", at: createdAt, note: talkNote(heard, reader.did) };
+    if (under === PATH_POST || onPath(under)) post.path = put ? { asks: put } : {};
+    posts.push(stream ? { ...post, ...inStream(heard.note) } : { ...post, replies: none() });
   }
   for (const ch of chapters) if (told(ch) && here(ch.createdAt)) posts.push({ key: chapterPost(ch.index), kind: "chapter", chapter: ch.index, at: ch.createdAt, replies: none() });
   for (const place of places) {
@@ -80,14 +95,20 @@ export async function chatPage(svc: CoreServices, input: { campaignId: string; c
     const player = party.find((m) => m.id === s.characterId)?.player;
     if (player && here(s.createdAt)) posts.push({ key: s.replyUri, kind: "secret", at: s.createdAt, note: toNote(player, { ...s, uri: s.replyUri }) });
   }
-  if (!before) {
+  if (!before && !stream) {
     // Wherever people last said something there, so nobody has to go looking for it.
     const last = talk.filter((t) => t.under === TABLE_POST).at(-1);
     posts.push({ key: TABLE_POST, kind: "table", at: last?.createdAt ?? campaign.createdAt, replies: none() });
   }
 
   posts.sort((a, b) => a.at.localeCompare(b.at) || Number(b.kind === "place") - Number(a.kind === "place"));
-  await addReplies(svc, campaignId, posts, talk, reader.did);
+  if (stream) {
+    for (const post of posts) {
+      // Whoever could reply under it still can. Nothing's under it here, so there's nothing to count.
+      if (post.replies) post.thread = post.key;
+      delete post.replies;
+    }
+  } else await addReplies(svc, campaignId, posts, talk, reader.did);
   const path = before ? undefined : pathNow({ places, chapters, party, talk, reader: reader.did, now: svc.clock() });
   return { posts, ...(older ? { older } : {}), ...(path ? { path } : {}) };
 }
@@ -196,7 +217,7 @@ export async function sayUnder(
         ref: `reply.${under}`,
         campaignTitle: campaign.title,
         title: name,
-        url: campaignPath(campaignId, { post: under }),
+        url: campaignPath(campaignId, { post: uri }),
         audience: [answered as `did:${string}`],
       });
     }
