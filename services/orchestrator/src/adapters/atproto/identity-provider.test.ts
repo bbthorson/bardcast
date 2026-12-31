@@ -168,6 +168,7 @@ describe("what sign-in asks for", () => {
         sessionStore: { get: async () => undefined, set: async () => undefined, del: async () => undefined },
         runtimeImplementation: { createKey: async () => undefined as never, getRandomValues: () => new Uint8Array(), digest: async () => new Uint8Array() },
         handleResolver: "https://resolver.invalid",
+        safeFetch: fetch,
       }).oauthResolver,
     );
     vi.spyOn(resolverProto, "resolveFromIdentity").mockResolvedValue({
