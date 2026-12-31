@@ -43,5 +43,11 @@
   "packageManager": "npm@12.2.3",
   "volta": {
     "node": "26.15.1"
+  },
+  "//overrides.miniflare": "Cloudflare's miniflare pins exact versions with known security holes. It only runs in local dev and tests. Remove once wrangler ships a miniflare with ws >= 8.23.4.",
+  "overrides": {
+    "miniflare": {
+      "ws": "^8.23.4"
+    }
   }
 }
