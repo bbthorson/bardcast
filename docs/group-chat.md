@@ -20,6 +20,8 @@ themselves, so this doesn't try to replace it. Quests, games and episodes happen
 6. **Enough reactions earn you inspiration.** For now you spend it on a moment for your character in the next episode.
 7. **The DM is the chat's admin.**
 8. **A chat is an atproto group, and a campaign is a space in it.** One chat can have many campaigns. See below.
+9. **A player can talk privately with their campaign's DM,** in character and in the same chat. Players can't with each other. See "Only the
+   DM" below.
 
 ## A chat is a group, a campaign is a space
 
@@ -37,7 +39,7 @@ the group the normal case, and take the recordings' space out of one person's ac
 
 - **Somewhere to talk between campaigns** (*proposed*): one more space, for the road. That's the trail with no campaign in
   [`play.md`](play.md), so the two become one thing. It lasts as long as the chat does.
-- **What's between one player and the DM stays in the DM's account** (*proposed*), in a private space, as now. In a space the group owns, a
+- **What's between one player and the DM stays in the DM's account**, in a private space, as now. In a space the group owns, a
   chat's admin could read it: see below.
 - **Someone can be in the chat and not in a campaign** (*proposed*), so a campaign keeps its own list of who's playing.
 - **A group host**, which is a server of its own. See below.
@@ -100,6 +102,17 @@ becomes the line on each notice. The characters at the bar move to your room.
   and making an episode move into the chat itself, next to the wax. Then there's no separate console.
 - **An aside is you, not your character.** "Back in ten, feeding the cat." It's one tap from the wax, looks quieter, earns nothing and
   reaches no episode, as now. "That was me" still moves something there.
+
+## Only the DM
+
+Agreed 2027-01-01. Telling the DM a secret and answering only to them are built. Talking back and forth is planned in [`play.md`](play.md).
+
+- **It's in your stream, not a thread of its own.** You choose "Only the DM" above the wax. It's clearly marked, and only you two see it.
+- **It's your character talking.** For moving Tuesday's game, people have other apps.
+- **The others aren't told,** not even that somebody is whispering. The DM reveals it when the moment's right.
+- **It earns no inspiration,** because nobody else can react to it.
+- **It doesn't always get an answer,** and says so: "Your DM has heard this." Otherwise a DM with five players owes five conversations.
+- **It goes to that campaign's DM, not the chat's admins,** and is kept in the DM's own account, where admins can't read it.
 
 ## Inspiration
 
