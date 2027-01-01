@@ -239,6 +239,8 @@ Play between chapters. Decisions, data and build order in [`docs/places.md`](pla
 - [x] Leaving a campaign, and the DM taking a player out ([`docs/campaign-recordings.md`](campaign-recordings.md)).
 - [x] Deleting a campaign, bringing it back, and until it goes downloading its chapters and choosing what goes from your own account ([`docs/deleting-a-campaign.md`](deleting-a-campaign.md)).
 - [x] Deleting one for good after seven days.
+- [ ] "Bring it back", pressed after the seven days on a page left open, should say the campaign has been deleted for good.
+- [ ] A player with a campaign open when its DM deletes it should be told, rather than see it until the page refreshes.
 - [ ] Camp: between chapters the party stays where the last one ended.
 - [ ] The map: stops and forks, from the DM's notes.
 - [x] The path: between places the characters talk to each other, and it counts ([`docs/play.md`](play.md)).
