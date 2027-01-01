@@ -1,6 +1,6 @@
 # A chat of its own, with campaigns under it
 
-**Status: a plan (2027-01-01). Nothing here is built.** It's the first piece of [`group-chat.md`](group-chat.md). What's marked *proposed* is still to
+**Status: step 1, the chat's record, is built (2027-01-01, `use-cases/chats.ts`). The rest is a plan.** It's the first piece of [`group-chat.md`](group-chat.md). What's marked *proposed* is still to
 agree.
 
 Today a campaign is the people, the story and the recordings at once. This gives the people a record of their own, the chat, so a group can
@@ -24,11 +24,13 @@ play one campaign after another. Bardcast keeps that record until a chat can be 
 | Ways in | | Invites |
 | atproto | Its space, private spaces | `groupDid` |
 
-- **`chats`**: an id, a name, when it was made, and `groupDid` once there is one.
+- **`chats`**: an id, a name and when it was made, and `groupDid` once there is one (not added yet).
 - **`chat_members`**: a row for each person, with whether they're an admin, and their character. Rows rather than a list inside the chat, so two people
   joining at once can't undo each other.
 - **`chat_invites`**: a code, its chat, and who made it.
-- **On the campaign**: `chat`, the chat it's in. And `removed`, `endedAt` and `dmLeftAt`, explained below. These are app state, as `space` is, and not
+- **`chat_campaigns`**: which chat each campaign is in. Apart from the campaign, so converting one never rewrites it, and can't undo
+  somebody joining at that moment.
+- **On the campaign**: `removed`, `endedAt` and `dmLeftAt`, explained below. These are app state, as `space` is, and not
   part of the published record.
 - **No lexicon for a chat.** Its record is the group's own (`org.atgrp.*`), when there is one.
 
@@ -103,11 +105,13 @@ in.** So whoever was DM can go on listening to what's already there, and would h
 
 Each step ships by itself. Until step 3, nobody sees a difference.
 
-1. **The chat's record.** The tables in all three stores, converting, `chatRole`, and every new campaign getting a chat. `GET /api/chats` lists yours, each
-   with its campaigns.
-2. **Invites and members.** Invites to the chat, old codes still working, and joining and leaving kept in step with the chat.
+1. **Built: the chat's record.** The tables in all three stores, converting, and every new campaign getting a chat. `GET /api/chats` lists yours, each
+   with its campaigns. Until step 3 a chat has just the one: joining or leaving the campaign joins or leaves the chat, and deleting it
+   for good deletes the chat.
+2. **Invites.** To the chat, with old codes still working, and `chatRole` to say who can make one.
 3. **A second campaign.** Starting one in a chat, joining it, ending one, and who pays. It needs a small switcher under the campaign's title, and
-   the Lantern can come before or after.
+   the Lantern can come before or after. From here leaving a campaign keeps you in the chat (`leaveChatOf`), and deleting one for good leaves the chat
+   (`forgetCampaign`), so step 4 has to come with it or straight after: otherwise nobody could get out.
 4. **Leaving the chat,** taking somebody out of it, choosing another admin, and deleting an empty one.
 5. **A DM leaving and handing over.** Until it's built, a DM can't leave a chat while they run a campaign in it: they end or delete it first.
 

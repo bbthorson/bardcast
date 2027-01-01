@@ -240,6 +240,31 @@ CREATE TABLE IF NOT EXISTS campaign_invites (
     created_by VARCHAR(256) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Who's together, and what they play. Members are rows, so two joining at once can't undo each other.
+CREATE TABLE IF NOT EXISTS chats (
+    id VARCHAR(128) PRIMARY KEY,
+    name VARCHAR(200) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS chat_members (
+    chat_id VARCHAR(128) NOT NULL,
+    did VARCHAR(256) NOT NULL,
+    admin BOOLEAN NOT NULL DEFAULT FALSE,
+    character_id VARCHAR(128),
+    joined_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (chat_id, did)
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_members_did ON chat_members (did);
+
+CREATE TABLE IF NOT EXISTS chat_campaigns (
+    campaign_id VARCHAR(128) PRIMARY KEY,
+    chat_id VARCHAR(128) NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_campaigns_chat_id ON chat_campaigns (chat_id);
 `;
 
 /**

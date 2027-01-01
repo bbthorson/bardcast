@@ -7,6 +7,7 @@ import {
 } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
 import { accessChanged } from "./access-changes.js";
+import { joinChatOf } from "./chats.js";
 import { accountCopyOf } from "./publish-character.js";
 import { currentSheet } from "./sheets.js";
 
@@ -110,6 +111,7 @@ export async function takeSeat(
     startingKit: startingKitFor(current.sheet.class, current.sheet.background, "start"),
     createdAt: svc.clock().toISOString(),
   });
+  await joinChatOf(svc, { campaignId: input.campaignId, campaign, did: input.did, character: input.characterId });
   await svc.store.putSeat(input.campaignId, input.characterId, seat);
 
   const playerUri = `at://${input.did}` as const;

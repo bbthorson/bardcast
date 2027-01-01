@@ -10,6 +10,7 @@ import { Place, PlaceForPlayer } from "./place.js";
 import { AccountCopy } from "./publication.js";
 import { RpgActorImportDraft, RpgActorProfile } from "./rpg-actor.js";
 import { SealImprint } from "./seal-imprint.js";
+import { Did } from "./ids.js";
 import { CampaignSeat, PlayedSeat } from "./seat.js";
 import { CharacterSheet } from "./sheet.js";
 import { VoiceProfile } from "./voice.js";
@@ -43,6 +44,18 @@ export const CampaignsResponse = z.object({
   /** Whether they may start one of their own. */
   mayHost: z.boolean().optional(),
 });
+
+/** A group of friends, and the campaigns they play together (docs/chats.md). */
+export const ChatSummary = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** Everyone in it, and the character each came as, if they've chosen one. */
+  members: z.array(z.object({ did: Did, admin: z.boolean(), character: z.string().optional() })),
+  campaigns: z.array(z.object({ id: z.string(), title: z.string(), dm: Did })),
+});
+export type ChatSummary = z.infer<typeof ChatSummary>;
+
+export const ChatsResponse = z.object({ chats: z.array(ChatSummary) });
 
 export const CampaignDetail = CampaignSummary.extend({
   chapters: z.array(Chapter),

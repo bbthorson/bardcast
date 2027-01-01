@@ -65,6 +65,8 @@ kit, not the private repo.
   teach nothing and reach no chapter. Nothing can be replied to that the whole party can't see. **The path is the
   exception** (`docs/play.md`, `use-cases/path.ts`): whenever no place is open the characters talk, replies too, and it counts,
   but only once the stretch ends (`settlePath`), so "That was me" can take it back to the table until then.
+- **A chat is the people; a campaign is what they play** (`use-cases/chats.ts`, `docs/chats.md`). Every campaign is in one, and whoever joins or leaves a
+  campaign goes through `joinChatOf` and `leaveChatOf`. Being in a chat, or its admin, lets nobody into a campaign: only `campaignRole` says who may.
 - **Space URIs are spelled in one file.** Build, parse and validate record URIs only through
   `packages/domain/src/space-uri.ts` (and the `AtUri` schema, which uses it): no
   `startsWith("at://")`, no hand-split paths. Bardcast uses the Spaces beta `at:space/…` format

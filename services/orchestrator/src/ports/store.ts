@@ -55,6 +55,23 @@ export interface CampaignInvite {
   createdAt?: string;
 }
 
+export interface ChatMember {
+  did: string;
+  /** Looks after the chat. It says nothing about its campaigns. */
+  admin: boolean;
+  /** The character they came as, if they've chosen one. */
+  character?: string;
+  joinedAt: string;
+}
+
+/** A group of friends and the campaigns they play (docs/chats.md). */
+export interface Chat {
+  id: string;
+  name: string;
+  createdAt: string;
+  members: ChatMember[];
+}
+
 /**
  * Persistence port. The source-of-truth campaign/character STATE lives here.
  * The AT-Proto record layer (lexicons/) is a derived projection of this state,
@@ -83,10 +100,27 @@ export interface Store {
   /** Everybody's that were deleted before this. */
   listDeletedBefore(before: string): Promise<DeletedCampaign[]>;
   /**
-   * Delete a campaign and everything kept about it, all at once, for good. Only
+   * Delete a campaign and everything kept about it, all at once, for good, and its chat if that
+   * had nothing else in it. Only
    * use-cases/delete-for-good.ts does: these rows say what else there is to delete.
    */
   forgetCampaign(id: string): Promise<void>;
+
+  // chats: who's together, apart from what they play
+  /**
+   * Save a chat with this campaign in it, unless the campaign has one already. All
+   * or nothing, and whoever's second changes nothing: two may try at once.
+   */
+  startChat(chat: Chat, campaignId: string): Promise<void>;
+  /** The chat a campaign is in. */
+  getChatOf(campaignId: string): Promise<string | null>;
+  /** The chats this person is in, newest first, with the ids of every campaign in each, deleted ones too. */
+  listChats(did: string): Promise<Array<Chat & { campaigns: string[] }>>;
+  /** Somebody already in it stays as they were, but for a character they've now chosen. */
+  addChatMember(chatId: string, member: ChatMember): Promise<void>;
+  deleteChatMember(chatId: string, did: string): Promise<void>;
+  /** Campaigns from before there were chats, deleted ones too. */
+  listCampaignsWithoutChat(limit: number): Promise<Array<{ id: string; campaign: Campaign }>>;
 
   // campaign invites
   createInvite(code: string, campaignId: string, createdBy: string, createdAt?: string): Promise<void>;

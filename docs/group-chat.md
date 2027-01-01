@@ -1,6 +1,6 @@
 # A group chat where you're your character
 
-**Status: a proposal (2027-01-01). Nothing here is built.** What's under "Agreed" came from talking it through; everything marked
+**Status: a proposal (2027-01-01). Only the chat's own record is built, which no screen shows yet ([`chats.md`](chats.md)).** What's under "Agreed" came from talking it through; everything marked
 *proposed* is still to agree. The chat itself is in [`table-talk.md`](table-talk.md) and what you play in it is in [`play.md`](play.md).
 
 ![A sketch of The Lantern, a chat and your room](group-chat-sketch.png)

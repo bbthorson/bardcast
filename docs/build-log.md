@@ -248,6 +248,22 @@ Play between chapters. Decisions, data and build order in [`docs/places.md`](pla
 - [ ] A trail with no campaign: friends' characters talking, by invitation, without a DM ([`docs/play.md`](play.md)).
 - [ ] More to do: creation as the path.
 
+## Next — A group chat where you're your character
+
+Agreed 2027-01-01. The whole idea is in [`docs/group-chat.md`](group-chat.md), and its first piece in [`docs/chats.md`](chats.md).
+
+- [x] A chat's own record: every campaign has one. No screen shows it yet.
+- [ ] Invites to the chat, a second campaign in one, leaving one, and a DM leaving.
+- [ ] The Lantern as a tavern, with a board for your chats and your room for settings.
+- [ ] The chat's own page, and the DM running a campaign from the chat. The console goes.
+- [ ] Reactions and inspiration.
+- [ ] Try Bluesky's group host, so a chat can be a real atproto group.
+
+To talk about after that:
+
+- **A headless design,** so different worlds can load different UIs, as in Takes.
+- **Onboarding and the marketing site,** again.
+
 ## Explicitly out of MVP
 
 - Bluesky-communities engagement adapter (held open behind the port; API unreleased).

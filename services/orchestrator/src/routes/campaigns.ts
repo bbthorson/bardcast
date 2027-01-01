@@ -4,6 +4,7 @@ import {
   campaignSpace,
   CampaignsResponse,
   CampaignSummary,
+  ChatsResponse,
   DeletedCampaignDetail,
   DeletingPreview,
   Did,
@@ -18,7 +19,7 @@ import {
 import type { Context, Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices, DeletedCampaign } from "../ports/index.js";
-import { AccountError, accessChanged, campaignRole, changed, chaptersToSave, deletedDetail, deleteMine, isGoneForGood, previewDeleting, leaveCampaign, LeavingError, mayHost, openCampaignSpace, partyOf, deleteCampaign, previewLeaving, restoreCampaign, SeatError, takeSeat } from "../use-cases/index.js";
+import { AccountError, accessChanged, campaignRole, changed, chaptersToSave, chatsOf, deletedDetail, deleteMine, isGoneForGood, previewDeleting, joinChatOf, leaveCampaign, LeavingError, mayHost, openCampaignSpace, partyOf, deleteCampaign, previewLeaving, restoreCampaign, SeatError, startChatFor, takeSeat } from "../use-cases/index.js";
 import { sendChapterAudio } from "./chapters.js";
 import { respond } from "./respond.js";
 import { afterAnswering, refuseNonHost, requireCampaignMember, SEAT_ERROR_STATUS, resolvePlayer, seeItThrough } from "./shared.js";
@@ -87,6 +88,13 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     return respond(c, CampaignsResponse, { campaigns, ...(deleted.length > 0 ? { deleted } : {}), mayHost: hosting });
   });
 
+  // The chats they're in, each with its campaigns (docs/chats.md). No screen asks yet.
+  app.get("/api/chats", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    return respond(c, ChatsResponse, { chats: await chatsOf(svc, player.did) });
+  });
+
   // Create a new campaign (creator becomes DM) and provision its AT-Protocol space.
   app.post("/api/campaigns", async (c) => {
     const player = await resolvePlayer(c, svc);
@@ -118,6 +126,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     await svc.antiphony.ensureSpace(campaignSpace(id));
     await svc.store.putCampaign(id, campaign);
     await openCampaignSpace(svc, id);
+    await startChatFor(svc, id, campaign);
     return respond(c, CampaignSummary, { id, campaign: (await svc.store.getCampaign(id)) ?? campaign }, 201);
   });
 
@@ -303,6 +312,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
 
     const playerUri = `at://${player.did}` as const;
     if (!campaign.party.includes(playerUri)) {
+      await joinChatOf(svc, { campaignId: invite.campaignId, campaign, did: player.did });
       campaign.party.push(playerUri);
       await svc.store.putCampaign(invite.campaignId, campaign);
       await accessChanged(svc, invite.campaignId);

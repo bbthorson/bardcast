@@ -138,6 +138,21 @@ describe("Orchestrator HTTP App", () => {
     const list = (await listRes.json()) as { campaigns: Array<{ id: string }> };
     expect(list.campaigns.some((c) => c.id === campaignId)).toBe(true);
 
+    // They're in its chat together, and nobody else can tell there is one.
+    const chats = async (did?: string) => {
+      const res = await app.request("/api/chats", did ? { headers: { "X-Acting-Did": did } } : {});
+      return res.ok ? ((await res.json()) as { chats: unknown[] }).chats : res.status;
+    };
+    expect(await chats(playerDid)).toEqual([
+      {
+        id: campaignId.replace("campaign.", "chat."),
+        name: "Quest for the Sunken Relic",
+        members: [{ did: dmDid, admin: true }, { did: playerDid, admin: false }],
+        campaigns: [{ id: campaignId, title: "Quest for the Sunken Relic", dm: dmDid }],
+      },
+    ]);
+    expect([await chats("did:example:stranger"), await chats()]).toEqual([[], 401]);
+
     // 6. Non-existent invite returns 404
     const badJoin = await app.request("/api/campaigns/join", {
       method: "POST",
@@ -353,6 +368,8 @@ describe("Orchestrator HTTP App", () => {
     };
     expect(detail.party).toMatchObject([{ player: "did:plc:alice", id: "char.wren", profile: { displayName: "Wren" } }]);
 
+    expect((await svc.store.listChats("did:plc:alice"))[0]!.members).toMatchObject([{ did: "did:plc:dm", admin: true }, { did: "did:plc:alice", character: "char.wren" }]);
+
     const mallory = { "X-Acting-Did": "did:plc:mallory", "content-type": "application/json" };
     const stolen = await app.request("/api/campaigns/join", {
       method: "POST",
@@ -360,6 +377,7 @@ describe("Orchestrator HTTP App", () => {
       body: JSON.stringify({ code: "ABC123", characterId: "char.wren" }),
     });
     expect(stolen.status).toBe(403);
+    expect(await svc.store.listChats("did:plc:mallory")).toEqual([]);
   });
 
   it("returns structured JSON when an upstream Antiphony call fails during character creation", async () => {

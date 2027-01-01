@@ -23,7 +23,7 @@ import type {
   Whisper,
 } from "@bardcast/domain";
 import { PROCESSING_STATUSES } from "@bardcast/domain";
-import type { CampaignInvite, DeletedCampaign, SheetVersion, SpaceOwner, Store, StoredCreation } from "../ports/store.js";
+import type { CampaignInvite, Chat, ChatMember, DeletedCampaign, SheetVersion, SpaceOwner, Store, StoredCreation } from "../ports/store.js";
 
 /**
  * In-memory Store — the default adapter for local dev and tests. Swap for a
@@ -32,6 +32,9 @@ import type { CampaignInvite, DeletedCampaign, SheetVersion, SpaceOwner, Store, 
 export class InMemoryStore implements Store {
   private campaigns = new Map<string, Campaign>();
   private deletedCampaigns = new Map<string, { deletedAt: string; questionsGone: boolean }>();
+  private chats = new Map<string, Chat>();
+  /** The chat each campaign is in. */
+  private chatOf = new Map<string, string>();
   private characters = new Map<string, CharacterProfile>();
   /** Keyed by version URI. Insert-only: versions are immutable. */
   private sheetVersions = new Map<string, SheetVersion & { characterId: string }>();
@@ -115,7 +118,43 @@ export class InMemoryStore implements Store {
     this.talk = this.talk.filter((t) => t.campaignId !== id);
     this.keptAnswers = this.keptAnswers.filter((k) => k.campaignId !== id);
     await this.deleteInvites(id);
+    const chat = this.chatOf.get(id);
+    this.chatOf.delete(id);
+    if (chat && ![...this.chatOf.values()].includes(chat)) this.chats.delete(chat);
     for (const rows of [this.accessChanges, this.deletedCampaigns, this.campaigns] as Array<Map<string, unknown>>) rows.delete(id);
+  }
+
+  async startChat(chat: Chat, campaignId: string) {
+    if (this.chatOf.has(campaignId)) return;
+    this.chatOf.set(campaignId, chat.id);
+    if (!this.chats.has(chat.id)) this.chats.set(chat.id, { ...chat, members: [...chat.members] });
+  }
+  async getChatOf(campaignId: string) {
+    return this.chatOf.get(campaignId) ?? null;
+  }
+  async listChats(did: string) {
+    return [...this.chats.values()]
+      .filter((chat) => chat.members.some((m) => m.did === did))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
+      .map((chat) => ({
+        ...chat,
+        members: [...chat.members].sort((a, b) => Number(b.admin) - Number(a.admin) || a.joinedAt.localeCompare(b.joinedAt) || a.did.localeCompare(b.did)),
+        campaigns: [...this.chatOf].flatMap(([id, of]) => (of === chat.id ? [id] : [])).sort(),
+      }));
+  }
+  async addChatMember(chatId: string, member: ChatMember) {
+    const chat = this.chats.get(chatId);
+    if (!chat) return;
+    const was = chat.members.find((m) => m.did === member.did);
+    if (!was) chat.members.push({ ...member });
+    else if (member.character) was.character = member.character;
+  }
+  async deleteChatMember(chatId: string, did: string) {
+    const chat = this.chats.get(chatId);
+    if (chat) chat.members = chat.members.filter((m) => m.did !== did);
+  }
+  async listCampaignsWithoutChat(limit: number) {
+    return [...this.campaigns].flatMap(([id, campaign]) => (this.chatOf.has(id) ? [] : [{ id, campaign }])).slice(0, limit);
   }
 
   async createInvite(code: string, campaignId: string, createdBy: string, createdAt?: string) {

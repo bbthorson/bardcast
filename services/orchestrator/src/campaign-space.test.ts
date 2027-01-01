@@ -1345,6 +1345,7 @@ describe("leaving a campaign", () => {
     expect(await leaving(WREN, WREN)).toEqual({ inAccount: 5, onlyHere: 0 });
     pushes = [];
     expect((await leave(WREN, WREN)).status).toBe(204);
+    expect([(await store.listChats(WREN)).length, (await store.listChats(BRAM)).length]).toEqual([0, 1]);
 
     for (const did of [DM, BRAM]) {
       const { posts } = await chat(did);
