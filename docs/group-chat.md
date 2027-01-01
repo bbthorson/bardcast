@@ -159,6 +159,10 @@ Agreed 2027-01-01. Telling the DM a secret and answering only to them are built.
 - **It's your character talking.** For moving Tuesday's game, people have other apps.
 - **The others aren't told,** not even that somebody is whispering. The DM can ask to bring
   it into the open, and it takes a yes from whoever said it. Until then it reaches no episode ([`play.md`](play.md)).
+- **Using one in an episode asks the player first.** The DM taps "Use this in the episode", and the player gets one question: "Can the
+  others find out?" If they haven't answered by the time the episode is made, it's left out. Today the DM can add a secret to the
+  chapter's note without asking, so that button changes. A DM can still write what they like in the note: this is a courtesy the app
+  keeps, not a lock.
 - **It earns no inspiration,** because nobody else can react to it.
 - **It doesn't always get an answer,** and says so: "Your DM has heard this." Otherwise a DM with five players owes five conversations.
 - **It goes to that campaign's DM, not the chat's admins,** and is kept in the DM's own account, where admins can't read it.
@@ -180,15 +184,13 @@ Everybody is in character, so it isn't for that. It's for the line that made the
 
 ## Still to agree
 
-1. **May a DM put a secret in an episode without asking?** Today they can, by adding it to the chapter's note. "Only the DM" above says it
-   takes a yes from whoever said it. *Proposed:* ask, with one tap for the player to answer.
-2. **Who may start a campaign in a chat?** *Proposed:* anyone in it. **If its DM leaves?** *Proposed:* it pauses, and somebody else can take it
+1. **Who may start a campaign in a chat?** *Proposed:* anyone in it. **If its DM leaves?** *Proposed:* it pauses, and somebody else can take it
    over. What was only for the old DM doesn't pass to the new one. **If a chat's only admin leaves?** *Proposed:* they choose another first.
-3. **Can somebody type a line in character?** *Proposed:* later, and their character says it in their cloned voice. It costs money each time, so
+2. **Can somebody type a line in character?** *Proposed:* later, and their character says it in their cloned voice. It costs money each time, so
    they'd choose it knowingly, and it would be marked as typed.
-4. **Is five the right number?** It's a guess. Try it with a real group.
-5. **A chat with no DM** is a trail ([`play.md`](play.md)). *Proposed:* after the rest, and with nothing to spend inspiration on until there are dice.
-6. **Does inspiration belong to the chat or the campaign?** *Proposed:* the campaign, since its DM is who you spend it with.
+3. **Is five the right number?** It's a guess. Try it with a real group.
+4. **A chat with no DM** is a trail ([`play.md`](play.md)). *Proposed:* after the rest, and with nothing to spend inspiration on until there are dice.
+5. **Does inspiration belong to the chat or the campaign?** *Proposed:* the campaign, since its DM is who you spend it with.
 
 ## In this order
 
