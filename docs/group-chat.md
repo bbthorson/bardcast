@@ -184,19 +184,18 @@ Everybody is in character, so it isn't for that. It's for the line that made the
 
 ## Still to agree
 
-1. **Who may start a campaign in a chat?** *Proposed:* anyone in it. **If its DM leaves?** *Proposed:* it pauses, and somebody else can take it
-   over. What was only for the old DM doesn't pass to the new one. **If a chat's only admin leaves?** *Proposed:* they choose another first.
-2. **Can somebody type a line in character?** *Proposed:* later, and their character says it in their cloned voice. It costs money each time, so
+1. **Can somebody type a line in character?** *Proposed:* later, and their character says it in their cloned voice. It costs money each time, so
    they'd choose it knowingly, and it would be marked as typed.
-3. **Is five the right number?** It's a guess. Try it with a real group.
-4. **A chat with no DM** is a trail ([`play.md`](play.md)). *Proposed:* after the rest, and with nothing to spend inspiration on until there are dice.
-5. **Does inspiration belong to the chat or the campaign?** *Proposed:* the campaign, since its DM is who you spend it with.
+2. **Is five the right number?** It's a guess. Try it with a real group.
+3. **A chat with no DM** is a trail ([`play.md`](play.md)). *Proposed:* after the rest, and with nothing to spend inspiration on until there are dice.
+4. **Does inspiration belong to the chat or the campaign?** *Proposed:* the campaign, since its DM is who you spend it with.
 
 ## In this order
 
 The first only makes room for the rest. After it, each is useful alone. Real groups come in once the trial above works and there's a host.
 
-1. **A chat of its own,** kept by Bardcast, with campaigns under it. Each campaign today becomes a chat with one campaign in it.
+1. **A chat of its own,** kept by Bardcast, with campaigns under it. Each campaign today becomes a chat with one campaign in it. Planned in
+   [`chats.md`](chats.md), with who can start a campaign and what happens when a DM or the only admin leaves.
 2. **The Lantern and your room.** Mostly moving what exists.
 3. **The chat's own page,** and the DM's tools moving into the chat. The biggest piece. The console goes last, once nothing is only there.
 4. **Reactions,** then inspiration and spending it on a moment.
