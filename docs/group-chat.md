@@ -18,7 +18,7 @@ themselves, so this doesn't try to replace it. Quests, games and episodes happen
 4. **Chats are between friends, by invitation.** Open ones might come later.
 5. **A finished campaign is kept,** so people can go back and listen. It's in its chat, which stays on the board.
 6. **Enough reactions earn you inspiration.** For now you spend it on a moment for your character in the next episode.
-7. **The DM is the chat's admin.**
+7. **A chat has an admin, and each campaign in it has a DM.** Often the same person. See "Admin and DM" below.
 8. **A chat is an atproto group, and a campaign is a space in it.** One chat can have many campaigns. See below.
 9. **A player can talk privately with their campaign's DM,** in character and in the same chat. Players can't with each other. See "Only the
    DM" below.
@@ -98,10 +98,25 @@ becomes the line on each notice. The characters at the bar move to your room.
 - **One way back,** always top left: the Lantern.
 - **The title opens the chat's own page** (*proposed*): who's in it as their characters, each opening their sheet; past episodes; and
   leaving. This is the view your friends belong in.
-- **For the DM that page has the admin too** (*proposed*): invites, taking somebody out, settings, deleting. Asking, opening a place
+- **For an admin that page has the chat's settings too** (*proposed*): its name, invites, taking somebody out. A campaign's own settings,
+  and deleting it, are its DM's. Asking, opening a place
   and making an episode move into the chat itself, next to the wax. Then there's no separate console.
 - **An aside is you, not your character.** "Back in ten, feeding the cat." It's one tap from the wax, looks quieter, earns nothing and
   reaches no episode, as now. "That was me" still moves something there.
+
+## Admin and DM
+
+Agreed 2027-01-01. Friends can take turns running a game without starting a new chat.
+
+| | Looks after | Can |
+|---|---|---|
+| **Admin** | The chat | Change its name, invite people, take somebody out of it |
+| **DM** | One campaign | Ask questions, open places, make episodes, hear what's only for the DM |
+
+- **Whoever starts a chat is its admin, and whoever starts a campaign is its DM.** When that's one person, the app needn't mention the
+  difference.
+- **Being admin gives no say in a campaign,** and Bardcast shows an admin no more of one than any other player. Once a chat is a real group, an admin could still
+  listen to its campaigns by another app ("The group host" above). What's only for the DM is safe from that.
 
 ## Only the DM
 
@@ -132,8 +147,8 @@ Everybody is in character, so it isn't for that. It's for the line that made the
 
 ## Still to agree
 
-1. **Who's an admin, if each campaign can have a different DM?** To come back to with the DM's view. It matters more than it looks, because
-   an admin can read every campaign in the chat.
+1. **Who may start a campaign in a chat?** *Proposed:* anyone in it. And can two run at once? *Proposed:* yes.
+   What happens to a campaign when its DM leaves the chat, or to a chat when its only admin does, needs an answer too.
 2. **Can somebody type a line in character?** *Proposed:* later, and their character says it in their cloned voice. It costs money each time, so
    they'd choose it knowingly, and it would be marked as typed.
 3. **Is five the right number?** It's a guess. Try it with a real group.
