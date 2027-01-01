@@ -16,9 +16,37 @@ themselves, so this doesn't try to replace it. Quests, games and episodes happen
 2. **The Lantern is how you get to everything else.** It's a tavern. The board has your chats; your room has your settings.
 3. **Your friends aren't standing in the tavern.** They belong in a view of their own.
 4. **Chats are between friends, by invitation.** Open ones might come later.
-5. **A finished quest stays on the board,** so people can go back and listen.
+5. **A finished campaign is kept,** so people can go back and listen. It's in its chat, which stays on the board.
 6. **Enough reactions earn you inspiration.** For now you spend it on a moment for your character in the next episode.
 7. **The DM is the chat's admin.**
+8. **A chat is an atproto group, and a campaign is a space in it.** One chat can have many campaigns. See below.
+
+## A chat is a group, a campaign is a space
+
+| | On atproto | What belongs to it |
+|---|---|---|
+| **Chat** | An Atmosphere Group (`org.atgrp.*`), with a DID of its own | Its name, who's in it, who's an admin, the invites |
+| **Campaign** | A space the group owns | What's said in it, the DM's questions, its episodes |
+| **Character** | Its player's own account, as now | Their sheet, voice and history |
+
+So a notice on the board is a group, and "finished" is about a campaign. A chat stays where it is on the board when one ends. Today a
+campaign is all of this at once, and a group is an optional extra (`campaign.groupDid`, `integration-with-core.md`). This would make
+the group the normal case, and take the recordings' space out of one person's account.
+
+**What it needs:**
+
+- **Somewhere to talk between campaigns** (*proposed*): one more space, for the road. That's the trail with no campaign in
+  [`play.md`](play.md), so the two become one thing. It lasts as long as the chat does.
+- **Private spaces stay** for what's between one player and the DM, so a campaign is one space for its party and one for each player
+  who needs it. The group spec gives access by role and not by person. Each private space would need a role of its own, or a policy that
+  asks Bardcast. Not checked.
+- **Someone can be in the chat and not in a campaign** (*proposed*), so a campaign keeps its own list of who's playing.
+- **A group host.** Groups live on a host that supports them, and most account providers aren't expected to. The spec is in beta and
+  names no live host. Bardcast can look up, join and leave a group today, but not make one or open spaces in it.
+
+**Until groups can be made** (*proposed*): Bardcast keeps the chat itself, as its own record with campaigns under it, and adds the
+group's DID when there is one. Screens are built on that record and don't change when the group arrives. Campaigns go on using a space in the
+DM's account. A space can't change owner, so those started before stay there and only new ones go under the group.
 
 ## The Lantern
 
@@ -27,7 +55,8 @@ themselves, so this doesn't try to replace it. Quests, games and episodes happen
 - **The blank notice** starts a chat or uses an invite. An invite you've been sent could already be pinned there, with your name on it
   (*proposed*).
 - **With more chats than fit,** tapping the board opens all of them as a list (*proposed*).
-- **Finished quests are paler and lower down.** So is a deleted one, while it can still be brought back (*proposed*).
+- **A chat with nothing running is paler and lower down** (*proposed*). Its finished campaigns are inside it. The sketch shows a
+  finished one pinned by itself, from before rule 8.
 - **Alerts skip the Lantern** and open the chat (most do now).
 
 **Your room** has your characters, voice, seal, alerts, account and data. The picture is only the way in: every row opens an ordinary
@@ -63,20 +92,21 @@ Everybody is in character, so it isn't for that. It's for the line that made the
 
 ## Still to agree
 
-1. **What a chat is called on screen.** *Proposed:* "chat" for the people, "quest" for a story in it. Today it's all "campaign". A chat could then have
-   one quest after another, so "finished" would belong to the quest and not to the chat.
+1. **Who's an admin, if each campaign can have a different DM?** To come back to with the DM's view.
 2. **Can somebody type a line in character?** *Proposed:* later, and their character says it in their cloned voice. It costs money each time, so
    they'd choose it knowingly, and it would be marked as typed.
 3. **Is five the right number?** It's a guess. Try it with a real group.
 4. **A chat with no DM** is a trail ([`play.md`](play.md)). *Proposed:* after the rest, and with nothing to spend inspiration on until there are dice.
+5. **Does inspiration belong to the chat or the campaign?** *Proposed:* the campaign, since its DM is who you spend it with.
 
 ## In this order
 
-Each is useful alone.
+The first only makes room for the rest. After it, each is useful alone. Real groups come in whenever a host can make them.
 
-1. **The Lantern and your room.** Mostly moving what exists. Nothing is stored differently.
-2. **The chat's own page,** and the DM's tools moving into the chat. The biggest piece.
-3. **Reactions,** then inspiration and spending it on a moment.
-4. Rolling, and everything after it in [`play.md`](play.md).
+1. **A chat of its own,** kept by Bardcast, with campaigns under it. Each campaign today becomes a chat with one campaign in it.
+2. **The Lantern and your room.** Mostly moving what exists.
+3. **The chat's own page,** and the DM's tools moving into the chat. The biggest piece.
+4. **Reactions,** then inspiration and spending it on a moment.
+5. Rolling, and everything after it in [`play.md`](play.md).
 
 **Done when** a real group comes back to a chat on their own, several days running, without the DM asking them anything.
