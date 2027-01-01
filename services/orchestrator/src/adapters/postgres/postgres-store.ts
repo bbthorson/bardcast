@@ -23,7 +23,7 @@ import type {
   Whisper,
 } from "@bardcast/domain";
 import type { SqlClient } from "../../ports/sql-client.js";
-import type { CampaignInvite, SheetVersion, Store, StoredCreation } from "../../ports/store.js";
+import type { CampaignInvite, SheetVersion, SpaceOwner, Store, StoredCreation } from "../../ports/store.js";
 
 /**
  * PostgreSQL implementation of the Store port.
@@ -457,6 +457,17 @@ export class PostgresStore implements Store {
   async listPrivateSpaces(campaignId: string): Promise<Array<{ did: string; space: string }>> {
     const rows = await this.sql.query<{ player_did: string; data: string }>("SELECT player_did, data FROM private_spaces WHERE campaign_id = $1 ORDER BY player_did", [campaignId]);
     return rows.map((r) => ({ did: r.player_did, space: r.data }));
+  }
+
+  async claimSpaceKey({ did, campaignId = "" }: SpaceOwner, key: string): Promise<string> {
+    await this.sql.query("INSERT INTO space_keys (campaign_id, player_did, data) VALUES ($1, $2, $3::jsonb) ON CONFLICT (campaign_id, player_did) DO NOTHING", [campaignId, did, JSON.stringify(key)]);
+    const [row] = await this.sql.query<{ data: string }>("SELECT data FROM space_keys WHERE campaign_id = $1 AND player_did = $2", [campaignId, did]);
+    return row?.data ?? key;
+  }
+
+  async findSpaceKey(key: string): Promise<SpaceOwner | null> {
+    const [row] = await this.sql.query<{ campaign_id: string; player_did: string }>("SELECT campaign_id, player_did FROM space_keys WHERE data = $1::jsonb", [JSON.stringify(key)]);
+    return row ? { did: row.player_did, ...(row.campaign_id ? { campaignId: row.campaign_id } : {}) } : null;
   }
 
   async getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null> {

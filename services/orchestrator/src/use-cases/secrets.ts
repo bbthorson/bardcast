@@ -1,5 +1,6 @@
-import { whisperSpace, type PromptAnswer, type Whisper } from "@bardcast/domain";
+import { spaceOfPost, type PromptAnswer, type Whisper } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
+import { whisperAtAntiphony } from "./antiphony-spaces.js";
 import { keepInCampaign, keptReplies } from "./campaign-space.js";
 import { toAnswer, type Reader } from "./prompt-answers.js";
 import { partyOf } from "./seats.js";
@@ -17,7 +18,7 @@ async function openLine(svc: CoreServices, campaignId: string, did: `did:${strin
   const prompt = await svc.antiphony.createPrompt({
     title: "Tell your DM a secret",
     actingDid: did,
-    space: whisperSpace(campaignId, did),
+    space: await whisperAtAntiphony(svc, campaignId, did),
     // Bardcast asks this one, not the DM.
     spaceAuthor: "authority",
   });
@@ -55,7 +56,7 @@ async function tellAtAntiphony(svc: CoreServices, input: { campaignId: string; d
   return svc.antiphony.createReply({
     promptUri: line.promptUri,
     promptCid: line.promptCid,
-    space: whisperSpace(input.campaignId, input.did),
+    space: spaceOfPost(line.promptUri),
     audioBlob: input.audio,
     actingDid: input.did,
     spaceAuthor: "actor",

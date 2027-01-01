@@ -32,7 +32,10 @@ const hostsCampaign = (campaign: Campaign, authority: string, appDid: string) =>
 
 /** Whose private space with their DM this is, and in which campaign. Null if we don't know it. */
 export async function whosePrivateSpace(svc: CoreServices, { authority, type, key }: SpaceParts): Promise<{ campaignId: string; did: string } | null> {
-  return parseWhisperKey(key) ?? svc.store.findPrivateSpace(spaceUri({ authority, type, key }));
+  const said = parseWhisperKey(key) ?? (await svc.store.findPrivateSpace(spaceUri({ authority, type, key })));
+  if (said) return said;
+  const whose = await svc.store.findSpaceKey(key);
+  return whose?.campaignId ? { campaignId: whose.campaignId, did: whose.did } : null;
 }
 
 /**
@@ -116,9 +119,13 @@ export async function checkSpaceAccess(
       const role = campaignRole(campaign, repo);
       return role === "dm" || (role === "member" && whisper.did === repo) ? MEMBER : NONE;
     }
-    case SpaceTypes.player:
+    case SpaceTypes.player: {
       if (space.authority !== input.appDid) return NONE;
-      return space.key === repo ? MEMBER : NONE;
+      // One made before addresses were random is the player's DID.
+      if (space.key === repo) return MEMBER;
+      const whose = await svc.store.findSpaceKey(space.key);
+      return whose && !whose.campaignId && whose.did === repo ? MEMBER : NONE;
+    }
     default:
       return NONE;
   }

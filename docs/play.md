@@ -137,7 +137,8 @@ stay with Bardcast.
    - A typed question is a record with no audio. Antiphony only takes posts with audio, so it isn't sent there. It has
      nothing to transcribe or play.
 3. **Antiphony stays the fallback,** with the same rule: its campaign space for the table and its whisper space for the two.
-   There, an answer has to reply to something Antiphony holds, so a question in the DM's account is copied the first time
+   Their addresses are random too, and the table `space_keys` says whose each one is
+   (`antiphony-spaces.ts`). There, an answer has to reply to something Antiphony holds, so a question in the DM's account is copied the first time
    somebody whose account can't take their answer needs it.
 
 ### Who can open them

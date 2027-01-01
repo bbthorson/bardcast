@@ -30,6 +30,8 @@ const recording = (fields: Record<string, string> = {}) => {
   for (const [k, v] of Object.entries(fields)) body.append(k, v);
   return { method: "POST", body };
 };
+/** The space a player has for what only the DM hears. */
+const line = async (did: string) => whisperSpace(await store.claimSpaceKey({ did, campaignId: CAMPAIGN }, "none made"));
 const tell = (did: string) => as(did, "/secrets", recording());
 const secrets = async (did: string) => ((await (await as(did, "/secrets")).json()) as { secrets: Array<{ characterId: string }> }).secrets.map((s) => s.characterId);
 const ask = async (body: object) =>
@@ -48,7 +50,7 @@ beforeEach(async () => {
       deleteReply: async () => {},
       ensureSpace: async () => {},
       createPrompt: async ({ space }) => {
-        const uri = `at://dev.antiphony.audio.post/p${prompts.length + 1}`;
+        const uri = `at:space/did:web:bardcast.app/${space.type}/${space.skey}/${DM}/dev.antiphony.audio.post/p${prompts.length + 1}`;
         prompts.push({ uri, space });
         return { uri, cid: `cid-${uri}`, postId: uri.split("/").pop()!, createdAt: "" };
       },
@@ -86,8 +88,16 @@ describe("telling the DM a secret", () => {
   it("is kept in a space only the two of them can read, on one line reused each time", async () => {
     await tell(WREN);
     await tell(WREN);
-    expect(prompts.map((p) => p.space)).toEqual([whisperSpace(CAMPAIGN, WREN)]);
-    expect(replies.map((r) => r.space)).toEqual([whisperSpace(CAMPAIGN, WREN), whisperSpace(CAMPAIGN, WREN)]);
+    expect(prompts.map((p) => p.space)).toEqual([await line(WREN)]);
+    expect(replies.map((r) => r.space)).toEqual([await line(WREN), await line(WREN)]);
+  });
+
+  it("has an address that doesn't say whose it is, or which campaign's", async () => {
+    await tell(WREN);
+    await tell(BRAM);
+    const keys = prompts.map((p) => p.space.skey);
+    expect(new Set(keys).size).toBe(2);
+    for (const key of keys) expect(key).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it("keeps both when two are told at once", async () => {
@@ -115,12 +125,22 @@ describe("a question put to one player alone", () => {
     const alone = await ask({ audience: [WREN], heardBy: "dm" });
     await ask({ audience: [WREN], heardBy: "party" });
     await ask({ audience: [], heardBy: "dm" });
-    expect(prompts.map((p) => p.space)).toEqual([whisperSpace(CAMPAIGN, WREN), campaignSpace(CAMPAIGN), whisperSpace(CAMPAIGN, DM)]);
+    expect(prompts.map((p) => p.space)).toEqual([await line(WREN), campaignSpace(CAMPAIGN), await line(DM)]);
 
     const reply = (did: string) => as(did, `/characters/${did}/reply`, recording({ promptUri: alone.antiphonyPromptUri }));
     expect((await reply(BRAM)).status).toBe(404);
     expect((await reply(WREN)).status).toBe(201);
-    expect(replies.map((r) => r.space)).toEqual([whisperSpace(CAMPAIGN, WREN)]);
+    expect(replies.map((r) => r.space)).toEqual([await line(WREN)]);
+  });
+
+  it("is answered where it was asked, when that was before addresses were random", async () => {
+    const { antiphonyPromptUri } = await ask({ audience: [WREN], heardBy: "dm" });
+    const [prompt] = await store.listPrompts(CAMPAIGN);
+    const key = `${CAMPAIGN}:${WREN}`;
+    const before = antiphonyPromptUri.replace((await line(WREN)).skey, key);
+    await store.putPrompt("before", { ...prompt!, antiphonyPromptUri: before });
+    expect((await as(WREN, `/characters/${WREN}/reply`, recording({ promptUri: before }))).status).toBe(201);
+    expect(replies.map((r) => r.space.skey)).toEqual([key]);
   });
 });
 
@@ -138,9 +158,9 @@ describe("a question put to several, for the DM's ears only", () => {
     expect((await reply(WREN, uri)).status).toBe(201);
     expect((await reply(BRAM, uri)).status).toBe(201);
     expect((await reply(WREN, uri)).status).toBe(201);
-    expect(replies.map((r) => r.space)).toEqual([WREN, BRAM, WREN].map((did) => whisperSpace(CAMPAIGN, did as `did:${string}`)));
+    expect(replies.map((r) => r.space)).toEqual(await Promise.all([WREN, BRAM, WREN].map(line)));
     // One copy each, however often they answer, and it's still one question.
-    expect(prompts.map((p) => p.space)).toEqual([DM, WREN, BRAM].map((did) => whisperSpace(CAMPAIGN, did as `did:${string}`)));
+    expect(prompts.map((p) => p.space)).toEqual(await Promise.all([DM, WREN, BRAM].map(line)));
     expect(await listed(DM)).toMatchObject([{ antiphonyPromptUri: uri, answers: { answered: [WREN, BRAM], waiting: [] } }]);
   });
 
@@ -167,7 +187,7 @@ describe("a question put to several, for the DM's ears only", () => {
     const campaign = (await store.getCampaign(CAMPAIGN))!;
     await store.putCampaign(CAMPAIGN, { ...campaign, party: [...campaign.party, `at://${LATE}`] });
     expect((await reply(LATE, uri)).status).toBe(201);
-    expect(replies[0]!.space).toEqual(whisperSpace(CAMPAIGN, LATE));
+    expect(replies[0]!.space).toEqual(await line(LATE));
     expect(await answers(DM, uri)).toEqual([LATE]);
   });
 

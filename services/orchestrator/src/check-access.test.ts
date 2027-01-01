@@ -99,23 +99,32 @@ describe("com.atproto.managedspace.checkAccess", () => {
     expect((await check(svc, { space: ref(campaignSpace(CAMPAIGN), otherAuthority), repo: APP }, theirs)).body).toEqual({ read: false, write: false });
   });
 
-  it("lets a player alone into their own space", async () => {
-    expect((await check(svc, { space: ref(playerSpace(ALICE)), repo: ALICE })).body).toEqual({ read: true, write: true });
-    expect((await check(svc, { space: ref(playerSpace(ALICE)), repo: DM })).body).toEqual({ read: false, write: false });
+  it("lets a player alone into their own space, whether or not its address says whose it is", async () => {
+    await store.claimSpaceKey({ did: ALICE }, "random");
+    for (const key of ["random", ALICE]) {
+      expect((await check(svc, { space: ref(playerSpace(key)), repo: ALICE })).body).toEqual({ read: true, write: true });
+      for (const repo of [DM, STRANGER]) expect((await check(svc, { space: ref(playerSpace(key)), repo })).body).toEqual({ read: false, write: false });
+    }
   });
 
-  it("lets only the DM and the player themself into a whisper space", async () => {
+  it("lets only the DM and the player themself into a whisper space, whether or not its address says whose it is", async () => {
     const BRAM = "did:plc:bram";
     await store.putCampaign("campaign.whispers", { title: "W", dm: DM, party: [`at://${ALICE}`, `at://${BRAM}`], createdAt: "2026-12-22T00:00:00Z" });
-    const read = async (repo: string, key = whisperSpace("campaign.whispers", ALICE)) => (await check(svc, { space: ref(key), repo })).body["read"];
-    expect(await read(DM)).toBe(true);
-    expect(await read(ALICE)).toBe(true);
-    // In the party, but not who it's between.
-    expect(await read(BRAM)).toBe(false);
-    expect(await read(STRANGER)).toBe(false);
-    // Named in the key, but not in the campaign.
-    expect(await read(STRANGER, whisperSpace("campaign.whispers", STRANGER))).toBe(false);
-    expect(await read(DM, { ...whisperSpace("campaign.whispers", ALICE), skey: "campaign.whispers" })).toBe(false);
+    await store.claimSpaceKey({ did: ALICE, campaignId: "campaign.whispers" }, "random");
+    await store.claimSpaceKey({ did: STRANGER, campaignId: "campaign.whispers" }, "strangers");
+    await store.claimSpaceKey({ did: ALICE }, "making");
+    const read = async (repo: string, key: string) => (await check(svc, { space: ref(whisperSpace(key)), repo })).body["read"];
+    for (const key of ["random", `campaign.whispers:${ALICE}`]) {
+      for (const did of [DM, ALICE]) expect(await read(did, key)).toBe(true);
+      // In the party, but not who it's between.
+      for (const did of [BRAM, STRANGER]) expect(await read(did, key)).toBe(false);
+    }
+    // Its owner isn't in the campaign.
+    for (const key of ["strangers", `campaign.whispers:${STRANGER}`]) expect(await read(STRANGER, key)).toBe(false);
+    for (const key of ["campaign.whispers", "nobodys", "making"]) expect(await read(DM, key)).toBe(false);
+    // One kind's key opens nothing of the other kind.
+    expect(await read(ALICE, "making")).toBe(false);
+    expect((await check(svc, { space: ref(playerSpace("random")), repo: ALICE })).body["read"]).toBe(false);
   });
 
   it("lets the DM, that player and Bardcast into a private space in the DM's account, and nobody else", async () => {
@@ -123,7 +132,7 @@ describe("com.atproto.managedspace.checkAccess", () => {
     await store.putCampaign("campaign.whispers", { title: "W", dm: DM, party: [`at://${ALICE}`, `at://${BRAM}`], createdAt: "2026-12-22T00:00:00Z" });
     const may = async (repo: string, authority = DM) => {
       const jwt = await serviceJwt(host, { iss: authority, aud: managingAppRef(APP) });
-      return (await check(svc, { space: ref(whisperSpace("campaign.whispers", ALICE), authority), repo }, jwt)).body;
+      return (await check(svc, { space: ref(whisperSpace(`campaign.whispers:${ALICE}`), authority), repo }, jwt)).body;
     };
     for (const did of [DM, ALICE]) expect(await may(did)).toEqual({ read: true, write: true });
     expect(await may(APP)).toEqual({ read: true, write: false });
@@ -134,7 +143,7 @@ describe("com.atproto.managedspace.checkAccess", () => {
   it("knows whose a private space is when its address doesn't say, and lets nobody into one it can't place", async () => {
     const BRAM = "did:plc:bram";
     await store.putCampaign("campaign.whispers", { title: "W", dm: DM, party: [`at://${ALICE}`, `at://${BRAM}`], createdAt: "2026-12-22T00:00:00Z" });
-    const key = (skey: string) => ref({ type: whisperSpace("", ALICE).type, skey }, DM);
+    const key = (skey: string) => ref({ type: whisperSpace("").type, skey }, DM);
     await store.claimPrivateSpace("campaign.whispers", ALICE, key("random"));
     const may = async (repo: string, skey: string) => {
       const jwt = await serviceJwt(host, { iss: DM, aud: managingAppRef(APP) });

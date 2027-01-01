@@ -16,7 +16,7 @@ const WREN = "did:plc:wren";
 const BRAM = "did:plc:bram";
 const DM = "did:plc:dm";
 const CAMPAIGN = "campaign.vigil";
-const uri = (id: string) => `at://dev.antiphony.audio.post/${id}`;
+const uri = (id: string) => `at:space/did:web:bardcast.app/app.bardcast.space.campaign/c/did:plc:dm/dev.antiphony.audio.post/${id}`;
 
 async function table(repliesTo: Record<string, string[]>) {
   const store = new InMemoryStore();

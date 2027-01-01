@@ -1,5 +1,6 @@
-import { campaignPath, campaignSpace, questionKey, whisperSpace, type Prompt } from "@bardcast/domain";
+import { campaignPath, campaignSpace, questionKey, type Prompt } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
+import { whisperAtAntiphony } from "./antiphony-spaces.js";
 import { openCampaignSpace } from "./campaign-space.js";
 import { askInAccount } from "./private-questions.js";
 import { asks } from "./prompt-answers.js";
@@ -45,7 +46,7 @@ export async function publishPrompt(svc: CoreServices, input: PublishPromptInput
   const vp = kept ?? (await svc.antiphony.createPrompt({
     ...words,
     actingDid: input.dmDid,
-    space: whisperTo ? whisperSpace(input.campaignId, whisperTo) : campaignSpace(input.campaignId),
+    space: whisperTo ? await whisperAtAntiphony(svc, input.campaignId, whisperTo) : campaignSpace(input.campaignId),
     // The DM's prompt is the DM's own record at the table.
     spaceAuthor: "actor",
   }));

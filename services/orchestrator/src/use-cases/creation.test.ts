@@ -33,6 +33,7 @@ import {
 import { currentSheet } from "./sheets.js";
 
 const ALICE = "did:plc:alice" as const;
+const alices = async (svc: CoreServices) => playerSpace(await svc.store.claimSpaceKey({ did: ALICE }, "none made"));
 
 /** Records every prompt and reply; transcripts are filled in by the test, as Antiphony would. */
 class FakeAntiphony implements AntiphonyGateway {
@@ -160,8 +161,8 @@ describe("session zero", () => {
     // The opener goes into the player's own space, voiced.
     const started = await startCreation(svc, { did: ALICE });
     const { id } = started;
-    expect(svc.antiphony.spaces).toContainEqual(playerSpace(ALICE));
-    expect(lastPrompt(svc)).toMatchObject({ title: "Who are you when nobody's watching?", hasAudio: true, space: playerSpace(ALICE) });
+    expect(svc.antiphony.spaces).toEqual([await alices(svc)]);
+    expect(lastPrompt(svc)).toMatchObject({ title: "Who are you when nobody's watching?", hasAudio: true, space: await alices(svc) });
     expect(started.next).toEqual({ kind: "wait" });
 
     // The big answer settles species on the way past.
@@ -271,7 +272,7 @@ describe("session zero", () => {
     const replyUri = svc.antiphony.replies[0]!.uri;
     expect(svc.antiphony.replies[0]!.promptUri).toBe(svc.antiphony.prompts[0]!.uri);
     // The answer goes in the player's own space, named by the caller, not read off the prompt's URI.
-    expect(svc.antiphony.replySpaces[0]).toEqual(playerSpace(ALICE));
+    expect(svc.antiphony.replySpaces[0]).toEqual(await alices(svc));
     expect(v.creation.turns[0]!.reply).toMatchObject({ uri: replyUri });
     expect(v.next).toEqual({ kind: "wait" });
     expect(svc.antiphony.prompts).toHaveLength(1);

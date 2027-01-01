@@ -22,7 +22,7 @@ import type {
   ToForget,
   Whisper,
 } from "@bardcast/domain";
-import type { CampaignInvite, SheetVersion, Store, StoredCreation } from "../../ports/store.js";
+import type { CampaignInvite, SheetVersion, SpaceOwner, Store, StoredCreation } from "../../ports/store.js";
 import { parseJson, type D1Database } from "./d1.js";
 
 type DataRow = { data: string };
@@ -497,6 +497,16 @@ export class D1Store implements Store {
 
   async listPrivateSpaces(campaignId: string): Promise<Array<{ did: string; space: string }>> {
     return this.many<{ did: string; space: string }>("SELECT json_object('did', player_did, 'space', json(data)) AS data FROM private_spaces WHERE campaign_id = ?1 ORDER BY player_did", campaignId);
+  }
+
+  async claimSpaceKey({ did, campaignId = "" }: SpaceOwner, key: string): Promise<string> {
+    await this.exec("INSERT INTO space_keys (campaign_id, player_did, data) VALUES (?1, ?2, ?3) ON CONFLICT (campaign_id, player_did) DO NOTHING", campaignId, did, JSON.stringify(key));
+    return (await this.one<string>("SELECT data FROM space_keys WHERE campaign_id = ?1 AND player_did = ?2", campaignId, did)) ?? key;
+  }
+
+  async findSpaceKey(key: string): Promise<SpaceOwner | null> {
+    const whose = await this.one<{ did: string; campaignId: string }>("SELECT json_object('did', player_did, 'campaignId', campaign_id) AS data FROM space_keys WHERE data = ?1", JSON.stringify(key));
+    return whose && { did: whose.did, ...(whose.campaignId ? { campaignId: whose.campaignId } : {}) };
   }
 
   async getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null> {

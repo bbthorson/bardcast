@@ -23,7 +23,7 @@ import type {
   Whisper,
 } from "@bardcast/domain";
 import { PROCESSING_STATUSES } from "@bardcast/domain";
-import type { CampaignInvite, SheetVersion, Store, StoredCreation } from "../ports/store.js";
+import type { CampaignInvite, SheetVersion, SpaceOwner, Store, StoredCreation } from "../ports/store.js";
 
 /**
  * In-memory Store — the default adapter for local dev and tests. Swap for a
@@ -50,6 +50,7 @@ export class InMemoryStore implements Store {
   private handles = new Map<string, { handle: string; signedInAt: string }>();
   private heard = new Map<string, number>();
   private privateSpaces = new Map<string, string>();
+  private spaceKeys = new Map<string, SpaceOwner>();
   private questionCopies = new Map<string, Map<string, Whisper>>();
   private publications = new Map<string, Publication>();
   private hosts = new Map<string, Host>();
@@ -290,6 +291,14 @@ export class InMemoryStore implements Store {
   }
   async listPrivateSpaces(campaignId: string) {
     return [...this.privateSpaces].filter(([key]) => key.startsWith(`${campaignId}/`)).map(([key, space]) => ({ did: key.slice(campaignId.length + 1), space }));
+  }
+  async claimSpaceKey(whose: SpaceOwner, key: string) {
+    const has = [...this.spaceKeys].find(([, o]) => o.did === whose.did && o.campaignId === whose.campaignId)?.[0];
+    if (!has) this.spaceKeys.set(key, whose);
+    return has ?? key;
+  }
+  async findSpaceKey(key: string) {
+    return this.spaceKeys.get(key) ?? null;
   }
   async getWhisper(campaignId: string, playerDid: string) {
     return this.whispers.get(`${campaignId}/${playerDid}`) ?? null;

@@ -1,5 +1,6 @@
-import { campaignSpace, inSpaceOf, parseSpaceRecordUri, spaceOfRecordUri, SpaceTypes, whisperSpace, type Campaign, type HeardBy, type Prompt, type SpaceKey, type StrongRef, type Whisper } from "@bardcast/domain";
+import { campaignSpace, inSpaceOf, parseSpaceRecordUri, spaceOfPost, spaceOfRecordUri, SpaceTypes, type Campaign, type HeardBy, type Prompt, type SpaceKey, type StrongRef, type Whisper } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
+import { whisperAtAntiphony } from "./antiphony-spaces.js";
 import { keepInCampaign, keptReplies, privateSpace, type Reply } from "./campaign-space.js";
 import { reportFailure } from "./failures.js";
 import { needsSignIn } from "./own-space.js";
@@ -108,12 +109,11 @@ async function whereToAnswer(
   const inAccount = inDmsAccount(prompt, dm);
   // One that's in an account is copied for whoever hears the answers. Asked at Antiphony, only `whisperTo` says it's private.
   const toTable = inAccount ? prompt.heardBy === "party" : !whisperTo;
-  const space = toTable ? campaignSpace(campaignId) : whisperSpace(campaignId, did);
-  if (!inAccount && (toTable || whisperTo === did)) return { uri, cid, space };
+  if (!inAccount && (toTable || whisperTo === did)) return { uri, cid, space: spaceOfPost(uri) };
 
   const whose = toTable ? TABLE : did;
-  const copy = (await svc.store.listQuestionCopies(uri)).get(whose) ?? (await makeCopy(svc, { dm, prompt, whose, uri, space }));
-  return { uri: copy.promptUri, cid: copy.promptCid, space };
+  const copy = (await svc.store.listQuestionCopies(uri)).get(whose) ?? (await makeCopy(svc, { dm, prompt, whose, uri, space: toTable ? campaignSpace(campaignId) : await whisperAtAntiphony(svc, campaignId, did) }));
+  return { uri: copy.promptUri, cid: copy.promptCid, space: spaceOfPost(copy.promptUri) };
 }
 
 async function makeCopy(svc: CoreServices, input: { dm: `did:${string}`; prompt: Prompt; whose: string; uri: string; space: SpaceKey }): Promise<Whisper> {
