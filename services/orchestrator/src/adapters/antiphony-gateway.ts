@@ -368,6 +368,41 @@ export class ClientAntiphonyGateway implements AntiphonyGateway, SpaceRecordings
     }
   }
 
+  async listPrompts(actingDid: string): Promise<AtUri[]> {
+    const out: AtUri[] = [];
+    let cursor: string | undefined;
+    try {
+      for (let guard = 0; guard < 50; guard++) {
+        const page = await this.withTenantRegistration(() => this.client.listPosts({ kind: "prompt", limit: 100, ...(cursor ? { cursor } : {}) }, { actor: actingDid, actorDid: actingDid }));
+        out.push(...page.posts.map((p) => p.uri));
+        if (!page.cursor) break;
+        cursor = page.cursor;
+      }
+      return out;
+    } catch (err) {
+      toAntiphonyError(err);
+    }
+  }
+
+  async deletePrompt(promptUri: AtUri): Promise<boolean> {
+    try {
+      return (await this.withTenantRegistration(() => this.client.deletePost({ id: postIdFromUri(promptUri), replies: "delete" }))).complete;
+    } catch (err) {
+      if (err instanceof AntiphonyClientError && err.status === 404) return true;
+      toAntiphonyError(err);
+    }
+  }
+
+  async deleteSpace(space: SpaceKey): Promise<boolean> {
+    try {
+      const { deleted } = await this.withTenantRegistration(() => this.client.deleteSpace({ type: space.type, skey: space.skey }));
+      this.ensured.delete(`${space.type}/${space.skey}`);
+      return deleted;
+    } catch (err) {
+      toAntiphonyError(err);
+    }
+  }
+
   // --- SpaceRecordings: recordings kept in players' own accounts ---------------
 
   async take({ uri, cid, pass }: { uri: string; cid: string; pass: string }): Promise<void> {
@@ -395,6 +430,14 @@ export class ClientAntiphonyGateway implements AntiphonyGateway, SpaceRecordings
   async forget(uri: string): Promise<void> {
     try {
       await this.withTenantRegistration(() => this.client.unregisterPost({ uri }));
+    } catch (err) {
+      toAntiphonyError(err);
+    }
+  }
+
+  async copiesIn(space: string): Promise<string[]> {
+    try {
+      return (await this.withTenantRegistration(() => this.client.listRemotePosts({ space, limit: 100 }))).posts.map((p) => p.uri);
     } catch (err) {
       toAntiphonyError(err);
     }

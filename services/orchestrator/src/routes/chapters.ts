@@ -6,10 +6,11 @@ import {
   ReadinessThresholds,
   RenderedChapterResponse,
   ScriptLine,
+  type Chapter,
 } from "@bardcast/domain";
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { z } from "zod";
-import { chapterAudioKey } from "../adapters/r2-audio-storage.js";
+import { chapterAudioKey } from "../ports/audio-storage.js";
 import type { CoreServices } from "../ports/index.js";
 import {
   checkReadiness,
@@ -186,35 +187,35 @@ export function chaptersRoutes(app: Hono, svc: CoreServices): void {
     const access = await requireCampaignMember(c, svc, campaignId);
     if (access instanceof Response) return access;
 
-    if (access.role !== "dm") {
-      const chapters = await svc.store.listChapters(campaignId);
-      const chapter = chapters.find((ch) => `chapter.${campaignId}.${ch.index}` === chapterId);
-      if (!chapter || chapter.visibility === "dm_draft" || chapter.status === "script_ready") {
-        return c.json({ error: "not_found", message: "Chapter audio not found." }, 404);
-      }
+    const chapter = (await svc.store.listChapters(campaignId)).find((ch) => `chapter.${campaignId}.${ch.index}` === chapterId);
+    if (!chapter || (access.role !== "dm" && (chapter.visibility === "dm_draft" || chapter.status === "script_ready"))) {
+      return c.json({ error: "not_found", message: "Chapter audio not found." }, 404);
     }
-
-    if (svc.audioStorage) {
-      const audio = await svc.audioStorage.get(chapterAudioKey(campaignId, chapterId));
-      if (audio) {
-        const body = audio.body instanceof Uint8Array ? audio.body.slice().buffer : audio.body;
-        return new Response(body, {
-          status: 200,
-          headers: {
-            "content-type": audio.contentType,
-            "cache-control": "private, max-age=3600",
-          },
-        });
-      }
-    }
-    const chapters = await svc.store.listChapters(campaignId);
-    const chapter = chapters.find((ch) => `chapter.${campaignId}.${ch.index}` === chapterId);
-    if (chapter?.antiphonyPostUri) {
-      const signed = await svc.antiphony.playbackUrl(chapter.antiphonyPostUri);
-      if (signed) {
-        return c.redirect(signed, 302);
-      }
-    }
-    return c.json({ error: "not_found", message: "Chapter audio not found." }, 404);
+    return sendChapterAudio(c, svc, campaignId, chapter);
   });
+}
+
+/** A chapter's sound, to play, or with `saveAs` to keep. The caller has checked that they may hear it. */
+export async function sendChapterAudio(c: Context, svc: CoreServices, campaignId: string, chapter: Chapter, saveAs?: string): Promise<Response> {
+  const audio = await svc.audioStorage?.get(chapterAudioKey(campaignId, `chapter.${campaignId}.${chapter.index}`));
+  if (audio) {
+    const body = audio.body instanceof Uint8Array ? audio.body.slice().buffer : audio.body;
+    return new Response(body, {
+      status: 200,
+      headers: {
+        "content-type": audio.contentType,
+        "cache-control": "private, max-age=3600",
+        ...(saveAs ? { "content-disposition": attachment(saveAs, `chapter-${chapter.index}.mp3`) } : {}),
+      },
+    });
+  }
+  const signed = chapter.antiphonyPostUri && (await svc.antiphony.playbackUrl(chapter.antiphonyPostUri));
+  return signed ? c.redirect(signed, 302) : c.json({ error: "not_found", message: "Chapter audio not found." }, 404);
+}
+
+/** `plain` is for a browser that can't read the real name, which may be in any script. */
+function attachment(name: string, plain: string): string {
+  // No slashes or colons, which a file's name can't have everywhere. A lone half of a character can't be encoded at all.
+  const safe = name.replace(/[\\/:*?"<>|\p{Cc}\p{Cs}]+/gu, " ").replace(/\s+/g, " ");
+  return `attachment; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(safe).replace(/['()*]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`)}`;
 }

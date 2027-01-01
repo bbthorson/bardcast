@@ -39,6 +39,15 @@ export interface StoredCreation {
   creation: Creation;
 }
 
+/** A campaign its DM has deleted, which can still be brought back. */
+export interface DeletedCampaign {
+  id: string;
+  campaign: Campaign;
+  deletedAt: string;
+  /** The DM has had their questions deleted from their own account since. */
+  questionsGone: boolean;
+}
+
 export interface CampaignInvite {
   code: string;
   campaignId: string;
@@ -55,9 +64,29 @@ export interface CampaignInvite {
  */
 export interface Store {
   // campaigns
+  /** Null for a deleted one too, so nothing has to remember to check (use-cases/deleting.ts). */
   getCampaign(id: string): Promise<Campaign | null>;
+  /** Never brings back a deleted one: whoever saves it may have read it before it was. */
   putCampaign(id: string, campaign: Campaign): Promise<void>;
+  /** Without the deleted ones. */
   listCampaigns(filter?: { did?: string }): Promise<Array<{ id: string; campaign: Campaign }>>;
+  /** Hide a campaign everywhere but in the two below. Deleting it again keeps the first date. */
+  markCampaignDeleted(id: string, deletedAt: string): Promise<void>;
+  /** Bring it back as it was. */
+  unmarkCampaignDeleted(id: string): Promise<void>;
+  /** Only if it's deleted. */
+  getDeletedCampaign(id: string): Promise<DeletedCampaign | null>;
+  /** The DM's questions are gone from their account. Forgotten if it's brought back. */
+  markQuestionsGone(id: string): Promise<void>;
+  /** The deleted ones this person ran or played in, latest first. */
+  listDeletedCampaigns(did: string): Promise<DeletedCampaign[]>;
+  /** Everybody's that were deleted before this. */
+  listDeletedBefore(before: string): Promise<DeletedCampaign[]>;
+  /**
+   * Delete a campaign and everything kept about it, all at once, for good. Only
+   * use-cases/delete-for-good.ts does: these rows say what else there is to delete.
+   */
+  forgetCampaign(id: string): Promise<void>;
 
   // campaign invites
   createInvite(code: string, campaignId: string, createdBy: string, createdAt?: string): Promise<void>;
@@ -165,10 +194,15 @@ export interface Store {
   claimSpaceKey(whose: SpaceOwner, key: string): Promise<string>;
   /** Whose space at Antiphony has this key. The key doesn't say. */
   findSpaceKey(key: string): Promise<SpaceOwner | null>;
+  /** Every one a campaign has had, those of players who've left included. */
+  listSpaceKeys(campaignId: string): Promise<Array<{ did: string; key: string }>>;
+  deleteSpaceKey(key: string): Promise<void>;
   /** A player's open line to a campaign's DM, once they've used it. Never among `listPrompts`. */
   getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null>;
   /** Keep this line unless the player already has one. Returns the one that's kept. */
   claimWhisper(campaignId: string, playerDid: string, whisper: Whisper): Promise<Whisper>;
+  /** All of a campaign's, by whose each is: a player's DID, or the name of one everybody uses (use-cases/talk.ts). */
+  listWhispers(campaignId: string): Promise<Array<{ whose: string; whisper: Whisper }>>;
   /** The answers to a question that are in the players' own accounts, oldest first; without one, the secrets (use-cases/campaign-space.ts). */
   listKeptAnswers(campaignId: string, promptUri?: string): Promise<KeptAnswer[]>;
   /** All of one player's, whatever they answer. */

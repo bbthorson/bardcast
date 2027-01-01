@@ -296,6 +296,41 @@ describe("ClientAntiphonyGateway (XRPC via @phonicfactory/antiphony-client + ES2
     await expect(gw.deleteReply(uri)).rejects.toMatchObject({ code: "DELETE_PENDING" });
   });
 
+  it("lists what somebody asked, and deletes a question with its replies, and its space", async () => {
+    const asked: unknown[] = [];
+    const answers: Array<[number, object]> = [
+      [200, { posts: [{ uri: postUri("p1", SPACE, "did:plc:dm") }], cursor: "next" }],
+      [200, { posts: [{ uri: postUri("p2", SPACE, "did:plc:dm") }] }],
+      [200, { status: "pending", complete: false, deleted: [], kept: [] }],
+      [404, { error: "RecordNotFound", message: "no" }],
+      [200, { deleted: true }],
+      [409, { error: "SPACE_NOT_EMPTY", message: "still holds posts" }],
+    ];
+    const gw = new ClientAntiphonyGateway(
+      buildAntiphonyClient({
+        baseUrl: BASE_URL,
+        auth: {},
+        fetch: async (input, init = {}) => {
+          const url = new URL(String(input));
+          asked.push([url.pathname.split(".").at(-1), typeof init.body === "string" ? JSON.parse(init.body) : Object.fromEntries(url.searchParams), new Headers(init.headers).get("x-antiphony-acting-actor")]);
+          const [status, body] = answers.shift()!;
+          return Response.json(body, { status });
+        },
+      }),
+    );
+    expect(await gw.listPrompts("did:plc:dm")).toEqual(["p1", "p2"].map((id) => postUri(id, SPACE, "did:plc:dm")));
+    expect([await gw.deletePrompt(postUri("p1", SPACE, "did:plc:dm")), await gw.deletePrompt(postUri("p1", SPACE, "did:plc:dm"))]).toEqual([false, true]);
+    expect(await gw.deleteSpace(SPACE)).toBe(true);
+    await expect(gw.deleteSpace(SPACE)).rejects.toMatchObject({ status: 409 });
+    expect(asked.slice(0, 5)).toEqual([
+      ["listPosts", { kind: "prompt", limit: "100" }, "did:plc:dm"],
+      ["listPosts", { kind: "prompt", limit: "100", cursor: "next" }, "did:plc:dm"],
+      ["deletePost", { id: "p1", replies: "delete" }, null],
+      ["deletePost", { id: "p1", replies: "delete" }, null],
+      ["deleteSpace", { type: SPACE.type, skey: SPACE.skey }, null],
+    ]);
+  });
+
   it("refuses audio whose bytes already live in a different space (AUDIO_PLACEMENT)", async () => {
     uploadedElsewhere = { type: "app.bardcast.space.campaign", skey: "campaign.other" };
     const client = buildAntiphonyClient({
@@ -526,6 +561,11 @@ describe("recordings kept in players' own accounts", () => {
       expect(await answering(() => Response.json({ error: "Gone", message: "removed" }, { status })).gateway.read(REMOTE)).toBeNull();
     }
     await expect(answering(() => Response.json({ error: "Oops" }, { status: 500 })).gateway.read(REMOTE)).rejects.toMatchObject({ status: 500 });
+  });
+
+  it("says what it still has from one space", async () => {
+    const { gateway } = answering((_, __, query) => Response.json({ posts: query.get("space") === SPACE_URI ? [{ uri: REMOTE }] : [] }));
+    expect([await gateway.copiesIn(SPACE_URI), await gateway.copiesIn(`${SPACE_URI}x`)]).toEqual([[REMOTE], []]);
   });
 
   it("lists each player's space and each of a campaign's once, and no other app's or kind", async () => {

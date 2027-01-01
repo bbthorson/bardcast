@@ -8,6 +8,7 @@ import { StubNarrativeWriter } from "../adapters/stub-narrative-writer.js";
 import { StubVoiceCloner } from "../adapters/stub-voice-cloner.js";
 import { createApp } from "../app.js";
 import type { CoreServices } from "../ports/index.js";
+import { deleteForGood } from "../use-cases/index.js";
 import { HummingRenderer, hum, KeywordDecisionModel, signInCookie, signOutCookie, TestAccounts, TestAntiphony, TestCampaignSpaces, TestIdentity, RECORDINGS_PATH } from "./stand-ins.js";
 import { Shelf } from "./shelf.js";
 
@@ -150,6 +151,13 @@ export async function testWorld(opts: TestUsersOptions): Promise<TestWorld> {
     return c.redirect("/atproto/as", 303);
   });
 
+  /** As if eight days had gone by: whatever's been deleted goes for good, run by run as the schedule would. */
+  app.post("/test-users/a-week-later", async (c) => {
+    const later = { ...svc, clock: () => new Date(clock().getTime() + 8 * 24 * 60 * 60 * 1000) };
+    for (let run = 0; run < 100 && (await svc.store.listDeletedBefore(later.clock().toISOString())).length > 0; run++) await deleteForGood(later);
+    return c.redirect("/atproto/as", 303);
+  });
+
   /** Do something as someone, the way the app would, and let whatever follows from it finish. */
   const as =
     (who: TestUser) =>
@@ -261,5 +269,6 @@ function chooser(users: TestUser[], returnTo: string, inviteCode: string): strin
 <ul>${users.map(row).join("")}</ul>
 <p>Anyone new: sign in as any name ending in <code>.${DOMAIN}</code>.</p>
 <p>To bring someone into the campaign: <a href="/atproto/as?returnTo=${encodeURIComponent(`/join?code=${inviteCode}`)}">choose who opens the invitation</a>.</p>
-<form method="post" action="/test-users/start-over"><button>Start over</button> Puts everyone back where they began, for everybody.</form></html>`;
+<form method="post" action="/test-users/start-over"><button>Start over</button> Puts everyone back where they began, for everybody.</form>
+<form method="post" action="/test-users/a-week-later"><button>A week later</button> Campaigns their DM has deleted are gone for good.</form></html>`;
 }

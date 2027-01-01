@@ -4,6 +4,9 @@ import {
   CampaignDetail,
   CampaignsResponse,
   CampaignSummary,
+  DeletedCampaignDetail,
+  DeletingPreview,
+  type DeletedCampaignSummary,
   CharacterDetail,
   ChatPage,
   DeviceResponse,
@@ -36,11 +39,11 @@ import {
   type SealImprint,
   type SrdClass,
 } from "@bardcast/domain";
-import { campaignPath, find, request, send } from "./request.js";
+import { campaignPath, fileUrl, find, request, send } from "./request.js";
 
-export async function fetchUserCampaigns(did?: string): Promise<{ campaigns: CampaignSummary[]; mayHost: boolean }> {
+export async function fetchUserCampaigns(did?: string): Promise<{ campaigns: CampaignSummary[]; deleted: DeletedCampaignSummary[]; mayHost: boolean }> {
   const found = await find("/api/campaigns", CampaignsResponse, { did });
-  return { campaigns: found?.campaigns ?? [], mayHost: found?.mayHost ?? true };
+  return { campaigns: found?.campaigns ?? [], deleted: found?.deleted ?? [], mayHost: found?.mayHost ?? true };
 }
 
 /** Who may host, for whoever runs Bardcast. */
@@ -81,6 +84,34 @@ export async function joinCampaignApi(code: string, did?: string, characterId?: 
     did,
     failed: "We couldn't add you to that campaign. Try again.",
   });
+}
+
+/** Delete a campaign, as its DM. It can be brought back for a while. */
+export function deleteCampaignApi(campaignId: string): Promise<void> {
+  return send(campaignPath(campaignId), { method: "DELETE", failed: "We couldn't delete that campaign, so nothing's changed. Try again." });
+}
+
+/** What goes with a campaign, before its DM deletes it. */
+export function fetchDeletingApi(campaignId: string): Promise<DeletingPreview> {
+  return request(campaignPath(campaignId, "/deleting"), DeletingPreview);
+}
+
+/** What you can still save from a deleted campaign, or have deleted. */
+export function fetchDeletedApi(campaignId: string): Promise<DeletedCampaignDetail> {
+  return request(campaignPath(campaignId, "/deleted"), DeletedCampaignDetail, { failed: "We couldn't load that. Try again." });
+}
+
+/** Where a deleted campaign's chapter downloads from. */
+export const savedChapterUrl = (campaignId: string, chapterId: string) => fileUrl(campaignPath(campaignId, `/deleted/chapters/${encodeURIComponent(chapterId)}/audio`));
+
+/** Delete what you saved in your own account during a deleted campaign. */
+export function deleteMineApi(campaignId: string): Promise<void> {
+  return send(campaignPath(campaignId, "/deleted/mine"), { method: "DELETE", failed: "We couldn't delete all of them. Try again." });
+}
+
+/** Bring back one you deleted. */
+export function restoreCampaignApi(campaignId: string, did?: string): Promise<void> {
+  return send(campaignPath(campaignId, "/restore"), { method: "POST", did, failed: "We couldn't bring that campaign back. Try again." });
 }
 
 /** What somebody has recorded in a campaign, before they leave it. */

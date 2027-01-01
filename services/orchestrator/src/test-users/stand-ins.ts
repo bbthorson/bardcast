@@ -8,7 +8,7 @@ import type { IdentityProvider } from "../ports/identity-provider.js";
 import { PlayerRepoError, type PlayerRepo } from "../ports/player-repo.js";
 import type { CampaignSpaces } from "../ports/campaign-space.js";
 import type { PlayerSpace, SpaceRecording, SpaceRecordings } from "../ports/player-space.js";
-import { chapterAudioKey } from "../adapters/r2-audio-storage.js";
+import { chapterAudioKey } from "../ports/audio-storage.js";
 import type { Shelf } from "./shelf.js";
 
 /**
@@ -50,7 +50,7 @@ export class TestAntiphony implements AntiphonyGateway, SpaceRecordings {
   async createPrompt(input: { title: string; audio?: Blob; actingDid: string; space: SpaceKey; spaceAuthor: SpaceAuthor }) {
     const { rkey, uri, cid } = this.post(input.space, input.spaceAuthor === "actor" ? input.actingDid : BARDCAST);
     if (input.audio) await this.keep(rkey, input.audio);
-    await this.shelf.set("prompt", uri, { title: input.title, cid, space: input.space });
+    await this.shelf.set("prompt", uri, { uri, by: input.actingDid, title: input.title, cid, space: input.space });
     return { uri, cid, postId: rkey, title: input.title, createdAt: this.clock().toISOString() };
   }
 
@@ -86,6 +86,20 @@ export class TestAntiphony implements AntiphonyGateway, SpaceRecordings {
     await this.shelf.discard(`recordings/${rkey}`);
   }
 
+  async listPrompts(actingDid: string) {
+    return (await this.shelf.all<{ uri: string; by: string }>("prompt")).filter((p) => p.by === actingDid).map((p) => p.uri);
+  }
+  async deletePrompt(promptUri: string) {
+    for (const { uri } of await this.listReplies(promptUri)) await this.deleteReply(uri);
+    await this.shelf.remove("prompt", promptUri);
+    await this.shelf.discard(`recordings/${rkeyOfRecordUri(promptUri)}`);
+    return true;
+  }
+  async deleteSpace({ type, skey }: SpaceKey) {
+    if ((await this.shelf.all<{ space: SpaceKey }>("prompt")).some(({ space }) => space.type === type && space.skey === skey)) throw new Error("SPACE_NOT_EMPTY");
+    return false; // There's nothing to delete: here a space is only an address.
+  }
+
   async playbackUrl(postUri: string) {
     const rkey = rkeyOfRecordUri(postUri);
     return (await this.recording(rkey)) ? `${this.baseUrl}${RECORDINGS_PATH}/${rkey}` : undefined;
@@ -104,6 +118,9 @@ export class TestAntiphony implements AntiphonyGateway, SpaceRecordings {
   }
   async forget(uri: string) {
     await this.shelf.remove("own copy", uri);
+  }
+  async copiesIn(space: string) {
+    return (await this.shelf.all<{ uri: string }>("own copy")).map(({ uri }) => uri).filter((uri) => spaceOfRecordUri(uri) === space);
   }
   async spaces() {
     return [...new Set((await this.shelf.all<{ uri: string }>("own copy")).flatMap(({ uri }) => spaceOfRecordUri(uri) ?? []))];

@@ -26,6 +26,20 @@ export interface SpaceAccess {
 const NONE: SpaceAccess = { read: false, write: false };
 const MEMBER: SpaceAccess = { read: true, write: true };
 
+/** A campaign, and whether its DM has deleted it. */
+interface EvenIfDeleted {
+  campaign: Campaign;
+  deleted: boolean;
+}
+
+/** For deciding who gets into its spaces, which are still there while it's deleted. Anything else asks `getCampaign`, which doesn't find those. */
+export async function campaignEvenIfDeleted(svc: CoreServices, campaignId: string): Promise<EvenIfDeleted | null> {
+  const campaign = await svc.store.getCampaign(campaignId);
+  if (campaign) return { campaign, deleted: false };
+  const gone = await svc.store.getDeletedCampaign(campaignId);
+  return gone && { campaign: gone.campaign, deleted: true };
+}
+
 /** A campaign's spaces at Antiphony are under Bardcast's DID or its linked Atmosphere Group's. */
 const hostsCampaign = (campaign: Campaign, authority: string, appDid: string) =>
   authority === appDid || (campaign.groupDid !== undefined && authority === campaign.groupDid);
@@ -51,9 +65,13 @@ export async function whosePrivateSpace(svc: CoreServices, { authority, type, ke
  *  - A player's private one: that player, while they're in the campaign, and the
  *    DM, both read and write. Bardcast reads it. Its address doesn't say who the
  *    player is, so the caller does, with `player`.
+ *  - Either, once the campaign is deleted: nobody but Bardcast, which still reads.
+ *    Antiphony looks at these every hour on Bardcast's pass (`recheckSpaces`), and
+ *    the campaign may yet be brought back.
  */
-export function whoMayUse(campaign: Campaign, space: SpaceParts, appDid: string, player?: string): SpaceAccessList | null {
+export function whoMayUse({ campaign, deleted }: EvenIfDeleted, space: SpaceParts, appDid: string, player?: string): SpaceAccessList | null {
   if (space.authority !== campaign.dm) return null;
+  if (deleted) return space.type === SpaceTypes.campaign || space.type === SpaceTypes.whisper ? { readers: [appDid], writers: [] } : null;
   if (space.type === SpaceTypes.campaign) {
     const party = campaign.party.map((uri) => uri.slice("at://".length));
     return { readers: [appDid, campaign.dm], writers: [campaign.dm, ...party] };
@@ -77,6 +95,7 @@ const asListed = (may: SpaceAccessList, did: string): SpaceAccess => ({ read: ma
  *  - A whisper space: that player, while they're in the campaign, and its DM.
  *  - Without `repo`, the host is asking about public reads. None of Bardcast's
  *    spaces is public.
+ *  - Any of a deleted campaign's at Antiphony: nobody.
  *  - A space Bardcast isn't the authority of, or doesn't know: no access.
  *
  * Only a definite answer comes back as `{ read: false, write: false }`. A
@@ -102,20 +121,22 @@ export async function checkSpaceAccess(
 
   switch (space.type) {
     case SpaceTypes.campaign: {
-      const campaign = await svc.store.getCampaign(space.key);
-      if (!campaign) return NONE;
-      const may = whoMayUse(campaign, space, input.appDid);
+      const found = await campaignEvenIfDeleted(svc, space.key);
+      if (!found) return NONE;
+      const may = whoMayUse(found, space, input.appDid);
       if (may) return asListed(may, repo);
-      if (!hostsCampaign(campaign, space.authority, input.appDid)) return NONE;
+      const { campaign, deleted } = found;
+      if (deleted || !hostsCampaign(campaign, space.authority, input.appDid)) return NONE;
       return campaignRole(campaign, repo) ? MEMBER : NONE;
     }
     case SpaceTypes.whisper: {
       const whisper = await whosePrivateSpace(svc, space);
-      const campaign = whisper && (await svc.store.getCampaign(whisper.campaignId));
-      if (!campaign) return NONE;
-      const may = whoMayUse(campaign, space, input.appDid, whisper.did);
+      const found = whisper && (await campaignEvenIfDeleted(svc, whisper.campaignId));
+      if (!found) return NONE;
+      const may = whoMayUse(found, space, input.appDid, whisper.did);
       if (may) return asListed(may, repo);
-      if (!hostsCampaign(campaign, space.authority, input.appDid)) return NONE;
+      const { campaign, deleted } = found;
+      if (deleted || !hostsCampaign(campaign, space.authority, input.appDid)) return NONE;
       const role = campaignRole(campaign, repo);
       return role === "dm" || (role === "member" && whisper.did === repo) ? MEMBER : NONE;
     }

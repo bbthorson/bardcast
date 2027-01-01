@@ -119,4 +119,13 @@ export interface AntiphonyGateway {
   }): Promise<string>;
   /** Delete a reply, its audio and its transcript, for good. One that's already gone is fine. */
   deleteReply(replyUri: AtUri): Promise<void>;
+  /** Everything posted as this person's that isn't a reply, in any campaign. */
+  listPrompts(actingDid: string): Promise<AtUri[]>;
+  /**
+   * Delete a prompt and every reply to it, with their audio and transcripts, for
+   * good. False if there's more to delete: ask again. One that's already gone is fine.
+   */
+  deletePrompt(promptUri: AtUri): Promise<boolean>;
+  /** Delete an empty space. False if there's no such space. Fails if anything is still in it. */
+  deleteSpace(space: SpaceKey): Promise<boolean>;
 }

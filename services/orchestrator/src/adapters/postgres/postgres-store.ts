@@ -23,7 +23,26 @@ import type {
   Whisper,
 } from "@bardcast/domain";
 import type { SqlClient } from "../../ports/sql-client.js";
-import type { CampaignInvite, SheetVersion, SpaceOwner, Store, StoredCreation } from "../../ports/store.js";
+import type { CampaignInvite, DeletedCampaign, SheetVersion, SpaceOwner, Store, StoredCreation } from "../../ports/store.js";
+
+const NOT_DELETED = "NOT EXISTS (SELECT 1 FROM deleted_campaigns d WHERE d.campaign_id = campaigns.id)";
+
+/** Every table with a `campaign_id` but the invites: what `forgetCampaign` deletes from. A test fails if one is missing. */
+const OF_A_CAMPAIGN = [
+  "campaign_actions",
+  "campaign_seats",
+  "chapters",
+  "prompts",
+  "places",
+  "heard_chapters",
+  "whispers",
+  "private_spaces",
+  "space_keys",
+  "kept_answers",
+  "table_talk",
+  "access_changes",
+  "deleted_campaigns",
+];
 
 /**
  * PostgreSQL implementation of the Store port.
@@ -34,7 +53,7 @@ export class PostgresStore implements Store {
 
   async getCampaign(id: string): Promise<Campaign | null> {
     const rows = await this.sql.query<{ data: Campaign }>(
-      "SELECT data FROM campaigns WHERE id = $1",
+      `SELECT data FROM campaigns WHERE id = $1 AND ${NOT_DELETED}`,
       [id],
     );
     return rows[0]?.data ?? null;
@@ -50,15 +69,56 @@ export class PostgresStore implements Store {
   }
 
   async listCampaigns(filter?: { did?: string }): Promise<Array<{ id: string; campaign: Campaign }>> {
-    let text = "SELECT id, data FROM campaigns";
+    let text = `SELECT id, data FROM campaigns WHERE ${NOT_DELETED}`;
     const params: unknown[] = [];
     if (filter?.did) {
-      text += " WHERE dm_did = $1 OR data->'party' @> $2::jsonb";
+      text += " AND (dm_did = $1 OR data->'party' @> $2::jsonb)";
       params.push(filter.did, JSON.stringify([`at://${filter.did}`]));
     }
     text += " ORDER BY created_at DESC";
     const rows = await this.sql.query<{ id: string; data: Campaign }>(text, params);
     return rows.map((r) => ({ id: r.id, campaign: r.data }));
+  }
+
+  async markCampaignDeleted(id: string, deletedAt: string): Promise<void> {
+    await this.sql.query("INSERT INTO deleted_campaigns (campaign_id, deleted_at) VALUES ($1, $2) ON CONFLICT (campaign_id) DO NOTHING", [id, deletedAt]);
+  }
+
+  async markQuestionsGone(id: string): Promise<void> {
+    await this.sql.query("UPDATE deleted_campaigns SET questions_gone = TRUE WHERE campaign_id = $1", [id]);
+  }
+
+  async unmarkCampaignDeleted(id: string): Promise<void> {
+    await this.sql.query("DELETE FROM deleted_campaigns WHERE campaign_id = $1", [id]);
+  }
+
+  async getDeletedCampaign(id: string): Promise<DeletedCampaign | null> {
+    return (await this.deleted("c.id = $1", id))[0] ?? null;
+  }
+
+  async listDeletedCampaigns(did: string): Promise<DeletedCampaign[]> {
+    return this.deleted("(c.dm_did = $1 OR c.data->'party' @> $2::jsonb)", did, JSON.stringify([`at://${did}`]));
+  }
+
+  async listDeletedBefore(before: string): Promise<DeletedCampaign[]> {
+    return this.deleted("d.deleted_at < $1", before);
+  }
+
+  async forgetCampaign(id: string): Promise<void> {
+    // One statement, so it's all or nothing. Invites go with their campaign (ON DELETE CASCADE).
+    const each = OF_A_CAMPAIGN.map((table) => `${table}_gone AS (DELETE FROM ${table} WHERE campaign_id = $1)`);
+    await this.sql.query(
+      `WITH copies_gone AS (DELETE FROM question_copies WHERE prompt_uri IN (SELECT data->>'antiphonyPromptUri' FROM prompts WHERE campaign_id = $1)), ${each.join(", ")} DELETE FROM campaigns WHERE id = $1`,
+      [id],
+    );
+  }
+
+  private async deleted(where: string, ...values: string[]): Promise<DeletedCampaign[]> {
+    const rows = await this.sql.query<{ id: string; data: Campaign; deletedAt: string | Date; questionsGone: boolean }>(
+      `SELECT c.id, c.data, d.deleted_at AS "deletedAt", d.questions_gone AS "questionsGone" FROM campaigns c JOIN deleted_campaigns d ON d.campaign_id = c.id WHERE ${where} ORDER BY d.deleted_at DESC`,
+      values,
+    );
+    return rows.map(({ id, data, deletedAt, questionsGone }) => ({ id, campaign: data, questionsGone, deletedAt: new Date(deletedAt).toISOString() }));
   }
 
   async createInvite(code: string, campaignId: string, createdBy: string, createdAt?: string): Promise<void> {
@@ -468,6 +528,18 @@ export class PostgresStore implements Store {
   async findSpaceKey(key: string): Promise<SpaceOwner | null> {
     const [row] = await this.sql.query<{ campaign_id: string; player_did: string }>("SELECT campaign_id, player_did FROM space_keys WHERE data = $1::jsonb", [JSON.stringify(key)]);
     return row ? { did: row.player_did, ...(row.campaign_id ? { campaignId: row.campaign_id } : {}) } : null;
+  }
+
+  async listSpaceKeys(campaignId: string): Promise<Array<{ did: string; key: string }>> {
+    return this.sql.query<{ did: string; key: string }>("SELECT player_did AS did, data AS key FROM space_keys WHERE campaign_id = $1", [campaignId]);
+  }
+
+  async deleteSpaceKey(key: string): Promise<void> {
+    await this.sql.query("DELETE FROM space_keys WHERE data = $1::jsonb", [JSON.stringify(key)]);
+  }
+
+  async listWhispers(campaignId: string): Promise<Array<{ whose: string; whisper: Whisper }>> {
+    return this.sql.query<{ whose: string; whisper: Whisper }>("SELECT player_did AS whose, data AS whisper FROM whispers WHERE campaign_id = $1", [campaignId]);
   }
 
   async getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null> {

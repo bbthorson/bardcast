@@ -13,6 +13,9 @@ export interface PwaChannelOptions {
 
 const inCampaign = ({ campaignTitle, title }: Notice) => (title ? `${campaignTitle}: ${title}` : campaignTitle);
 
+/** In UTC: a phone's own time zone isn't known here. */
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+
 /** What each notice says, and which of a player's alert switches it follows. */
 const WORDING: Record<NoticeAbout, { kind: AlertKind; heading: (n: Notice) => string; body: (n: Notice) => string }> = {
   question: { kind: "question", heading: () => "Your DM has a question for you", body: inCampaign },
@@ -31,6 +34,12 @@ const WORDING: Record<NoticeAbout, { kind: AlertKind; heading: (n: Notice) => st
   left: { kind: "party", heading: (n) => `${n.title ?? "A player"} has left`, body: (n) => n.campaignTitle },
   // For them: anything in their own account is still theirs.
   removed: { kind: "party", heading: () => "You're no longer in a campaign", body: (n) => `${n.campaignTitle}. Recordings in your own account are still there.` },
+  deleted: {
+    kind: "party",
+    heading: () => "Your DM has deleted a campaign",
+    body: (n) => `${n.campaignTitle}. ${n.until ? `It's gone for good on ${day(n.until)}, unless they bring it back. ` : ""}Until then you can save its chapters.`,
+  },
+  restored: { kind: "party", heading: () => "Your DM has brought a campaign back", body: (n) => n.campaignTitle },
   // For whoever runs Bardcast.
   failure: { kind: "failure", heading: () => "Something broke in Bardcast", body: (n) => n.title ?? n.campaignTitle },
 };

@@ -2,6 +2,7 @@ import { Button, Field, HearAnswers, Page, Sheet } from "@bardcast/app-kit";
 import { voice } from "@bardcast/brand";
 import {
   DEFAULT_READINESS,
+  DELETED_KEPT_DAYS,
   READINESS_PRESETS,
   ReadinessPreset,
   type PartyReadiness,
@@ -17,6 +18,7 @@ import { Panel } from "./Panel.js";
 import { PlaceSection } from "./PlaceSection.js";
 import { Questions } from "./Questions.js";
 import { LeaveDialog } from "../components/campaign/LeaveDialog.js";
+import { DeleteDialog } from "./DeleteDialog.js";
 import { createInviteApi, fetchCampaignDetail, fetchCampaignPrompts, fetchPartyReadiness, fetchSecrets } from "../api.js";
 import { memberName } from "../names.js";
 import type { Table } from "../tables.js";
@@ -43,6 +45,7 @@ export default function DmConsole({
   failed,
   onRetry,
   onLeave,
+  onDeleted,
 }: {
   did: string;
   /** The one the address names. */
@@ -53,6 +56,8 @@ export default function DmConsole({
   onRetry: () => void;
   /** What they changed here matters to the pages they go back to. */
   onLeave: () => void;
+  /** They've deleted the one they were looking at. */
+  onDeleted: () => void;
 }) {
   useEffect(() => onLeave, [onLeave]);
   const mayHost = useMayHost();
@@ -78,6 +83,8 @@ export default function DmConsole({
   const [copiedInvite, setCopiedInvite] = useState(false);
   /** Who's being taken out, while the DM makes sure. */
   const [removing, setRemoving] = useState<{ did: string; name: string } | null>(null);
+
+  const [deleting, setDeleting] = useState(false);
 
   const fetchCampaignState = useCallback(async (cId: string) => {
     const [detail, p, told] = await Promise.all([fetchCampaignDetail(cId), fetchCampaignPrompts(cId), fetchSecrets(cId).catch(() => null)]);
@@ -341,6 +348,8 @@ export default function DmConsole({
           />
         )}
 
+        {deleting && campaignDetail && <DeleteDialog campaignId={campaignDetail.id} campaignTitle={campaignDetail.campaign.title} onClose={() => setDeleting(false)} onDone={onDeleted} />}
+
         {/* Readiness Gate Section */}
         <Panel
           title="Next chapter"
@@ -486,6 +495,14 @@ export default function DmConsole({
           onStatus={setStatus}
           onChanged={() => refreshCampaign(selectedCampaignId)}
         />
+
+        {isOwner && campaignDetail && (
+          <Panel title="Delete this campaign" note={`It goes for everyone in it. You can bring it back for ${DELETED_KEPT_DAYS} days.`}>
+            <Button look="danger" className="self-start" onClick={() => setDeleting(true)}>
+              Delete campaign
+            </Button>
+          </Panel>
+        )}
       </Page>
   );
 }

@@ -21,7 +21,7 @@ That starts the app at `http://localhost:5175` and a page to choose who to be at
 
 Any other name ending in `.bardcast.test` signs in as somebody new. To be two people at once, use a second
 browser or a private window. "Start over", on the page where you choose, puts everyone back where they
-began; so does restarting it on your own machine.
+began; so does restarting it on your own machine. "A week later" deletes for good whatever campaigns their DM has deleted.
 
 ## The test copy
 

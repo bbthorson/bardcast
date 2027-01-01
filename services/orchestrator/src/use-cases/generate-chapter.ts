@@ -366,6 +366,8 @@ async function announceEpisodeIfVisible(
   if (chapter.status !== "ready" || chapter.visibility === "dm_draft") return;
   const url = campaignPath(campaignId, { episode: chapter.index });
   try {
+    // Voicing takes minutes, and the campaign may have been deleted meanwhile.
+    if (!(await svc.store.getCampaign(campaignId))) return;
     await svc.engagement.notify({
       about: "episode",
       ref: url,

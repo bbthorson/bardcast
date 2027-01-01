@@ -9,3 +9,6 @@ export const memberName = (m: Member | undefined): string => m?.profile?.display
 
 /** The same, short enough for a sentence: "Wren", not "Wren Ashdown". */
 export const memberShortName = (m: Member | undefined): string => m?.profile?.displayName?.split(" ")[0] || withoutCharacter(m);
+
+/** "1 chapter", "3 chapters". */
+export const countOf = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;

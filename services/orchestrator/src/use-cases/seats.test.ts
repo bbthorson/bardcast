@@ -23,6 +23,9 @@ function services(): CoreServices {
     antiphony: {
       requestTranscript: async () => {},
       deleteReply: async () => {},
+      listPrompts: async () => [],
+      deletePrompt: async () => true,
+      deleteSpace: async () => false,
       ensureSpace: async () => {},
       createPrompt: async () => {
         throw new Error("unused");

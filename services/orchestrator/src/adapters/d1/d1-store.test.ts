@@ -8,6 +8,7 @@ import { sqliteD1 } from "./sqlite-d1.js";
 describe("D1Store (node:sqlite stand-in)", () => {
   let db: D1Database;
   let store: D1Store;
+  const rows = async <T>(sql: string) => (await db.prepare(sql).all<T>()).results;
 
   beforeAll(async () => {
     db = sqliteD1();
@@ -120,6 +121,61 @@ describe("D1Store (node:sqlite stand-in)", () => {
     for (const code of ["A1", "A2"]) await store.createInvite(code, campaignId, "did:example:dm-alice");
     await store.deleteInvites(campaignId);
     expect([await store.getInvite("A1"), await store.getInvite("A2")]).toEqual([null, null]);
+  });
+
+  it("forgets a deleted campaign everywhere, and nothing of another's", async () => {
+    const tables = await rows<{ name: string }>("SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND c.name = 'campaign_id'");
+    expect(tables.length).toBeGreaterThan(10);
+    for (const id of ["campaign.going", "campaign.staying"]) {
+      await store.putCampaign(id, { title: id, dm: "did:example:dm-going" as any, party: [], createdAt: "2027-01-01T00:00:00.000Z" });
+      for (const { name } of tables) {
+        const columns = await rows<{ name: string; type: string }>(`SELECT name, type FROM pragma_table_info('${name}')`);
+        const values = columns.map((c) => (c.name === "campaign_id" ? id : c.type === "INTEGER" ? 1 : c.name === "data" ? JSON.stringify({ antiphonyPromptUri: `question of ${id}`, in: name, id }) : c.name === "deleted_at" ? "2027-01-02T00:00:00.000Z" : `${name} of ${id}`));
+        await db.prepare(`INSERT INTO ${name} (${columns.map((c) => c.name).join(", ")}) VALUES (${columns.map((_, i) => `?${i + 1}`).join(", ")})`).bind(...values).run();
+      }
+      await store.claimQuestionCopy(`question of ${id}`, "did:example:p", { promptUri: "copy", promptCid: "c", createdAt: "2027-01-01T00:00:00.000Z" });
+    }
+    const due = async (before: string) => (await store.listDeletedBefore(before)).map((d) => d.id).sort();
+    expect([await due("2027-01-02T00:00:00.000Z"), await due("2027-01-02T00:00:01.000Z")]).toEqual([[], ["campaign.going", "campaign.staying"]]);
+
+    await store.forgetCampaign("campaign.going");
+    for (const { name } of tables) expect([name, await rows(`SELECT campaign_id FROM ${name} WHERE campaign_id IN ('campaign.going', 'campaign.staying')`)]).toEqual([name, [{ campaign_id: "campaign.staying" }]]);
+    expect(await rows("SELECT id FROM campaigns WHERE id IN ('campaign.going', 'campaign.staying')")).toEqual([{ id: "campaign.staying" }]);
+    expect([(await store.listQuestionCopies("question of campaign.going")).size, (await store.listQuestionCopies("question of campaign.staying")).size]).toEqual([0, 1]);
+    await store.forgetCampaign("campaign.staying");
+  });
+
+  it("lists a campaign's spaces at Antiphony, and its lines to the DM", async () => {
+    const whisper = { promptUri: "line", promptCid: "c", createdAt: "2027-01-01T00:00:00.000Z" };
+    await store.claimSpaceKey({ did: "did:example:k", campaignId: "campaign.keys" }, "key-1");
+    await store.claimSpaceKey({ did: "did:example:k" }, "key-2");
+    await store.claimWhisper("campaign.keys", "table", whisper);
+    expect(await store.listSpaceKeys("campaign.keys")).toEqual([{ did: "did:example:k", key: "key-1" }]);
+    expect(await store.listWhispers("campaign.keys")).toEqual([{ whose: "table", whisper }]);
+    await store.deleteSpaceKey("key-1");
+    expect([await store.listSpaceKeys("campaign.keys"), await store.findSpaceKey("key-2")]).toEqual([[], { did: "did:example:k" }]);
+  });
+
+  it("hides a deleted campaign, whoever saves it afterwards, until it's brought back", async () => {
+    const [id, dm, player] = ["campaign.deleted", "did:example:dm-del", "did:example:player-del"];
+    const campaign = { title: "Gone", dm: dm as any, party: [`at://${player}` as any], createdAt: "2027-01-01T00:00:00.000Z" };
+    const listed = async () => (await Promise.all([dm, player, undefined].map((did) => store.listCampaigns(did ? { did } : undefined)))).map((l) => l.some((c) => c.id === id));
+    await store.putCampaign(id, campaign);
+    expect([await store.getDeletedCampaign(id), await store.listDeletedCampaigns(dm)]).toEqual([null, []]);
+    await store.markCampaignDeleted(id, "2027-01-02T00:00:00.000Z");
+    await store.markCampaignDeleted(id, "2027-01-03T00:00:00.000Z");
+    await store.putCampaign(id, { ...campaign, title: "Gone, but saved" });
+    expect(await store.getCampaign(id)).toBeNull();
+    expect(await listed()).toEqual([false, false, false]);
+    const gone = { id, campaign: { ...campaign, title: "Gone, but saved" }, deletedAt: "2027-01-02T00:00:00.000Z", questionsGone: false };
+    expect(await store.getDeletedCampaign(id)).toEqual(gone);
+    expect([await store.listDeletedCampaigns(dm), await store.listDeletedCampaigns(player), await store.listDeletedCampaigns("did:example:other")]).toEqual([[gone], [gone], []]);
+    await store.markQuestionsGone(id);
+    expect((await store.getDeletedCampaign(id))?.questionsGone).toBe(true);
+    await store.unmarkCampaignDeleted(id);
+    expect((await store.getCampaign(id))?.title).toBe("Gone, but saved");
+    expect(await listed()).toEqual([true, true, true]);
+    expect(await store.getDeletedCampaign(id)).toBeNull();
   });
 
   it("isolates seats per campaign", async () => {

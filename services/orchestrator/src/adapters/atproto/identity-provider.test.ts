@@ -21,6 +21,9 @@ function servicesWithRealSignIn(): CoreServices {
     antiphony: {
       requestTranscript: async () => {},
       deleteReply: async () => {},
+      listPrompts: async () => [],
+      deletePrompt: async () => true,
+      deleteSpace: async () => false,
       ensureSpace: async () => {},
       playbackUrl: async () => undefined,
       createPrompt: async () => {

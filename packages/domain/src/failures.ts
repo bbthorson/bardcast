@@ -16,6 +16,7 @@ export const FAILURE_KINDS = {
   chapter: { label: "Writing a chapter" },
   voicing: { label: "Voicing a chapter or a question" },
   voice_clone: { label: "Cloning a voice" },
+  deleting: { label: "Deleting a campaign for good" },
   alerts: { label: "Sending alerts" },
   server: { label: "Something else on the server" },
   microphone: { label: "Recording on someone's device", fromApp: true },

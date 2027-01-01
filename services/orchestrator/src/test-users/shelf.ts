@@ -72,6 +72,10 @@ export class Shelf implements AudioStorage {
     ]);
   }
 
+  async delete(keys: string[]): Promise<void> {
+    for (const key of keys) await this.discard(key);
+  }
+
   async discard(key: string): Promise<void> {
     await this.db.prepare("DELETE FROM test_sounds WHERE key = ?1").bind(key).run();
   }

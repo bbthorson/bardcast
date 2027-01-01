@@ -11,7 +11,8 @@ import { createApp } from "./app.js";
 import type { AntiphonyReply } from "./ports/antiphony-gateway.js";
 import type { CoreServices } from "./ports/index.js";
 import { PlayerRepoError } from "./ports/player-repo.js";
-import { answerHeard, checkSpaceAccess, forgetWaiting, recheckSpaces, settleAccess } from "./use-cases/index.js";
+import { InMemoryAudioStorage } from "./adapters/r2-audio-storage.js";
+import { answerHeard, checkSpaceAccess, deleteForGood, forgetWaiting, recheckSpaces, settleAccess } from "./use-cases/index.js";
 
 const WREN = "did:plc:wren";
 const BRAM = "did:plc:bram";
@@ -30,6 +31,8 @@ let questions: Map<string, { title: string; text?: string }>;
 let copies: Set<string>;
 /** What Antiphony holds itself. */
 let withAntiphony: AntiphonyReply[];
+let promptsThere: Array<{ uri: string; by: string }>;
+let spacesDeleted: string[];
 let askedThere: Array<{ type: string; skey: string }>;
 let passes: string[];
 /** Who was told to look again, and what was sent to whose phone. */
@@ -71,6 +74,8 @@ beforeEach(async () => {
   questions = new Map();
   copies = new Set();
   withAntiphony = [];
+  promptsThere = [];
+  spacesDeleted = [];
   askedThere = [];
   passes = [];
   changes = [];
@@ -88,9 +93,23 @@ beforeEach(async () => {
         withAntiphony = withAntiphony.filter((r) => r.uri !== uri);
       },
       ensureSpace: async () => {},
-      createPrompt: async ({ space }) => {
+      listPrompts: async (did) => promptsThere.filter((p) => p.by === did).map((p) => p.uri),
+      deletePrompt: async (uri) => {
+        if (broken.forget) throw broken.forget;
+        promptsThere = promptsThere.filter((p) => p.uri !== uri);
+        withAntiphony = withAntiphony.filter((r) => r.promptUri !== uri);
+        return true;
+      },
+      deleteSpace: async ({ type, skey }) => {
+        const isIn = (uri: string) => parseSpaceUri(spaceOfRecordUri(uri)!)!.key === skey;
+        if ([...promptsThere, ...withAntiphony].some((p) => isIn(p.uri))) throw new Error("SPACE_NOT_EMPTY");
+        spacesDeleted.push(`${type}/${skey}`);
+        return true;
+      },
+      createPrompt: async ({ space, actingDid }) => {
         askedThere.push(space);
         const uri = spaceRecordUri({ authority: "did:web:bardcast.app", type: space.type, key: space.skey, author: DM, collection: "dev.antiphony.audio.post", rkey: `p${++n}` });
+        promptsThere.push({ uri, by: actingDid });
         return { uri, cid: `cid-${uri}`, postId: "p", createdAt: "" };
       },
       listReplies: async (promptUri) => {
@@ -117,6 +136,7 @@ beforeEach(async () => {
         remove: async ({ uri }) => {
           if (broken.remove) throw broken.remove;
           accounts.delete(uri);
+          questions.delete(uri);
         },
         pass: async () => {
           throw new Error("a campaign's space isn't the player's to let anyone into");
@@ -133,6 +153,7 @@ beforeEach(async () => {
           if (broken.forget) throw broken.forget;
           copies.delete(uri);
         },
+        copiesIn: async (space) => [...copies].filter((uri) => spaceOfRecordUri(uri) === space).slice(0, 100),
         spaces: async () => [...new Set([...copies].map((uri) => spaceOfRecordUri(uri)!))],
         recheck: async ({ pass }) => {
           passes.push(pass);
@@ -996,6 +1017,7 @@ describe("telling Bouncer who's in", () => {
         if (down) throw down;
         policies.set(space, may);
       },
+      delete: async (space) => void policies.delete(space),
     };
   });
 
@@ -1044,6 +1066,239 @@ describe("telling Bouncer who's in", () => {
     await settleAccess(svc);
     expect(policies.get(SPACE)!.writers).not.toContain(WREN);
     expect(await store.listAccessChanges(9)).toEqual([]);
+  });
+});
+
+describe("deleting a campaign", () => {
+  const APP = "did:web:bardcast.app";
+  let policies: Map<string, { readers: string[]; writers: string[] }>;
+  const json = { "content-type": "application/json" };
+  const call = (did: string | undefined, method: string, path: string, body?: object) =>
+    createApp(svc).request(path, { method, headers: { ...json, ...(did ? { "X-Acting-Did": did } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const remove = async (did?: string) => (await call(did, "DELETE", `/api/campaigns/${CAMPAIGN}`)).status;
+  const restore = async (did?: string) => (await call(did, "POST", `/api/campaigns/${CAMPAIGN}/restore`)).status;
+  const list = async (did: string) => (await (await call(did, "GET", "/api/campaigns")).json()) as { campaigns: Array<{ id: string }>; deleted?: Array<{ id: string; title: string; goneAt: string }> };
+  const access = (space: string, repo: string) => checkSpaceAccess(svc, { space: parseSpaceUri(space)!, appDid: APP, repo });
+
+  beforeEach(() => {
+    policies = new Map();
+    svc.managingApp = { appDid: APP, serviceAuth: {} as never };
+    svc.spacePolicies = { put: async (space, may) => void policies.set(space, may), delete: async (space) => void policies.delete(space) };
+  });
+
+  it("is only the DM's to do, and to undo", async () => {
+    expect([await remove(), await remove(WREN), await remove("did:plc:stranger")]).toEqual([401, 403, 403]);
+    expect(await restore(DM)).toBe(404);
+    expect(await remove(DM)).toBe(204);
+    expect([await restore(), await restore(WREN), await restore("did:plc:stranger"), await remove(DM)]).toEqual([401, 403, 404, 404]);
+    expect(await restore(DM)).toBe(204);
+    expect(await restore(DM)).toBe(404);
+  });
+
+  it("hides it from everyone, invites too, and brings it back as it was", async () => {
+    const { code } = (await (await as(DM, "/invites", { method: "POST" })).json()) as { code: string };
+    const join = async () => (await call("did:plc:lark", "POST", "/api/campaigns/join", { code })).status;
+    changes.length = 0;
+    await remove(DM);
+    expect(changes).toContain(CAMPAIGN);
+    for (const did of [DM, WREN]) {
+      expect((await list(did)).campaigns).toEqual([]);
+      for (const path of ["", "/prompts", "/chat", "/live"]) expect((await as(did, path)).status).toBe(404);
+    }
+    expect((await call("did:plc:lark", "GET", `/api/invites/${code}`)).status).toBe(404);
+    expect(await join()).toBe(404);
+    const [gone] = (await list(DM)).deleted!;
+    expect(gone).toMatchObject({ id: CAMPAIGN, title: "Vigil", isDm: true });
+    expect(gone!.goneAt.slice(0, 10)).toBe("2026-01-12");
+    expect((await list(WREN)).deleted).toEqual([{ ...gone, isDm: false }]);
+    expect((await list("did:plc:stranger")).deleted).toBeUndefined();
+
+    await restore(DM);
+    expect((await list(WREN)).campaigns.map((c) => c.id)).toEqual([CAMPAIGN]);
+    expect((await list(DM)).deleted).toBeUndefined();
+    expect(await join()).toBe(200);
+  });
+
+  it("lets nobody but Bardcast into its spaces until it's back, and loses nothing", async () => {
+    const open = await ask({ heardBy: "party" });
+    await reply(WREN, open);
+    await send(WREN, "/secrets");
+    const before = new Map(policies);
+    const held = copies.size;
+    expect([...before.keys()].sort()).toEqual([SPACE, privately(WREN)].sort());
+
+    await remove(DM);
+    for (const space of before.keys()) {
+      expect(policies.get(space)).toEqual({ readers: [APP], writers: [] });
+      // A space from before Bouncer was asked gets the same answer from us.
+      expect(await access(space, APP)).toEqual({ read: true, write: false });
+      for (const did of [DM, WREN, BRAM]) expect(await access(space, did)).toEqual({ read: false, write: false });
+    }
+    for (const did of [DM, WREN]) expect(await access(`at:space/${APP}/${SpaceTypes.campaign}/${CAMPAIGN}`, did)).toEqual({ read: false, write: false });
+    await recheckSpaces(svc);
+    expect([copies.size, await store.listToForget(9), await store.listFailures()]).toEqual([held, [], []]);
+
+    await restore(DM);
+    expect(policies).toEqual(before);
+    expect(await heard(BRAM, open)).toEqual([WREN]);
+  });
+
+  const detail = async (did: string) => (await as(did, "/deleted")).json() as Promise<{ chapters: Array<{ id: string; index: number }>; mine: { inAccount: number; onlyHere: number }; questions: number }>;
+  const removeMine = async (did: string) => (await as(did, "/deleted/mine", { method: "DELETE" })).status;
+
+  it("tells the DM first what goes with it, and nobody else", async () => {
+    cannot.add(BRAM);
+    const uri = await ask({ heardBy: "party" });
+    for (const did of [WREN, BRAM]) {
+      await reply(did, uri);
+      await send(did, "/secrets");
+    }
+    await store.putChapter("ch", { campaign: `at://${CAMPAIGN}`, index: 1, title: "One", status: "ready", audioRef: "x", script: [], rollLog: [], beats: [], createdAt: "2026-01-02T00:00:00Z" });
+    expect((await as(WREN, "/deleting")).status).toBe(403);
+    expect(await read(DM, "/deleting")).toEqual({ chapters: 1, recordings: 4, onlyHere: 2 });
+  });
+
+  it("lets each of them have their own things deleted from their account, and nobody else's", async () => {
+    const open = await ask({ heardBy: "party" });
+    await ask({ heardBy: "dm", audience: [WREN, BRAM] });
+    for (const did of [WREN, BRAM]) await reply(did, open);
+    await send(WREN, "/secrets");
+    expect((await as(WREN, "/deleted")).status).toBe(404);
+    expect(await removeMine(WREN)).toBe(404);
+    await remove(DM);
+    expect((await as("did:plc:stranger", "/deleted")).status).toBe(404);
+
+    expect(await detail(WREN)).toMatchObject({ isDm: false, mine: { inAccount: 2, onlyHere: 0 }, questions: 0 });
+    broken.remove = new PlayerRepoError("unauthorized", "signed out");
+    const refused = await as(WREN, "/deleted/mine", { method: "DELETE" });
+    expect([refused.status, ((await refused.json()) as { message: string }).message]).toEqual([409, expect.stringContaining("Sign out and in again")]);
+    expect(await detail(WREN)).toMatchObject({ mine: { inAccount: 2 } });
+    delete broken.remove;
+    expect(await removeMine(WREN)).toBe(204);
+    expect([...accounts.values()].map((r) => r.did)).toEqual([BRAM]);
+    expect(copies.size).toBe(1);
+    expect(await detail(WREN)).toMatchObject({ mine: { inAccount: 0 } });
+
+    // The open question, and one in each player's private space.
+    expect(questions.size).toBe(3);
+    expect(await detail(DM)).toMatchObject({ isDm: true, questions: 3 });
+    expect(await removeMine(DM)).toBe(204);
+    expect([questions.size, accounts.size]).toEqual([0, 1]);
+    expect(await detail(DM)).toMatchObject({ questions: 0 });
+
+    await restore(DM);
+    expect(await heard(DM, open)).toEqual([BRAM]);
+    expect(await secrets(DM)).toEqual([]);
+    expect((await reply(WREN, open)).status).toBe(201);
+  });
+
+  it("lets them download the chapters they could hear, until it's back", async () => {
+    const audio = new InMemoryAudioStorage();
+    svc.audioStorage = audio;
+    for (const [index, more] of [[1, {}], [2, { visibility: "dm_draft" }], [3, { status: "script_ready" }]] as const) {
+      const id = `chapter.${CAMPAIGN}.${index}`;
+      await audio.put(`chapters/${CAMPAIGN}/${id}.mp3`, new Uint8Array([index]), "audio/mpeg");
+      await store.putChapter(id, { campaign: `at://${CAMPAIGN}`, index, title: "Wren's \"road\"\r\nhöme", status: "ready", audioRef: "x", script: [], rollLog: [], beats: [], createdAt: "2026-01-02T00:00:00Z", ...more });
+    }
+    const save = (did: string, index: number) => as(did, `/deleted/chapters/chapter.${CAMPAIGN}.${index}/audio`);
+    expect((await save(WREN, 1)).status).toBe(404);
+    await remove(DM);
+    expect((await detail(WREN)).chapters.map((c) => c.index)).toEqual([1]);
+    expect((await detail(DM)).chapters.map((c) => c.index)).toEqual([1, 2]);
+    const got = await save(WREN, 1);
+    expect(new Uint8Array(await got.arrayBuffer())).toEqual(new Uint8Array([1]));
+    expect(got.headers.get("content-disposition")).toBe(`attachment; filename="chapter-1.mp3"; filename*=UTF-8''Vigil%2C%20chapter%201%20Wren%27s%20road%20h%C3%B6me.mp3`);
+    for (const [did, index] of [[WREN, 2], [DM, 3], ["did:plc:stranger", 1]] as const) expect((await save(did, index)).status).toBe(404);
+    expect((await save(DM, 2)).status).toBe(200);
+    await restore(DM);
+    expect((await save(WREN, 1)).status).toBe(404);
+  });
+
+  /** As if it were this long since. Nothing the schedule does in between is skipped. */
+  const later = (days: number, hours = 0) => {
+    const at = svc.clock().getTime() + (days * 24 + hours) * 60 * 60 * 1000;
+    svc.clock = () => new Date(at);
+  };
+  const untilDone = async (limit = 40) => {
+    let runs = 0;
+    for (; (await store.getDeletedCampaign(CAMPAIGN)) && runs < limit; runs++) await deleteForGood(svc);
+    return runs;
+  };
+
+  it("goes for good after seven days: nobody can reach it then, and what's theirs alone stays", async () => {
+    const audio = new InMemoryAudioStorage();
+    svc.audioStorage = audio;
+    const key = `chapters/${CAMPAIGN}/chapter.${CAMPAIGN}.1.mp3`;
+    await audio.put(key, new Uint8Array([1]), "audio/mpeg");
+    await store.putChapter(`chapter.${CAMPAIGN}.1`, { campaign: `at://${CAMPAIGN}`, index: 1, title: "One", status: "ready", audioRef: "x", script: [], rollLog: [], beats: [], createdAt: "2026-01-02T00:00:00Z" });
+    cannot.add(BRAM);
+    const open = await ask({ heardBy: "party" });
+    for (const did of [WREN, BRAM]) {
+      await reply(did, open);
+      await send(did, "/secrets");
+      await send(did, "/chat/replies", { under: "table" });
+    }
+    // A second copy nobody kept a note of, and something of another campaign's.
+    await svc.antiphony.createPrompt({ title: "Q", actingDid: DM, space: campaignSpace(CAMPAIGN), spaceAuthor: "actor" });
+    const other = await svc.antiphony.createPrompt({ title: "Q", actingDid: DM, space: campaignSpace("campaign.other"), spaceAuthor: "actor" });
+    const inAccounts = [accounts.size, questions.size];
+    const alone = (await store.listSpaceKeys(CAMPAIGN)).map(({ key }) => `${SpaceTypes.whisper}/${key}`);
+    expect(alone).not.toEqual([]);
+    expect([copies.size > 0, withAntiphony.length > 0, policies.size > 0]).toEqual([true, true, true]);
+
+    await remove(DM);
+    later(6, 23);
+    await deleteForGood(svc);
+    expect((await detail(WREN)).chapters).toHaveLength(1);
+    // Its time is up, but not by enough to be sure nobody's just bringing it back.
+    later(0, 1.5);
+    expect([await restore(DM), (await as(WREN, "/deleted")).status, await removeMine(WREN), (await list(DM)).deleted]).toEqual([404, 404, 404, undefined]);
+    await deleteForGood(svc);
+    expect(copies.size).toBeGreaterThan(0);
+
+    later(0, 1);
+    await untilDone();
+    expect(await store.getDeletedCampaign(CAMPAIGN)).toBeNull();
+    expect([copies.size, withAntiphony, promptsThere.map((p) => p.uri), policies.size]).toEqual([0, [], [other.uri], 0]);
+    expect(new Set(spacesDeleted)).toEqual(new Set([...alone, `${SpaceTypes.campaign}/${CAMPAIGN}`]));
+    expect([await audio.get(key), await store.listChapters(CAMPAIGN), await store.listPrompts(CAMPAIGN), await store.listTalk(CAMPAIGN), await store.listKeptBy(CAMPAIGN, WREN)]).toEqual([null, [], [], [], []]);
+    expect([accounts.size, questions.size]).toEqual(inAccounts);
+    expect(await store.listFailures()).toEqual([]);
+  });
+
+  it("takes as many runs as it needs, and carries on after Antiphony was away", async () => {
+    for (let i = 0; i < 20; i++) await send(WREN, "/chat/replies", { under: "table" });
+    await remove(DM);
+    later(8);
+    broken.forget = new Error("down");
+    await deleteForGood(svc);
+    expect((await store.listFailures()).map((f) => [f.kind, f.refs])).toEqual([["deleting", [CAMPAIGN]]]);
+    // Still there to say what's left, and Antiphony can still look at its spaces.
+    expect([copies.size, (await store.getDeletedCampaign(CAMPAIGN))?.id, policies.has(SPACE)]).toEqual([20, CAMPAIGN, true]);
+    delete broken.forget;
+    await deleteForGood(svc);
+    expect(copies.size).toBe(12);
+    expect(await untilDone()).toBeLessThan(5);
+    expect([copies.size, policies.size]).toEqual([0, 0]);
+  });
+
+  it("isn't undone by something that was already being saved", async () => {
+    const read = (await store.getCampaign(CAMPAIGN))!;
+    await remove(DM);
+    await store.putCampaign(CAMPAIGN, { ...read, title: "Vigil, renamed" });
+    expect(await store.getCampaign(CAMPAIGN)).toBeNull();
+  });
+
+  it("tells the players, and tells them again if it's back", async () => {
+    pushes = [];
+    await remove(DM);
+    expect(pushes.map((p) => p.to)).toEqual([WREN, BRAM]);
+    expect(pushes[0]).toMatchObject({ kind: "party", title: "Your DM has deleted a campaign", url: "/campaigns" });
+    expect(pushes[0]!.body).toContain("Vigil. It's gone for good on January 12");
+    const { tag } = pushes[0]!;
+    pushes = [];
+    await restore(DM);
+    expect(pushes.map((p) => [p.to, p.title, p.tag])).toEqual([WREN, BRAM].map((to) => [to, "Your DM has brought a campaign back", tag]));
   });
 });
 

@@ -32,8 +32,14 @@ export const ErrorResponse = z.object({ error: z.string(), message: z.string().o
 export const CampaignSummary = z.object({ id: z.string(), campaign: Campaign });
 export type CampaignSummary = z.infer<typeof CampaignSummary>;
 
+/** A deleted campaign, which its DM can bring back until it goes for good at `goneAt`. */
+export const DeletedCampaignSummary = z.object({ id: z.string(), title: z.string(), goneAt: z.string(), isDm: z.boolean() });
+export type DeletedCampaignSummary = z.infer<typeof DeletedCampaignSummary>;
+
 export const CampaignsResponse = z.object({
   campaigns: z.array(CampaignSummary),
+  /** The ones they ran or played in that have been deleted. */
+  deleted: z.array(DeletedCampaignSummary).optional(),
   /** Whether they may start one of their own. */
   mayHost: z.boolean().optional(),
 });
@@ -67,6 +73,27 @@ export const LeavingPreview = z.object({
   unsure: z.boolean().optional(),
 });
 export type LeavingPreview = z.infer<typeof LeavingPreview>;
+
+/** What a whole campaign holds, counted, before its DM deletes it. */
+export const DeletingPreview = z.object({
+  chapters: z.number().int(),
+  /** Everybody's, wherever they're kept. */
+  recordings: z.number().int(),
+  /** Of those, the ones with no copy in anybody's account. */
+  onlyHere: z.number().int(),
+  unsure: z.boolean().optional(),
+});
+export type DeletingPreview = z.infer<typeof DeletingPreview>;
+
+/** What somebody who was in a deleted campaign can still save from it, or have deleted. */
+export const DeletedCampaignDetail = DeletedCampaignSummary.extend({
+  chapters: z.array(z.object({ id: z.string(), index: z.number().int(), title: z.string() })),
+  /** Their own recordings. */
+  mine: LeavingPreview,
+  /** The DM's own questions in the DM's account. */
+  questions: z.number().int(),
+});
+export type DeletedCampaignDetail = z.infer<typeof DeletedCampaignDetail>;
 
 /** Where an invite leads, before joining. */
 export const InvitePreview = z.object({
