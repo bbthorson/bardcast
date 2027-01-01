@@ -146,7 +146,7 @@ change to Antiphony; a new prompt-less post type would.
 ([`play.md`](play.md), "Spaces"). What follows is how it works at Antiphony, for whoever's account can't.
 
 **Built 2026-12-22.** The whisper space is `app.bardcast.space.whisper`, keyed `{campaignId}:{did}`
-(`whisperSpace`), and `checkSpaceAccess` opens it to that player and the DM. The standing prompt is
+(`whisperSpace`; the key has since become random and Bardcast keeps whose it is), and `checkSpaceAccess` opens it to that player and the DM. The standing prompt is
 made the first time a player tells a secret (`use-cases/secrets.ts`), not with the space.
 
 A secret is an offer. The DM doesn't have to take it: nothing waits on them, it feeds no trait or

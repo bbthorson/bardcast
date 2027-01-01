@@ -33,7 +33,7 @@ import {
   parseSpaceRecordUri,
   placeStandardArray,
   playerQuoteFrom,
-  playerSpace,
+  spaceOfPost,
   playerWords,
   settles,
   type SrdClass,
@@ -49,6 +49,7 @@ import { getClass } from "@bardcast/srd";
 import type { CoreServices } from "../ports/index.js";
 import type { ChoiceQuestion, ScoreQuestion } from "../ports/decision-model.js";
 import type { CreationConversation } from "../ports/narrative-writer.js";
+import { creationSpace } from "./antiphony-spaces.js";
 import { agreeToPublish } from "./publish-character.js";
 import { writeSheetVersion } from "./sheets.js";
 import { reportFailure } from "./failures.js";
@@ -111,7 +112,7 @@ function conversation(creation: Creation): CreationConversation {
 export async function startCreation(svc: CoreServices, input: { did: PlayerDid; /** What to ask first. */ opener?: OpenerId | undefined }): Promise<CreationView> {
   const now = svc.clock().toISOString();
   const id = `creation.${TID.nextStr()}`;
-  await svc.antiphony.ensureSpace(playerSpace(input.did));
+  await svc.antiphony.ensureSpace(await creationSpace(svc, input.did));
   let creation: Creation = {
     player: input.did,
     status: "talking",
@@ -203,7 +204,7 @@ export async function answerCreation(svc: CoreServices, input: AnswerCreationInp
     uri ??= await svc.antiphony.createReply({
       promptUri: last.prompt.uri,
       promptCid: last.prompt.cid,
-      space: playerSpace(input.did),
+      space: spaceOfPost(last.prompt.uri),
       audioBlob: input.audio,
       actingDid: input.did,
       // The player's answer is their own recording.
@@ -609,7 +610,7 @@ async function speak(svc: CoreServices, creation: Creation, asking: CreationQues
     // segment. The player is the acting actor only because they are the only DID
     // this conversation has.
     actingDid: creation.player as PlayerDid,
-    space: playerSpace(creation.player as PlayerDid),
+    space: await creationSpace(svc, creation.player),
     spaceAuthor: "authority" as const,
   };
 

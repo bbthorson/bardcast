@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AntiphonyError } from "./ports/antiphony-gateway.js";
-import { MAX_AUDIO_UPLOAD_BYTES, whisperSpace } from "@bardcast/domain";
+import { MAX_AUDIO_UPLOAD_BYTES, spaceOfPost } from "@bardcast/domain";
 import { createApp } from "./app.js";
 import { InMemoryStore } from "./adapters/in-memory-store.js";
 import { StubDecisionModel } from "./adapters/stub-decision-model.js";
@@ -23,7 +23,7 @@ function fakeGateway(replies: ReplyInput[] = []): AntiphonyGateway {
     async ensureSpace() {},
     async createPrompt(input) {
       return {
-        uri: "at://dev.antiphony.audio.post/p1",
+        uri: "at:space/did:web:bardcast.app/app.bardcast.space.campaign/c/did:plc:dm/dev.antiphony.audio.post/p1",
         cid: "bafyp1",
         postId: "p1",
         title: input.title,
@@ -38,7 +38,7 @@ function fakeGateway(replies: ReplyInput[] = []): AntiphonyGateway {
     },
     async createReply(input) {
       replies.push(input);
-      return "at://dev.antiphony.audio.post/r1";
+      return "at:space/did:web:bardcast.app/app.bardcast.space.campaign/c/did:plc:dm/dev.antiphony.audio.post/r1";
     },
   };
 }
@@ -240,17 +240,17 @@ describe("Orchestrator HTTP App", () => {
         "X-Acting-Did": "did:example:player-sam",
       },
       body: JSON.stringify({
-        promptUri: "at://dev.antiphony.audio.post/p1",
+        promptUri: "at:space/did:web:bardcast.app/app.bardcast.space.campaign/c/did:plc:dm/dev.antiphony.audio.post/p1",
         audioBase64: Buffer.from("fake-audio-bytes").toString("base64"),
         intent: "voice",
       }),
     });
     expect(replyRes.status).toBe(201);
     const replyBody = (await replyRes.json()) as { replyUri: string };
-    expect(replyBody.replyUri).toBe("at://dev.antiphony.audio.post/r1");
+    expect(replyBody.replyUri).toBe("at:space/did:web:bardcast.app/app.bardcast.space.campaign/c/did:plc:dm/dev.antiphony.audio.post/r1");
     // The reply names the CID stored when the prompt was published.
     expect(replies).toHaveLength(1);
-    expect(replies[0]).toMatchObject({ promptUri: "at://dev.antiphony.audio.post/p1", promptCid: "bafyp1", space: whisperSpace(campaignId, "did:example:player-sam") });
+    expect(replies[0]).toMatchObject({ promptUri: "at:space/did:web:bardcast.app/app.bardcast.space.campaign/c/did:plc:dm/dev.antiphony.audio.post/p1", promptCid: "bafyp1", space: spaceOfPost("at:space/did:web:bardcast.app/app.bardcast.space.campaign/c/did:plc:dm/dev.antiphony.audio.post/p1") });
 
     // A reply to a prompt this campaign never published has no CID to name: 404, nothing sent.
     const strayRes = await app.request(`/api/campaigns/${campaignId}/characters/char.sam/reply`, {
@@ -260,7 +260,7 @@ describe("Orchestrator HTTP App", () => {
         "X-Acting-Did": "did:example:player-sam",
       },
       body: JSON.stringify({
-        promptUri: "at://dev.antiphony.audio.post/unknown",
+        promptUri: "at:space/did:web:bardcast.app/app.bardcast.space.campaign/c/did:plc:dm/dev.antiphony.audio.post/unknown",
         audioBase64: Buffer.from("fake-audio-bytes").toString("base64"),
       }),
     });

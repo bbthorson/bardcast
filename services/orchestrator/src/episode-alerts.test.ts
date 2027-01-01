@@ -118,7 +118,7 @@ describe("alerts: a new episode", () => {
     sendPush = async () => {};
     svc = {
       store,
-      antiphony: { ensureSpace: async () => {}, createPrompt: async () => ({ uri: `at://${DM}/dev.antiphony.audio.post/3kabc`, cid: "c", postId: "p", createdAt: "" }) } as unknown as AntiphonyGateway,
+      antiphony: { ensureSpace: async () => {}, createPrompt: async () => ({ uri: `at:space/did:web:bardcast.app/app.bardcast.space.whisper/k/${DM}/dev.antiphony.audio.post/3kabc`, cid: "c", postId: "p", createdAt: "" }) } as unknown as AntiphonyGateway,
       narrative: new StubNarrativeWriter(),
       voice: new StubVoiceCloner(),
       audio: new StubAudioRenderer(),

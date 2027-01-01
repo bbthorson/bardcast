@@ -42,7 +42,7 @@ export const SpaceTypes = {
   /**
    * One per player. Private: that player only. In their own account, where they
    * are its authority and it holds what they say while making a character. Also
-   * at Antiphony under Bardcast's DID (skey: the player's DID), which holds the
+   * at Antiphony under Bardcast's DID (skey: random), which holds the
    * narrator's questions, and the recordings of anyone whose account can't.
    */
   player: nsid("space.player"),
@@ -50,8 +50,7 @@ export const SpaceTypes = {
    * One per player per campaign. Private: that
    * player and the campaign's DM. Holds the secrets they tell the DM, what the
    * DM asks them alone, and their answers that only the DM hears. In the DM's
-   * account (skey: random), or at Antiphony under Bardcast's DID when it can't
-   * be (skey: `{campaignId}:{did}`).
+   * account, or at Antiphony under Bardcast's DID when it can't be. skey: random.
    */
   whisper: nsid("space.whisper"),
 } as const;

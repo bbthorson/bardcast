@@ -184,6 +184,15 @@ CREATE TABLE IF NOT EXISTS private_spaces (
 );
 CREATE INDEX IF NOT EXISTS idx_private_spaces_space ON private_spaces (data);
 
+-- The key of each player's spaces at Antiphony, by campaign ('' for making characters).
+CREATE TABLE IF NOT EXISTS space_keys (
+    campaign_id VARCHAR(128) NOT NULL,
+    player_did VARCHAR(256) NOT NULL,
+    data JSONB NOT NULL,
+    PRIMARY KEY (campaign_id, player_did)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_space_keys_key ON space_keys (data);
+
 -- Answers and secrets saved in players' own accounts, by the question ('' for a secret).
 CREATE TABLE IF NOT EXISTS kept_answers (
     uri VARCHAR(512) PRIMARY KEY,

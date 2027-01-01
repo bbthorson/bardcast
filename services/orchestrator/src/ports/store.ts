@@ -28,6 +28,12 @@ export interface SheetVersion {
   sheet: CharacterSheet;
 }
 
+/** Whose a space at Antiphony is: what they and the DM say alone in a campaign, or without one, their making of a character. */
+export interface SpaceOwner {
+  did: string;
+  campaignId?: string;
+}
+
 export interface StoredCreation {
   id: string;
   creation: Creation;
@@ -152,6 +158,13 @@ export interface Store {
   findPrivateSpace(space: string): Promise<{ campaignId: string; did: string } | null>;
   /** Every one a campaign has had, those of players who've left included. */
   listPrivateSpaces(campaignId: string): Promise<Array<{ did: string; space: string }>>;
+  /**
+   * The key of a player's space at Antiphony (use-cases/antiphony-spaces.ts): keep
+   * this one unless they already have one. Returns the one that's kept.
+   */
+  claimSpaceKey(whose: SpaceOwner, key: string): Promise<string>;
+  /** Whose space at Antiphony has this key. The key doesn't say. */
+  findSpaceKey(key: string): Promise<SpaceOwner | null>;
   /** A player's open line to a campaign's DM, once they've used it. Never among `listPrompts`. */
   getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null>;
   /** Keep this line unless the player already has one. Returns the one that's kept. */

@@ -81,7 +81,7 @@ Every recording goes into a space (`packages/domain/src/spaces.ts`): a campaign'
 hears, in the campaign's space in the DM's account, which only the DM and Bardcast may read; what's between one player and the DM
 in that player's private space there; whatever couldn't go in either, in
 `campaignSpace(campaignId)` or a whisper space at Antiphony; a player's creation recordings in a space in their own account, or
-`playerSpace(did)` if it can't hold them.
+the player's own space there (`creationSpace`) if it can't hold them.
 Bardcast creates each space with `managing-app` read and write policies: it is the managing app,
 and decides who hears what. A space on a PDS or group host names it in
 `com.atproto.managedspace.policy` (`managingApp: {BARDCAST_DID}#bardcast_spaces`), and its host

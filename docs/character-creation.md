@@ -263,7 +263,7 @@ and the player answers the same question again. They can also answer over a reco
 come back, until its words arrive.
 
 **Where the conversation lives.** Today Antiphony has prompts and replies to prompts, not replies to
-replies. So each narrator turn is a **new prompt** in `playerSpace(did)`, and Bardcast's `Store`
+replies. So each narrator turn is a **new prompt** in the player's own space (`creationSpace`), and Bardcast's `Store`
 keeps the conversation: each turn's prompt, the reply it follows, the attribute it was working on
 and Clef's read after it. If Antiphony adds replies to replies, the conversation can move there and
 the `Store` becomes an index of it; the flow doesn't change. See [Still open](#still-open).

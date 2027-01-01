@@ -301,6 +301,13 @@ describe("PostgresStore & AT-Proto Stores (PGlite in-process)", () => {
     expect(await store.listPrivateSpaces("camp.k")).toEqual([{ did: "did:plc:a", space: "at:space/one" }, { did: "did:plc:b", space: "at:space/b" }]);
     expect(await store.findPrivateSpace("at:space/other")).toEqual({ campaignId: "camp.other", did: "did:plc:a" });
     expect(await store.findPrivateSpace("at:space/two")).toBeNull();
+    // At Antiphony: one key each in a campaign, and one for making characters.
+    for (const key of ["k1", "k2"]) expect(await store.claimSpaceKey({ did: "did:plc:a", campaignId: "camp.k" }, key)).toBe("k1");
+    expect(await store.claimSpaceKey({ did: "did:plc:a" }, "k3")).toBe("k3");
+    expect(await store.claimSpaceKey({ did: "did:plc:a" }, "k4")).toBe("k3");
+    expect(await store.findSpaceKey("k1")).toEqual({ did: "did:plc:a", campaignId: "camp.k" });
+    expect(await store.findSpaceKey("k3")).toEqual({ did: "did:plc:a" });
+    expect(await store.findSpaceKey("k2")).toBeNull();
     expect(await store.listKeptAnswers("camp.k", "at://p/1")).toEqual([answer(2)]);
   });
 
