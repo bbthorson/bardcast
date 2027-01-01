@@ -223,13 +223,6 @@ export const D1_SCHEMA: readonly string[] = [
     campaign_id TEXT PRIMARY KEY,
     added_at TEXT NOT NULL
   )`,
-  // From before chats: nothing's added any more. TODO(bardcast): drop it once the last has expired, 14 days after chat_invites went live.
-  `CREATE TABLE IF NOT EXISTS campaign_invites (
-    code TEXT PRIMARY KEY,
-    campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
-    created_by TEXT NOT NULL,
-    created_at TEXT NOT NULL
-  )`,
   // Who's together, and what they play (use-cases/chats.ts). Members are rows, so two joining at once can't undo each other.
   `CREATE TABLE IF NOT EXISTS chats (
     id TEXT PRIMARY KEY,

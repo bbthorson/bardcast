@@ -234,14 +234,6 @@ CREATE TABLE IF NOT EXISTS access_changes (
     added_at TIMESTAMPTZ NOT NULL
 );
 
--- From before chats, and nothing's added any more.
-CREATE TABLE IF NOT EXISTS campaign_invites (
-    code VARCHAR(64) PRIMARY KEY,
-    campaign_id VARCHAR(128) NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
-    created_by VARCHAR(256) NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
 -- Who's together, and what they play. Members are rows, so two joining at once can't undo each other.
 CREATE TABLE IF NOT EXISTS chats (
     id VARCHAR(128) PRIMARY KEY,

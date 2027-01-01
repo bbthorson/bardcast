@@ -108,8 +108,8 @@ Each step ships by itself. Until step 3, nobody sees a difference.
 1. **Built: the chat's record.** The tables in all three stores, converting, and every new campaign getting a chat. `GET /api/chats` lists yours, each
    with its campaigns. Until step 3 a chat has just the one: joining or leaving the campaign joins or leaves the chat, and deleting it
    for good deletes the chat.
-2. **Built: invites** are to the chat, and `chatRole` says who can make one. Codes sent before still work until they run out, and then
-   `campaign_invites` can go. Until step 3 an invite also joins the chat's one campaign, and a DM taking somebody out cancels them all.
+2. **Built: invites** are to the chat, and `chatRole` says who can make one. Codes from before don't work any more: nobody was
+   using Bardcast yet. Until step 3 an invite also joins the chat's one campaign, and a DM taking somebody out cancels them all.
 3. **A second campaign.** Starting one in a chat, joining it, ending one, and who pays. It needs a small switcher under the campaign's title, and
    the Lantern can come before or after. Until now a chat and its campaign have been the same people, and four things rely on it:
    - Leaving a campaign leaves the chat (`leaveChatOf`). It should keep you in it.

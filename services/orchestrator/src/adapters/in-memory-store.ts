@@ -60,7 +60,7 @@ export class InMemoryStore implements Store {
   private hosts = new Map<string, Host>();
   private failures = new Map<FailureKind, Failure>();
   private devices = new Map<string, { playerDid: string; subscription: PushSubscription }>();
-  private invites = new Map<string, Invite & { chatId: string }>();
+  private invites = new Map<string, Invite>();
   private creations = new Map<string, Creation>();
 
   async getCampaign(id: string) {
@@ -166,7 +166,7 @@ export class InMemoryStore implements Store {
     return [...this.campaigns].flatMap(([id, campaign]) => (this.chatOf.has(id) ? [] : [{ id, campaign }])).slice(0, limit);
   }
 
-  async createInvite(invite: { code: string; chatId: string; createdBy: string; createdAt: string }) {
+  async createInvite(invite: Invite) {
     if (this.invites.has(invite.code)) {
       throw new Error(`Invite code ${invite.code} already exists`);
     }

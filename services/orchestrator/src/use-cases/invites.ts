@@ -4,8 +4,7 @@ import { chatFor, chatRole } from "./chats.js";
 
 /**
  * An invite is to a chat, and only its admins can make one (docs/chats.md). While
- * every chat has the one campaign, whoever uses it joins that too. Invites from
- * before chats were to a campaign, and work until they run out.
+ * every chat has the one campaign, whoever uses it joins that too.
  */
 
 const LASTS_MS = 14 * 24 * 60 * 60 * 1000;
@@ -33,9 +32,8 @@ export async function makeInvite(svc: CoreServices, input: { campaignId: string;
 export async function openInvite(svc: CoreServices, code: string): Promise<{ campaignId: string; campaign: Campaign } | null> {
   const invite = await svc.store.getInvite(code.trim().toUpperCase());
   if (!invite || svc.clock().getTime() - Date.parse(invite.createdAt) > LASTS_MS) return null;
-  const campaigns = "campaignId" in invite ? [invite.campaignId] : ((await svc.store.getChat(invite.chatId))?.campaigns ?? []);
   // TODO(bardcast): with none running, or several, join the chat and choose there (docs/chats.md, step 3).
-  for (const campaignId of campaigns) {
+  for (const campaignId of (await svc.store.getChat(invite.chatId))?.campaigns ?? []) {
     const campaign = await svc.store.getCampaign(campaignId);
     if (campaign) return { campaignId, campaign };
   }

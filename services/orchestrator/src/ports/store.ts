@@ -48,8 +48,13 @@ export interface DeletedCampaign {
   questionsGone: boolean;
 }
 
-/** A way into a chat. One from before chats is to a campaign instead, and stops working 14 days after it was made. */
-export type Invite = { code: string; createdBy: string; createdAt: string } & ({ chatId: string } | { campaignId: string });
+/** A way into a chat. */
+export interface Invite {
+  code: string;
+  chatId: string;
+  createdBy: string;
+  createdAt: string;
+}
 
 export interface ChatMember {
   did: string;
@@ -125,9 +130,9 @@ export interface Store {
   listCampaignsWithoutChat(limit: number): Promise<Array<{ id: string; campaign: Campaign }>>;
 
   // invites
-  createInvite(invite: { code: string; chatId: string; createdBy: string; createdAt: string }): Promise<void>;
+  createInvite(invite: Invite): Promise<void>;
   getInvite(code: string): Promise<Invite | null>;
-  /** Every invite to a chat, and to the campaigns in it. */
+  /** Every invite to a chat. */
   deleteInvites(chatId: string): Promise<void>;
 
   // characters and their derived signal

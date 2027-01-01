@@ -43,7 +43,6 @@ const OF_A_CAMPAIGN = [
   "kept_answers",
   "table_talk",
   "access_changes",
-  "campaign_invites",
   "chat_campaigns",
   "deleted_campaigns",
 ];
@@ -233,19 +232,16 @@ export class D1Store implements Store {
     });
   }
 
-  async createInvite({ code, chatId, createdBy, createdAt }: { code: string; chatId: string; createdBy: string; createdAt: string }): Promise<void> {
+  async createInvite({ code, chatId, createdBy, createdAt }: Invite): Promise<void> {
     await this.exec("INSERT INTO chat_invites (code, chat_id, created_by, created_at) VALUES (?1, ?2, ?3, ?4)", code, chatId, createdBy, createdAt);
   }
 
   async getInvite(code: string): Promise<Invite | null> {
-    const from = (table: string, to: string) => this.db.prepare(`SELECT code, ${to}, created_by AS createdBy, created_at AS createdAt FROM ${table} WHERE code = ?1`).bind(code).first<Invite>();
-    return (await from("chat_invites", "chat_id AS chatId")) ?? from("campaign_invites", "campaign_id AS campaignId");
+    return this.db.prepare("SELECT code, chat_id AS chatId, created_by AS createdBy, created_at AS createdAt FROM chat_invites WHERE code = ?1").bind(code).first<Invite>();
   }
 
   async deleteInvites(chatId: string): Promise<void> {
-    await this.db.batch(
-      ["DELETE FROM chat_invites WHERE chat_id = ?1", "DELETE FROM campaign_invites WHERE campaign_id IN (SELECT campaign_id FROM chat_campaigns WHERE chat_id = ?1)"].map((sql) => this.db.prepare(sql).bind(chatId)),
-    );
+    await this.exec("DELETE FROM chat_invites WHERE chat_id = ?1", chatId);
   }
 
   async getCharacter(id: string): Promise<CharacterProfile | null> {

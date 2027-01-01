@@ -192,24 +192,20 @@ export class PostgresStore implements Store {
     return rows.map((r) => ({ id: r.id, campaign: r.data }));
   }
 
-  async createInvite({ code, chatId, createdBy, createdAt }: { code: string; chatId: string; createdBy: string; createdAt: string }): Promise<void> {
+  async createInvite({ code, chatId, createdBy, createdAt }: Invite): Promise<void> {
     await this.sql.query("INSERT INTO chat_invites (code, chat_id, created_by, created_at) VALUES ($1, $2, $3, $4)", [code, chatId, createdBy, createdAt]);
   }
 
   async getInvite(code: string): Promise<Invite | null> {
-    const from = async (table: string, to: string): Promise<Invite | null> => {
-      const [row] = await this.sql.query<Invite & { createdAt: string | Date }>(`SELECT code, ${to}, created_by AS "createdBy", created_at AS "createdAt" FROM ${table} WHERE code = $1`, [code]);
-      return row ? { ...row, createdAt: new Date(row.createdAt).toISOString() } : null;
-    };
-    return (await from("chat_invites", `chat_id AS "chatId"`)) ?? from("campaign_invites", `campaign_id AS "campaignId"`);
+    const [row] = await this.sql.query<Omit<Invite, "createdAt"> & { createdAt: string | Date }>(
+      `SELECT code, chat_id AS "chatId", created_by AS "createdBy", created_at AS "createdAt" FROM chat_invites WHERE code = $1`,
+      [code],
+    );
+    return row ? { ...row, createdAt: new Date(row.createdAt).toISOString() } : null;
   }
 
   async deleteInvites(chatId: string): Promise<void> {
-    await this.sql.query(
-      `WITH chats_own AS (DELETE FROM chat_invites WHERE chat_id = $1)
-       DELETE FROM campaign_invites WHERE campaign_id IN (SELECT campaign_id FROM chat_campaigns WHERE chat_id = $1)`,
-      [chatId],
-    );
+    await this.sql.query("DELETE FROM chat_invites WHERE chat_id = $1", [chatId]);
   }
 
   async getCharacter(id: string): Promise<CharacterProfile | null> {
