@@ -105,8 +105,7 @@ becomes the line on each notice. The characters at the bar move to your room.
 - **The title opens the chat's own page** (*proposed*): who's in it as their characters, each opening their sheet; past episodes; and
   leaving. This is the view your friends belong in.
 - **For an admin that page has the chat's settings too** (*proposed*): its name, invites, taking somebody out. A campaign's own settings,
-  and deleting it, are its DM's. Asking, opening a place
-  and making an episode move into the chat itself, next to the wax. Then there's no separate console.
+  and deleting it, are its DM's ("Running a campaign" below).
 - **An aside is you, not your character.** "Back in ten, feeding the cat." It's one tap from the wax, looks quieter, earns nothing and
   reaches no episode, as now. "That was me" still moves something there.
 
@@ -123,6 +122,34 @@ Agreed 2027-01-01. Friends can take turns running a game without starting a new 
   difference.
 - **Being admin gives no say in a campaign,** and Bardcast shows an admin no more of one than any other player. Once a chat is a real group, an admin could still
   listen to its campaigns by another app ("The group host" above). What's only for the DM is safe from that.
+
+## Running a campaign
+
+Agreed 2027-01-01: the DM runs it from the chat, and the separate console goes. They should feel like somebody at the table, and be able to do all of it
+on a phone.
+
+- **One button beside the wax, which only the DM sees,** opens three choices: ask something, open a place, make the episode. Each shows in the chat
+  as it happens.
+- **The next step is one line at the top:** "Waiting on Bram and Lark", "Ready for an episode". Tapping it does that.
+- **What isn't shared yet, only the DM sees:** a finished episode until they've heard it, and a place's moments until they've approved them.
+- **The same wax as everyone.** They speak as the DM, or as their own character if they're playing too. The label above it says which.
+- **Settings are on the campaign's page,** with deleting it.
+
+Where everything in the console goes (the places are *proposed*):
+
+| In the console today | Where it goes |
+|---|---|
+| Ask the party, and Bardcast's suggestions | "Ask something" |
+| The place, its moments and their drafts | "Open a place" |
+| Write the next chapter, with a note for it | "Make the episode" |
+| Checking for answers | Nowhere. They arrive by themselves |
+| Hearing answers, and what was told only to the DM | In the chat, marked |
+| How well Bardcast knows each character | The line at the top in short, and each character on the campaign's page |
+| How well to know them first | The campaign's page |
+| A chapter's script: changing lines, who says them and how | **A page of its own,** opened from the unshared episode. It's the one thing that needs room |
+| Past chapters | The campaign's page |
+| Taking a player out | The campaign's page, for that campaign. Out of the whole chat is the admin's |
+| Invite link | The chat's page, as the admin's |
 
 ## Only the DM
 
@@ -153,13 +180,15 @@ Everybody is in character, so it isn't for that. It's for the line that made the
 
 ## Still to agree
 
-1. **Who may start a campaign in a chat?** *Proposed:* anyone in it. **If its DM leaves?** *Proposed:* it pauses, and somebody else can take it
+1. **May a DM put a secret in an episode without asking?** Today they can, by adding it to the chapter's note. "Only the DM" above says it
+   takes a yes from whoever said it. *Proposed:* ask, with one tap for the player to answer.
+2. **Who may start a campaign in a chat?** *Proposed:* anyone in it. **If its DM leaves?** *Proposed:* it pauses, and somebody else can take it
    over. What was only for the old DM doesn't pass to the new one. **If a chat's only admin leaves?** *Proposed:* they choose another first.
-2. **Can somebody type a line in character?** *Proposed:* later, and their character says it in their cloned voice. It costs money each time, so
+3. **Can somebody type a line in character?** *Proposed:* later, and their character says it in their cloned voice. It costs money each time, so
    they'd choose it knowingly, and it would be marked as typed.
-3. **Is five the right number?** It's a guess. Try it with a real group.
-4. **A chat with no DM** is a trail ([`play.md`](play.md)). *Proposed:* after the rest, and with nothing to spend inspiration on until there are dice.
-5. **Does inspiration belong to the chat or the campaign?** *Proposed:* the campaign, since its DM is who you spend it with.
+4. **Is five the right number?** It's a guess. Try it with a real group.
+5. **A chat with no DM** is a trail ([`play.md`](play.md)). *Proposed:* after the rest, and with nothing to spend inspiration on until there are dice.
+6. **Does inspiration belong to the chat or the campaign?** *Proposed:* the campaign, since its DM is who you spend it with.
 
 ## In this order
 
@@ -167,7 +196,7 @@ The first only makes room for the rest. After it, each is useful alone. Real gro
 
 1. **A chat of its own,** kept by Bardcast, with campaigns under it. Each campaign today becomes a chat with one campaign in it.
 2. **The Lantern and your room.** Mostly moving what exists.
-3. **The chat's own page,** and the DM's tools moving into the chat. The biggest piece.
+3. **The chat's own page,** and the DM's tools moving into the chat. The biggest piece. The console goes last, once nothing is only there.
 4. **Reactions,** then inspiration and spending it on a moment.
 5. Rolling, and everything after it in [`play.md`](play.md).
 
