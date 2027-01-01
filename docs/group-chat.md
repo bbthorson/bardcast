@@ -109,7 +109,8 @@ Agreed 2027-01-01. Telling the DM a secret and answering only to them are built.
 
 - **It's in your stream, not a thread of its own.** You choose "Only the DM" above the wax. It's clearly marked, and only you two see it.
 - **It's your character talking.** For moving Tuesday's game, people have other apps.
-- **The others aren't told,** not even that somebody is whispering. The DM reveals it when the moment's right.
+- **The others aren't told,** not even that somebody is whispering. The DM can ask to bring
+  it into the open, and it takes a yes from whoever said it. Until then it reaches no episode ([`play.md`](play.md)).
 - **It earns no inspiration,** because nobody else can react to it.
 - **It doesn't always get an answer,** and says so: "Your DM has heard this." Otherwise a DM with five players owes five conversations.
 - **It goes to that campaign's DM, not the chat's admins,** and is kept in the DM's own account, where admins can't read it.

@@ -239,6 +239,8 @@ You can react to the roll by replying, as anyone can. It's never asked for.
 
 ## Talking alone with the DM
 
+Agreed 2027-01-01 ([`group-chat.md`](group-chat.md), "Only the DM"): it's in the player's own stream, marked, and not a screen of its own.
+
 A player can already tell the DM a secret, and the DM can ask one player something only they hear. Neither can go back
 and forth. This makes it a conversation: one for each player and the DM, in the same place every time, that either can
 start.
