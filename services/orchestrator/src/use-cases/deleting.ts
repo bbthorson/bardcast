@@ -1,8 +1,11 @@
-import { goneForGoodAt, type Campaign, type Chapter, type DeletedCampaignDetail, type DeletingPreview } from "@bardcast/domain";
+import { goneForGoodAt, MAX_RUNNING, type Campaign, type Chapter, type DeletedCampaignDetail, type DeletingPreview } from "@bardcast/domain";
 import type { CoreServices, DeletedCampaign } from "../ports/index.js";
 import { accessChanged } from "./access-changes.js";
+import { changeCampaign } from "./campaign.js";
+import { chatFor, chatRole, inChat, runningIn } from "./chats.js";
 import { reportFailure } from "./failures.js";
 import { forgetRecordings } from "./forgetting.js";
+import { leaveCampaign } from "./leaving.js";
 import { questionsInAccount } from "./private-questions.js";
 import { deleteFromAccount, saidBy } from "./said.js";
 import { letGo } from "./talk.js";
@@ -22,11 +25,23 @@ export async function deleteCampaign(svc: CoreServices, campaignId: string, camp
   await tellParty(svc, campaignId, campaign, { about: "deleted", until: goneForGoodAt(deletedAt) });
 }
 
-/** Bring one back as it was, invites and all. */
+/**
+ * Bring one back as it was. Without whoever has left its chat since, and ended if
+ * there isn't room for another one running, or its DM has left.
+ */
 export async function restoreCampaign(svc: CoreServices, campaignId: string, campaign: Campaign): Promise<void> {
-  await svc.store.unmarkCampaignDeleted(campaignId);
+  const chatId = await chatFor(svc, campaignId, campaign);
+  const inIt = new Set((await svc.store.getChat(chatId))?.members.map((m) => m.did));
+  for (const did of playersOf(campaign)) if (did !== campaign.dm && !inIt.has(did)) await leaveCampaign(svc, { campaignId, did: did as `did:${string}`, by: "player" });
+  await inChat(svc, chatId, async () => {
+    const chat = await svc.store.getChat(chatId);
+    if (!chat || !chatRole(chat, campaign.dm) || (await runningIn(svc, chat)).length >= MAX_RUNNING) {
+      await changeCampaign(svc, campaignId, (now) => ({ ...now, endedAt: now.endedAt ?? svc.clock().toISOString() }));
+    }
+    await svc.store.unmarkCampaignDeleted(campaignId);
+  });
   await accessChanged(svc, campaignId);
-  await tellParty(svc, campaignId, campaign, { about: "restored" });
+  await tellParty(svc, campaignId, (await svc.store.getCampaign(campaignId)) ?? campaign, { about: "restored" });
 }
 
 /** Its time is up: nobody can bring it back or save anything from it any more. */

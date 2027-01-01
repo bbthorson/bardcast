@@ -23,7 +23,7 @@ import type {
   Whisper,
 } from "@bardcast/domain";
 import type { SqlClient } from "../../ports/sql-client.js";
-import type { CampaignInvite, DeletedCampaign, SheetVersion, SpaceOwner, Store, StoredCreation } from "../../ports/store.js";
+import type { Chat, ChatMember, ChatWithCampaigns, DeletedCampaign, Invite, SheetVersion, SpaceOwner, Store, StoredCreation } from "../../ports/store.js";
 
 const NOT_DELETED = "NOT EXISTS (SELECT 1 FROM deleted_campaigns d WHERE d.campaign_id = campaigns.id)";
 
@@ -41,8 +41,16 @@ const OF_A_CAMPAIGN = [
   "kept_answers",
   "table_talk",
   "access_changes",
+  "chat_campaigns",
   "deleted_campaigns",
 ];
+
+/** The chat of campaign 1, if that's all there is in it: no other campaign, and nobody. */
+const EMPTY_WITHOUT =
+  "SELECT chat_id FROM chat_campaigns GROUP BY chat_id HAVING COUNT(*) = 1 AND MIN(campaign_id) = $1 AND NOT EXISTS (SELECT 1 FROM chat_members m WHERE m.chat_id = chat_campaigns.chat_id)";
+
+/** The chats person 1 is in. */
+const THEIR_CHATS = "SELECT chat_id FROM chat_members WHERE did = $1";
 
 /**
  * PostgreSQL implementation of the Store port.
@@ -108,7 +116,7 @@ export class PostgresStore implements Store {
     // One statement, so it's all or nothing. Invites go with their campaign (ON DELETE CASCADE).
     const each = OF_A_CAMPAIGN.map((table) => `${table}_gone AS (DELETE FROM ${table} WHERE campaign_id = $1)`);
     await this.sql.query(
-      `WITH copies_gone AS (DELETE FROM question_copies WHERE prompt_uri IN (SELECT data->>'antiphonyPromptUri' FROM prompts WHERE campaign_id = $1)), ${each.join(", ")} DELETE FROM campaigns WHERE id = $1`,
+      `WITH copies_gone AS (DELETE FROM question_copies WHERE prompt_uri IN (SELECT data->>'antiphonyPromptUri' FROM prompts WHERE campaign_id = $1)), chat_invites_gone AS (DELETE FROM chat_invites WHERE chat_id IN (${EMPTY_WITHOUT})), chats_gone AS (DELETE FROM chats WHERE id IN (${EMPTY_WITHOUT})), ${each.join(", ")} DELETE FROM campaigns WHERE id = $1`,
       [id],
     );
   }
@@ -121,36 +129,96 @@ export class PostgresStore implements Store {
     return rows.map(({ id, data, deletedAt, questionsGone }) => ({ id, campaign: data, questionsGone, deletedAt: new Date(deletedAt).toISOString() }));
   }
 
-  async createInvite(code: string, campaignId: string, createdBy: string, createdAt?: string): Promise<void> {
+  async startChat({ id, name, startedBy, createdAt, members }: Chat, campaignId: string): Promise<void> {
+    // One statement, so it's all or nothing, and the rest only happens for whoever put the campaign in.
     await this.sql.query(
-      `INSERT INTO campaign_invites (code, campaign_id, created_by, created_at)
-       VALUES ($1, $2, $3, $4)`,
-      [code, campaignId, createdBy, createdAt ?? new Date().toISOString()],
+      `WITH first AS (INSERT INTO chat_campaigns (campaign_id, chat_id) VALUES ($1, $2) ON CONFLICT (campaign_id) DO NOTHING RETURNING chat_id),
+            chat AS (INSERT INTO chats (id, name, started_by, created_at) SELECT chat_id, $3, $6, $4::timestamptz FROM first ON CONFLICT (id) DO NOTHING)
+       INSERT INTO chat_members (chat_id, did, admin, character_id, joined_at)
+       SELECT first.chat_id, m.did, m.admin, m.character, m."joinedAt"
+       FROM first, jsonb_to_recordset($5::jsonb) AS m(did TEXT, admin BOOLEAN, character TEXT, "joinedAt" TIMESTAMPTZ)
+       ON CONFLICT (chat_id, did) DO NOTHING`,
+      [campaignId, id, name, createdAt, JSON.stringify(members), startedBy],
     );
   }
 
-  async getInvite(code: string): Promise<CampaignInvite | null> {
-    const rows = await this.sql.query<{ code: string; campaignId: string; createdBy: string; createdAt: string | Date }>(
-      `SELECT code, campaign_id as "campaignId", created_by as "createdBy", created_at as "createdAt"
-       FROM campaign_invites WHERE code = $1`,
+  async getChatOf(campaignId: string): Promise<string | null> {
+    const rows = await this.sql.query<{ chatId: string }>(`SELECT chat_id AS "chatId" FROM chat_campaigns WHERE campaign_id = $1`, [campaignId]);
+    return rows[0]?.chatId ?? null;
+  }
+
+  async getChat(id: string): Promise<ChatWithCampaigns | null> {
+    return (await this.chats("$1", id))[0] ?? null;
+  }
+
+  async listChats(did: string): Promise<ChatWithCampaigns[]> {
+    return this.chats(THEIR_CHATS, did);
+  }
+
+  private async chats(which: string, value: string): Promise<ChatWithCampaigns[]> {
+    const iso = (at: string | Date) => new Date(at).toISOString();
+    const [chats, members, campaigns] = await Promise.all([
+      this.sql.query<{ id: string; name: string; startedBy: string; createdAt: string | Date }>(`SELECT id, name, started_by AS "startedBy", created_at AS "createdAt" FROM chats WHERE id IN (${which}) ORDER BY created_at DESC, id`, [value]),
+      this.sql.query<{ chatId: string; did: string; admin: boolean; character: string | null; joinedAt: string | Date }>(
+        `SELECT chat_id AS "chatId", did, admin, character_id AS "character", joined_at AS "joinedAt" FROM chat_members WHERE chat_id IN (${which}) ORDER BY admin DESC, joined_at, did`,
+        [value],
+      ),
+      this.sql.query<{ chatId: string; id: string }>(`SELECT chat_id AS "chatId", campaign_id AS id FROM chat_campaigns WHERE chat_id IN (${which}) ORDER BY campaign_id`, [value]),
+    ]);
+    return chats.map((chat) => ({
+      ...chat,
+      createdAt: iso(chat.createdAt),
+      members: members.filter((m) => m.chatId === chat.id).map((m) => ({ did: m.did, admin: m.admin, joinedAt: iso(m.joinedAt), ...(m.character ? { character: m.character } : {}) })),
+      campaigns: campaigns.filter((c) => c.chatId === chat.id).map((c) => c.id),
+    }));
+  }
+
+  async addChatMember(chatId: string, { did, admin, character, joinedAt }: ChatMember): Promise<void> {
+    await this.sql.query(
+      `INSERT INTO chat_members (chat_id, did, admin, character_id, joined_at) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (chat_id, did) DO UPDATE SET character_id = COALESCE(chat_members.character_id, EXCLUDED.character_id)`,
+      [chatId, did, admin, character ?? null, joinedAt],
+    );
+  }
+
+  async deleteChatMember(chatId: string, did: string): Promise<void> {
+    await this.sql.query("DELETE FROM chat_members WHERE chat_id = $1 AND did = $2", [chatId, did]);
+  }
+
+  async setChatAdmin(chatId: string, did: string, admin: boolean): Promise<void> {
+    await this.sql.query("UPDATE chat_members SET admin = $3 WHERE chat_id = $1 AND did = $2", [chatId, did, admin]);
+  }
+
+  async renameChat(chatId: string, name: string): Promise<void> {
+    await this.sql.query("UPDATE chats SET name = $2 WHERE id = $1", [chatId, name]);
+  }
+
+  async deleteChat(chatId: string): Promise<void> {
+    await this.sql.query("WITH invites AS (DELETE FROM chat_invites WHERE chat_id = $1), people AS (DELETE FROM chat_members WHERE chat_id = $1) DELETE FROM chats WHERE id = $1", [chatId]);
+  }
+
+  async listCampaignsWithoutChat(limit: number): Promise<Array<{ id: string; campaign: Campaign }>> {
+    const rows = await this.sql.query<{ id: string; data: Campaign }>(
+      "SELECT id, data FROM campaigns WHERE NOT EXISTS (SELECT 1 FROM chat_campaigns c WHERE c.campaign_id = campaigns.id) ORDER BY created_at LIMIT $1",
+      [limit],
+    );
+    return rows.map((r) => ({ id: r.id, campaign: r.data }));
+  }
+
+  async createInvite({ code, chatId, createdBy, createdAt }: Invite): Promise<void> {
+    await this.sql.query("INSERT INTO chat_invites (code, chat_id, created_by, created_at) VALUES ($1, $2, $3, $4)", [code, chatId, createdBy, createdAt]);
+  }
+
+  async getInvite(code: string): Promise<Invite | null> {
+    const [row] = await this.sql.query<Omit<Invite, "createdAt"> & { createdAt: string | Date }>(
+      `SELECT code, chat_id AS "chatId", created_by AS "createdBy", created_at AS "createdAt" FROM chat_invites WHERE code = $1`,
       [code],
     );
-    const row = rows[0];
-    if (!row) return null;
-    return {
-      code: row.code,
-      campaignId: row.campaignId,
-      createdBy: row.createdBy,
-      createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : row.createdAt,
-    };
+    return row ? { ...row, createdAt: new Date(row.createdAt).toISOString() } : null;
   }
 
-  async deleteInvite(code: string): Promise<void> {
-    await this.sql.query("DELETE FROM campaign_invites WHERE code = $1", [code]);
-  }
-
-  async deleteInvites(campaignId: string): Promise<void> {
-    await this.sql.query("DELETE FROM campaign_invites WHERE campaign_id = $1", [campaignId]);
+  async deleteInvites(chatId: string): Promise<void> {
+    await this.sql.query("DELETE FROM chat_invites WHERE chat_id = $1", [chatId]);
   }
 
   async getCharacter(id: string): Promise<CharacterProfile | null> {

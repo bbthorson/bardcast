@@ -10,6 +10,7 @@ import { Place, PlaceForPlayer } from "./place.js";
 import { AccountCopy } from "./publication.js";
 import { RpgActorImportDraft, RpgActorProfile } from "./rpg-actor.js";
 import { SealImprint } from "./seal-imprint.js";
+import { Did } from "./ids.js";
 import { CampaignSeat, PlayedSeat } from "./seat.js";
 import { CharacterSheet } from "./sheet.js";
 import { VoiceProfile } from "./voice.js";
@@ -44,6 +45,32 @@ export const CampaignsResponse = z.object({
   mayHost: z.boolean().optional(),
 });
 
+/** A group of friends, and the campaigns they play together (docs/chats.md). */
+export const ChatSummary = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** Everyone in it, and the character each came as, if they've chosen one. */
+  members: z.array(z.object({ did: Did, admin: z.boolean(), handle: z.string().optional(), character: z.object({ id: z.string(), name: z.string() }).optional() })),
+  /** Every campaign in it, whether or not they're in that: what it's called, and who's playing. */
+  campaigns: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      dm: Did,
+      players: z.array(Did),
+      endedAt: z.string().optional(),
+      /** Who they are in it. Null if they aren't. */
+      role: z.enum(["dm", "member"]).nullable(),
+      mayJoin: z.boolean(),
+    }),
+  ),
+  /** Whether they may start a campaign in it: not while as many as there can be are running, or if nobody behind it may host. */
+  start: z.enum(["yes", "full", "not_hosted"]),
+});
+export type ChatSummary = z.infer<typeof ChatSummary>;
+
+export const ChatsResponse = z.object({ chats: z.array(ChatSummary) });
+
 export const CampaignDetail = CampaignSummary.extend({
   chapters: z.array(Chapter),
   /** Each player, and their character in this campaign (keyed by their DID if they haven't brought one). */
@@ -52,6 +79,10 @@ export const CampaignDetail = CampaignSummary.extend({
   ),
   /** The handle they last signed in with, like each player's. Missing until they have opened a campaign since it was kept. */
   dmHandle: z.string().optional(),
+  /** The chat it's in, if they're in that, and the other campaigns of theirs running in it. */
+  chat: z.object({ id: z.string(), name: z.string(), admin: z.boolean(), others: z.array(z.object({ id: z.string(), title: z.string() })) }).optional(),
+  /** For the DM: who they've taken out. */
+  removed: z.array(z.object({ did: Did, name: z.string().optional() })).optional(),
   /** What the DM's voice pressed into their seal, if they've pressed one. */
   dmImprint: SealImprint.nullish(),
   /** The last chapter (by index) the signed-in player has played; 0 for none. */
@@ -61,7 +92,7 @@ export type CampaignDetail = z.infer<typeof CampaignDetail>;
 
 export const RulesResponse = z.object({ campaign: Campaign });
 
-export const InviteResponse = z.object({ code: z.string(), campaignId: z.string() });
+export const InviteResponse = z.object({ code: z.string() });
 
 /** What somebody has recorded in a campaign, counted, before they leave it or are taken out. */
 export const LeavingPreview = z.object({
@@ -95,19 +126,23 @@ export const DeletedCampaignDetail = DeletedCampaignSummary.extend({
 });
 export type DeletedCampaignDetail = z.infer<typeof DeletedCampaignDetail>;
 
-/** Where an invite leads, before joining. */
+/** Where an invite leads, before joining: a chat, and the campaign running in it if there's just the one. */
 export const InvitePreview = z.object({
-  campaignId: z.string(),
+  chatId: z.string(),
+  campaignId: z.string().optional(),
+  /** The campaign's, or without one the chat's. */
   title: z.string(),
-  startingLevel: z.number().int(),
+  startingLevel: z.number().int().optional(),
   /** The DM's note to players choosing who to bring. */
   characterGuidance: z.string().optional(),
 });
 export type InvitePreview = z.infer<typeof InvitePreview>;
 
 export const JoinResponse = z.object({
-  campaignId: z.string(),
-  campaign: Campaign,
+  chatId: z.string(),
+  /** The campaign they're in now too, if there was one to join. */
+  campaignId: z.string().optional(),
+  campaign: Campaign.optional(),
   /** Set when they brought someone. */
   characterId: z.string().optional(),
 });

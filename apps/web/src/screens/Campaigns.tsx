@@ -1,6 +1,6 @@
 import { Button, Notice, Page, RowLink, RowText, Sheet } from "@bardcast/app-kit";
 import { voice } from "@bardcast/brand";
-import type { DeletedCampaignSummary } from "@bardcast/domain";
+import type { ChatSummary, DeletedCampaignSummary } from "@bardcast/domain";
 import { useState } from "react";
 import { restoreCampaignApi } from "../api.js";
 import { DeletedDialog } from "../components/campaign/DeletedDialog.js";
@@ -11,10 +11,20 @@ import { path } from "../routes.js";
 import { whereYouAre, type Table } from "../tables.js";
 import { LoadFailed } from "../ui.js";
 
-/** Out of the tavern door: a lantern on the road for each campaign you're in, lit where something's waiting. */
-export function Campaigns({ tables, deleted, waiting, loading, failed, onRetry }: { tables: Table[]; deleted: DeletedCampaignSummary[]; waiting: ReadonlySet<string>; loading: boolean; failed: boolean; onRetry: () => void }) {
+/** Out of the tavern door: a lantern on the road for each campaign you're in, lit where something's waiting, with your friends' others a step away. */
+export function Campaigns({ tables, chats, deleted, waiting, loading, failed, onRetry }: { tables: Table[]; chats: ChatSummary[]; deleted: DeletedCampaignSummary[]; waiting: ReadonlySet<string>; loading: boolean; failed: boolean; onRetry: () => void }) {
   const mayHost = useMayHost();
-  const none = !loading && !failed && tables.length === 0 && deleted.length === 0;
+  const none = !loading && !failed && tables.length === 0 && chats.length === 0 && deleted.length === 0;
+  const alone = tables.filter((t) => !chats.some((chat) => chat.campaigns.some((c) => c.id === t.id)));
+  const row = (ones: Table[]) =>
+    [...ones]
+      .sort((a, b) => Number(Boolean(a.campaign.endedAt)) - Number(Boolean(b.campaign.endedAt)))
+      .map((t) => (
+        <div key={t.id} className="flex items-center gap-3.5">
+          <Lantern lit={waiting.has(t.id)} />
+          <RowLink href={path.campaign(t.id)} title={t.campaign.title} note={`${waiting.has(t.id) ? "Something's waiting · " : ""}${t.isDm ? "You're the DM · " : ""}${whereYouAre(t)}`} />
+        </div>
+      ));
   return (
     <Page
       eyebrow="Out the door"
@@ -24,12 +34,19 @@ export function Campaigns({ tables, deleted, waiting, loading, failed, onRetry }
       <div className="flex flex-col gap-3">
         {loading && <p className="type-muted">Loading your campaigns…</p>}
         {failed && <LoadFailed what="your campaigns" onRetry={onRetry} />}
-        {tables.map((t) => (
-          <Sheet key={t.id} className="flex-row items-center gap-3.5">
-            <Lantern lit={waiting.has(t.id)} />
-            <RowLink href={path.campaign(t.id)} title={t.campaign.title} note={`${waiting.has(t.id) ? "Something's waiting · " : ""}${t.isDm ? "You're the DM · " : ""}${whereYouAre(t)}`} />
+        {chats.map((chat) => (
+          <Sheet key={chat.id}>
+            {row(tables.filter((t) => chat.campaigns.some((c) => c.id === t.id)))}
+            <RowLink
+              href={path.group(chat.id)}
+              // A group is called after its first campaign until somebody renames it.
+              title={chat.campaigns.some((c) => c.role && c.title === chat.name) ? "The group" : chat.name}
+              note={`${chat.members.length === 1 ? "Only you" : `${chat.members.length} people`}${chat.campaigns.some((c) => c.mayJoin) ? " · a campaign to join" : ""}`}
+            />
           </Sheet>
         ))}
+        {/* Theirs still, in a group they've left. */}
+        {alone.length > 0 && <Sheet>{row(alone)}</Sheet>}
         {deleted.map((gone) => (
           <Deleted key={gone.id} gone={gone} onRestored={onRetry} />
         ))}

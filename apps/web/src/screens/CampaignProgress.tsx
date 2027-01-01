@@ -1,4 +1,4 @@
-import { Button, Dialog, Page, PassingRoad, SealMark, SpeakingAs } from "@bardcast/app-kit";
+import { Button, Dialog, Page, PassingRoad, RowLink, SealMark, SpeakingAs } from "@bardcast/app-kit";
 import { voiceHues } from "@bardcast/brand";
 import {
   answersOf,
@@ -126,6 +126,7 @@ export function CampaignProgress({
   const [sealPressed, setSealPressed] = useState(false);
   const [seeingParty, setSeeingParty] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [switching, setSwitching] = useState(false);
   /**
    * Someone's first answer to the whole party also presses their seal. Only those: a
    * mark everyone sees is never made from something said in private.
@@ -214,6 +215,9 @@ export function CampaignProgress({
     [campaignData, player.did],
   );
 
+  /** It can all still be heard, and nothing more is said. */
+  const ended = Boolean(campaignData?.campaign.endedAt);
+  const road = ended ? undefined : chat.path;
   const isDm = Boolean(campaignData && campaignData.campaign.dm === player.did);
 
   const chapterList = useMemo((): ChapterView[] => {
@@ -255,9 +259,9 @@ export function CampaignProgress({
   }, [isSample, mySeat, prompts, campaignData, player.did, sent, question]);
 
   /** On the path, and there's somebody for them to say it as. A DM who isn't playing speaks as the DM. */
-  const canSpeak = Boolean(mySeat?.profile) || (isDm && !mySeat);
-  const onPath = chat.path !== undefined && canSpeak;
-  const starter = onPath ? chat.path?.starter : undefined;
+  const canSpeak = !ended && (Boolean(mySeat?.profile) || (isDm && !mySeat));
+  const onPath = road !== undefined && canSpeak;
+  const starter = onPath ? road?.starter : undefined;
 
   /** On the path they're talking to each other, so a question waits to be picked, unless that's what they came for. */
   const everyone: Target = onPath ? { is: "path" } : { is: "table" };
@@ -265,7 +269,7 @@ export function CampaignProgress({
   const turn = target.is === "turn" ? target.prompt : null;
 
   const [hearing, setHearing] = useState<string | null>(null);
-  const { walked, walking } = useWalk(chat.path && posts ? (posts.at(-1)?.key ?? "") : undefined, chat.path !== undefined && hearing !== null);
+  const { walked, walking } = useWalk(road && posts ? (posts.at(-1)?.key ?? "") : undefined, road !== undefined && hearing !== null);
   const heardDid = hearing && posts?.find((p) => p.note?.uri === hearing)?.note?.player;
 
   /** The place the party is in: who's there, and a marker for each spot with something for this player. */
@@ -419,7 +423,7 @@ export function CampaignProgress({
   }
 
   /** "That was me". It's somewhere else in the chat now, so look at all of it again. */
-  const move = pinned
+  const move = pinned || ended
     ? undefined
     : async (note: ChatNote) => {
         await moveToTableApi(liveCampaignId, note.uri);
@@ -427,6 +431,7 @@ export function CampaignProgress({
         await chat.renew().catch(reload);
       };
 
+  const group = campaignData?.chat;
   const told = campaignData?.chapters ?? [];
   /** The words something was said in, so a reply is never mistaken for one to something else. */
   const wordsOf = (key: string) => {
@@ -442,7 +447,7 @@ export function CampaignProgress({
   };
   /** Answer this one next. Undefined when not everyone knows it's there. */
   const replyTo = (p: ChatPost, by: string | undefined, name: string) => {
-    if (!p.thread || pinned) return undefined;
+    if (!p.thread || pinned || ended) return undefined;
     // An aside is answered as yourself unless you say otherwise.
     const inPath = p.path !== undefined && canSpeak;
     const reply: Target = { is: "reply", under: p.thread, to: p.note && p.thread !== p.key ? p.key : undefined, by, name, path: inPath, self: !inPath || p.aside === true };
@@ -464,7 +469,7 @@ export function CampaignProgress({
           <World about="The party reached">{p.place}</World>
           {here && (
             <section aria-label={room.name} className="overflow-hidden rounded-card shadow-card">
-              <PlaceScene template={room.template} characters={room.characters} markers={room.markers} onPick={goTo} disabled={pinned !== null} />
+              <PlaceScene template={room.template} characters={room.characters} markers={room.markers} onPick={goTo} disabled={pinned !== null || ended} />
               <p className="surface-vellum type-muted px-4 py-3">{room.line}</p>
             </section>
           )}
@@ -505,23 +510,34 @@ export function CampaignProgress({
         meta={(spot && room && placeTemplate(room.template).spots.find((s) => s.id === spot)?.label.toLowerCase()) || (askedOf.length > 0 ? `to ${askedOf.join(" and ")}` : undefined)}
         status={answers && (answers.answered.length > 0 || isDm) ? answerCount(answers, nameOf) : undefined}
         share={isDm && campaignData && answers?.waiting.length ? questionMessage(campaignData.id, campaignData.campaign.title, prompt) : null}
-        onAnswer={mine && !over && !pinned && turn !== prompt ? () => setChosen({ is: "turn", prompt }) : undefined}
+        onAnswer={mine && !over && !pinned && !ended && turn !== prompt ? () => setChosen({ is: "turn", prompt }) : undefined}
         onReply={replyTo(p, dmDid, isDm ? "your own question" : "your DM")}
         again={Boolean(mySeat && isAnswered(prompt, mySeat.id, sent))}
       />
     );
   };
-  const coming = chapterList.find((c) => c.state === "gathering");
+  const coming = ended ? undefined : chapterList.find((c) => c.state === "gathering");
   const making = coming?.pipelineStatus && PROCESSING_STATUSES.has(coming.pipelineStatus) ? coming : undefined;
 
   return (
     // Here they speak as their character, in its colour.
     <SpeakingAs value={(mySeat && seals[mySeat.id]) ?? (isDm ? dmSeal : null)}>
-      {chat.path && <PassingRoad walked={walked} ms={walked === 0 ? 0 : WALK_MS} />}
+      {road && <PassingRoad walked={walked} ms={walked === 0 ? 0 : WALK_MS} />}
       <PlayThrough notes={notesIn(posts ?? [])} renew={async () => notesIn(await chat.renew())} onPlaying={setHearing}>
         <Page className="flex flex-1 flex-col p-0">
           <div className="surface-felt sticky top-0 z-2 flex items-center gap-3 border-b border-felt-line px-5 py-1.5">
-            <h1 className="min-w-0 flex-1 truncate font-display text-name">{title}</h1>
+            {group ? (
+              <h1 className="min-w-0 flex-1">
+                <Button look="bare" aria-haspopup="dialog" className="flex min-h-11 w-full min-w-0 flex-col justify-center text-left" onClick={() => setSwitching(true)}>
+                  <span className="block w-full truncate font-display text-name">{title}</span>
+                  <span className="type-meta block w-full truncate">
+                    {group.name === title ? "The group" : group.name} <span aria-hidden>▾</span>
+                  </span>
+                </Button>
+              </h1>
+            ) : (
+              <h1 className="min-w-0 flex-1 truncate font-display text-name">{title}</h1>
+            )}
             {partyList.length > 0 && (
               <Button look="bare" aria-haspopup="dialog" aria-label="The party, and who's ready" className="flex min-h-11 items-center" onClick={() => setSeeingParty(true)}>
                 {partyList.map((p) => (
@@ -552,6 +568,12 @@ export function CampaignProgress({
             )}
           </div>
 
+          {ended ? (
+            <footer className="surface-felt sticky bottom-0 z-2 border-t border-felt-line px-5 pt-4 bc-talk">
+              <p>This campaign has ended.</p>
+              <p className="type-muted">You can still listen to everything in it.{isDm && " You can open it again from the console."}</p>
+            </footer>
+          ) : (
           <TalkDock
               ref={dock}
               target={target}
@@ -566,7 +588,7 @@ export function CampaignProgress({
               below={below}
               busy={pinned !== null}
               party={
-                chat.path && (
+                road && (
                   <Party
                     walking={walking}
                     speaking={partyList.find((p) => p.player === heardDid)?.id}
@@ -579,6 +601,7 @@ export function CampaignProgress({
               onBusy={(on) => setPinned(on ? target : null)}
               onSend={isSample ? null : send}
             />
+          )}
         </Page>
       </PlayThrough>
       {seeingParty && (
@@ -604,7 +627,20 @@ export function CampaignProgress({
           </div>
         </Dialog>
       )}
-      {leaving && <LeaveDialog campaignId={liveCampaignId} campaignTitle={title} did={player.did} onClose={() => setLeaving(false)} onDone={onLeft} />}
+      {switching && group && (
+        <Dialog label="Where to?" className="w-dialog" onClose={() => setSwitching(false)}>
+          <div className="sheet">
+            {group.others.map((c) => (
+              <RowLink key={c.id} href={path.campaign(c.id)} title={c.title} />
+            ))}
+            <RowLink href={path.group(group.id)} title="The group" note={`${group.name} · who's in it, and everything you play`} />
+            <Button look="quiet" className="self-start" onClick={() => setSwitching(false)}>
+              Close
+            </Button>
+          </div>
+        </Dialog>
+      )}
+      {leaving && <LeaveDialog from={{ campaignId: liveCampaignId }} name={title} did={player.did} onClose={() => setLeaving(false)} onDone={onLeft} />}
     </SpeakingAs>
   );
 }

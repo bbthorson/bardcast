@@ -1,31 +1,34 @@
 import { Button, Dialog, Notice } from "@bardcast/app-kit";
 import type { LeavingPreview } from "@bardcast/domain";
 import { useEffect, useState } from "react";
-import { fetchLeavingApi, leaveCampaignApi } from "../../api.js";
+import { fetchLeavingApi, leaveApi, type Leaving } from "../../api.js";
 
 const recordings = (n: number) => (n === 1 ? "1 recording" : `${n} recordings`);
 
 /**
- * Leaving a campaign, or as its DM taking a player out of it. Says what goes
+ * Leaving a campaign or a whole group, or as its DM or admin taking somebody out. Says what goes
  * and what stays before anything does (docs/campaign-recordings.md, "Decision 2").
  */
 export function LeaveDialog({
-  campaignId,
-  campaignTitle,
+  from,
+  name,
   did,
   removing,
   onClose,
   onDone,
 }: {
-  campaignId: string;
-  campaignTitle: string;
+  from: Leaving;
+  /** What it's called. */
+  name: string;
   /** Who's going. */
   did: string;
-  /** The player's name, when it's the DM taking them out. */
+  /** The player's name, when somebody else is taking them out. */
   removing?: string;
   onClose: () => void;
   onDone: () => void;
 }) {
+  const group = "chatId" in from;
+  const id = group ? from.chatId : from.campaignId;
   const [preview, setPreview] = useState<LeavingPreview | null>(null);
   const [deleteToo, setDeleteToo] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -33,7 +36,7 @@ export function LeaveDialog({
 
   useEffect(() => {
     let cancelled = false;
-    fetchLeavingApi(campaignId, did)
+    fetchLeavingApi(group ? { chatId: id } : { campaignId: id }, did)
       // Not knowing is worth saying, and no reason to keep anyone in.
       .catch((): LeavingPreview => ({ inAccount: 0, onlyHere: 0, unsure: true }))
       .then((found) => {
@@ -42,13 +45,13 @@ export function LeaveDialog({
     return () => {
       cancelled = true;
     };
-  }, [campaignId, did]);
+  }, [group, id, did]);
 
   const go = async () => {
     setBusy(true);
     setError(null);
     try {
-      await leaveCampaignApi(campaignId, did, { deleteRecordings: deleteToo });
+      await leaveApi(from, did, { deleteRecordings: deleteToo });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setBusy(false);
@@ -58,15 +61,24 @@ export function LeaveDialog({
   };
 
   const whose = removing ? "their" : "your";
-  const title = removing ? `Remove ${removing} from ${campaignTitle}?` : `Leave ${campaignTitle}?`;
+  const title = removing ? `Remove ${removing} from ${name}?` : `Leave ${name}?`;
   return (
     <Dialog label={title} className="w-dialog" onClose={onClose}>
       <div className="sheet">
         <h2 className="type-h2">{title}</h2>
         <p className="type-muted">
           {removing
-            ? "What they've said goes from the chat, for you and the party, and new chapters won't use it or their voice. Chapters already told stay. Invite links you've already sent stop working, so make a new one for anyone still to join."
-            : "What you've said goes from the chat, for everyone, and new chapters won't use it or your voice. Chapters already told stay. Your character is still yours."}
+            ? `${group ? "They leave every campaign in the group. " : ""}What they've said goes from the chat, for you and the party, and new chapters won't use it or their voice. Chapters already told stay.`
+            : `${group ? "You leave every campaign in the group. " : ""}What you've said goes from the chat, for everyone, and new chapters won't use it or your voice. Chapters already told stay. Your character is still yours.`}
+        </p>
+        <p className="type-small">
+          {removing
+            ? group
+              ? "Any campaign they're the DM of ends. Invite links already sent stop working, so make a new one for anyone still to join."
+              : "They're still in the group, but can't join this campaign again unless you let them, from the console."
+            : group
+              ? "You'd need a new invite to come back."
+              : "You're still in the group, so you can join again from there."}
         </p>
         {preview === null && <p className="type-small">Checking what {removing ? "they've" : "you've"} recorded…</p>}
         {preview && (preview.onlyHere > 0 || preview.unsure) && (

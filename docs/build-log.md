@@ -239,12 +239,32 @@ Play between chapters. Decisions, data and build order in [`docs/places.md`](pla
 - [x] Leaving a campaign, and the DM taking a player out ([`docs/campaign-recordings.md`](campaign-recordings.md)).
 - [x] Deleting a campaign, bringing it back, and until it goes downloading its chapters and choosing what goes from your own account ([`docs/deleting-a-campaign.md`](deleting-a-campaign.md)).
 - [x] Deleting one for good after seven days.
+- [ ] "Bring it back", pressed after the seven days on a page left open, should say the campaign has been deleted for good.
+- [ ] A player with a campaign open when its DM deletes it should be told, rather than see it until the page refreshes.
 - [ ] Camp: between chapters the party stays where the last one ended.
 - [ ] The map: stops and forks, from the DM's notes.
 - [x] The path: between places the characters talk to each other, and it counts ([`docs/play.md`](play.md)).
 - [ ] Playing it: rolling, talking alone with the DM, exploring and battle.
 - [ ] A trail with no campaign: friends' characters talking, by invitation, without a DM ([`docs/play.md`](play.md)).
 - [ ] More to do: creation as the path.
+
+## Next — A group chat where you're your character
+
+Agreed 2027-01-01. The whole idea is in [`docs/group-chat.md`](group-chat.md), and its first piece in [`docs/chats.md`](chats.md).
+
+- [x] A chat's own record: every campaign has one. On screen it's "the group".
+- [x] Invites are to the chat.
+- [x] Up to three campaigns running in one, started by anyone in it. Ending one. Leaving the chat, and choosing its admins.
+- [ ] A DM leaving a campaign, and handing it over.
+- [ ] The Lantern as a tavern, with a board for your chats and your room for settings.
+- [ ] The chat's own page, and the DM running a campaign from the chat. The console goes.
+- [ ] Reactions and inspiration.
+- [ ] Try Bluesky's group host, so a chat can be a real atproto group.
+
+To talk about after that:
+
+- **A headless design,** so different worlds can load different UIs, as in Takes.
+- **Onboarding and the marketing site,** again.
 
 ## Explicitly out of MVP
 

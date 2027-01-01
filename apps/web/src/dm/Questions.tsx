@@ -237,7 +237,7 @@ export function Questions({
                 <span className="type-muted mt-1 block text-note">
                   {new Date(p.createdAt).toLocaleString()} · for{" "}
                   {p.audience && p.audience.length > 0
-                    ? p.audience.map((u) => nameById[u.replace(/^at:\/\//, "")] ?? u).join(", ")
+                    ? p.audience.map((u) => nameById[u.replace(/^at:\/\//, "")] ?? "someone who left").join(", ")
                     : "the whole party"}
                   {p.answers && p.answers.answered.length + p.answers.waiting.length > 0 && (
                     <>

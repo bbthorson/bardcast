@@ -1,4 +1,4 @@
-import type { CreationView, OwnCharacter, Player } from "@bardcast/domain";
+import type { ChatSummary, CreationView, OwnCharacter, Player } from "@bardcast/domain";
 import { expect, it } from "vitest";
 import type { Table } from "../tables.js";
 import { upNextActions, whoIsIn } from "./Home.js";
@@ -30,4 +30,22 @@ it("leaves friends who are only talking alone, until there's a story", () => {
   const keys = (t: Table) => upNextActions(me, [t], new Set(), new Map(), null).map((a) => a.key);
   expect(keys(table({}))).toEqual([]);
   expect(keys(table({ prompts: [{}] as unknown as Table["prompts"] }))).toEqual(["voice"]);
+});
+
+it("asks nothing of you in a campaign that's ended, but still tells you of an episode you haven't heard", () => {
+  const me = { did: "did:plc:me" } as Player;
+  const ended = { id: "campaign.x", campaign: { title: "X", party: [], endedAt: "2027-01-01T00:00:00Z" }, isDm: true, prompts: [{}], chapters: [], heardThrough: 0, names: {}, myCharacterId: null, partial: false } as unknown as Table;
+  const keys = (t: Table) => upNextActions(me, [t], new Set(), new Map(), null).map((a) => a.key);
+  expect(keys(ended)).toEqual([]);
+  expect(keys({ ...ended, isDm: false, prompts: [], chapters: [{ status: "ready", index: 1, title: "One" }] as unknown as Table["chapters"] })).toEqual(["episode:campaign.x"]);
+});
+
+it("points you to a campaign your friends are playing, until you're in one with them", () => {
+  const me = { did: "did:plc:me" } as Player;
+  const campaign = { id: "campaign.a", title: "A", dm: "did:plc:dm", players: [], role: null, mayJoin: true };
+  const keys = (...campaigns: object[]) => upNextActions(me, [], new Set(), new Map(), null, [{ id: "chat.1", name: "Friends", members: [], start: "yes", campaigns } as unknown as ChatSummary]).map((a) => a.key);
+  expect(keys(campaign)).toEqual(["join:chat.1"]);
+  expect(keys({ ...campaign, mayJoin: false })).toEqual([]);
+  expect(keys(campaign, { ...campaign, id: "campaign.b", role: "member", mayJoin: false })).toEqual([]);
+  expect(keys(campaign, { ...campaign, id: "campaign.b", role: "member", mayJoin: false, endedAt: "2027-01-01T00:00:00Z" })).toEqual(["join:chat.1"]);
 });

@@ -1,11 +1,21 @@
 import { isAllowedAudioMimeType, MAX_AUDIO_UPLOAD_BYTES, type Campaign, type Player } from "@bardcast/domain";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { z } from "zod";
 import { AtprotoIdentityProvider } from "../adapters/atproto/identity-provider.js";
 import type { CoreServices } from "../ports/index.js";
-import { campaignRole, mayHost, type CampaignRole } from "../use-cases/index.js";
+import { AccountError, campaignRole, LeavingError, PeopleError, SeatError, type CampaignRole } from "../use-cases/index.js";
 
 export const SEAT_ERROR_STATUS = { not_found: 404, forbidden: 403, conflict: 409 } as const;
+
+export const LeaveSchema = z.object({ deleteRecordings: z.boolean().optional() });
+
+/** What to answer when who's in something, or what's in it, couldn't be changed. Anything else is thrown again. */
+export function refusal(c: Context, err: unknown): Response {
+  if (err instanceof AccountError) return c.json({ error: "conflict", message: err.message }, 409);
+  if (err instanceof SeatError || err instanceof LeavingError || err instanceof PeopleError) return c.json({ error: err.code, message: err.message }, SEAT_ERROR_STATUS[err.code]);
+  throw err;
+}
 
 export async function resolvePlayer(c: Context, svc: CoreServices): Promise<Player | null> {
   const session = await svc.identity.resolveSession(c.req.raw.headers);
@@ -61,7 +71,8 @@ export async function requireCampaignMember(
   c: Context,
   svc: CoreServices,
   campaignId: string,
-  opts: { dmOnly?: boolean } = {},
+  /** Once a campaign has ended, nothing but reading it goes through unless the route says so. */
+  opts: { dmOnly?: boolean; evenIfEnded?: boolean } = {},
 ): Promise<{ player: Player; campaign: Campaign; role: CampaignRole } | Response> {
   const player = await resolvePlayer(c, svc);
   if (!player) {
@@ -78,6 +89,9 @@ export async function requireCampaignMember(
   if (opts.dmOnly && role !== "dm") {
     return c.json({ error: "forbidden", message: "Only the campaign DM can perform this action." }, 403);
   }
+  if (campaign.endedAt && c.req.method !== "GET" && !opts.evenIfEnded) {
+    return c.json({ error: "ended", message: "This campaign has ended. You can still listen to everything in it." }, 409);
+  }
   return { player, campaign, role };
 }
 
@@ -91,8 +105,5 @@ export const audioBodyLimit = bodyLimit({
     ),
 });
 
-/** Refuse whoever may not host, before anything's made or paid for. */
-export async function refuseNonHost(c: Context, svc: CoreServices, player: Player): Promise<Response | null> {
-  if (await mayHost(svc, player.did)) return null;
-  return c.json({ error: "not_a_host", message: "Hosting is by invitation for now." }, 403);
-}
+/** What whoever may not host is told, before anything's made or paid for. */
+export const notAHost = (c: Context): Response => c.json({ error: "not_a_host", message: "Hosting is by invitation for now." }, 403);

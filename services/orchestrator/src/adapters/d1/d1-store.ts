@@ -22,7 +22,7 @@ import type {
   ToForget,
   Whisper,
 } from "@bardcast/domain";
-import type { CampaignInvite, DeletedCampaign, SheetVersion, SpaceOwner, Store, StoredCreation } from "../../ports/store.js";
+import type { Chat, ChatMember, ChatWithCampaigns, DeletedCampaign, Invite, SheetVersion, SpaceOwner, Store, StoredCreation } from "../../ports/store.js";
 import { parseJson, type D1Database } from "./d1.js";
 
 type DataRow = { data: string };
@@ -43,9 +43,16 @@ const OF_A_CAMPAIGN = [
   "kept_answers",
   "table_talk",
   "access_changes",
-  "campaign_invites",
+  "chat_campaigns",
   "deleted_campaigns",
 ];
+
+/** The chat of campaign 1, if that's all there is in it: no other campaign, and nobody. */
+const EMPTY_WITHOUT =
+  "SELECT chat_id FROM chat_campaigns GROUP BY chat_id HAVING COUNT(*) = 1 AND MIN(campaign_id) = ?1 AND NOT EXISTS (SELECT 1 FROM chat_members m WHERE m.chat_id = chat_campaigns.chat_id)";
+
+/** The chats person 1 is in. */
+const THEIR_CHATS = "SELECT chat_id FROM chat_members WHERE did = ?1";
 
 /**
  * Cloudflare D1 (SQLite) implementation of the Store port. Mirrors
@@ -136,6 +143,8 @@ export class D1Store implements Store {
     await this.db.batch(
       [
         "DELETE FROM question_copies WHERE prompt_uri IN (SELECT json_extract(data, '$.antiphonyPromptUri') FROM prompts WHERE campaign_id = ?1)",
+        `DELETE FROM chat_invites WHERE chat_id IN (${EMPTY_WITHOUT})`,
+        `DELETE FROM chats WHERE id IN (${EMPTY_WITHOUT})`,
         ...OF_A_CAMPAIGN.map((table) => `DELETE FROM ${table} WHERE campaign_id = ?1`),
         "DELETE FROM campaigns WHERE id = ?1",
       ].map((sql) => this.db.prepare(sql).bind(id)),
@@ -153,31 +162,100 @@ export class D1Store implements Store {
     });
   }
 
-  async createInvite(code: string, campaignId: string, createdBy: string, createdAt?: string): Promise<void> {
+  async startChat({ id, name, startedBy, createdAt, members }: Chat, campaignId: string): Promise<void> {
+    // The campaign goes in last: until then it has no chat, so the others can tell they're first. A batch is all or nothing.
+    const first = "NOT EXISTS (SELECT 1 FROM chat_campaigns WHERE campaign_id = ?1)";
+    await this.db.batch([
+      this.db.prepare(`INSERT OR IGNORE INTO chats (id, name, started_by, created_at) SELECT ?2, ?3, ?4, ?5 WHERE ${first}`).bind(campaignId, id, name, startedBy, createdAt),
+      ...members.map((m) =>
+        this.db
+          .prepare(`INSERT OR IGNORE INTO chat_members (chat_id, did, admin, character_id, joined_at) SELECT ?2, ?3, ?4, ?5, ?6 WHERE ${first}`)
+          .bind(campaignId, id, m.did, m.admin ? 1 : 0, m.character ?? null, m.joinedAt),
+      ),
+      this.db.prepare("INSERT OR IGNORE INTO chat_campaigns (campaign_id, chat_id) VALUES (?1, ?2)").bind(campaignId, id),
+    ]);
+  }
+
+  async getChatOf(campaignId: string): Promise<string | null> {
+    const row = await this.db.prepare("SELECT chat_id AS chatId FROM chat_campaigns WHERE campaign_id = ?1").bind(campaignId).first<{ chatId: string }>();
+    return row?.chatId ?? null;
+  }
+
+  async getChat(id: string): Promise<ChatWithCampaigns | null> {
+    return (await this.chats("?1", id))[0] ?? null;
+  }
+
+  async listChats(did: string): Promise<ChatWithCampaigns[]> {
+    return this.chats(THEIR_CHATS, did);
+  }
+
+  private async chats(which: string, value: string): Promise<ChatWithCampaigns[]> {
+    const all = async <T>(sql: string) => (await this.db.prepare(sql).bind(value).all<T>()).results;
+    const [chats, members, campaigns] = await Promise.all([
+      all<{ id: string; name: string; startedBy: string; createdAt: string }>(`SELECT id, name, started_by AS startedBy, created_at AS createdAt FROM chats WHERE id IN (${which}) ORDER BY created_at DESC, id`),
+      all<{ chatId: string; did: string; admin: number; character: string | null; joinedAt: string }>(
+        `SELECT chat_id AS chatId, did, admin, character_id AS character, joined_at AS joinedAt FROM chat_members WHERE chat_id IN (${which}) ORDER BY admin DESC, joined_at, did`,
+      ),
+      all<{ chatId: string; id: string }>(`SELECT chat_id AS chatId, campaign_id AS id FROM chat_campaigns WHERE chat_id IN (${which}) ORDER BY campaign_id`),
+    ]);
+    return chats.map((chat) => ({
+      ...chat,
+      members: members.filter((m) => m.chatId === chat.id).map((m) => ({ did: m.did, admin: m.admin === 1, joinedAt: m.joinedAt, ...(m.character ? { character: m.character } : {}) })),
+      campaigns: campaigns.filter((c) => c.chatId === chat.id).map((c) => c.id),
+    }));
+  }
+
+  async addChatMember(chatId: string, { did, admin, character, joinedAt }: ChatMember): Promise<void> {
     await this.exec(
-      `INSERT INTO campaign_invites (code, campaign_id, created_by, created_at) VALUES (?1, ?2, ?3, ?4)`,
-      code,
-      campaignId,
-      createdBy,
-      createdAt ?? new Date().toISOString(),
+      `INSERT INTO chat_members (chat_id, did, admin, character_id, joined_at) VALUES (?1, ?2, ?3, ?4, ?5)
+       ON CONFLICT (chat_id, did) DO UPDATE SET character_id = COALESCE(character_id, ?4)`,
+      chatId,
+      did,
+      admin ? 1 : 0,
+      character ?? null,
+      joinedAt,
     );
   }
 
-  async getInvite(code: string): Promise<CampaignInvite | null> {
-    return this.db
-      .prepare(
-        `SELECT code, campaign_id AS campaignId, created_by AS createdBy, created_at AS createdAt FROM campaign_invites WHERE code = ?1`,
-      )
-      .bind(code)
-      .first<CampaignInvite>();
+  async deleteChatMember(chatId: string, did: string): Promise<void> {
+    await this.exec("DELETE FROM chat_members WHERE chat_id = ?1 AND did = ?2", chatId, did);
   }
 
-  async deleteInvite(code: string): Promise<void> {
-    await this.exec("DELETE FROM campaign_invites WHERE code = ?1", code);
+  async setChatAdmin(chatId: string, did: string, admin: boolean): Promise<void> {
+    await this.exec("UPDATE chat_members SET admin = ?3 WHERE chat_id = ?1 AND did = ?2", chatId, did, admin ? 1 : 0);
   }
 
-  async deleteInvites(campaignId: string): Promise<void> {
-    await this.exec("DELETE FROM campaign_invites WHERE campaign_id = ?1", campaignId);
+  async renameChat(chatId: string, name: string): Promise<void> {
+    await this.exec("UPDATE chats SET name = ?2 WHERE id = ?1", chatId, name);
+  }
+
+  async deleteChat(chatId: string): Promise<void> {
+    await this.db.batch(
+      ["DELETE FROM chat_invites WHERE chat_id = ?1", "DELETE FROM chat_members WHERE chat_id = ?1", "DELETE FROM chats WHERE id = ?1"].map((sql) => this.db.prepare(sql).bind(chatId)),
+    );
+  }
+
+  async listCampaignsWithoutChat(limit: number): Promise<Array<{ id: string; campaign: Campaign }>> {
+    const { results } = await this.db
+      .prepare("SELECT id, data FROM campaigns WHERE NOT EXISTS (SELECT 1 FROM chat_campaigns c WHERE c.campaign_id = campaigns.id) ORDER BY created_at LIMIT ?1")
+      .bind(limit)
+      .all<{ id: string; data: string }>();
+    return results.flatMap((r) => {
+      const campaign = parseJson<Campaign>(r.data);
+      return campaign ? [{ id: r.id, campaign }] : [];
+    });
+  }
+
+  async createInvite({ code, chatId, createdBy, createdAt }: Invite): Promise<void> {
+    await this.exec("INSERT INTO chat_invites (code, chat_id, created_by, created_at) VALUES (?1, ?2, ?3, ?4)", code, chatId, createdBy, createdAt);
+  }
+
+  async getInvite(code: string): Promise<Invite | null> {
+    return this.db.prepare("SELECT code, chat_id AS chatId, created_by AS createdBy, created_at AS createdAt FROM chat_invites WHERE code = ?1").bind(code).first<Invite>();
+  }
+
+  async deleteInvites(chatId: string): Promise<void> {
+    await this.exec("DELETE FROM chat_invites WHERE chat_id = ?1", chatId);
   }
 
   async getCharacter(id: string): Promise<CharacterProfile | null> {

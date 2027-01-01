@@ -223,9 +223,30 @@ export const D1_SCHEMA: readonly string[] = [
     campaign_id TEXT PRIMARY KEY,
     added_at TEXT NOT NULL
   )`,
-  `CREATE TABLE IF NOT EXISTS campaign_invites (
+  // Who's together, and what they play (use-cases/chats.ts). Members are rows, so two joining at once can't undo each other.
+  `CREATE TABLE IF NOT EXISTS chats (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    started_by TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS chat_members (
+    chat_id TEXT NOT NULL,
+    did TEXT NOT NULL,
+    admin INTEGER NOT NULL DEFAULT 0,
+    character_id TEXT,
+    joined_at TEXT NOT NULL,
+    PRIMARY KEY (chat_id, did)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_chat_members_did ON chat_members (did)`,
+  `CREATE TABLE IF NOT EXISTS chat_campaigns (
+    campaign_id TEXT PRIMARY KEY,
+    chat_id TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_chat_campaigns_chat_id ON chat_campaigns (chat_id)`,
+  `CREATE TABLE IF NOT EXISTS chat_invites (
     code TEXT PRIMARY KEY,
-    campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+    chat_id TEXT NOT NULL,
     created_by TEXT NOT NULL,
     created_at TEXT NOT NULL
   )`,

@@ -2,7 +2,7 @@ import { Button, Field, Notice, Page, QuestionSheet, Section, Sheet } from "@bar
 import { color, voice as lines, voiceColor } from "@bardcast/brand";
 import { askedByNarrator, firstImpression, openerOf, isPersonality, optionLabel, placeTemplate, playOwnSheet, type CharacterSheet, type Creation, type CreationAttribute, type CreationView, type FirstImpression } from "@bardcast/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchMyCharacters, joinCampaignApi } from "../api.js";
+import { fetchMyCharacters, joinCampaignApi, type Joined } from "../api.js";
 import { Backdrop } from "../components/Backdrop.js";
 import { Fog } from "../components/Fog.js";
 import { SheetNumbers } from "../components/SheetNumbers.js";
@@ -60,7 +60,7 @@ export function SessionZero({
   onBack: () => void;
   /** They threw this one away and began another. */
   onStartedOver: (id: string) => void;
-  onSeated: (campaignId: string) => void;
+  onSeated: (to: Joined) => void;
 }) {
   const [view, setShown] = useState<CreationView | null>(null);
   // Several things ask at once, and an older answer can arrive after a newer one.
@@ -323,7 +323,7 @@ export function SessionZero({
                   onConfirm={(abilities, increases) => run("confirm", async () => {
                     const kept = await creations.confirm(did, id, abilities, increases);
                     // Their friends are in there. If this fails they're kept, and TakeSeat tries again.
-                    if (inviteCode && kept.creation.character) onSeated((await joinCampaignApi(inviteCode, did, kept.creation.character)).campaignId);
+                    if (inviteCode && kept.creation.character) onSeated(await joinCampaignApi(inviteCode, did, kept.creation.character));
                     return kept;
                   })}
                 />
@@ -763,7 +763,7 @@ function TakeSeat({
   name: string;
   code: string;
   characterId: string;
-  onSeated: (campaignId: string) => void;
+  onSeated: (to: Joined) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -771,7 +771,7 @@ function TakeSeat({
     setBusy(true);
     setError(null);
     try {
-      onSeated((await joinCampaignApi(code, did, characterId)).campaignId);
+      onSeated(await joinCampaignApi(code, did, characterId));
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -780,7 +780,7 @@ function TakeSeat({
   return (
     <Sheet>
       <h2 className="type-h2">This is the place.</h2>
-      <p className="type-muted">{name} is yours to keep. Go in, and you've joined your DM's campaign.</p>
+      <p className="type-muted">{name} is yours to keep. Go in, and you've joined your friends.</p>
       <Button look="candle" className="self-start" disabled={busy} onClick={sit}>
         {busy ? "Going in…" : `Go in as ${name}`}
       </Button>

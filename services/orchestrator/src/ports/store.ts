@@ -48,11 +48,36 @@ export interface DeletedCampaign {
   questionsGone: boolean;
 }
 
-export interface CampaignInvite {
+/** A way into a chat. */
+export interface Invite {
   code: string;
-  campaignId: string;
+  chatId: string;
   createdBy: string;
-  createdAt?: string;
+  createdAt: string;
+}
+
+export interface ChatMember {
+  did: string;
+  /** Looks after the chat. It says nothing about its campaigns. */
+  admin: boolean;
+  /** The character they came as, if they've chosen one. */
+  character?: string;
+  joinedAt: string;
+}
+
+/** A group of friends and the campaigns they play (docs/chats.md). */
+export interface Chat {
+  id: string;
+  name: string;
+  /** Whoever started it. If they may host, anyone in it may start a campaign (use-cases/hosts.ts). */
+  startedBy: string;
+  createdAt: string;
+  members: ChatMember[];
+}
+
+export interface ChatWithCampaigns extends Chat {
+  /** The id of every campaign in it, deleted ones too. */
+  campaigns: string[];
 }
 
 /**
@@ -83,17 +108,38 @@ export interface Store {
   /** Everybody's that were deleted before this. */
   listDeletedBefore(before: string): Promise<DeletedCampaign[]>;
   /**
-   * Delete a campaign and everything kept about it, all at once, for good. Only
+   * Delete a campaign and everything kept about it, all at once, for good. Its chat
+   * stays, unless there's nobody and nothing left in that. Only
    * use-cases/delete-for-good.ts does: these rows say what else there is to delete.
    */
   forgetCampaign(id: string): Promise<void>;
 
-  // campaign invites
-  createInvite(code: string, campaignId: string, createdBy: string, createdAt?: string): Promise<void>;
-  getInvite(code: string): Promise<CampaignInvite | null>;
-  deleteInvite(code: string): Promise<void>;
-  /** Every invite to a campaign. */
-  deleteInvites(campaignId: string): Promise<void>;
+  // chats: who's together, apart from what they play
+  /**
+   * Put this campaign in a chat, making that if it isn't there, unless the campaign has one already. All
+   * or nothing, and whoever's second changes nothing: two may try at once.
+   */
+  startChat(chat: Chat, campaignId: string): Promise<void>;
+  /** The chat a campaign is in. */
+  getChatOf(campaignId: string): Promise<string | null>;
+  getChat(id: string): Promise<ChatWithCampaigns | null>;
+  /** The chats this person is in, newest first. */
+  listChats(did: string): Promise<ChatWithCampaigns[]>;
+  /** Somebody already in it stays as they were, unless they hadn't come as anybody yet. */
+  addChatMember(chatId: string, member: ChatMember): Promise<void>;
+  deleteChatMember(chatId: string, did: string): Promise<void>;
+  setChatAdmin(chatId: string, did: string, admin: boolean): Promise<void>;
+  renameChat(chatId: string, name: string): Promise<void>;
+  /** The chat, its members and its invites. The caller has checked there are no campaigns in it. */
+  deleteChat(chatId: string): Promise<void>;
+  /** Campaigns from before there were chats, deleted ones too. */
+  listCampaignsWithoutChat(limit: number): Promise<Array<{ id: string; campaign: Campaign }>>;
+
+  // invites
+  createInvite(invite: Invite): Promise<void>;
+  getInvite(code: string): Promise<Invite | null>;
+  /** Every invite to a chat. */
+  deleteInvites(chatId: string): Promise<void>;
 
   // characters and their derived signal
   getCharacter(id: string): Promise<CharacterProfile | null>;

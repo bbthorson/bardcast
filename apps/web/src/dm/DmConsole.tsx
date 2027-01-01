@@ -19,7 +19,7 @@ import { PlaceSection } from "./PlaceSection.js";
 import { Questions } from "./Questions.js";
 import { LeaveDialog } from "../components/campaign/LeaveDialog.js";
 import { DeleteDialog } from "./DeleteDialog.js";
-import { createInviteApi, fetchCampaignDetail, fetchCampaignPrompts, fetchPartyReadiness, fetchSecrets } from "../api.js";
+import { createInviteApi, fetchCampaignDetail, fetchCampaignPrompts, fetchPartyReadiness, fetchSecrets, letBackInApi, setEndedApi } from "../api.js";
 import { memberName } from "../names.js";
 import type { Table } from "../tables.js";
 import { useMayHost } from "../hosting.js";
@@ -160,7 +160,25 @@ export default function DmConsole({
     [party],
   );
   const level = campaignDetail?.campaign.readiness ?? DEFAULT_READINESS;
-  const isOwner = !campaignDetail || campaignDetail.campaign.dm === did;
+  const runsIt = !campaignDetail || campaignDetail.campaign.dm === did;
+  const ended = Boolean(campaignDetail?.campaign.endedAt);
+  /** Nothing new is asked or made in one that's ended. */
+  const isOwner = runsIt && !ended;
+  const group = campaignDetail?.chat;
+  const [changing, setChanging] = useState(false);
+
+  /** Something about the campaign itself. */
+  async function change(work: () => Promise<void>) {
+    setChanging(true);
+    try {
+      await work();
+      await refreshCampaign(selectedCampaignId);
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : String(err));
+    } finally {
+      setChanging(false);
+    }
+  }
 
   async function handleMintInvite() {
     if (!selectedCampaignId) return;
@@ -272,7 +290,8 @@ export default function DmConsole({
             <p className="type-eyebrow">DM console</p>
             <h1 className="type-h1">{campaignDetail?.campaign.title ?? (selectedCampaignId ? "Your campaign" : "No campaigns yet")}</h1>
             {campaignDetail?.campaign.premise && <p className="type-muted">{campaignDetail.campaign.premise}</p>}
-            {campaignDetail && !isOwner && <p className="type-muted text-on">You're a player in this campaign, so you can look but not change anything here.</p>}
+            {ended && <p className="type-muted text-on">This campaign has ended. Everyone in it can still listen.</p>}
+            {campaignDetail && !runsIt && <p className="type-muted text-on">You're a player in this campaign, so you can look but not change anything here.</p>}
           </div>
           {campaigns.length > 1 && (
             <Field label="Campaign" className="max-w-full">
@@ -309,7 +328,7 @@ export default function DmConsole({
                   {copiedInvite ? "Copied link" : "Copy invite link"}
                 </Button>
               </>
-            ) : campaignDetail && isOwner ? (
+            ) : campaignDetail && isOwner && group?.admin ? (
               <Button look="paper" onClick={() => void handleMintInvite()} disabled={isMintingInvite}>
                 {isMintingInvite ? "Creating…" : "New invite link"}
               </Button>
@@ -317,6 +336,11 @@ export default function DmConsole({
             <Button look="paper" href={path.campaign(selectedCampaignId)}>
               View campaign
             </Button>
+            {group && (
+              <Button look="paper" href={path.group(group.id)}>
+                The group
+              </Button>
+            )}
             <Button look="quiet" onClick={() => void refreshCampaign(selectedCampaignId)}>
               Refresh
             </Button>
@@ -334,15 +358,13 @@ export default function DmConsole({
 
         {removing && campaignDetail && (
           <LeaveDialog
-            campaignId={campaignDetail.id}
-            campaignTitle={campaignDetail.campaign.title}
+            from={{ campaignId: campaignDetail.id }}
+            name={campaignDetail.campaign.title}
             did={removing.did}
             removing={removing.name}
             onClose={() => setRemoving(null)}
             onDone={() => {
               setRemoving(null);
-              // The link on screen stopped working with them.
-              setInviteCode(null);
               void refreshCampaign(campaignDetail.id);
             }}
           />
@@ -353,7 +375,7 @@ export default function DmConsole({
         {/* Readiness Gate Section */}
         <Panel
           title="Next chapter"
-          note={readiness?.ready ? "Everyone's ready. You can make the next chapter." : "Waiting on answers from the party."}
+          note={ended ? undefined : readiness?.ready ? "Everyone's ready. You can make the next chapter." : "Waiting on answers from the party."}
           aside={
             <div className="flex flex-wrap items-center gap-2.5">
               <Button
@@ -405,7 +427,7 @@ export default function DmConsole({
           </div>
 
           {characterIds.length === 0 ? (
-            <p className="type-muted">No players yet. Make an invite link above and send it to them.</p>
+            <p className="type-muted">{group && group.name !== campaignDetail?.campaign.title ? "No players yet. Everyone in the group can see it and join." : "No players yet. Make an invite link above and send it to them."}</p>
           ) : readiness ? (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(min(--spacing(62.5),100%),1fr))] gap-3.5">
               {Object.entries(readiness.perCharacter).map(([id, r]) => {
@@ -418,7 +440,7 @@ export default function DmConsole({
                     campaignId={selectedCampaignId}
                     displayName={name}
                     r={r}
-                    onRemove={isOwner && player && player !== did ? () => setRemoving({ did: player, name }) : undefined}
+                    onRemove={runsIt && player && player !== did ? () => setRemoving({ did: player, name }) : undefined}
                   />
                 );
               })}
@@ -454,7 +476,7 @@ export default function DmConsole({
         />
 
         {/* What players told the DM unasked. Nothing here is waiting on the DM. */}
-        {isOwner && (secrets === null || secrets.length > 0) && (
+        {runsIt && (secrets === null || secrets.length > 0) && (
           <Panel
             title="Told only to you"
             note={
@@ -471,7 +493,7 @@ export default function DmConsole({
                 load={() => fetchSecrets(selectedCampaignId)}
                 nameOf={(id) => nameById[id]}
                 extra={({ transcript }, name) =>
-                  transcript && (
+                  transcript && isOwner && (
                     <Button className="mt-1" onClick={() => addSecretToNote(name, transcript)}>
                       Add to the chapter note
                     </Button>
@@ -496,7 +518,31 @@ export default function DmConsole({
           onChanged={() => refreshCampaign(selectedCampaignId)}
         />
 
-        {isOwner && campaignDetail && (
+        {runsIt && campaignDetail?.removed && (
+          <Panel title="Taken out" note="They can't join this campaign again unless you let them.">
+            {campaignDetail.removed.map((r) => (
+              <div key={r.did} className="flex items-center justify-between gap-3">
+                <span className="min-w-0 wrap-anywhere">{r.name ?? "Someone who left"}</span>
+                <Button disabled={changing} onClick={() => void change(() => letBackInApi(campaignDetail.id, r.did))}>
+                  Let them back in
+                </Button>
+              </div>
+            ))}
+          </Panel>
+        )}
+
+        {runsIt && campaignDetail && (
+          <Panel
+            title={ended ? "Open this campaign again" : "End this campaign"}
+            note={ended ? "Everyone in it can talk and answer again." : "Everyone keeps what's been said and told, to listen to. Nobody can add to it. You can open it again."}
+          >
+            <Button className="self-start" disabled={changing} onClick={() => void change(() => setEndedApi(campaignDetail.id, !ended))}>
+              {changing ? "One moment…" : ended ? "Open it again" : "End campaign"}
+            </Button>
+          </Panel>
+        )}
+
+        {runsIt && campaignDetail && (
           <Panel title="Delete this campaign" note={`It goes for everyone in it. You can bring it back for ${DELETED_KEPT_DAYS} days.`}>
             <Button look="danger" className="self-start" onClick={() => setDeleting(true)}>
               Delete campaign

@@ -22,10 +22,11 @@ This isn't the same as a campaign ending, when nothing is deleted and the party 
 
 ## What people see
 
-- **Only the DM can delete a campaign, or bring it back.**
+- **Only the DM can delete a campaign, or bring it back.** It comes back without whoever has left the chat since, and ended if three others are
+  running there by then (`docs/chats.md`).
 - **The DM is told first what will go:** how many chapters and recordings, and how many recordings are only at Antiphony. Those
   have no other copy, so they're gone for good.
-- **From then on nobody can open it,** and its invites stop working. The DM sees it in their list as deleted, with the date it
+- **From then on nobody can open it.** Its chat, and the chat's invites, carry on without it. The DM sees it in their list as deleted, with the date it
   goes and a way to bring it back.
 - **Every player is alerted,** with that date, and sees it in their list as deleted too. "Chapters and recordings" there has the
   chapters to download, and lets them have their recordings deleted from their own account. They have to choose in those seven days:
@@ -78,7 +79,7 @@ A chapter can't save a row again afterwards: none has been started for a week.
 
 | Goes | Stays |
 |---|---|
-| `campaign_actions`, `campaign_seats`, `chapters`, `prompts`, `question_copies` (by question), `places`, `heard_chapters`, `whispers`, `private_spaces`, `space_keys` (this campaign's), `kept_answers`, `table_talk`, `access_changes`, `campaign_invites`, `campaigns`, `deleted_campaigns` | `characters`, `sheet_versions`, `character_behaviors`, `voice_profiles`, `seal_imprints`, `creations`, `space_keys` with no campaign, `publications`, `handles`, `hosts`, `push_subscriptions`, `to_forget`, `failures` |
+| `campaign_actions`, `campaign_seats`, `chapters`, `prompts`, `question_copies` (by question), `places`, `heard_chapters`, `whispers`, `private_spaces`, `space_keys` (this campaign's), `kept_answers`, `table_talk`, `access_changes`, `chat_campaigns` (and the chat, if that leaves it with no campaign and nobody in it), `campaigns`, `deleted_campaigns` | `characters`, `sheet_versions`, `character_behaviors`, `voice_profiles`, `seal_imprints`, `creations`, `space_keys` with no campaign, `publications`, `handles`, `hosts`, `push_subscriptions`, `to_forget`, `failures` |
 
 A test fails when a new table has a `campaign_id` and this doesn't delete from it.
 

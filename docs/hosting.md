@@ -197,10 +197,11 @@ rule for `support` (done for bardcast.app, December 2026). Send it a message fro
 Bardcast pays for every chapter's writing and voices, so hosting is by invitation. Whoever is in
 `BARDCAST_OPERATORS` can always host, and sees "Who can host" on their You page, where they add
 people by handle and take them off. Nobody else can see the list or change it. Anyone can play in a
-campaign they're invited to.
+campaign they're invited to. Anyone in a chat that a host started can start a campaign in it too, with up to
+three running at once ([`chats.md`](chats.md), "Who pays").
 
 - **Taking someone off** leaves their campaigns as they are, but they can't make new ones, or write
-  or voice new chapters.
+  or voice new chapters, and nor can anyone else in the chats they started.
 - **Set `BARDCAST_OPERATORS` first** (below). Without it, nobody can host or say who can.
 - Local development with the stub sign-in lets everyone host. The rules are in
   `services/orchestrator/src/use-cases/hosts.ts`.

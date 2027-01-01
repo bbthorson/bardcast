@@ -12,7 +12,7 @@ import type { AntiphonyReply } from "./ports/antiphony-gateway.js";
 import type { CoreServices } from "./ports/index.js";
 import { PlayerRepoError } from "./ports/player-repo.js";
 import { InMemoryAudioStorage } from "./adapters/r2-audio-storage.js";
-import { answerHeard, checkSpaceAccess, deleteForGood, forgetWaiting, recheckSpaces, settleAccess } from "./use-cases/index.js";
+import { answerHeard, checkSpaceAccess, startMissingChats, writeSheetVersion, deleteForGood, forgetWaiting, recheckSpaces, settleAccess } from "./use-cases/index.js";
 
 const WREN = "did:plc:wren";
 const BRAM = "did:plc:bram";
@@ -1105,8 +1105,8 @@ describe("deleting a campaign", () => {
       expect((await list(did)).campaigns).toEqual([]);
       for (const path of ["", "/prompts", "/chat", "/live"]) expect((await as(did, path)).status).toBe(404);
     }
-    expect((await call("did:plc:lark", "GET", `/api/invites/${code}`)).status).toBe(404);
-    expect(await join()).toBe(404);
+    // An invite is to the chat, which is still there, so it says nothing of the campaign.
+    expect(await (await call("did:plc:lark", "GET", `/api/invites/${code}`)).json()).toEqual({ chatId: "chat.vigil", title: "Vigil" });
     const [gone] = (await list(DM)).deleted!;
     expect(gone).toMatchObject({ id: CAMPAIGN, title: "Vigil", isDm: true });
     expect(gone!.goneAt.slice(0, 10)).toBe("2026-01-12");
@@ -1345,6 +1345,8 @@ describe("leaving a campaign", () => {
     expect(await leaving(WREN, WREN)).toEqual({ inAccount: 5, onlyHere: 0 });
     pushes = [];
     expect((await leave(WREN, WREN)).status).toBe(204);
+    // They're still friends.
+    expect((await store.listChats(WREN)).length).toBe(1);
 
     for (const did of [DM, BRAM]) {
       const { posts } = await chat(did);
@@ -1435,16 +1437,25 @@ describe("leaving a campaign", () => {
     expect([post.note!.audioUrl, post.note!.transcript]).toEqual([undefined, undefined]);
   });
 
-  it("lets somebody the DM took out back in only on a new invite, and somebody who left on their old one", async () => {
+  it("lets somebody who left back in on their old invite, and somebody the DM took out only once the DM says so", async () => {
     const code = await invite();
+    await leave(WREN, WREN);
+    expect(await join(WREN, code)).toBe(200);
+    expect((await store.getCampaign(CAMPAIGN))!.party).toContain(`at://${WREN}`);
     pushes = [];
     expect((await leave(DM, WREN)).status).toBe(204);
     expect(pushes).toEqual([expect.objectContaining({ kind: "party", to: WREN, tag: `left.${CAMPAIGN}.${WREN}` })]);
-    expect(await join(WREN, code)).toBe(404);
-    const next = await invite();
-    expect(await join(WREN, next)).toBe(200);
-    await leave(WREN, WREN);
-    expect(await join(WREN, next)).toBe(200);
+    for (const again of [code, await invite()]) expect(await join(WREN, again)).toBe(200);
+    expect((await store.getCampaign(CAMPAIGN))!.party).not.toContain(`at://${WREN}`);
+
+    const removed = async (did: string) => (await read<{ removed?: unknown; campaign: object }>(did, "")).removed;
+    expect([await removed(DM), await removed(BRAM)]).toEqual([[{ did: WREN }], undefined]);
+    for (const did of [DM, BRAM]) expect((await read<{ campaign: object }>(did, "")).campaign).not.toHaveProperty("removed");
+    expect((await as(BRAM, `/removed/${WREN}`, { method: "DELETE" })).status).toBe(403);
+    expect((await as(DM, `/removed/${WREN}`, { method: "DELETE" })).status).toBe(204);
+    expect((await store.getCampaign(CAMPAIGN))!.party).not.toContain(`at://${WREN}`);
+    expect(await join(WREN, code)).toBe(200);
+    expect((await store.getCampaign(CAMPAIGN))!.party).toContain(`at://${WREN}`);
   });
 
   it("takes back what the DM was only going to ask them, and never puts it to everyone", async () => {
@@ -1480,5 +1491,226 @@ const wrote = svc.narrative.writeChapter.bind(svc.narrative);
     expect(rendered.status).toBeLessThan(300);
     expect(voices).toEqual({ [BRAM]: `voice of ${BRAM}` });
     expect((await write([WREN, BRAM])).status).toBeGreaterThanOrEqual(400);
+  });
+});
+
+describe("several campaigns in one chat", () => {
+  const CHAT = "chat.vigil";
+  const LARK = "did:plc:lark";
+  const STRANGER = "did:plc:stranger";
+  const json = { "content-type": "application/json" };
+  const call = (did: string | undefined, method: string, path: string, body?: object) =>
+    createApp(svc).request(path, { method, headers: { ...json, ...(did ? { "X-Acting-Did": did } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const start = async (did: string, title: string, chatId: string | undefined = CHAT) => {
+    const res = await call(did, "POST", "/api/campaigns", { title, ...(chatId ? { chatId } : {}) });
+    return { status: res.status, id: ((await res.json()) as { id: string }).id };
+  };
+  const join = async (did: string, id: string) => (await call(did, "POST", `/api/campaigns/${id}/join`, { characterId: `char.${did}` })).status;
+  const ended = async (did: string, id: string, now = true) => (await call(did, "PUT", `/api/campaigns/${id}/ended`, { ended: now })).status;
+  const leave = (by: string, did: string, body: object = {}) => call(by, "POST", `/api/chats/${CHAT}/members/${did}/leave`, body);
+  const admin = async (by: string, did: string, yes = true) => (await call(by, "PUT", `/api/chats/${CHAT}/members/${did}`, { admin: yes })).status;
+  interface Seen {
+    id: string;
+    name: string;
+    members: Array<{ did: string; admin: boolean }>;
+    campaigns: Array<{ id: string; title: string; role: string | null; mayJoin: boolean; endedAt?: string }>;
+    start: string;
+  }
+  const chats = async (did: string) => ((await (await call(did, "GET", "/api/chats")).json()) as { chats: Seen[] }).chats;
+  const code = async () => ((await (await call(DM, "POST", `/api/chats/${CHAT}/invites`)).json()) as { code: string }).code;
+  const partyOfCampaign = async (id: string) => (await store.getCampaign(id))!.party;
+
+  beforeEach(async () => {
+    svc.hostsByInvitation = true;
+    await store.putHost({ did: DM, handle: "dana.test", addedAt: "2026-01-01T00:00:00Z" });
+    for (const did of [DM, WREN, BRAM, LARK, STRANGER]) {
+      const id = `char.${did}`;
+      await store.putCharacter(id, { player: did, displayName: did.slice(8), drives: [], createdAt: "2026-01-01T00:00:00Z" });
+      await writeSheetVersion(svc, id, {
+        character: `at://${did}/app.bardcast.character.profile/x` as never,
+        class: "fighter",
+        abilities: { strength: 15, dexterity: 10, constitution: 14, intelligence: 8, wisdom: 12, charisma: 13 },
+        features: [],
+        advancements: [],
+        traits: [],
+        quirks: [],
+        equipment: [],
+        createdAt: "2026-01-01T00:00:00Z",
+      });
+    }
+    await startMissingChats(svc);
+    await store.addChatMember(CHAT, { did: LARK, admin: false, joinedAt: "2026-01-02T00:00:00Z" });
+  });
+
+  it("lets anyone in a host's chat start one and make its chapters, and nobody else's", async () => {
+    pushes = [];
+    const { status, id } = await start(WREN, "Salt & Iron");
+    expect(status).toBe(201);
+    expect(pushes.map((p) => [p.to, p.title, p.body])).toEqual([DM, BRAM, LARK].map((to) => [to, "There's a new campaign to join", "Vigil: Salt & Iron"]));
+    expect((await call(WREN, "POST", "/api/campaigns", { title: "Mine" })).status).toBe(403);
+    expect((await start(STRANGER, "Theirs")).status).toBe(404);
+    expect(await join(BRAM, id)).toBe(200);
+    const write = async () => (await call(WREN, "POST", `/api/campaigns/${id}/chapters`, { characterIds: [`char.${BRAM}`], mode: "script_only", thresholds: {} })).status;
+    expect(await write()).not.toBe(403);
+    // If whoever started the chat may no longer host, nobody in it may either.
+    await store.deleteHost(DM);
+    expect(await write()).toBe(403);
+    expect((await start(WREN, "Another")).status).toBe(403);
+    expect((await chats(WREN))[0]!.start).toBe("not_hosted");
+  });
+
+  it("has three running at most, however another would get going", async () => {
+    const [b, c] = [(await start(WREN, "B")).id, (await start(DM, "C")).id];
+    expect((await start(BRAM, "D")).status).toBe(409);
+    expect((await chats(BRAM))[0]!.start).toBe("full");
+    expect(await ended(WREN, b)).toBe(204);
+    const d = (await start(BRAM, "D")).id;
+    expect(await ended(WREN, b, false)).toBe(409);
+    // One that's deleted makes room, and comes back ended if that's been taken.
+    await call(DM, "DELETE", `/api/campaigns/${c}`);
+    expect(await ended(WREN, b, false)).toBe(204);
+    expect((await call(DM, "POST", `/api/campaigns/${c}/restore`)).status).toBe(204);
+    expect((await chats(DM))[0]!.campaigns.filter((x) => !x.endedAt).map((x) => x.id).sort()).toEqual([CAMPAIGN, b, d].sort());
+  });
+
+  it("shows whoever's only in the chat what a campaign's called and who's playing, and nothing else of it", async () => {
+    await reply(WREN, await ask({ heardBy: "party" }));
+    expect((await chats(LARK))[0]!.campaigns).toEqual([{ id: CAMPAIGN, title: "Vigil", dm: DM, players: [WREN, BRAM], role: null, mayJoin: true }]);
+    await admin(DM, LARK);
+    // Every address there is answers its admin as it does somebody who isn't in it at all.
+    const app = createApp(svc);
+    const routes = [...new Map(app.routes.filter((r) => r.method !== "ALL" && r.path.startsWith("/api/campaigns/:campaignId")).map((r) => [`${r.method} ${r.path}`, r])).values()];
+    expect(routes.length).toBeGreaterThan(30);
+    for (const { method, path } of routes) {
+      if (path.endsWith("/join") && !path.includes("group")) continue;
+      const at = path.replace(":campaignId", CAMPAIGN).replace(":characterId", WREN).replace(":did", WREN).replace(/:\w+/g, "x");
+      const answers = await Promise.all([LARK, STRANGER].map(async (did) => {
+        const res = await call(did, method, at, method === "GET" ? undefined : {});
+        return [res.status, await res.text()];
+      }));
+      expect(answers[0], `${method} ${path}`).toEqual(answers[1]);
+      expect(answers[0]![0], `${method} ${path}`).toBeGreaterThanOrEqual(400);
+    }
+    expect(await join(STRANGER, CAMPAIGN)).toBe(404);
+    expect(await chats(STRANGER)).toEqual([]);
+  });
+
+  it("is joined from the chat as a character of their own, unless the DM has taken them out", async () => {
+    expect((await call(LARK, "POST", `/api/campaigns/${CAMPAIGN}/join`, { characterId: `char.${WREN}` })).status).toBe(403);
+    expect(await join(LARK, CAMPAIGN)).toBe(200);
+    expect(await partyOfCampaign(CAMPAIGN)).toContain(`at://${LARK}`);
+    expect((await as(DM, `/players/${LARK}/leave`, { method: "POST", headers: json, body: "{}" })).status).toBe(204);
+    expect(await join(LARK, CAMPAIGN)).toBe(403);
+    expect((await chats(LARK))[0]!.campaigns[0]).toMatchObject({ role: null, mayJoin: false });
+    // Nor by any invite.
+    expect((await call(LARK, "POST", "/api/campaigns/join", { code: await code(), characterId: `char.${LARK}` })).status).toBe(200);
+    expect(await partyOfCampaign(CAMPAIGN)).not.toContain(`at://${LARK}`);
+  });
+
+  it("joins only the chat with an invite when there are several to choose from", async () => {
+    await start(WREN, "Salt & Iron");
+    const res = await call(STRANGER, "POST", "/api/campaigns/join", { code: await code(), characterId: `char.${STRANGER}` });
+    expect(await res.json()).toEqual({ chatId: CHAT, characterId: `char.${STRANGER}` });
+    expect((await chats(STRANGER))[0]!.campaigns.map((c) => c.role)).toEqual([null, null]);
+  });
+
+  it("keeps an ended campaign to listen to, and takes nothing new in it", async () => {
+    const open = await ask({ heardBy: "party" });
+    await reply(WREN, open);
+    pushes = [];
+    expect([await ended(WREN, CAMPAIGN), await ended(LARK, CAMPAIGN), await ended(DM, CAMPAIGN), await ended(DM, CAMPAIGN)]).toEqual([403, 403, 204, 204]);
+    expect(pushes.map((p) => [p.to, p.title])).toEqual([WREN, BRAM].map((to) => [to, "A campaign has ended"]));
+    expect(await heard(BRAM, open)).toEqual([WREN]);
+    for (const path of ["", "/chat", "/prompts"]) expect((await as(WREN, path)).status).toBe(200);
+    const refused = [
+      await reply(BRAM, open),
+      await send(WREN, "/secrets"),
+      await send(WREN, "/chat/replies", { under: "table" }),
+      await send(WREN, "/chat/path"),
+      await as(DM, "/prompts", { method: "POST", headers: json, body: JSON.stringify({ title: "Q" }) }),
+      await as(DM, "/chapters", { method: "POST", headers: json, body: JSON.stringify({ characterIds: [WREN] }) }),
+      await as(DM, "/place/open", { method: "POST" }),
+    ];
+    expect(refused.map((r) => r.status)).toEqual(refused.map(() => 409));
+    expect(await join(LARK, CAMPAIGN)).toBe(409);
+    expect((await as(WREN, `/players/${WREN}/leave`, { method: "POST", headers: json, body: "{}" })).status).toBe(204);
+    expect(await ended(DM, CAMPAIGN, false)).toBe(204);
+    expect((await send(BRAM, "/chat/replies", { under: "table" })).status).toBe(201);
+  });
+
+  describe("leaving the chat", () => {
+    it("leaves every campaign in it, with one choice about their own account", async () => {
+      const { id } = await start(DM, "Salt & Iron");
+      await join(WREN, id);
+      await join(BRAM, id);
+      await reply(WREN, await ask({ heardBy: "party" }));
+      const body = new FormData();
+      body.append("audio", new Blob(["sound"], { type: "audio/webm" }), "a.webm");
+      body.append("under", "table");
+      expect((await createApp(svc).request(`/api/campaigns/${id}/chat/replies`, { method: "POST", headers: { "X-Acting-Did": WREN }, body })).status).toBe(201);
+      const look = await call(WREN, "GET", `/api/chats/${CHAT}/members/${WREN}/leaving`);
+      expect(await look.json()).toEqual({ inAccount: 2, onlyHere: 0 });
+      expect((await call(BRAM, "GET", `/api/chats/${CHAT}/members/${WREN}/leaving`)).status).toBe(403);
+
+      broken.remove = new PlayerRepoError("signed_out" as never, "no");
+      expect((await leave(WREN, WREN, { deleteRecordings: true })).status).toBe(409);
+      expect((await chats(WREN)).length).toBe(1);
+      delete broken.remove;
+      expect((await leave(WREN, WREN, { deleteRecordings: true })).status).toBe(204);
+      expect([...accounts.values()].filter((a) => a.did === WREN)).toEqual([]);
+      for (const c of [CAMPAIGN, id]) expect(await partyOfCampaign(c)).not.toContain(`at://${WREN}`);
+      expect(await chats(WREN)).toEqual([]);
+      expect(await join(WREN, id)).toBe(404);
+      // They went by themselves, so an invite works.
+      expect((await call(WREN, "POST", "/api/campaigns/join", { code: await code() })).status).toBe(200);
+    });
+
+    it("keeps an admin while there's anybody, and isn't for a DM with a campaign running", async () => {
+      expect((await leave(DM, DM)).status).toBe(409);
+      expect([await admin(WREN, WREN), await admin(DM, DM, false), await admin(DM, STRANGER)]).toEqual([403, 409, 404]);
+      await ended(DM, CAMPAIGN);
+      const alone = await leave(DM, DM);
+      expect([alone.status, ((await alone.json()) as { message: string }).message]).toEqual([409, expect.stringContaining("only admin")]);
+      expect(await admin(DM, WREN)).toBe(204);
+      expect((await leave(DM, DM)).status).toBe(204);
+      expect((await chats(WREN))[0]!.members.filter((m) => m.admin).map((m) => m.did)).toEqual([WREN]);
+      // What they ended is still theirs to hear, and can't be opened again from outside.
+      expect((await as(DM, "")).status).toBe(200);
+      expect(await ended(DM, CAMPAIGN, false)).toBe(409);
+    });
+
+    it("can be an admin's choice, which ends what they ran and cancels every invite", async () => {
+      const old = await code();
+      const { id } = await start(WREN, "Salt & Iron");
+      await join(BRAM, id);
+      expect([(await leave(BRAM, WREN)).status, (await leave(DM, STRANGER)).status, (await leave(STRANGER, WREN)).status]).toEqual([403, 404, 404]);
+      pushes = [];
+      expect((await leave(DM, WREN)).status).toBe(204);
+      expect(pushes.filter((p) => p.to === WREN).map((p) => p.title)).toEqual(["You're no longer in a group"]);
+      expect((await store.getCampaign(id))!.endedAt).toBeDefined();
+      expect(await partyOfCampaign(id)).toEqual([`at://${BRAM}`]);
+      expect(await partyOfCampaign(CAMPAIGN)).toEqual([`at://${BRAM}`]);
+      expect((await call(WREN, "POST", "/api/campaigns/join", { code: old })).status).toBe(404);
+    });
+
+    it("counts in a campaign that's deleted and then brought back", async () => {
+      await as(DM, "", { method: "DELETE" });
+      expect((await leave(WREN, WREN)).status).toBe(204);
+      expect((await as(DM, "/restore", { method: "POST" })).status).toBe(204);
+      expect(await partyOfCampaign(CAMPAIGN)).toEqual([`at://${BRAM}`]);
+    });
+  });
+
+  it("can only be deleted, or renamed, by an admin, and deleted once it's empty", async () => {
+    const remove = async (did: string) => (await call(did, "DELETE", `/api/chats/${CHAT}`)).status;
+    const rename = async (did: string) => (await call(did, "PUT", `/api/chats/${CHAT}`, { name: " Friday people " })).status;
+    expect([await rename(STRANGER), await rename(WREN), await rename(DM)]).toEqual([404, 403, 204]);
+    expect((await chats(WREN))[0]!.name).toBe("Friday people");
+    expect([await remove(WREN), await remove(DM)]).toEqual([403, 409]);
+    await as(DM, "", { method: "DELETE" });
+    expect(await remove(DM)).toBe(409);
+    await store.forgetCampaign(CAMPAIGN);
+    expect(await remove(DM)).toBe(204);
+    expect(await chats(WREN)).toEqual([]);
   });
 });

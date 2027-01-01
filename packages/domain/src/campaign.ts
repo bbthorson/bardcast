@@ -30,9 +30,16 @@ export const Campaign = z.object({
    * Absent while their account has none, and then those stay with Antiphony. App state, not in the record.
    */
   space: AtUri.optional(),
+  /** Since when nothing new is said, asked or made in it. Everyone in it can still listen. App state, not in the record. */
+  endedAt: IsoDateTime.optional(),
+  /** Who its DM has taken out: only the DM can let them back in from the chat. App state, and never sent to the party. */
+  removed: z.array(Did).optional(),
   createdAt: IsoDateTime,
 });
 export type Campaign = z.infer<typeof Campaign>;
+
+/** How many campaigns can be running in one chat at once. */
+export const MAX_RUNNING = 3;
 
 /** How long a deleted campaign can still be brought back. */
 export const DELETED_KEPT_DAYS = 7;

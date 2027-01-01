@@ -183,7 +183,8 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
       origin: config.orchestratorBaseUrl,
       ...(config.oauthPrivateKey !== undefined ? { privateKeys: [config.oauthPrivateKey] } : {}),
       ...(config.authLock !== undefined ? { requestLock: durableObjectLock(config.authLock) } : {}),
-      mayHost: (did) => mayHost({ store, operators, hostsByInvitation: true }, did),
+      // Anyone in a hosted chat can start a campaign, and its recordings want somewhere to go.
+      mayHost: async (did) => (await mayHost({ store, operators, hostsByInvitation: true }, did)) || (await store.listCampaigns({ did })).some(({ campaign }) => campaign.dm === did),
     });
   }
 

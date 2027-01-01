@@ -14,6 +14,8 @@ describe("addresses", () => {
     expect(where(path.mist({ invite: "A1" }))).toEqual({ at: "mist" });
     expect(where(path.data)).toEqual({ at: "data" });
     expect(where(path.campaign("c/1", 3))).toEqual({ at: "campaign", campaignId: "c/1" });
+    expect(where(path.createIn("chat.1"))).toEqual({ at: "create" });
+    expect(where(path.group("chat/1"))).toEqual({ at: "group", chatId: "chat/1" });
     expect(where(path.character("c1", "did:plc:x"))).toEqual({ at: "character", campaignId: "c1", characterId: "did:plc:x" });
     expect(where(path.creation("cr1", "A1"))).toEqual({ at: "creation", creationId: "cr1" });
   });

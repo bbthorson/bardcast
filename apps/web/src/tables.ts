@@ -1,8 +1,9 @@
-import type { CampaignSummary, Chapter, DeletedCampaignSummary, PartyReadiness, PromptAnswers, PromptWithAnswers } from "@bardcast/domain";
+import type { CampaignSummary, Chapter, ChatSummary, DeletedCampaignSummary, PartyReadiness, PromptAnswers, PromptWithAnswers } from "@bardcast/domain";
 import { useCallback, useEffect, useState } from "react";
 import {
   fetchCampaignDetail,
   fetchCampaignPrompts,
+  fetchChats,
   fetchPartyReadiness,
   fetchUserCampaigns,
 } from "./api.js";
@@ -33,17 +34,17 @@ export interface Table extends CampaignSummary {
  * is no orchestrator to ask, so nothing loading is expected. Once they've
  * loaded, a reload keeps them up until the new ones are in.
  */
-export function useTables(did: string, simulated: boolean): { tables: Table[]; /** Deleted ones they ran or played in, until they're gone for good. */ deleted: DeletedCampaignSummary[]; /** Undefined until we know. */ mayHost: boolean | undefined; loading: boolean; failed: boolean; reload: () => void } {
+export function useTables(did: string, simulated: boolean): { tables: Table[]; /** The groups they're in. */ chats: ChatSummary[]; /** Deleted ones they ran or played in, until they're gone for good. */ deleted: DeletedCampaignSummary[]; /** Undefined until we know. */ mayHost: boolean | undefined; loading: boolean; failed: boolean; reload: () => void } {
   const [attempt, setAttempt] = useState(0);
   const key = `${did}#${attempt}`;
-  const [loaded, setLoaded] = useState<{ did: string; key: string; tables: Table[]; deleted?: DeletedCampaignSummary[]; mayHost?: boolean; failed: boolean }>({ did: "", key: "", tables: [], failed: false });
+  const [loaded, setLoaded] = useState<{ did: string; key: string; tables: Table[]; chats?: ChatSummary[]; deleted?: DeletedCampaignSummary[]; mayHost?: boolean; failed: boolean }>({ did: "", key: "", tables: [], failed: false });
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { campaigns, deleted, mayHost } = await fetchUserCampaigns(did);
-      return { mayHost, deleted, tables: await Promise.all(campaigns.map((t) => loadTable(t, did))) };
+      const [{ campaigns, deleted, mayHost }, chats] = await Promise.all([fetchUserCampaigns(did), fetchChats(did)]);
+      return { mayHost, chats, deleted, tables: await Promise.all(campaigns.map((t) => loadTable(t, did))) };
     })().then(
       (found) => {
         if (!cancelled) setLoaded({ did, key, ...found, failed: false });
@@ -58,7 +59,7 @@ export function useTables(did: string, simulated: boolean): { tables: Table[]; /
     };
   }, [did, key, simulated]);
 
-  return { tables: loaded.tables, deleted: loaded.deleted ?? [], mayHost: loaded.mayHost, loading: loaded.did !== did || (loaded.failed && loaded.key !== key), failed: loaded.failed, reload };
+  return { tables: loaded.tables, chats: loaded.chats ?? [], deleted: loaded.deleted ?? [], mayHost: loaded.mayHost, loading: loaded.did !== did || (loaded.failed && loaded.key !== key), failed: loaded.failed, reload };
 }
 
 async function loadTable(t: CampaignSummary, did: string): Promise<Table> {
@@ -77,6 +78,9 @@ async function loadTable(t: CampaignSummary, did: string): Promise<Table> {
   }
 }
 
+/** The ones that haven't ended. */
+export const goingOn = (tables: Table[]): Table[] => tables.filter((t) => !t.campaign.endedAt);
+
 /**
  * Where a table is in its story, in one line: chapters told, and how close the
  * next one is (characters whose replies have cleared the readiness gate).
@@ -84,6 +88,7 @@ async function loadTable(t: CampaignSummary, did: string): Promise<Table> {
 export function whereYouAre(t: Table): string {
   if (t.partial) return "Couldn't load the latest";
   const told = t.chapters.filter((c) => c.status === "ready").length;
+  if (t.campaign.endedAt) return told > 0 ? `Ended · ${told} told` : "Ended";
   const inFlight = t.chapters.some((c) => c.status === "writing" || c.status === "rendering");
   const next = told + 1;
   if (t.campaign.party.length === 0) return t.isDm ? "Invite your players to join" : "Waiting for players to join";

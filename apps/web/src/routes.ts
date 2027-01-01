@@ -1,4 +1,4 @@
-import { campaignPath, type OpenerId } from "@bardcast/domain";
+import { campaignPath, groupPath, type OpenerId } from "@bardcast/domain";
 
 const seg = encodeURIComponent;
 
@@ -14,6 +14,10 @@ export const path = {
   /** Out the door: every campaign you're in. */
   campaigns: "/campaigns",
   create: "/campaigns/new",
+  /** Starting one in a group they're in. */
+  createIn: (chatId: string) => `/campaigns/new?group=${seg(chatId)}`,
+  /** A group of friends and what they play. Everywhere but on screen it's a chat (docs/chats.md). */
+  group: groupPath,
   join: "/join",
   /** Somebody new, before they've signed in: the first question. `asked` is which, for someone who has just heard it. */
   mist: ({ invite, asked }: { invite?: string | undefined; asked?: OpenerId } = {}) =>
@@ -32,10 +36,11 @@ export const path = {
 export type Place =
   | { at: "home" | "dm" | "you" | "characters" | "campaigns" | "create" | "join" | "mist" | "voice" | "data" }
   | { at: "campaign"; campaignId: string }
+  | { at: "group"; chatId: string }
   | { at: "character"; campaignId: string; characterId: string }
   | { at: "creation"; creationId: string };
 
-const FIXED: Record<string, Exclude<Place["at"], "campaign" | "character" | "creation">> = {
+const FIXED: Record<string, Exclude<Place["at"], "campaign" | "group" | "character" | "creation">> = {
   "/dm": "dm",
   [path.you]: "you",
   [path.characters]: "characters",
@@ -64,6 +69,8 @@ export function placeOf(pathname: string): Place {
   if (character) return { at: "character", campaignId: decoded(character[1]!), characterId: decoded(character[2]!) };
   const campaign = /^\/campaigns\/([^/]+)$/.exec(pathname);
   if (campaign) return { at: "campaign", campaignId: decoded(campaign[1]!) };
+  const group = /^\/groups\/([^/]+)$/.exec(pathname);
+  if (group) return { at: "group", chatId: decoded(group[1]!) };
   const creation = /^\/characters\/([^/]+)$/.exec(pathname);
   if (creation) return { at: "creation", creationId: decoded(creation[1]!) };
   return { at: "home" };

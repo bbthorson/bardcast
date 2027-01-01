@@ -1,8 +1,8 @@
-import { Button, Field, Notice, Page, RowText, Sheet } from "@bardcast/app-kit";
-import { color } from "@bardcast/brand";
+import { Button, Field, Notice, Page, Sheet } from "@bardcast/app-kit";
 import type { InvitePreview, OwnCharacter, Player } from "@bardcast/domain";
 import { useEffect, useState } from "react";
-import { fetchInvite, fetchMyCharacters, joinCampaignApi } from "../api.js";
+import { fetchInvite, fetchMyCharacters, joinCampaignApi, type Joined } from "../api.js";
+import { WhoToBring } from "../components/WhoToBring.js";
 import { HandNote } from "../ui.js";
 
 /**
@@ -24,7 +24,7 @@ export function JoinInvite({
   onBack: () => void;
   /** Start session zero for this table; the invite code comes along. */
   onMakeNew: (code: string) => Promise<void>;
-  onJoined: (campaignId: string) => void;
+  onJoined: (to: Joined) => void;
 }) {
   const [code, setCode] = useState(initialCode ?? "");
   const [invite, setInvite] = useState<(InvitePreview & { code: string }) | null>(null);
@@ -41,7 +41,7 @@ export function JoinInvite({
     try {
       const [found, characters] = await Promise.all([fetchInvite(clean, player.did), fetchMyCharacters(player.did)]);
       if (!found) {
-        setError("We don't recognize that code. Check it with your DM.");
+        setError("We don't recognize that code. Check it with whoever sent it.");
         return;
       }
       setInvite({ ...found, code: clean });
@@ -63,7 +63,7 @@ export function JoinInvite({
       .then(([found, characters]) => {
         if (cancelled) return;
         if (!found) {
-          setError("We don't recognize that code. Check it with your DM.");
+          setError("We don't recognize that code. Check it with whoever sent it.");
           return;
         }
         setInvite({ ...found, code: clean });
@@ -87,8 +87,7 @@ export function JoinInvite({
     setLoading("join");
     setError(null);
     try {
-      const res = await joinCampaignApi(invite.code, player.did, chosen);
-      onJoined(res.campaignId);
+      onJoined(await joinCampaignApi(invite.code, player.did, chosen));
     } catch (err) {
       setError((err as Error).message);
       setLoading(null);
@@ -114,27 +113,16 @@ export function JoinInvite({
         back={onBack}
         eyebrow="You're invited to"
         title={invite.title}
-        lede={`Everyone starts at level ${invite.startingLevel}. The campaign plays from its own copy of your character, so your sheet stays as it is. Your DM can hear every answer you record, and so can any app they let in. Chapters told in your voice stay with the campaign, even if you leave.`}
+        lede={`${
+          invite.campaignId ? `Everyone starts at level ${invite.startingLevel ?? 1}.` : "It's a group of friends. Once you're in, you can see what they're playing and join in."
+        } A campaign plays from its own copy of your character, so your sheet stays as it is. Your DM can hear every answer you record, and so can any app they let in. Chapters told in your voice stay with the campaign, even if you leave.`}
       >
         {invite.characterGuidance && <HandNote ground="felt">“{invite.characterGuidance}” — your DM</HandNote>}
 
         {mine.length === 0 && <p className="mt-5">Two questions, out loud or typed, and you're somebody. Then you're in.</p>}
         {mine.length > 0 && (
-          <div role="radiogroup" aria-label="Who are you bringing?" className="mt-5 flex flex-col gap-2.5">
-            <p className="type-label">Who are you bringing?</p>
-            {mine.map((c) => (
-              <Button
-                key={c.id}
-                look="bare"
-                role="radio"
-                aria-checked={c.id === chosen}
-                onClick={() => setChosen(c.id)}
-                className="card flex text-left"
-                style={{ border: `2px solid ${c.id === chosen ? color.ink : "transparent"}` }}
-              >
-                <RowText title={c.profile.displayName} note={`level ${c.level}${c.profile.concept ? ` · ${c.profile.concept}` : ""}`} />
-              </Button>
-            ))}
+          <div className="mt-5">
+            <WhoToBring mine={mine} chosen={chosen} onChoose={setChosen} />
           </div>
         )}
 
@@ -158,7 +146,7 @@ export function JoinInvite({
   }
 
   return (
-    <Page back={onBack} title="Join a campaign" lede="Enter the code your DM sent you.">
+    <Page back={onBack} title="Join your friends" lede="Enter the code they sent you.">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -183,7 +171,7 @@ export function JoinInvite({
           </Field>
           {error && <Notice tone="bad">{error}</Notice>}
           <Button type="submit" look="candle" disabled={!code.trim() || loading !== null}>
-            {loading === "invite" ? "Looking…" : "Find campaign"}
+            {loading === "invite" ? "Looking…" : "Look it up"}
           </Button>
         </Sheet>
       </form>
