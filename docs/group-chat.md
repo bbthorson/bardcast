@@ -37,16 +37,42 @@ the group the normal case, and take the recordings' space out of one person's ac
 
 - **Somewhere to talk between campaigns** (*proposed*): one more space, for the road. That's the trail with no campaign in
   [`play.md`](play.md), so the two become one thing. It lasts as long as the chat does.
-- **Private spaces stay** for what's between one player and the DM, so a campaign is one space for its party and one for each player
-  who needs it. The group spec gives access by role and not by person. Each private space would need a role of its own, or a policy that
-  asks Bardcast. Not checked.
+- **What's between one player and the DM stays in the DM's account** (*proposed*), in a private space, as now. In a space the group owns, a
+  chat's admin could read it: see below.
 - **Someone can be in the chat and not in a campaign** (*proposed*), so a campaign keeps its own list of who's playing.
-- **A group host.** Groups live on a host that supports them, and most account providers aren't expected to. The spec is in beta and
-  names no live host. Bardcast can look up, join and leave a group today, but not make one or open spaces in it.
+- **A group host**, which is a server of its own. See below.
 
-**Until groups can be made** (*proposed*): Bardcast keeps the chat itself, as its own record with campaigns under it, and adds the
+### The group host
+
+Bluesky has published one, [`group-host`](https://github.com/bluesky-social/group-host) (beta). Its docs, and the code that decides who gets into a
+space, were read at 0.16.0 on 2027-01-01. Nothing was run.
+
+**What it gives us:**
+
+- **Bardcast can start a group without sending anyone to another page** (`provisionGroup`). Whoever starts the chat is its first admin. Only
+  apps the host's operator names can do this, and it's this host's own method, not the group spec's.
+- **Spaces that ask an app who may come in** (`com.atproto.managedspace.policy`). That's how a campaign's space works today, with Bouncer
+  answering, so who may hear what in a campaign's space could carry over.
+- **Roles, invites, joining by approval and removing people.** Removing someone shuts them out of the group's spaces.
+- **A group can move to another host and keep its DID,** so where we start isn't final.
+
+**What to watch:**
+
+- **An admin can read every space the group owns.** They can sign in to any app as the group, and the host always lets the group into its own
+  spaces without asking Bouncer. New groups' admins hold that permission. So nothing an admin mayn't hear goes in the group's
+  spaces, and an admin who isn't in a campaign could still listen to it.
+- **It has to run somewhere that isn't Cloudflare Workers:** one machine, always on, with a disk, a domain and a name under it for each group.
+- **It holds each group's keys, which can't be replaced.** Losing them loses the groups, unless an admin has added a recovery key of their own. Scheduled
+  backups aren't included.
+- **Somebody has to run it.** Searching on 2027-01-01 found no public one that takes other apps' groups. Asking the people behind one is
+  cheaper than running ours.
+
+**Until there's one we trust** (*proposed*): Bardcast keeps the chat itself, as its own record with campaigns under it, and adds the
 group's DID when there is one. Screens are built on that record and don't change when the group arrives. Campaigns go on using a space in the
 DM's account. A space can't change owner, so those started before stay there and only new ones go under the group.
+
+**Try it first:** run the host on a test domain, start a group from the test copy of Bardcast, open a campaign's space in it with Bouncer deciding, and
+save and play a recording from two real accounts.
 
 ## The Lantern
 
@@ -92,7 +118,8 @@ Everybody is in character, so it isn't for that. It's for the line that made the
 
 ## Still to agree
 
-1. **Who's an admin, if each campaign can have a different DM?** To come back to with the DM's view.
+1. **Who's an admin, if each campaign can have a different DM?** To come back to with the DM's view. It matters more than it looks, because
+   an admin can read every campaign in the chat.
 2. **Can somebody type a line in character?** *Proposed:* later, and their character says it in their cloned voice. It costs money each time, so
    they'd choose it knowingly, and it would be marked as typed.
 3. **Is five the right number?** It's a guess. Try it with a real group.
@@ -101,7 +128,7 @@ Everybody is in character, so it isn't for that. It's for the line that made the
 
 ## In this order
 
-The first only makes room for the rest. After it, each is useful alone. Real groups come in whenever a host can make them.
+The first only makes room for the rest. After it, each is useful alone. Real groups come in once the trial above works and there's a host.
 
 1. **A chat of its own,** kept by Bardcast, with campaigns under it. Each campaign today becomes a chat with one campaign in it.
 2. **The Lantern and your room.** Mostly moving what exists.
