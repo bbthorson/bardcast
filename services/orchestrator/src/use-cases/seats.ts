@@ -1,4 +1,5 @@
 import {
+  type Campaign,
   type CampaignSeat,
   type CharacterProfile,
   joinCampaign,
@@ -7,6 +8,7 @@ import {
 } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
 import { accessChanged } from "./access-changes.js";
+import { changeCampaign } from "./campaign.js";
 import { joinChatOf } from "./chats.js";
 import { accountCopyOf } from "./publish-character.js";
 import { currentSheet } from "./sheets.js";
@@ -75,6 +77,19 @@ export async function tableCharacterIds(svc: CoreServices, campaignId: string): 
   return new Set((await partyOf(svc, campaignId)).map((m) => m.id));
 }
 
+/** Why somebody in its chat can't join this campaign, if they can't. */
+export function whyNotJoin(campaign: Campaign, did: string): SeatError | null {
+  if (campaign.endedAt) return new SeatError("This campaign has ended.", "conflict");
+  if (campaign.removed?.includes(did)) return new SeatError("Its DM has taken you out of this campaign. Ask them to let you back in.", "forbidden");
+  return null;
+}
+
+/** Put them in the party. */
+export async function joinParty(svc: CoreServices, campaignId: string, did: `did:${string}`): Promise<void> {
+  await changeCampaign(svc, campaignId, (now) => ({ ...now, party: [...new Set([...now.party, `at://${did}` as const])] }));
+  await accessChanged(svc, campaignId);
+}
+
 /**
  * Sit `characterId` down at the table. The player joins the party if they
  * weren't in it. One seat per player per table: bringing the same character
@@ -97,6 +112,10 @@ export async function takeSeat(
     throw new SeatError(`you're already at this table as ${existing.profile.displayName}`, "conflict");
   }
 
+  const inParty = campaign.party.includes(`at://${input.did}`);
+  const refused = whyNotJoin(campaign, input.did);
+  if (refused && (campaign.endedAt || !inParty)) throw refused;
+
   const current = await currentSheet(svc, input.characterId);
   if (!current) throw new SeatError(`${profile.displayName} has no sheet yet`, "conflict");
 
@@ -114,11 +133,7 @@ export async function takeSeat(
   await joinChatOf(svc, { campaignId: input.campaignId, campaign, did: input.did, character: input.characterId });
   await svc.store.putSeat(input.campaignId, input.characterId, seat);
 
-  const playerUri = `at://${input.did}` as const;
-  if (!campaign.party.includes(playerUri)) {
-    await svc.store.putCampaign(input.campaignId, { ...campaign, party: [...campaign.party, playerUri] });
-    await accessChanged(svc, input.campaignId);
-  }
+  if (!inParty) await joinParty(svc, input.campaignId, input.did);
   return { characterId: input.characterId, seat };
 }
 

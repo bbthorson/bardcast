@@ -69,6 +69,8 @@ export interface ChatMember {
 export interface Chat {
   id: string;
   name: string;
+  /** Whoever started it. If they may host, anyone in it may start a campaign (use-cases/hosts.ts). */
+  startedBy: string;
   createdAt: string;
   members: ChatMember[];
 }
@@ -106,15 +108,15 @@ export interface Store {
   /** Everybody's that were deleted before this. */
   listDeletedBefore(before: string): Promise<DeletedCampaign[]>;
   /**
-   * Delete a campaign and everything kept about it, all at once, for good, and its chat if that
-   * had nothing else in it. Only
+   * Delete a campaign and everything kept about it, all at once, for good. Its chat
+   * stays, unless there's nobody and nothing left in that. Only
    * use-cases/delete-for-good.ts does: these rows say what else there is to delete.
    */
   forgetCampaign(id: string): Promise<void>;
 
   // chats: who's together, apart from what they play
   /**
-   * Save a chat with this campaign in it, unless the campaign has one already. All
+   * Put this campaign in a chat, making that if it isn't there, unless the campaign has one already. All
    * or nothing, and whoever's second changes nothing: two may try at once.
    */
   startChat(chat: Chat, campaignId: string): Promise<void>;
@@ -123,9 +125,13 @@ export interface Store {
   getChat(id: string): Promise<ChatWithCampaigns | null>;
   /** The chats this person is in, newest first. */
   listChats(did: string): Promise<ChatWithCampaigns[]>;
-  /** Somebody already in it stays as they were, but for a character they've now chosen. */
+  /** Somebody already in it stays as they were, unless they hadn't come as anybody yet. */
   addChatMember(chatId: string, member: ChatMember): Promise<void>;
   deleteChatMember(chatId: string, did: string): Promise<void>;
+  setChatAdmin(chatId: string, did: string, admin: boolean): Promise<void>;
+  renameChat(chatId: string, name: string): Promise<void>;
+  /** The chat, its members and its invites. The caller has checked there are no campaigns in it. */
+  deleteChat(chatId: string): Promise<void>;
   /** Campaigns from before there were chats, deleted ones too. */
   listCampaignsWithoutChat(limit: number): Promise<Array<{ id: string; campaign: Campaign }>>;
 

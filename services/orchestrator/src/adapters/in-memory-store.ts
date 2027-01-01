@@ -119,10 +119,7 @@ export class InMemoryStore implements Store {
     this.keptAnswers = this.keptAnswers.filter((k) => k.campaignId !== id);
     const chat = this.chatOf.get(id);
     this.chatOf.delete(id);
-    if (chat && ![...this.chatOf.values()].includes(chat)) {
-      await this.deleteInvites(chat);
-      this.chats.delete(chat);
-    }
+    if (chat && ![...this.chatOf.values()].includes(chat) && !this.chats.get(chat)?.members.length) await this.deleteChat(chat);
     for (const rows of [this.accessChanges, this.deletedCampaigns, this.campaigns] as Array<Map<string, unknown>>) rows.delete(id);
   }
 
@@ -156,11 +153,23 @@ export class InMemoryStore implements Store {
     if (!chat) return;
     const was = chat.members.find((m) => m.did === member.did);
     if (!was) chat.members.push({ ...member });
-    else if (member.character) was.character = member.character;
+    else if (member.character && !was.character) was.character = member.character;
   }
   async deleteChatMember(chatId: string, did: string) {
     const chat = this.chats.get(chatId);
     if (chat) chat.members = chat.members.filter((m) => m.did !== did);
+  }
+  async setChatAdmin(chatId: string, did: string, admin: boolean) {
+    const member = this.chats.get(chatId)?.members.find((m) => m.did === did);
+    if (member) member.admin = admin;
+  }
+  async renameChat(chatId: string, name: string) {
+    const chat = this.chats.get(chatId);
+    if (chat) chat.name = name;
+  }
+  async deleteChat(chatId: string) {
+    await this.deleteInvites(chatId);
+    this.chats.delete(chatId);
   }
   async listCampaignsWithoutChat(limit: number) {
     return [...this.campaigns].flatMap(([id, campaign]) => (this.chatOf.has(id) ? [] : [{ id, campaign }])).slice(0, limit);

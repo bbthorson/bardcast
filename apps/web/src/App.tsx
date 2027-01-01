@@ -3,7 +3,7 @@ import { voiceHues } from "@bardcast/brand";
 import { OpenerId, type Player } from "@bardcast/domain";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { stopAlertsForSignOut, useAlerts } from "./alerts.js";
-import { fetchMyCharacters, markHeardApi } from "./api.js";
+import { fetchMyCharacters, markHeardApi, type Joined } from "./api.js";
 import { arrivalFor } from "./arrival.js";
 import { Backdrop } from "./components/Backdrop.js";
 import { SideMenu } from "./components/SideMenu.js";
@@ -21,6 +21,7 @@ import { Characters } from "./screens/Characters.js";
 import { CharacterSheet } from "./screens/CharacterSheet.js";
 import { CreateCampaign } from "./screens/CreateCampaign.js";
 import { Gate } from "./screens/Gate.js";
+import { Group } from "./screens/Group.js";
 import { answeredNotes, Home, upNextActions } from "./screens/Home.js";
 import { JoinInvite } from "./screens/JoinInvite.js";
 import { Landing } from "./screens/Landing.js";
@@ -33,7 +34,7 @@ import { YourData } from "./screens/YourData.js";
 import { playerSeal, unpressed, useMySeal } from "./seal.js";
 import { useSession } from "./session.js";
 import { cameThroughSmoke, clearSmoke, LONGEST_WAIT_MS } from "./smoke.js";
-import { useTables, type Table } from "./tables.js";
+import { useTables } from "./tables.js";
 import { MayHost } from "./hosting.js";
 import { useVoiceClone, voiceStanding } from "./voice.js";
 
@@ -98,7 +99,7 @@ export function App() {
           <YourData signedIn={false} onBack={router.back} onOpenLogin={() => openLogin()} />
         ) : place.at === "join" ? (
           <Gate to="invite" newHere={path.mist({ invite: shared.get("code") ?? undefined })} onOpenLogin={() => openLogin()} />
-        ) : place.at === "campaign" || place.at === "character" ? (
+        ) : place.at === "campaign" || place.at === "character" || place.at === "group" ? (
           <Gate to={shared.has("question") ? "question" : shared.has("episode") ? "episode" : "campaign"} onOpenLogin={() => openLogin()} />
         ) : place.at === "mist" ? (
           <SpeakingAs value={unpressed}>
@@ -154,7 +155,7 @@ function useArrival({
   here,
   loading,
   failed,
-  tables,
+  hasCampaign,
   navigate,
 }: {
   player: Player;
@@ -162,7 +163,8 @@ function useArrival({
   here: string;
   loading: boolean;
   failed: boolean;
-  tables: Table[];
+  /** Or friends to play one with. */
+  hasCampaign: boolean;
   navigate: (to: string) => void;
 }) {
   const [arriving, setArriving] = useState(cameThroughSmoke || here === path.home);
@@ -181,7 +183,7 @@ function useArrival({
     if (loading && !settled) return;
     let cancelled = false;
     // Asked once, however often this effect runs: working it out can start a character.
-    destination.current ??= settled ? Promise.resolve(null) : whereTo(player.did, tables.length > 0);
+    destination.current ??= settled ? Promise.resolve(null) : whereTo(player.did, hasCampaign);
     void destination.current
       // Home is always a fine place to be.
       .catch(() => null)
@@ -193,7 +195,7 @@ function useArrival({
     return () => {
       cancelled = true;
     };
-  }, [arriving, loading, settled, player.did, tables, navigate]);
+  }, [arriving, loading, settled, player.did, hasCampaign, navigate]);
 }
 
 /** The page to arrive on, or null for home. */
@@ -237,7 +239,7 @@ function SignedIn({
   const address = placeOf(router.path);
   // The mist is where you sign in. Signed in, it leads home, which knows where you belong.
   const place: Place = address.at === "mist" ? { at: "home" } : address;
-  const { tables, deleted, mayHost, loading, failed: tablesFailed, reload: reloadTables } = useTables(player.did, session.simulated);
+  const { tables, chats, deleted, mayHost, loading, failed: tablesFailed, reload: reloadTables } = useTables(player.did, session.simulated);
   const alerts = useAlerts(player.did, session.simulated, tables.some((t) => t.isDm));
   const mySeal = useMySeal(player.did, session.simulated);
   const youSeal = useMemo(() => playerSeal(player.did, mySeal.imprint, { hue: 35, bars: 36 }), [player.did, mySeal.imprint]);
@@ -266,8 +268,8 @@ function SignedIn({
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [reloadTables]);
-  useArrival({ player, simulated: session.simulated, here: place.at === "home" ? path.home : router.path, loading, failed: tablesFailed, tables, navigate });
-  const actions = upNextActions(player, tables, sent, heard, voice.loading || voice.loadFailed ? "unknown" : voice.profile);
+  useArrival({ player, simulated: session.simulated, here: place.at === "home" ? path.home : router.path, loading, failed: tablesFailed, hasCampaign: tables.length + chats.length > 0, navigate });
+  const actions = upNextActions(player, tables, sent, heard, voice.loading || voice.loadFailed ? "unknown" : voice.profile, chats);
   const pending = loading ? 0 : actions.length;
   // The left one says where you are, the right one who.
   const [menu, setMenu] = useState<"places" | "you" | null>(null);
@@ -281,6 +283,10 @@ function SignedIn({
   };
 
   const campaignId = place.at === "campaign" || place.at === "character" ? place.campaignId : undefined;
+  const joined = (to: Joined) => {
+    reloadTables();
+    navigate(to.campaignId ? path.campaign(to.campaignId) : path.group(to.chatId));
+  };
   const waiting = new Set(actions.flatMap((a) => (a.campaignId ? [a.campaignId] : [])));
 
   /** The page itself, whatever the address leads to. */
@@ -297,10 +303,7 @@ function SignedIn({
             inviteCode={query.get("invite") ?? undefined}
             onBack={() => navigate(path.characters)}
             onStartedOver={(id) => navigate(path.creation(id, query.get("invite") ?? undefined))}
-            onSeated={(id) => {
-              reloadTables();
-              navigate(path.campaign(id));
-            }}
+            onSeated={joined}
           />
         );
       case "character": {
@@ -341,6 +344,22 @@ function SignedIn({
             }}
           />
         );
+      case "group":
+        return (
+          <Group
+            key={place.chatId}
+            did={player.did}
+            chat={chats.find((c) => c.id === place.chatId)}
+            loading={loading}
+            failed={tablesFailed}
+            onChanged={reloadTables}
+            onJoined={joined}
+            onGone={() => {
+              reloadTables();
+              navigate(path.campaigns);
+            }}
+          />
+        );
       case "dm":
         return (
           <Suspense fallback={<Page width="console"><p className="type-muted">Loading…</p></Page>}>
@@ -348,12 +367,12 @@ function SignedIn({
           </Suspense>
         );
       case "create":
-        return mayHost === undefined && loading ? (
+        return loading ? (
           <Page>
             <p className="type-muted">Loading…</p>
           </Page>
         ) : (
-          <CreateCampaign player={player} invited={mayHost !== false} onBack={back} onCreated={reloadTables} />
+          <CreateCampaign player={player} invited={mayHost !== false} chats={chats} chatId={query.get("group") ?? undefined} onBack={back} onCreated={reloadTables} />
         );
       case "join":
         return (
@@ -362,10 +381,7 @@ function SignedIn({
             initialCode={query.get("code") ?? undefined}
             onBack={back}
             onMakeNew={async (code) => navigate(path.creation((await creations.start(player.did)).id, code))}
-            onJoined={(id) => {
-              reloadTables();
-              navigate(path.campaign(id));
-            }}
+            onJoined={joined}
           />
         );
       case "data":
@@ -395,7 +411,7 @@ function SignedIn({
           />
         );
       case "campaigns":
-        return <Campaigns tables={tables} deleted={deleted} waiting={waiting} loading={loading} failed={tablesFailed} onRetry={reloadTables} />;
+        return <Campaigns tables={tables} chats={chats} deleted={deleted} waiting={waiting} loading={loading} failed={tablesFailed} onRetry={reloadTables} />;
       case "home":
         return (
           <>
@@ -404,6 +420,7 @@ function SignedIn({
               player={player}
               simulated={session.simulated}
               tables={tables}
+              chats={chats}
               actions={actions}
               answered={answeredNotes(player, tables, sent)}
               alerts={alerts}
@@ -446,12 +463,13 @@ function SignedIn({
           <SideMenu
             onClose={closeMenu}
             tables={tables}
+            chats={chats}
             loading={loading}
             failed={tablesFailed}
             onRetry={reloadTables}
             pending={pending}
             waiting={waiting}
-            here={place.at === "home" ? place.at : campaignId}
+            here={place.at === "home" ? place.at : place.at === "group" ? place.chatId : campaignId}
           />
         )}
         {menu === "you" && (

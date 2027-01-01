@@ -1,8 +1,8 @@
 import { Button, Page, Sheet } from "@bardcast/app-kit";
 import { voice as lines, voiceHues } from "@bardcast/brand";
-import { answersOf, myQuestions, type Player, type RpgActorSpriteView, type VoiceProfile } from "@bardcast/domain";
+import { answersOf, myQuestions, type ChatSummary, type Player, type RpgActorSpriteView, type VoiceProfile } from "@bardcast/domain";
 import { useMemo } from "react";
-import { newEpisodes, waitingOn, type Table } from "../tables.js";
+import { goingOn, newEpisodes, waitingOn, type Table } from "../tables.js";
 import type { Alerts } from "../alerts.js";
 import { AlertsControl } from "../components/AlertsControl.js";
 import { HomeRoom } from "../components/place/HomeRoom.js";
@@ -31,8 +31,8 @@ export interface UpNextAction {
 /**
  * What needs you now, derived from your tables and your voice seal. Order is
  * priority: episodes you haven't heard (the next question may follow from one),
- * then the DM's open questions to you, then tables you run with nobody in them,
- * then your voice seal.
+ * then the DM's open questions to you, then campaigns your friends have started,
+ * then tables you run with nobody in them, then your voice seal.
  */
 export function upNextActions(
   player: Player,
@@ -43,6 +43,7 @@ export function upNextActions(
   heard: ReadonlyMap<string, number>,
   /** "unknown" while it loads, or if it didn't: don't tell someone to set up a voice they may have. */
   voice: VoiceProfile | null | "unknown",
+  chats: ChatSummary[] = [],
 ): UpNextAction[] {
   const actions: UpNextAction[] = [];
 
@@ -60,7 +61,7 @@ export function upNextActions(
     });
   }
 
-  for (const t of tables) {
+  for (const t of goingOn(tables)) {
     if (t.isDm) continue;
     const { ask } = myQuestions(t, player.did, t.myCharacterId, sent);
     const prompt = ask[0];
@@ -77,7 +78,21 @@ export function upNextActions(
     }
   }
 
-  for (const t of tables) {
+  // Only for somebody with nothing running there: joining another as well is theirs to go looking for.
+  for (const chat of chats) {
+    const open = chat.campaigns.filter((c) => !c.endedAt);
+    const [join] = open.filter((c) => c.mayJoin);
+    if (!join || open.some((c) => c.role)) continue;
+    actions.push({
+      key: `join:${chat.id}`,
+      context: chat.name,
+      title: `${join.title} is open to join`,
+      cta: "See the group",
+      href: path.group(chat.id),
+    });
+  }
+
+  for (const t of goingOn(tables)) {
     if (!t.isDm || t.partial) continue;
     if (t.campaign.party.length === 0) {
       actions.push({
@@ -93,7 +108,7 @@ export function upNextActions(
   }
 
   // Only where there's a story to tell in it. A campaign can be friends talking, and never want more.
-  if (tables.some((t) => t.prompts.length > 0 || t.chapters.length > 0) && voice !== "unknown" && (!voice || voice.status === "unlinked")) {
+  if (goingOn(tables).some((t) => t.prompts.length > 0 || t.chapters.length > 0) && voice !== "unknown" && (!voice || voice.status === "unlinked")) {
     actions.push({
       key: "voice",
       context: "your voice",
@@ -109,7 +124,7 @@ export function upNextActions(
 
 /** Campaigns where you've done your part and the chapter is still to come: who it's waiting on now. */
 export function answeredNotes(player: Player, tables: Table[], sent: ReadonlySet<string>): AnsweredNote[] {
-  return tables.flatMap((t) => {
+  return goingOn(tables).flatMap((t) => {
     if (t.isDm || t.partial) return [];
     const { ask, answered } = myQuestions(t, player.did, t.myCharacterId, sent);
     if (ask.length > 0 || !answered) return [];
@@ -155,7 +170,8 @@ export function whoIsIn(table: Pick<Table, "names" | "myCharacterId"> | undefine
 export function Home({
   player,
   simulated,
-  tables,
+  tables: all,
+  chats,
   actions,
   answered,
   alerts,
@@ -166,6 +182,7 @@ export function Home({
   player: Player;
   simulated: boolean;
   tables: Table[];
+  chats: ChatSummary[];
   actions: UpNextAction[];
   answered: AnsweredNote[];
   alerts: Alerts;
@@ -176,6 +193,7 @@ export function Home({
 }) {
   const mine = useMyCharacters(player.did, simulated);
   const mayHost = useMayHost();
+  const tables = goingOn(all);
   const hasTables = tables.length > 0;
   // Whoever is in the campaign that needs you, or else the last one you joined.
   const inWith = tables.find((t) => t.id === actions.find((a) => a.campaignId)?.campaignId) ?? tables[0];
@@ -193,7 +211,9 @@ export function Home({
           ? "Something didn't load"
           : hasTables
             ? "You're all caught up"
-            : "Nobody's come for you yet";
+            : chats.length > 0
+              ? "All quiet"
+              : "Nobody's come for you yet";
 
   return (
     <Page className="pt-0">
@@ -235,7 +255,17 @@ export function Home({
 
           {failed && <LoadFailed what="everything on this page" onRetry={onRetry} />}
 
-          {!hasTables && !failed && (
+          {!hasTables && !failed && chats.length > 0 && actions.length === 0 && (
+            <Sheet className="gap-1.5">
+              <h2 className="type-h2">{chats[0]!.name}</h2>
+              <p className="type-muted">You're not playing in anything just now. See who's here, and what there's been.</p>
+              <Button look="candle" href={path.group(chats[0]!.id)} className="mt-2.5 self-start">
+                See the group
+              </Button>
+            </Sheet>
+          )}
+
+          {!hasTables && !failed && chats.length === 0 && (
             <Sheet className="gap-1.5">
               <h2 className="type-h2">{mayHost ? "Join a campaign, or host one" : "Join a campaign"}</h2>
               <p className="type-muted">Got a code from your DM? Use it to join.{mayHost && " Or host a campaign and be the DM yourself."}</p>

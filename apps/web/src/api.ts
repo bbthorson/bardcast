@@ -9,6 +9,8 @@ import {
   type DeletedCampaignSummary,
   CharacterDetail,
   ChatPage,
+  ChatsResponse,
+  type ChatSummary,
   DeviceResponse,
   FailuresResponse,
   Host,
@@ -46,6 +48,31 @@ export async function fetchUserCampaigns(did?: string): Promise<{ campaigns: Cam
   return { campaigns: found?.campaigns ?? [], deleted: found?.deleted ?? [], mayHost: found?.mayHost ?? true };
 }
 
+/** The groups they're in, and every campaign in each. */
+export async function fetchChats(did?: string): Promise<ChatSummary[]> {
+  return (await request("/api/chats", ChatsResponse, { did })).chats;
+}
+
+const chatPath = (chatId: string, rest = "") => `/api/chats/${encodeURIComponent(chatId)}${rest}`;
+const memberPath = (chatId: string, did: string, rest = "") => chatPath(chatId, `/members/${encodeURIComponent(did)}${rest}`);
+
+export function renameChatApi(chatId: string, name: string): Promise<void> {
+  return send(chatPath(chatId), { method: "PUT", json: { name }, failed: "We couldn't rename it. Try again." });
+}
+
+/** Delete a group with no campaigns left in it. */
+export function deleteChatApi(chatId: string): Promise<void> {
+  return send(chatPath(chatId), { method: "DELETE", failed: "We couldn't delete it. Try again." });
+}
+
+export async function createChatInviteApi(chatId: string): Promise<string> {
+  return (await request(chatPath(chatId, "/invites"), InviteResponse, { method: "POST", failed: "We couldn't make an invite. Try again." })).code;
+}
+
+export function setAdminApi(chatId: string, did: string, admin: boolean): Promise<void> {
+  return send(memberPath(chatId, did), { method: "PUT", json: { admin }, failed: "That didn't work. Try again." });
+}
+
 /** Who may host, for whoever runs Bardcast. */
 export async function fetchHosts(): Promise<Host[]> {
   return (await request("/api/hosts", HostsResponse, { failed: "We couldn't load the list. Try again." })).hosts;
@@ -59,7 +86,7 @@ export function removeHostApi(did: string): Promise<void> {
   return send(`/api/hosts/${encodeURIComponent(did)}`, { method: "DELETE" });
 }
 
-export function createCampaignApi(params: { title: string; premise?: string; calendar?: string }, did?: string): Promise<CampaignSummary> {
+export function createCampaignApi(params: { title: string; premise?: string; calendar?: string; chatId?: string }, did?: string): Promise<CampaignSummary> {
   return request("/api/campaigns", CampaignSummary, { method: "POST", json: params, did, failed: "We couldn't start your campaign. Try again." });
 }
 
@@ -77,7 +104,28 @@ export async function fetchMyCharacters(did?: string): Promise<OwnCharacter[]> {
   return (await request("/api/characters", OwnCharactersResponse, { did, failed: "We couldn't load your characters. Try again in a moment." })).characters;
 }
 
-export async function joinCampaignApi(code: string, did?: string, characterId?: string): Promise<{ campaignId: string }> {
+/** What they're in now: a group, and a campaign in it if there was one to join. */
+export interface Joined {
+  chatId: string;
+  campaignId?: string | undefined;
+}
+
+/** Join a campaign from the group it's in. */
+export function joinFromGroupApi(campaignId: string, characterId: string): Promise<Joined> {
+  return request(campaignPath(campaignId, "/join"), JoinResponse, { method: "POST", json: { characterId }, failed: "We couldn't add you to that campaign. Try again." });
+}
+
+/** End a campaign, or open it again, as its DM. */
+export function setEndedApi(campaignId: string, ended: boolean): Promise<void> {
+  return send(campaignPath(campaignId, "/ended"), { method: "PUT", json: { ended } });
+}
+
+/** Let somebody you took out join again. */
+export function letBackInApi(campaignId: string, did: string): Promise<void> {
+  return send(campaignPath(campaignId, `/removed/${encodeURIComponent(did)}`), { method: "DELETE" });
+}
+
+export async function joinCampaignApi(code: string, did?: string, characterId?: string): Promise<Joined> {
   return request("/api/campaigns/join", JoinResponse, {
     method: "POST",
     json: { code, ...(characterId ? { characterId } : {}) },
@@ -114,14 +162,19 @@ export function restoreCampaignApi(campaignId: string, did?: string): Promise<vo
   return send(campaignPath(campaignId, "/restore"), { method: "POST", did, failed: "We couldn't bring that campaign back. Try again." });
 }
 
-/** What somebody has recorded in a campaign, before they leave it. */
-export function fetchLeavingApi(campaignId: string, did: string): Promise<LeavingPreview> {
-  return request(campaignPath(campaignId, `/players/${encodeURIComponent(did)}/leaving`), LeavingPreview);
+/** A campaign, or a whole group. */
+export type Leaving = { campaignId: string } | { chatId: string };
+const leavingPath = (from: Leaving, did: string, what: "leaving" | "leave") =>
+  "chatId" in from ? memberPath(from.chatId, did, `/${what}`) : campaignPath(from.campaignId, `/players/${encodeURIComponent(did)}/${what}`);
+
+/** What somebody has recorded there, before they leave it. */
+export function fetchLeavingApi(from: Leaving, did: string): Promise<LeavingPreview> {
+  return request(leavingPath(from, did, "leaving"), LeavingPreview);
 }
 
-/** Leave a campaign, or as its DM take a player out of it. */
-export function leaveCampaignApi(campaignId: string, did: string, options: { deleteRecordings: boolean }): Promise<void> {
-  return send(campaignPath(campaignId, `/players/${encodeURIComponent(did)}/leave`), { method: "POST", json: options, failed: "That didn't work, so nothing's changed. Try again." });
+/** Leave, or as its DM or admin take somebody out of it. */
+export function leaveApi(from: Leaving, did: string, options: { deleteRecordings: boolean }): Promise<void> {
+  return send(leavingPath(from, did, "leave"), { method: "POST", json: options, failed: "That didn't work, so nothing's changed. Try again." });
 }
 
 export function fetchCampaignDetail(campaignId: string): Promise<CampaignDetail | null> {

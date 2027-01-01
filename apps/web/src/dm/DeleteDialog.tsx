@@ -43,7 +43,7 @@ export function DeleteDialog({ campaignId, campaignTitle, onClose, onDone }: { c
       <div className="sheet">
         <h2 className="type-h2">{title}</h2>
         <p className="type-muted">
-          Nobody will be able to open it, you included, and its invites stop working. We'll tell your players. You have {DELETED_KEPT_DAYS} days to bring it back, from your list of campaigns. After that
+          Nobody will be able to open it, you included. We'll tell your players. You have {DELETED_KEPT_DAYS} days to bring it back, from your list of campaigns. After that
           it's all deleted for good.
         </p>
         {preview === null ? (

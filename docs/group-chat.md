@@ -1,6 +1,6 @@
 # A group chat where you're your character
 
-**Status: a proposal (2027-01-01). Only the chat's own record is built, which no screen shows yet ([`chats.md`](chats.md)).** What's under "Agreed" came from talking it through; everything marked
+**Status: a proposal (2027-01-01). Only chats of their own, with campaigns under them, are built ([`chats.md`](chats.md)).** What's under "Agreed" came from talking it through; everything marked
 *proposed* is still to agree. The chat itself is in [`table-talk.md`](table-talk.md) and what you play in it is in [`play.md`](play.md).
 
 ![A sketch of The Lantern, a chat and your room](group-chat-sketch.png)
@@ -194,7 +194,7 @@ Everybody is in character, so it isn't for that. It's for the line that made the
 
 The first only makes room for the rest. After it, each is useful alone. Real groups come in once the trial above works and there's a host.
 
-1. **A chat of its own,** kept by Bardcast, with campaigns under it. Each campaign today becomes a chat with one campaign in it. Planned in
+1. **A chat of its own,** kept by Bardcast, with campaigns under it. Built, except for a DM leaving: see
    [`chats.md`](chats.md), with who can start a campaign and what happens when a DM or the only admin leaves.
 2. **The Lantern and your room.** Mostly moving what exists.
 3. **The chat's own page,** and the DM's tools moving into the chat. The biggest piece. The console goes last, once nothing is only there.

@@ -77,7 +77,7 @@ at the bottom.
 ## The two menus
 
 The bar's two ends open a log each (`SidePanel`, with an `Entry` per line). **Left is where you are**: the
-Lantern, your campaigns, hosting and joining (`SideMenu`; signed out, `FrontBar`). **Right, behind your seal,
+Lantern, your campaigns, any group you're not playing in, hosting and joining (`SideMenu`; signed out, `FrontBar`). **Right, behind your seal,
 is who you are**: your character sheets, characters, voice, settings and data (`YouMenu`). Something new goes
 in whichever of the two it answers. There's no right one until they've signed in.
 

@@ -149,7 +149,8 @@ describe("Orchestrator HTTP App", () => {
         id: campaignId.replace("campaign.", "chat."),
         name: "Quest for the Sunken Relic",
         members: [{ did: dmDid, admin: true }, { did: playerDid, admin: false }],
-        campaigns: [{ id: campaignId, title: "Quest for the Sunken Relic", dm: dmDid }],
+        campaigns: [{ id: campaignId, title: "Quest for the Sunken Relic", dm: dmDid, players: [playerDid], role: "member", mayJoin: false }],
+        start: "yes",
       },
     ]);
     expect([await chats("did:example:stranger"), await chats()]).toEqual([[], 401]);
@@ -351,6 +352,7 @@ describe("Orchestrator HTTP App", () => {
 
     const preview = await app.request("/api/invites/abc123", { headers: alice });
     expect(await preview.json()).toEqual({
+      chatId: "chat.thornwood",
       campaignId: "campaign.thornwood",
       title: "Thornwood",
       startingLevel: 1,

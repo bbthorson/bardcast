@@ -127,8 +127,8 @@ would delete the only one, so Bardcast should say so first.
    - Before anything happens, the dialog counts what's in their account and what only Antiphony has. "Delete them from my account
      too" is only ever the player's choice, and if their account can't be reached they stay in and can try again.
    - **What they keep in their account, the DM can still open there with another app**, because the DM's account owns the space. The dialog says so.
-   - When the DM takes someone out, every invite to the campaign stops working, or an old link would let them straight back in. Somebody who
-     left by themselves can come back on one. Back as the same character, they carry on where that character was; what they said before doesn't come back.
+   - They stay in the chat (`docs/chats.md`). Somebody the DM took out can't join again until the DM lets them. Somebody who
+     left by themselves can, from the chat. Back as the same character, they carry on where that character was; what they said before doesn't come back.
    - A chapter written before they left and voiced afterwards still has their lines, but not in their voice. The DM can edit them out.
    - Something they'd said that others replied to keeps its place in the chat, as when a recording is deleted. Under one of their
      answers to a question, the replies go with it.

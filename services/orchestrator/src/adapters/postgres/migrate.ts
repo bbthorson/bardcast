@@ -238,6 +238,7 @@ CREATE TABLE IF NOT EXISTS access_changes (
 CREATE TABLE IF NOT EXISTS chats (
     id VARCHAR(128) PRIMARY KEY,
     name VARCHAR(200) NOT NULL,
+    started_by VARCHAR(256) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL
 );
 

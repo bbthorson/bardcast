@@ -294,7 +294,7 @@ export function ChapterList({
                             <option value="narrator">Narrator</option>
                             {characterIds.map((cid) => (
                               <option key={cid} value={cid}>
-                                {nameById[cid] ?? cid}
+                                {nameById[cid] ?? "Someone who left"}
                               </option>
                             ))}
                             {line.speaker !== "narrator" && !characterIds.includes(line.speaker) && (
@@ -417,7 +417,7 @@ export function ChapterList({
                       ) : (
                         <div key={li} className="mb-1.5">
                           <span className="font-semibold text-on">
-                            {line.speaker === "narrator" ? "Narrator" : (nameById[line.speaker] ?? line.speaker)}:{" "}
+                            {line.speaker === "narrator" ? "Narrator" : (nameById[line.speaker] ?? "Someone who left")}:{" "}
                           </span>
                           {line.direction && (
                             <span className="mr-1 text-on-dim italic">

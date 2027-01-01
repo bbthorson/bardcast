@@ -1,10 +1,12 @@
 import type { Campaign } from "@bardcast/domain";
-import type { CoreServices } from "../ports/index.js";
-import { chatFor, chatRole } from "./chats.js";
+import type { Chat, CoreServices } from "../ports/index.js";
+import { chatRole, inChat, runningIn } from "./chats.js";
+import { joinParty, SeatError, takeSeat, whyNotJoin } from "./seats.js";
+import { campaignRole } from "./space-access.js";
 
 /**
- * An invite is to a chat, and only its admins can make one (docs/chats.md). While
- * every chat has the one campaign, whoever uses it joins that too.
+ * An invite is to a chat, and only its admins can make one (docs/chats.md). If just one
+ * campaign is running there, whoever uses it joins that too.
  */
 
 const LASTS_MS = 14 * 24 * 60 * 60 * 1000;
@@ -18,29 +20,50 @@ function newCode(): string {
     .toUpperCase();
 }
 
-/** A new invite to the chat this campaign is in. Null if `did` isn't one of its admins. */
-export async function makeInvite(svc: CoreServices, input: { campaignId: string; campaign: Campaign; did: string }): Promise<string | null> {
-  const chatId = await chatFor(svc, input.campaignId, input.campaign);
+/** A new invite. Null if `did` isn't one of its admins. */
+export async function makeInvite(svc: CoreServices, chatId: string, did: string): Promise<string | null> {
   const chat = await svc.store.getChat(chatId);
-  if (!chat || chatRole(chat, input.did) !== "admin") return null;
+  if (!chat || chatRole(chat, did) !== "admin") return null;
   const code = newCode();
-  await svc.store.createInvite({ code, chatId, createdBy: input.did, createdAt: svc.clock().toISOString() });
+  await svc.store.createInvite({ code, chatId, createdBy: did, createdAt: svc.clock().toISOString() });
   return code;
 }
 
-/** What an invite lets somebody into, as they typed it. Null if it's unknown, has run out, or its campaign is deleted. */
-export async function openInvite(svc: CoreServices, code: string): Promise<{ campaignId: string; campaign: Campaign } | null> {
-  const invite = await svc.store.getInvite(code.trim().toUpperCase());
-  if (!invite || svc.clock().getTime() - Date.parse(invite.createdAt) > LASTS_MS) return null;
-  // TODO(bardcast): with none running, or several, join the chat and choose there (docs/chats.md, step 3).
-  for (const campaignId of (await svc.store.getChat(invite.chatId))?.campaigns ?? []) {
-    const campaign = await svc.store.getCampaign(campaignId);
-    if (campaign) return { campaignId, campaign };
-  }
-  return null;
+interface Opened {
+  chat: Chat;
+  /** What they'd join with it: the campaign running there, if there's just one and they may. */
+  joins: { campaignId: string; campaign: Campaign } | null;
 }
 
-/** Somebody's been taken out of this campaign. Any link they still have would let them straight back in. */
-export async function cancelInvites(svc: CoreServices, campaignId: string, campaign: Campaign): Promise<void> {
-  await svc.store.deleteInvites(await chatFor(svc, campaignId, campaign));
+/** What an invite lets somebody into, as they typed it. Null if it's unknown or has run out. */
+export async function openInvite(svc: CoreServices, code: string, did: string): Promise<Opened | null> {
+  const invite = await svc.store.getInvite(code.trim().toUpperCase());
+  if (!invite || svc.clock().getTime() - Date.parse(invite.createdAt) > LASTS_MS) return null;
+  const chat = await svc.store.getChat(invite.chatId);
+  if (!chat) return null;
+  const [only, ...more] = await runningIn(svc, chat);
+  const joins = only && more.length === 0 && (campaignRole(only.campaign, did) || !whyNotJoin(only.campaign, did));
+  return { chat, joins: joins ? { campaignId: only.id, campaign: only.campaign } : null };
+}
+
+/** Use one. Null if it doesn't work. Throws a `SeatError` if they can't come as that character. */
+export async function acceptInvite(svc: CoreServices, input: { code: string; did: `did:${string}`; characterId?: string }): Promise<(Omit<Opened, "chat"> & { chatId: string; characterId?: string }) | null> {
+  const { code, did, characterId } = input;
+  const found = await openInvite(svc, code, did);
+  if (!found) return null;
+  const chatId = found.chat.id;
+  return inChat(svc, chatId, async () => {
+    // It may have been cancelled while they waited their turn.
+    const opened = await openInvite(svc, code, did);
+    if (!opened) return null;
+    const { joins } = opened;
+    if (joins && characterId) {
+      const seated = await takeSeat(svc, { campaignId: joins.campaignId, did, characterId });
+      return { chatId, joins, characterId: seated.characterId };
+    }
+    if (characterId && (await svc.store.getCharacter(characterId))?.player !== did) throw new SeatError("That character belongs to another player.", "forbidden");
+    await svc.store.addChatMember(chatId, { did, admin: false, joinedAt: svc.clock().toISOString(), ...(characterId ? { character: characterId } : {}) });
+    if (joins && !joins.campaign.party.includes(`at://${did}`)) await joinParty(svc, joins.campaignId, did);
+    return { chatId, joins, ...(characterId ? { characterId } : {}) };
+  });
 }

@@ -227,6 +227,7 @@ export const D1_SCHEMA: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS chats (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
+    started_by TEXT NOT NULL,
     created_at TEXT NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS chat_members (

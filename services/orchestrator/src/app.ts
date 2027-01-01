@@ -9,6 +9,7 @@ import { atprotoRoutes } from "./routes/atproto.js";
 import { campaignsRoutes } from "./routes/campaigns.js";
 import { chaptersRoutes } from "./routes/chapters.js";
 import { chatRoutes } from "./routes/chat.js";
+import { chatsRoutes } from "./routes/chats.js";
 import { creationsRoutes } from "./routes/creations.js";
 import { groupsRoutes } from "./routes/groups.js";
 import { hostsRoutes } from "./routes/hosts.js";
@@ -66,6 +67,7 @@ export function createApp(svc: CoreServices, opts: CreateAppOptions = {}): Hono 
   atprotoRoutes(app, svc);
   antiphonyRoutes(app, svc);
   campaignsRoutes(app, svc);
+  chatsRoutes(app, svc);
   groupsRoutes(app, svc);
   alertsRoutes(app, svc);
   hostsRoutes(app, svc);

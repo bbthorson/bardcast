@@ -34,6 +34,11 @@ const WORDING: Record<NoticeAbout, { kind: AlertKind; heading: (n: Notice) => st
   left: { kind: "party", heading: (n) => `${n.title ?? "A player"} has left`, body: (n) => n.campaignTitle },
   // For them: anything in their own account is still theirs.
   removed: { kind: "party", heading: () => "You're no longer in a campaign", body: (n) => `${n.campaignTitle}. Recordings in your own account are still there.` },
+  // `campaignTitle` is the group's name here, and `title` the campaign.
+  started: { kind: "party", heading: () => "There's a new campaign to join", body: inCampaign },
+  ended: { kind: "party", heading: () => "A campaign has ended", body: (n) => `${n.campaignTitle}. You can still listen to it.` },
+  reopened: { kind: "party", heading: () => "A campaign is open again", body: (n) => n.campaignTitle },
+  out: { kind: "party", heading: () => "You're no longer in a group", body: (n) => `${n.campaignTitle}. Recordings in your own account are still there.` },
   deleted: {
     kind: "party",
     heading: () => "Your DM has deleted a campaign",

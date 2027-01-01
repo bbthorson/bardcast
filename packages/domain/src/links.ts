@@ -7,6 +7,9 @@ export function campaignPath(campaignId: string, at: { question?: string; episod
   return `/campaigns/${encodeURIComponent(campaignId)}${query}`;
 }
 
+/** The page of a group of friends, and what they play. */
+export const groupPath = (chatId: string): string => `/groups/${encodeURIComponent(chatId)}`;
+
 /** What a link calls a question: short, and it says nothing about who was asked. Empty if it has no recording to answer yet. */
 export function questionKey(prompt: Pick<Prompt, "antiphonyPromptUri">): string {
   return prompt.antiphonyPromptUri ? rkeyOfRecordUri(prompt.antiphonyPromptUri) : "";
