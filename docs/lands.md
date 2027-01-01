@@ -1,0 +1,125 @@
+# Lands: the chat looks like where the party is
+
+**Status: a plan (2027-01-01). Nothing is built.** What's under "Agreed" came from talking it through. Everything marked *proposed* is still to agree.
+
+A campaign's page looks like a forest at night, wherever its story is. This gives the story three lands, **Forest**, **Caves** and **Seas**, and
+the page looks like whichever one the party is in. When they set out from the woods and reach the coast, everyone sees it.
+
+In the code it's a **land**. "World" already means the narrator's lines in the chat (`World`), and the story's own world.
+
+## Agreed
+
+1. **The same layout, in different dressing.** Everything is in the same spot and works the same way in every land.
+2. **Three lands:** Forest, Caves (and mining), Seas (islands and shores).
+3. **The look follows the party.** One campaign can pass through all three.
+
+## What a land changes, and what it can't
+
+| A land brings | The same everywhere |
+|---|---|
+| Colours, textures and shapes | Where everything is |
+| What's behind the chat, and what goes by on the path | What you can do, and how |
+| What the talk button and everyone's mark are made of | The shape of your mark, which comes from your voice, and your colour |
+| The places it has, and what they're furnished with | The places every land has: The Lantern, and a camp |
+| The story's own lines, like the ones offered on the path | Plain words for anything that matters: who can hear you, leaving, deleting, and what went wrong |
+| A few words for the episode's writer about where they are | One next action on a screen, and words that are easy to read |
+
+The same typefaces everywhere, to begin with (*proposed*). Four are loaded already, and each has a job.
+
+## The three
+
+These are starting points for the drawing, not decisions.
+
+| | Forest | Caves | Seas |
+|---|---|---|---|
+| **Feels like** | Today's look: pines at night, felt, candlelight | Close and dark: rock, ore seams, lamplight | Open and bright: water, sand, weather, a big sky |
+| **The path** | A road through the trees | A tunnel, or a mine track | A crossing by boat, or a walk along the shore |
+| **Your mark** | Wax | Stamped metal | Carved shell |
+| **Places** | A ruin, a crossroads | A mine head, a deep lake, a forge | A harbour, a ship's deck, a wreck |
+
+Forest is what every campaign already has, so none of them changes until its DM goes somewhere else.
+
+**Your mark keeps its shape.** People know each other by it, so a land only changes its material.
+
+## Where it applies
+
+- **Inside a campaign:** the chat, its dialogs, its places, its episodes and its character pages, and the bar above them.
+- **Not the rest.** The Lantern, groups, your own characters and settings stay Bardcast's, and so does the DM's console until it goes.
+- **Everyone in a campaign sees the same land at once.** It isn't a setting of your own.
+- **All of the chat is in the land they're in now,** what was said earlier too. Changing as you scroll would make the same message look different
+  on two days. Each "The party reached…" line stays, so you can see where they've been.
+
+## Moving
+
+- **The DM chooses where a campaign starts** when they make it. It's Forest unless they say.
+- **After that, each place has a land.** When the DM prepares the next one they choose where it is, which to begin with is the land they're already in. Opening it
+  is arriving, and the path afterwards is in that land too.
+- **So which land they're in is worked out, not stored:** the last opened place's, or else where the campaign started. There's no second switch
+  for the DM to forget, and nothing to get out of step.
+- **Players aren't told what's coming.** The server sends only the land they're in. Until the place opens, the next one is the DM's, like everything
+  else about it.
+- **Arriving is a moment.** The old land fades, the new one comes up behind the chat, and the story says it: "The party reached the harbour at Saltmouth."
+  About a second, only if it's a different land, and a plain change with reduced motion. Nobody's recording is interrupted: if you're talking, it waits
+  until you're done.
+- **When a campaign ends** it stays in the land it ended in.
+
+Proposed: **a DM can change land without opening a place,** for a story that stays on the path. It would be a place with nothing to do in it, so it
+needs nothing new kept. Left out until somebody wants it.
+
+## How it's made
+
+- **A land is data,** like places and moments: an entry in `LANDS`. Adding one makes the typecheck and tests ask for everything it needs.
+- **What it means is in `@bardcast/domain`:** its name, its places, its lines for the path, and what the writer is told. The server needs all of those.
+- **What it looks like is in `@bardcast/brand`:** its colours, textures and paint boxes.
+- **Drawings are in the app,** loaded only when a campaign is in that land.
+- **Screens never ask which land it is.** They ask for "the ground" or "what's going by", and get this land's. If a screen has to check, something is missing
+  from the pack.
+
+**Colours get names that say what they're for.** Today they're named after one land: `felt`, `vellum`, `candle`, `chalk`. In a bright sea "chalk on felt" could be
+dark words on sand. So `candle` becomes something like `next`, `felt` the `ground`, and `vellum` the `sheet`. "Felt & Vellum" stays the name of
+Bardcast's own look, which Forest shares.
+
+Three things to watch:
+
+- **Colours are kept twice,** in `theme.css` for classes and `src/index.ts` for drawings. A land sets the first with a CSS variable. Drawings have to be given
+  theirs, and a test should go on holding the two together for every land.
+- **The woods are outside the page.** `App.tsx` draws the backdrop and the top bar around every screen, so they need telling which land it is. So does the
+  browser's own bar (`theme-color`).
+- **An installed app can be older than the server.** One that's sent a land it doesn't know shows Forest.
+
+## In this order
+
+Each step ships by itself.
+
+1. **Names, and Forest as the first land.** Colours and shared parts are renamed by purpose, and today's look becomes a pack. **Nothing looks any
+   different.** This comes before The Lantern is redrawn, so the new screens start out this way.
+2. **The campaign page: what's happening apart from how it's drawn.** `CampaignProgress.tsx` does both, in about 650 lines. It's part of the DM's tools moving into
+   the chat ([`group-chat.md`](group-chat.md), step 3), because that page is rewritten then anyway. The recorder too: `AnswerRecorder` both records and
+   looks like wax. Takes already has these apart (`useTakeRecorder`, and `Deck` on top of it), and is worth copying.
+3. **Seas, and moving.** The land on each place and where a campaign starts, arriving, and the second pack. Seas is second because it's the most different: everything now
+   assumes light words on a dark ground.
+4. **Caves.** It should be mostly drawing and words. If it needs more than that, the pack is missing something, and that's fixed first.
+
+Step 3 doesn't need step 2. If the chat's rewrite is a long way off, Seas can come first, with a little more to change twice.
+
+## How we'll know it works
+
+- **Step 1:** pictures of every screen before and after are the same, pixel for pixel.
+- **In every land:** the contrast tests that run on today's colours pass, all eight voice colours can be told apart and read, and
+  each screen has one next action.
+- **Nothing is missing:** each land has every colour, line and drawing, checked by the types and a test.
+- **Nobody's told early:** a player asking for a campaign whose next place is in another land sees nothing of it until it opens.
+- **With test users, in a browser:** a party goes from Forest to Seas with two phones open. Both change, and the one that's recording finishes first.
+- **Done when** somebody can tell where the party is from a glance at the chat, and nobody has to learn anything again when it changes.
+
+## Later
+
+- **More lands,** once these three have shown what a pack needs.
+- **Lands DMs make themselves.** Colours and lines would be easy to offer. Drawings wouldn't.
+- **Sound:** surf, dripping, wind in the trees, under an episode or while you're on the path.
+
+## To agree
+
+1. **Is Seas always daytime?** *Proposed:* yes. It's what makes it different, and it proves the pack works on a light ground.
+2. **Do the typefaces stay the same?** *Proposed:* yes, to begin with.
+3. **What the marks are made of** in Caves and Seas: *proposed*, stamped metal and carved shell. Best decided by drawing them.

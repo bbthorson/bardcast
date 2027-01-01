@@ -196,7 +196,8 @@ The first only makes room for the rest. After it, each is useful alone. Real gro
 
 1. **A chat of its own,** kept by Bardcast, with campaigns under it. Built, except for a DM leaving: see
    [`chats.md`](chats.md), with who can start a campaign and what happens when a DM or the only admin leaves.
-2. **The Lantern and your room.** Mostly moving what exists.
+2. **The Lantern and your room.** Mostly moving what exists. First, colours and parts are named by purpose, so the new screens are ready for
+   the chat to look like where the party is ([`lands.md`](lands.md), step 1).
 3. **The chat's own page,** and the DM's tools moving into the chat. The biggest piece. The console goes last, once nothing is only there.
 4. **Reactions,** then inspiration and spending it on a moment.
 5. Rolling, and everything after it in [`play.md`](play.md).
