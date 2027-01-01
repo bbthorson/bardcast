@@ -1,7 +1,8 @@
 # Deleting a campaign
 
-**Draft, 2027-01-01. Nothing here is built.** There's no way to delete a campaign today. Leaving one is built
-(`use-cases/leaving.ts`), and this follows the same rules.
+**Step 1 is built (2027-01-01):** a DM can delete a campaign and bring it back (`use-cases/deleting.ts`). Steps 2 and 3 aren't:
+nobody can choose what goes from their own account yet, and **nothing is deleted for good**, so for now one can still be brought
+back after its seven days. Leaving a campaign (`use-cases/leaving.ts`) has the same rules.
 
 ## Decided
 
@@ -9,6 +10,11 @@
    A recording in a player's account goes only if that player chooses.
 2. **It's hidden at once, and deleted for good after seven days.** Until then it can be brought back. One person is deleting
    something the whole group shares.
+3. **The DM's own questions, which are in the DM's account, are kept unless the DM says so:** the same choice players get.
+4. **The spaces in the DM's account stay, with nobody let in.** Bardcast asks to create them, not delete them
+   (`adapters/atproto/scopes.ts`), and deleting them would mean asking every DM for another permission. It wouldn't delete
+   players' recordings ([`spaces-beta-readiness.md`](spaces-beta-readiness.md)), and the address could never be used again.
+5. **Players can download the chapters during the seven days.** They're the group's, and they go for everyone.
 
 This isn't the same as a campaign ending, when nothing is deleted and the party can still listen
 ([`campaign-recordings.md`](campaign-recordings.md)).
@@ -28,14 +34,15 @@ This isn't the same as a campaign ending, when nothing is deleted and the party 
 
 ### Hiding it
 
-- **Save when it was deleted on the campaign (`deletedAt`), and have `Store.getCampaign` and `listCampaigns` leave it out.**
-  About 36 places call `getCampaign`, and one that forgot to check would still show it. Only the delete, undo, choose and clean-up
-  steps ask for it by another method.
-- **Tell Bouncer.** It answers the DM's account host from its own copy of who may get in. `accessChanged` does nothing when it
-  can't find the campaign, so hiding alone would leave everyone's access in place. Delete each space's policy
-  (Bouncer has `deleteSpacePolicy`; the `spacePolicies` port only uses `put`), and put them back on undo.
-- **Work already under way must not bring it back.** A chapter being written can finish after the campaign is hidden or gone, so
-  saving one has to check first.
+- **When it was deleted is saved apart from the campaign** (`deleted_campaigns`), and `Store.getCampaign` and `listCampaigns` leave
+  it out. About 36 places call `getCampaign`, and one that forgot to check would still show it. Only what needs a deleted one
+  asks for it, with `getDeletedCampaign`.
+- **Work already under way can't bring it back.** Plenty of it reads the campaign, changes it and saves it, and `putCampaign` can't
+  touch that table. A chapter that finishes meanwhile is saved, and is there if the campaign comes back, but isn't announced.
+- **Bouncer is told that only Bardcast may read its spaces, and nobody may write** (`whoMayUse`). It answers the DM's account host
+  from its own copy, so hiding alone would leave everyone's access in place. Their policies aren't deleted yet: that would shut
+  Bardcast out too, and Antiphony's hourly look at them (`recheckSpaces`) would fail each time. Undo sends the usual ones again.
+- **The DM can always open their own spaces** with another app: an account host lets a space's owner in without asking.
 
 ### Deleting it, after seven days
 
@@ -46,31 +53,30 @@ rows are the only list of what to delete:
    twenty deletes a minute from all of Bardcast. If any question can't be looked up, stop and try next time.
 2. Delete the chapters' audio from R2 (`chapters/{campaignId}/…`). `AudioStorage` has no delete yet.
 3. Delete the questions at Antiphony, once their answers are gone, then its empty spaces. Bardcast only deletes replies today.
-4. Delete the rows, the campaign's own last.
+4. Delete each space's policy at Bouncer (`deleteSpacePolicy`; the `spacePolicies` port only uses `put`), once Antiphony has nothing
+   left from it.
+5. Delete the rows, the campaign's own last, and `deleted_campaigns` after that. A chapter still being written would save a row
+   again, so saving one has to check that the campaign is there, deleted or not.
 
 | Goes | Stays |
 |---|---|
-| `campaign_actions`, `campaign_seats`, `chapters`, `prompts`, `question_copies` (by question), `places`, `heard_chapters`, `whispers`, `private_spaces`, `space_keys` (this campaign's), `kept_answers`, `table_talk`, `access_changes`, `campaign_invites`, `campaigns` | `characters`, `sheet_versions`, `character_behaviors`, `voice_profiles`, `seal_imprints`, `creations`, `space_keys` with no campaign, `publications`, `handles`, `hosts`, `push_subscriptions`, `to_forget`, `failures` |
+| `campaign_actions`, `campaign_seats`, `chapters`, `prompts`, `question_copies` (by question), `places`, `heard_chapters`, `whispers`, `private_spaces`, `space_keys` (this campaign's), `kept_answers`, `table_talk`, `access_changes`, `campaign_invites`, `campaigns`, `deleted_campaigns` | `characters`, `sheet_versions`, `character_behaviors`, `voice_profiles`, `seal_imprints`, `creations`, `space_keys` with no campaign, `publications`, `handles`, `hosts`, `push_subscriptions`, `to_forget`, `failures` |
 
 A test should fail when a new table has a `campaign_id` and this doesn't delete from it.
 
-## Still to decide
+## Checked before building
 
-1. **The DM's own questions, which are in the DM's account.** Suggested: the same choice players get, kept unless they say so.
-2. **The spaces in the DM's account.** Bardcast asks to create them, not delete them (`adapters/atproto/scopes.ts`).
-   Suggested: leave them at first, with nobody let in. Deleting them means asking every DM for another permission. It wouldn't
-   delete players' recordings ([`spaces-beta-readiness.md`](spaces-beta-readiness.md)), and the address could never be used again.
-3. **Whether players can save the chapters first.** They're the group's, and they go for everyone. Suggested: let players download
-   them during the seven days.
+Read in Bouncer's and Antiphony's code on 2027-01-01, not tried on real accounts.
 
-## Check before building
-
-- That Bouncer lets nobody in once a policy is deleted, rather than asking somewhere else.
-- That the DM's sign-in may delete their own questions from their spaces.
-- That deleting a question at Antiphony deletes its audio too.
+- **Bouncer lets nobody in once a policy is deleted,** and asks nobody else. Except anyone the DM has allowed there themselves,
+  which Bardcast never does.
+- **The DM's sign-in may delete their own questions.** Everyone is asked to let Bardcast save and delete in campaigns' spaces and
+  private ones, whoever's account they're in (`speakIn` in `scopes.ts`).
+- **Deleting a question at Antiphony deletes its audio and transcript too,** unless another post uses the same audio. It won't
+  delete a space that still has posts in it.
 
 ## Build it in this order
 
-1. Hide, undo and the alert, with Bouncer's policies. Useful alone, and nothing is lost if it's wrong.
-2. The choice players get, and the preview.
+1. **Built.** Hide, undo and the alert, with Bouncer's policies. Useful alone, and nothing is lost if it's wrong.
+2. The choice players and the DM get, downloading the chapters, and the preview.
 3. The clean-up job. Try it on the test copy (`bardcast-test`) first. Nothing is deleted for good until this ships.

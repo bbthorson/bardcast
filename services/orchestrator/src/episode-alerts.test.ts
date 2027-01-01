@@ -176,6 +176,18 @@ describe("alerts: a new episode", () => {
     expect((await as(DM, `/api/campaigns/${CAMPAIGN}/prompts`, "POST", { title: "Q" })).status).toBe(201);
   });
 
+  it("isn't announced if the campaign was deleted while it was being voiced, and is there if it comes back", async () => {
+    const render = svc.audio.render.bind(svc.audio);
+    svc.audio.render = async (input) => {
+      await as(DM, `/api/campaigns/${CAMPAIGN}`, "DELETE");
+      return render(input);
+    };
+    await tell();
+    expect(pushes.map((p) => p.kind)).toEqual(["party", "party"]);
+    await as(DM, `/api/campaigns/${CAMPAIGN}/restore`, "POST");
+    expect((await store.listChapters(CAMPAIGN)).map((c) => c.status)).toEqual(["ready"]);
+  });
+
   it("is told even if the alert fails", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     sendPush = async () => {

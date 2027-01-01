@@ -39,6 +39,13 @@ export interface StoredCreation {
   creation: Creation;
 }
 
+/** A campaign its DM has deleted, which can still be brought back. */
+export interface DeletedCampaign {
+  id: string;
+  campaign: Campaign;
+  deletedAt: string;
+}
+
 export interface CampaignInvite {
   code: string;
   campaignId: string;
@@ -55,9 +62,20 @@ export interface CampaignInvite {
  */
 export interface Store {
   // campaigns
+  /** Null for a deleted one too, so nothing has to remember to check (use-cases/deleting.ts). */
   getCampaign(id: string): Promise<Campaign | null>;
+  /** Never brings back a deleted one: whoever saves it may have read it before it was. */
   putCampaign(id: string, campaign: Campaign): Promise<void>;
+  /** Without the deleted ones. */
   listCampaigns(filter?: { did?: string }): Promise<Array<{ id: string; campaign: Campaign }>>;
+  /** Hide a campaign everywhere but in the two below. Deleting it again keeps the first date. */
+  markCampaignDeleted(id: string, deletedAt: string): Promise<void>;
+  /** Bring it back as it was. */
+  unmarkCampaignDeleted(id: string): Promise<void>;
+  /** Only if it's deleted. */
+  getDeletedCampaign(id: string): Promise<DeletedCampaign | null>;
+  /** The deleted ones this DM ran, latest first. */
+  listDeletedCampaigns(dm: string): Promise<DeletedCampaign[]>;
 
   // campaign invites
   createInvite(code: string, campaignId: string, createdBy: string, createdAt?: string): Promise<void>;

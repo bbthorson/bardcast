@@ -12,7 +12,7 @@ import type { AtUri, Did } from "@bardcast/domain";
  */
 
 /** Something worth telling people about. */
-export type NoticeAbout = "question" | "answered" | "reply" | "asked" | "chat" | "place" | "episode" | "secret" | "left" | "removed" | "failure";
+export type NoticeAbout = "question" | "answered" | "reply" | "asked" | "chat" | "place" | "episode" | "secret" | "left" | "removed" | "deleted" | "restored" | "failure";
 
 export interface Notice {
   about: NoticeAbout;
@@ -25,6 +25,8 @@ export interface Notice {
    * or whose secret it is.
    */
   title?: string;
+  /** For `deleted`: when it goes for good, an ISO time. */
+  until?: string;
   /** Where to go: a path on Bardcast's own origin. */
   url: string;
   /** DIDs of the people it's for. */

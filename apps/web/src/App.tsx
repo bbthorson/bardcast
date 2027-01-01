@@ -237,7 +237,7 @@ function SignedIn({
   const address = placeOf(router.path);
   // The mist is where you sign in. Signed in, it leads home, which knows where you belong.
   const place: Place = address.at === "mist" ? { at: "home" } : address;
-  const { tables, mayHost, loading, failed: tablesFailed, reload: reloadTables } = useTables(player.did, session.simulated);
+  const { tables, deleted, mayHost, loading, failed: tablesFailed, reload: reloadTables } = useTables(player.did, session.simulated);
   const alerts = useAlerts(player.did, session.simulated, tables.some((t) => t.isDm));
   const mySeal = useMySeal(player.did, session.simulated);
   const youSeal = useMemo(() => playerSeal(player.did, mySeal.imprint, { hue: 35, bars: 36 }), [player.did, mySeal.imprint]);
@@ -344,7 +344,7 @@ function SignedIn({
       case "dm":
         return (
           <Suspense fallback={<Page width="console"><p className="type-muted">Loading…</p></Page>}>
-            <DmConsole did={player.did} campaign={query.get("campaign")} tables={tables} loading={loading} failed={tablesFailed} onRetry={reloadTables} onLeave={reloadTables} />
+            <DmConsole did={player.did} campaign={query.get("campaign")} tables={tables} loading={loading} failed={tablesFailed} onRetry={reloadTables} onLeave={reloadTables} onDeleted={() => navigate(path.campaigns)} />
           </Suspense>
         );
       case "create":
@@ -395,7 +395,7 @@ function SignedIn({
           />
         );
       case "campaigns":
-        return <Campaigns tables={tables} waiting={waiting} loading={loading} failed={tablesFailed} onRetry={reloadTables} />;
+        return <Campaigns tables={tables} deleted={deleted} waiting={waiting} loading={loading} failed={tablesFailed} onRetry={reloadTables} />;
       case "home":
         return (
           <>

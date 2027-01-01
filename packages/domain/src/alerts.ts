@@ -12,7 +12,7 @@ export const ALERT_KINDS: Record<AlertKind, { label: string; only?: "dm" | "oper
   chat: { label: "When a quiet campaign gets talking" },
   answered: { label: "When all your answers are in", only: "dm" },
   secret: { label: "Secrets your players tell you", only: "dm" },
-  party: { label: "When someone leaves, or you're removed" },
+  party: { label: "When someone leaves, you're removed, or a campaign is deleted" },
   failure: { label: "When something breaks in Bardcast", only: "operator" },
 };
 

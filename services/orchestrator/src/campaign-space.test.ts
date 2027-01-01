@@ -1047,6 +1047,99 @@ describe("telling Bouncer who's in", () => {
   });
 });
 
+describe("deleting a campaign", () => {
+  const APP = "did:web:bardcast.app";
+  let policies: Map<string, { readers: string[]; writers: string[] }>;
+  const json = { "content-type": "application/json" };
+  const call = (did: string | undefined, method: string, path: string, body?: object) =>
+    createApp(svc).request(path, { method, headers: { ...json, ...(did ? { "X-Acting-Did": did } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const remove = async (did?: string) => (await call(did, "DELETE", `/api/campaigns/${CAMPAIGN}`)).status;
+  const restore = async (did?: string) => (await call(did, "POST", `/api/campaigns/${CAMPAIGN}/restore`)).status;
+  const list = async (did: string) => (await (await call(did, "GET", "/api/campaigns")).json()) as { campaigns: Array<{ id: string }>; deleted?: Array<{ id: string; title: string; goneAt: string }> };
+  const access = (space: string, repo: string) => checkSpaceAccess(svc, { space: parseSpaceUri(space)!, appDid: APP, repo });
+
+  beforeEach(() => {
+    policies = new Map();
+    svc.managingApp = { appDid: APP, serviceAuth: {} as never };
+    svc.spacePolicies = { put: async (space, may) => void policies.set(space, may) };
+  });
+
+  it("is only the DM's to do, and to undo", async () => {
+    expect([await remove(), await remove(WREN), await remove("did:plc:stranger")]).toEqual([401, 403, 403]);
+    expect(await restore(DM)).toBe(404);
+    expect(await remove(DM)).toBe(204);
+    expect([await restore(), await restore(WREN), await remove(DM)]).toEqual([401, 404, 404]);
+    expect(await restore(DM)).toBe(204);
+    expect(await restore(DM)).toBe(404);
+  });
+
+  it("hides it from everyone, invites too, and brings it back as it was", async () => {
+    const { code } = (await (await as(DM, "/invites", { method: "POST" })).json()) as { code: string };
+    const join = async () => (await call("did:plc:lark", "POST", "/api/campaigns/join", { code })).status;
+    changes.length = 0;
+    await remove(DM);
+    expect(changes).toContain(CAMPAIGN);
+    for (const did of [DM, WREN]) {
+      expect((await list(did)).campaigns).toEqual([]);
+      for (const path of ["", "/prompts", "/chat", "/live"]) expect((await as(did, path)).status).toBe(404);
+    }
+    expect((await call("did:plc:lark", "GET", `/api/invites/${code}`)).status).toBe(404);
+    expect(await join()).toBe(404);
+    const [gone] = (await list(DM)).deleted!;
+    expect(gone).toMatchObject({ id: CAMPAIGN, title: "Vigil" });
+    expect(gone!.goneAt.slice(0, 10)).toBe("2026-01-12");
+    expect((await list(WREN)).deleted).toBeUndefined();
+
+    await restore(DM);
+    expect((await list(WREN)).campaigns.map((c) => c.id)).toEqual([CAMPAIGN]);
+    expect((await list(DM)).deleted).toBeUndefined();
+    expect(await join()).toBe(200);
+  });
+
+  it("lets nobody but Bardcast into its spaces until it's back, and loses nothing", async () => {
+    const open = await ask({ heardBy: "party" });
+    await reply(WREN, open);
+    await send(WREN, "/secrets");
+    const before = new Map(policies);
+    const held = copies.size;
+    expect([...before.keys()].sort()).toEqual([SPACE, privately(WREN)].sort());
+
+    await remove(DM);
+    for (const space of before.keys()) {
+      expect(policies.get(space)).toEqual({ readers: [APP], writers: [] });
+      // A space from before Bouncer was asked gets the same answer from us.
+      expect(await access(space, APP)).toEqual({ read: true, write: false });
+      for (const did of [DM, WREN, BRAM]) expect(await access(space, did)).toEqual({ read: false, write: false });
+    }
+    for (const did of [DM, WREN]) expect(await access(`at:space/${APP}/${SpaceTypes.campaign}/${CAMPAIGN}`, did)).toEqual({ read: false, write: false });
+    await recheckSpaces(svc);
+    expect([copies.size, await store.listToForget(9), await store.listFailures()]).toEqual([held, [], []]);
+
+    await restore(DM);
+    expect(policies).toEqual(before);
+    expect(await heard(BRAM, open)).toEqual([WREN]);
+  });
+
+  it("isn't undone by something that was already being saved", async () => {
+    const read = (await store.getCampaign(CAMPAIGN))!;
+    await remove(DM);
+    await store.putCampaign(CAMPAIGN, { ...read, title: "Vigil, renamed" });
+    expect(await store.getCampaign(CAMPAIGN)).toBeNull();
+  });
+
+  it("tells the players, and tells them again if it's back", async () => {
+    pushes = [];
+    await remove(DM);
+    expect(pushes.map((p) => p.to)).toEqual([WREN, BRAM]);
+    expect(pushes[0]).toMatchObject({ kind: "party", title: "Your DM has deleted a campaign", url: "/campaigns" });
+    expect(pushes[0]!.body).toContain("Vigil. It's gone for good on January 12");
+    const { tag } = pushes[0]!;
+    pushes = [];
+    await restore(DM);
+    expect(pushes.map((p) => [p.to, p.title, p.tag])).toEqual([WREN, BRAM].map((to) => [to, "Your DM has brought a campaign back", tag]));
+  });
+});
+
 describe("leaving a campaign", () => {
   const json = { "content-type": "application/json" };
   const leave = (by: string, did: string, body: object = {}) => as(by, `/players/${did}/leave`, { method: "POST", headers: json, body: JSON.stringify(body) });

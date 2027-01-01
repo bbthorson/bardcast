@@ -39,6 +39,11 @@ export const D1_SCHEMA: readonly string[] = [
     created_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_campaigns_dm_did ON campaigns (dm_did)`,
+  // Campaigns their DM has deleted, until they're gone for good. Apart from the campaign, so saving one can't undo it (use-cases/deleting.ts).
+  `CREATE TABLE IF NOT EXISTS deleted_campaigns (
+    campaign_id TEXT PRIMARY KEY,
+    deleted_at TEXT NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS characters (
     id TEXT PRIMARY KEY,
     player_did TEXT,

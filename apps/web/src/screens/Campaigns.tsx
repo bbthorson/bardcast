@@ -1,5 +1,8 @@
-import { Button, Page, RowLink, Sheet } from "@bardcast/app-kit";
+import { Button, Notice, Page, RowLink, RowText, Sheet } from "@bardcast/app-kit";
 import { voice } from "@bardcast/brand";
+import type { DeletedCampaignSummary } from "@bardcast/domain";
+import { useState } from "react";
+import { restoreCampaignApi } from "../api.js";
 import { Lantern } from "../components/Lantern.js";
 import { campaign } from "../fixtures/gawain.js";
 import { useMayHost } from "../hosting.js";
@@ -8,9 +11,9 @@ import { whereYouAre, type Table } from "../tables.js";
 import { LoadFailed } from "../ui.js";
 
 /** Out of the tavern door: a lantern on the road for each campaign you're in, lit where something's waiting. */
-export function Campaigns({ tables, waiting, loading, failed, onRetry }: { tables: Table[]; waiting: ReadonlySet<string>; loading: boolean; failed: boolean; onRetry: () => void }) {
+export function Campaigns({ tables, deleted, waiting, loading, failed, onRetry }: { tables: Table[]; deleted: DeletedCampaignSummary[]; waiting: ReadonlySet<string>; loading: boolean; failed: boolean; onRetry: () => void }) {
   const mayHost = useMayHost();
-  const none = !loading && !failed && tables.length === 0;
+  const none = !loading && !failed && tables.length === 0 && deleted.length === 0;
   return (
     <Page
       eyebrow="Out the door"
@@ -25,6 +28,9 @@ export function Campaigns({ tables, waiting, loading, failed, onRetry }: { table
             <Lantern lit={waiting.has(t.id)} />
             <RowLink href={path.campaign(t.id)} title={t.campaign.title} note={`${waiting.has(t.id) ? "Something's waiting · " : ""}${t.isDm ? "You're the DM · " : ""}${whereYouAre(t)}`} />
           </Sheet>
+        ))}
+        {deleted.map((gone) => (
+          <Deleted key={gone.id} gone={gone} onRestored={onRetry} />
         ))}
         <div className="mt-2 flex flex-wrap gap-3">
           <Button look={none ? "candle" : "paper"} href={path.join}>
@@ -46,5 +52,36 @@ export function Campaigns({ tables, waiting, loading, failed, onRetry }: { table
         )}
       </div>
     </Page>
+  );
+}
+
+/** One its DM deleted, until it's gone for good. */
+function Deleted({ gone, onRestored }: { gone: DeletedCampaignSummary; onRestored: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const day = new Date(gone.goneAt).toLocaleDateString(undefined, { month: "long", day: "numeric" });
+
+  const restore = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await restoreCampaignApi(gone.id);
+      onRestored();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet>
+      <div className="flex flex-wrap items-center gap-3.5">
+        <RowText title={gone.title} note={`You deleted this. It's gone for good on ${day}.`} />
+        <Button onClick={() => void restore()} disabled={busy}>
+          {busy ? "One moment…" : "Bring it back"}
+        </Button>
+      </div>
+      {error && <Notice tone="bad">{error}</Notice>}
+    </Sheet>
   );
 }

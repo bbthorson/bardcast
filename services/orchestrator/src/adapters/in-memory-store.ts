@@ -23,7 +23,7 @@ import type {
   Whisper,
 } from "@bardcast/domain";
 import { PROCESSING_STATUSES } from "@bardcast/domain";
-import type { CampaignInvite, SheetVersion, SpaceOwner, Store, StoredCreation } from "../ports/store.js";
+import type { CampaignInvite, DeletedCampaign, SheetVersion, SpaceOwner, Store, StoredCreation } from "../ports/store.js";
 
 /**
  * In-memory Store — the default adapter for local dev and tests. Swap for a
@@ -31,6 +31,7 @@ import type { CampaignInvite, SheetVersion, SpaceOwner, Store, StoredCreation } 
  */
 export class InMemoryStore implements Store {
   private campaigns = new Map<string, Campaign>();
+  private deletedCampaigns = new Map<string, string>();
   private characters = new Map<string, CharacterProfile>();
   /** Keyed by version URI. Insert-only: versions are immutable. */
   private sheetVersions = new Map<string, SheetVersion & { characterId: string }>();
@@ -60,7 +61,7 @@ export class InMemoryStore implements Store {
   private creations = new Map<string, Creation>();
 
   async getCampaign(id: string) {
-    return this.campaigns.get(id) ?? null;
+    return this.deletedCampaigns.has(id) ? null : (this.campaigns.get(id) ?? null);
   }
   async putCampaign(id: string, campaign: Campaign) {
     this.campaigns.set(id, campaign);
@@ -68,6 +69,7 @@ export class InMemoryStore implements Store {
   async listCampaigns(filter?: { did?: string }) {
     const list: Array<{ id: string; campaign: Campaign }> = [];
     for (const [id, campaign] of this.campaigns.entries()) {
+      if (this.deletedCampaigns.has(id)) continue;
       if (!filter?.did) {
         list.push({ id, campaign });
       } else {
@@ -79,6 +81,21 @@ export class InMemoryStore implements Store {
       }
     }
     return list;
+  }
+  async markCampaignDeleted(id: string, deletedAt: string) {
+    if (!this.deletedCampaigns.has(id)) this.deletedCampaigns.set(id, deletedAt);
+  }
+  async unmarkCampaignDeleted(id: string) {
+    this.deletedCampaigns.delete(id);
+  }
+  async getDeletedCampaign(id: string): Promise<DeletedCampaign | null> {
+    const campaign = this.campaigns.get(id);
+    const deletedAt = this.deletedCampaigns.get(id);
+    return campaign && deletedAt ? { id, campaign, deletedAt } : null;
+  }
+  async listDeletedCampaigns(dm: string) {
+    const all = await Promise.all([...this.deletedCampaigns.keys()].map((id) => this.getDeletedCampaign(id)));
+    return all.flatMap((d) => (d?.campaign.dm === dm ? [d] : [])).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
   }
 
   async createInvite(code: string, campaignId: string, createdBy: string, createdAt?: string) {

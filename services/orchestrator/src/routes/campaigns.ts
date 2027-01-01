@@ -5,6 +5,7 @@ import {
   CampaignsResponse,
   CampaignSummary,
   Did,
+  goneForGoodAt,
   InvitePreview,
   InviteResponse,
   JoinResponse,
@@ -15,7 +16,7 @@ import {
 import type { Context, Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
-import { accessChanged, changed, leaveCampaign, LeavingError, mayHost, openCampaignSpace, partyOf, previewLeaving, SeatError, takeSeat } from "../use-cases/index.js";
+import { accessChanged, changed, leaveCampaign, LeavingError, mayHost, openCampaignSpace, partyOf, deleteCampaign, previewLeaving, restoreCampaign, SeatError, takeSeat } from "../use-cases/index.js";
 import { respond } from "./respond.js";
 import { afterAnswering, refuseNonHost, requireCampaignMember, SEAT_ERROR_STATUS, resolvePlayer, seeItThrough } from "./shared.js";
 
@@ -78,8 +79,9 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     if (!player) {
       return c.json({ error: "unauthorized", message: "Sign-in required to list campaigns." }, 401);
     }
-    const [campaigns, hosting] = await Promise.all([svc.store.listCampaigns({ did: player.did }), mayHost(svc, player.did)]);
-    return respond(c, CampaignsResponse, { campaigns, mayHost: hosting });
+    const [campaigns, gone, hosting] = await Promise.all([svc.store.listCampaigns({ did: player.did }), svc.store.listDeletedCampaigns(player.did), mayHost(svc, player.did)]);
+    const deleted = gone.map(({ id, campaign, deletedAt }) => ({ id, title: campaign.title, goneAt: goneForGoodAt(deletedAt) }));
+    return respond(c, CampaignsResponse, { campaigns, ...(deleted.length > 0 ? { deleted } : {}), mayHost: hosting });
   });
 
   // Create a new campaign (creator becomes DM) and provision its AT-Protocol space.
@@ -162,6 +164,26 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     );
 
     return respond(c, CampaignDetail, { id: campaignId, campaign: access.campaign, chapters, party, dmHandle: shown(dm), dmImprint, heardThrough });
+  });
+
+  // Delete a campaign. It's hidden from everyone at once, and the DM can bring it back (use-cases/deleting.ts).
+  app.delete("/api/campaigns/:campaignId", async (c) => {
+    const campaignId = c.req.param("campaignId");
+    const access = await requireCampaignMember(c, svc, campaignId, { dmOnly: true });
+    if (access instanceof Response) return access;
+    await seeItThrough(c, deleteCampaign(svc, campaignId, access.campaign));
+    return c.body(null, 204);
+  });
+
+  app.post("/api/campaigns/:campaignId/restore", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    const campaignId = c.req.param("campaignId");
+    const gone = await svc.store.getDeletedCampaign(campaignId);
+    // Nobody else is told it was ever there.
+    if (gone?.campaign.dm !== player.did) return c.json({ error: "not_found", message: "There's no deleted campaign of yours there." }, 404);
+    await seeItThrough(c, restoreCampaign(svc, campaignId, gone.campaign));
+    return c.body(null, 204);
   });
 
   // This player has started a chapter: it isn't a new episode to them any more.

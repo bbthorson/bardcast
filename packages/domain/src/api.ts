@@ -32,8 +32,14 @@ export const ErrorResponse = z.object({ error: z.string(), message: z.string().o
 export const CampaignSummary = z.object({ id: z.string(), campaign: Campaign });
 export type CampaignSummary = z.infer<typeof CampaignSummary>;
 
+/** A campaign its DM has deleted, and can bring back until it goes for good at `goneAt`. */
+export const DeletedCampaignSummary = z.object({ id: z.string(), title: z.string(), goneAt: z.string() });
+export type DeletedCampaignSummary = z.infer<typeof DeletedCampaignSummary>;
+
 export const CampaignsResponse = z.object({
   campaigns: z.array(CampaignSummary),
+  /** The ones they ran and deleted. */
+  deleted: z.array(DeletedCampaignSummary).optional(),
   /** Whether they may start one of their own. */
   mayHost: z.boolean().optional(),
 });

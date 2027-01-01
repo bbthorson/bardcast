@@ -122,6 +122,26 @@ describe("D1Store (node:sqlite stand-in)", () => {
     expect([await store.getInvite("A1"), await store.getInvite("A2")]).toEqual([null, null]);
   });
 
+  it("hides a deleted campaign, whoever saves it afterwards, until it's brought back", async () => {
+    const [id, dm, player] = ["campaign.deleted", "did:example:dm-del", "did:example:player-del"];
+    const campaign = { title: "Gone", dm: dm as any, party: [`at://${player}` as any], createdAt: "2027-01-01T00:00:00.000Z" };
+    const listed = async () => (await Promise.all([dm, player, undefined].map((did) => store.listCampaigns(did ? { did } : undefined)))).map((l) => l.some((c) => c.id === id));
+    await store.putCampaign(id, campaign);
+    expect([await store.getDeletedCampaign(id), await store.listDeletedCampaigns(dm)]).toEqual([null, []]);
+    await store.markCampaignDeleted(id, "2027-01-02T00:00:00.000Z");
+    await store.markCampaignDeleted(id, "2027-01-03T00:00:00.000Z");
+    await store.putCampaign(id, { ...campaign, title: "Gone, but saved" });
+    expect(await store.getCampaign(id)).toBeNull();
+    expect(await listed()).toEqual([false, false, false]);
+    const gone = { id, campaign: { ...campaign, title: "Gone, but saved" }, deletedAt: "2027-01-02T00:00:00.000Z" };
+    expect(await store.getDeletedCampaign(id)).toEqual(gone);
+    expect([await store.listDeletedCampaigns(dm), await store.listDeletedCampaigns(player)]).toEqual([[gone], []]);
+    await store.unmarkCampaignDeleted(id);
+    expect((await store.getCampaign(id))?.title).toBe("Gone, but saved");
+    expect(await listed()).toEqual([true, true, true]);
+    expect(await store.getDeletedCampaign(id)).toBeNull();
+  });
+
   it("isolates seats per campaign", async () => {
     const charId = "char.alice";
     const now = new Date().toISOString();

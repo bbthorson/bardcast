@@ -22,10 +22,12 @@ import type {
   ToForget,
   Whisper,
 } from "@bardcast/domain";
-import type { CampaignInvite, SheetVersion, SpaceOwner, Store, StoredCreation } from "../../ports/store.js";
+import type { CampaignInvite, DeletedCampaign, SheetVersion, SpaceOwner, Store, StoredCreation } from "../../ports/store.js";
 import { parseJson, type D1Database } from "./d1.js";
 
 type DataRow = { data: string };
+
+const NOT_DELETED = "NOT EXISTS (SELECT 1 FROM deleted_campaigns d WHERE d.campaign_id = campaigns.id)";
 
 /**
  * Cloudflare D1 (SQLite) implementation of the Store port. Mirrors
@@ -52,7 +54,7 @@ export class D1Store implements Store {
   }
 
   async getCampaign(id: string): Promise<Campaign | null> {
-    return this.one<Campaign>("SELECT data FROM campaigns WHERE id = ?1", id);
+    return this.one<Campaign>(`SELECT data FROM campaigns WHERE id = ?1 AND ${NOT_DELETED}`, id);
   }
 
   async putCampaign(id: string, campaign: Campaign): Promise<void> {
@@ -73,16 +75,44 @@ export class D1Store implements Store {
       ? this.db
           .prepare(
             `SELECT id, data FROM campaigns
-             WHERE dm_did = ?1
-                OR EXISTS (SELECT 1 FROM json_each(campaigns.data, '$.party') WHERE json_each.value = ?2)
+             WHERE (dm_did = ?1
+                OR EXISTS (SELECT 1 FROM json_each(campaigns.data, '$.party') WHERE json_each.value = ?2))
+               AND ${NOT_DELETED}
              ORDER BY created_at DESC`,
           )
           .bind(filter.did, `at://${filter.did}`)
-      : this.db.prepare("SELECT id, data FROM campaigns ORDER BY created_at DESC");
+      : this.db.prepare(`SELECT id, data FROM campaigns WHERE ${NOT_DELETED} ORDER BY created_at DESC`);
     const { results } = await stmt.all<{ id: string; data: string }>();
     return results.flatMap((r) => {
       const campaign = parseJson<Campaign>(r.data);
       return campaign ? [{ id: r.id, campaign }] : [];
+    });
+  }
+
+  async markCampaignDeleted(id: string, deletedAt: string): Promise<void> {
+    await this.exec("INSERT INTO deleted_campaigns (campaign_id, deleted_at) VALUES (?1, ?2) ON CONFLICT (campaign_id) DO NOTHING", id, deletedAt);
+  }
+
+  async unmarkCampaignDeleted(id: string): Promise<void> {
+    await this.exec("DELETE FROM deleted_campaigns WHERE campaign_id = ?1", id);
+  }
+
+  async getDeletedCampaign(id: string): Promise<DeletedCampaign | null> {
+    return (await this.deleted("c.id = ?1", id))[0] ?? null;
+  }
+
+  async listDeletedCampaigns(dm: string): Promise<DeletedCampaign[]> {
+    return this.deleted("c.dm_did = ?1", dm);
+  }
+
+  private async deleted(where: string, value: string): Promise<DeletedCampaign[]> {
+    const { results } = await this.db
+      .prepare(`SELECT c.id, c.data, d.deleted_at AS deletedAt FROM campaigns c JOIN deleted_campaigns d ON d.campaign_id = c.id WHERE ${where} ORDER BY d.deleted_at DESC`)
+      .bind(value)
+      .all<{ id: string; data: string; deletedAt: string }>();
+    return results.flatMap(({ id, data, deletedAt }) => {
+      const campaign = parseJson<Campaign>(data);
+      return campaign ? [{ id, campaign, deletedAt }] : [];
     });
   }
 

@@ -21,6 +21,7 @@ export * from "./space-access.js";
 export * from "./access-changes.js";
 export * from "./seats.js";
 export * from "./leaving.js";
+export * from "./deleting.js";
 export * from "./forgetting.js";
 export * from "./voice.js";
 export * from "./rpg-actor.js";

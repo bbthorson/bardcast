@@ -1,4 +1,4 @@
-import type { CampaignSummary, Chapter, PartyReadiness, PromptAnswers, PromptWithAnswers } from "@bardcast/domain";
+import type { CampaignSummary, Chapter, DeletedCampaignSummary, PartyReadiness, PromptAnswers, PromptWithAnswers } from "@bardcast/domain";
 import { useCallback, useEffect, useState } from "react";
 import {
   fetchCampaignDetail,
@@ -33,17 +33,17 @@ export interface Table extends CampaignSummary {
  * is no orchestrator to ask, so nothing loading is expected. Once they've
  * loaded, a reload keeps them up until the new ones are in.
  */
-export function useTables(did: string, simulated: boolean): { tables: Table[]; /** Undefined until we know. */ mayHost: boolean | undefined; loading: boolean; failed: boolean; reload: () => void } {
+export function useTables(did: string, simulated: boolean): { tables: Table[]; /** The ones they ran and deleted, while they can still be brought back. */ deleted: DeletedCampaignSummary[]; /** Undefined until we know. */ mayHost: boolean | undefined; loading: boolean; failed: boolean; reload: () => void } {
   const [attempt, setAttempt] = useState(0);
   const key = `${did}#${attempt}`;
-  const [loaded, setLoaded] = useState<{ did: string; key: string; tables: Table[]; mayHost?: boolean; failed: boolean }>({ did: "", key: "", tables: [], failed: false });
+  const [loaded, setLoaded] = useState<{ did: string; key: string; tables: Table[]; deleted?: DeletedCampaignSummary[]; mayHost?: boolean; failed: boolean }>({ did: "", key: "", tables: [], failed: false });
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { campaigns, mayHost } = await fetchUserCampaigns(did);
-      return { mayHost, tables: await Promise.all(campaigns.map((t) => loadTable(t, did))) };
+      const { campaigns, deleted, mayHost } = await fetchUserCampaigns(did);
+      return { mayHost, deleted, tables: await Promise.all(campaigns.map((t) => loadTable(t, did))) };
     })().then(
       (found) => {
         if (!cancelled) setLoaded({ did, key, ...found, failed: false });
@@ -58,7 +58,7 @@ export function useTables(did: string, simulated: boolean): { tables: Table[]; /
     };
   }, [did, key, simulated]);
 
-  return { tables: loaded.tables, mayHost: loaded.mayHost, loading: loaded.did !== did || (loaded.failed && loaded.key !== key), failed: loaded.failed, reload };
+  return { tables: loaded.tables, deleted: loaded.deleted ?? [], mayHost: loaded.mayHost, loading: loaded.did !== did || (loaded.failed && loaded.key !== key), failed: loaded.failed, reload };
 }
 
 async function loadTable(t: CampaignSummary, did: string): Promise<Table> {

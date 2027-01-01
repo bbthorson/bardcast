@@ -34,6 +34,12 @@ export const Campaign = z.object({
 });
 export type Campaign = z.infer<typeof Campaign>;
 
+/** How long a deleted campaign can still be brought back. */
+export const DELETED_KEPT_DAYS = 7;
+
+/** When a campaign deleted at `deletedAt` goes for good. */
+export const goneForGoodAt = (deletedAt: string): string => new Date(Date.parse(deletedAt) + DELETED_KEPT_DAYS * 24 * 60 * 60 * 1000).toISOString();
+
 /**
  * Chapter pipeline state. The DM is shown "processing" while a chapter is in
  * `writing` or `rendering`; `script_ready` means the speaker-tagged script is
