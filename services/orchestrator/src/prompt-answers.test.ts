@@ -28,6 +28,9 @@ async function table(repliesTo: Record<string, string[]>) {
     antiphony: {
       requestTranscript: async () => {},
       deleteReply: async () => {},
+      listPrompts: async () => [],
+      deletePrompt: async () => true,
+      deleteSpace: async () => false,
       ensureSpace: async () => {},
       createPrompt: async () => ({ uri: uri("x"), cid: "c", postId: "x", createdAt: "" }),
       listReplies: async (promptUri) => {

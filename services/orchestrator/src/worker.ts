@@ -4,7 +4,7 @@ import { buildServices, migrateD1, type D1Database, type R2Bucket, type WorkersA
 import { watching } from "./adapters/live-room.js";
 import { createApp } from "./app.js";
 import type { CoreServices } from "./ports/index.js";
-import { forgetWaiting, freeStuckChapters, publishDueCharacters, recheckSpaces, reportFailure, settleAccess } from "./use-cases/index.js";
+import { deleteForGood, forgetWaiting, freeStuckChapters, publishDueCharacters, recheckSpaces, reportFailure, settleAccess } from "./use-cases/index.js";
 
 // The Durable Object behind sign-in's refresh lock (`AUTH_LOCK` in wrangler.jsonc).
 export { AuthLock } from "@phonicfactory/atproto-cf-auth/server";
@@ -194,7 +194,7 @@ export default {
     const { svc } = appFor(origin, env);
     // One failing doesn't stop the other.
     // It runs every 15 minutes, and rechecking spaces is hourly.
-    const jobs = [freeStuckChapters, publishDueCharacters, forgetWaiting, settleAccess, subscribeToAntiphony, ...(new Date().getUTCMinutes() < 15 ? [recheckSpaces] : [])];
+    const jobs = [freeStuckChapters, publishDueCharacters, forgetWaiting, settleAccess, deleteForGood, subscribeToAntiphony, ...(new Date().getUTCMinutes() < 15 ? [recheckSpaces] : [])];
     for (const job of jobs) await job(svc).catch((err: unknown) => reportFailure(svc, "server", job.name, err));
   },
 };

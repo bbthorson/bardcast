@@ -3,7 +3,8 @@ import { PwaEngagementChannel } from "@bardcast/engagement";
 import { createApp } from "./app.js";
 import { isApiPath } from "./worker.js";
 import { InMemoryStore } from "./adapters/in-memory-store.js";
-import { InMemoryAudioStorage, chapterAudioKey } from "./adapters/r2-audio-storage.js";
+import { InMemoryAudioStorage } from "./adapters/r2-audio-storage.js";
+import { chapterAudioKey } from "./ports/audio-storage.js";
 import { StubDecisionModel } from "./adapters/stub-decision-model.js";
 import { StubIdentityProvider } from "./adapters/stub-identity-provider.js";
 import { StubNarrativeWriter } from "./adapters/stub-narrative-writer.js";
@@ -30,6 +31,9 @@ function createTestHarness() {
   const antiphony: AntiphonyGateway = {
     requestTranscript: async () => {},
     deleteReply: async () => {},
+    listPrompts: async () => [],
+    deletePrompt: async () => true,
+    deleteSpace: async () => false,
     async ensureSpace() {},
     async createPrompt(input) {
       const id = `p-${repliesByPrompt.size + 1}`;

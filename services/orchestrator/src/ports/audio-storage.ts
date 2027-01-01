@@ -14,6 +14,13 @@ export interface StoredAudioObject {
 export interface AudioStorage {
   put(key: string, data: Uint8Array, contentType: string): Promise<void>;
   get(key: string): Promise<StoredAudioObject | null>;
+  /** Delete these. Any that aren't there are fine. */
+  delete(keys: string[]): Promise<void>;
   /** Build the public/API path that serves `key` back to an authenticated party member. */
   urlFor(key: string): string;
+}
+
+/** Where a campaign chapter's rendered MP3 is kept. */
+export function chapterAudioKey(campaignId: string, chapterId: string): string {
+  return `chapters/${campaignId}/${chapterId}.mp3`;
 }

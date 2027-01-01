@@ -13,9 +13,7 @@ import { letGo } from "./talk.js";
  * are gone too. Nothing is lost yet, and its DM can bring it back. Until it goes
  * for good, whoever was in it can download the chapters, and have what they saved in
  * their own account deleted: afterwards nobody would know which recordings those
- * were. The caller has checked who's asking.
- *
- * TODO(bardcast): delete it for good after `DELETED_KEPT_DAYS` (step 3 there).
+ * were. The caller has checked who's asking. After that it's `deleteForGood`'s.
  */
 export async function deleteCampaign(svc: CoreServices, campaignId: string, campaign: Campaign): Promise<void> {
   const deletedAt = svc.clock().toISOString();
@@ -30,6 +28,9 @@ export async function restoreCampaign(svc: CoreServices, campaignId: string, cam
   await accessChanged(svc, campaignId);
   await tellParty(svc, campaignId, campaign, { about: "restored" });
 }
+
+/** Its time is up: nobody can bring it back or save anything from it any more. */
+export const isGoneForGood = (svc: CoreServices, { deletedAt }: DeletedCampaign): boolean => goneForGoodAt(deletedAt) <= svc.clock().toISOString();
 
 const playersOf = (campaign: Campaign) => campaign.party.map((uri) => uri.slice("at://".length));
 

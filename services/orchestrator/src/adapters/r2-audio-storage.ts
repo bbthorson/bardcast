@@ -19,14 +19,10 @@ export interface R2Bucket {
     options?: { httpMetadata?: { contentType?: string } },
   ): Promise<unknown>;
   get(key: string): Promise<R2ObjectBody | null>;
+  delete(keys: string[]): Promise<void>;
 }
 
 const CHAPTER_KEY = /^chapters\/([^/]+)\/([^/]+)\.mp3$/;
-
-/** Canonical R2 object key for a campaign chapter's rendered MP3. */
-export function chapterAudioKey(campaignId: string, chapterId: string): string {
-  return `chapters/${campaignId}/${chapterId}.mp3`;
-}
 
 /** Build the same-origin API path that streams a stored chapter MP3. */
 export function audioUrlForKey(key: string): string {
@@ -59,6 +55,11 @@ export class R2AudioStorage implements AudioStorage, AudioStorageAdapter {
     };
   }
 
+  async delete(keys: string[]): Promise<void> {
+    // At most this many a call.
+    for (let i = 0; i < keys.length; i += 1000) await this.bucket.delete(keys.slice(i, i + 1000));
+  }
+
   urlFor(key: string): string {
     return audioUrlForKey(key);
   }
@@ -81,6 +82,10 @@ export class InMemoryAudioStorage implements AudioStorage, AudioStorageAdapter {
     const found = this.objects.get(key);
     if (!found) return null;
     return { body: found.data, contentType: found.contentType };
+  }
+
+  async delete(keys: string[]): Promise<void> {
+    for (const key of keys) this.objects.delete(key);
   }
 
   urlFor(key: string): string {

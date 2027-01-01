@@ -20,6 +20,9 @@ function fakeGateway(replies: ReplyInput[] = []): AntiphonyGateway {
   return {
     requestTranscript: async () => {},
     deleteReply: async () => {},
+    listPrompts: async () => [],
+    deletePrompt: async () => true,
+    deleteSpace: async () => false,
     async ensureSpace() {},
     async createPrompt(input) {
       return {

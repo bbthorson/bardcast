@@ -112,6 +112,18 @@ describe("starting again", () => {
     expect((await later.app.request("/atproto/as?did=did:plc:testpim")).status).toBe(302);
   });
 
+  it("can see a deleted campaign go for good", async () => {
+    const headers = { cookie: signInCookie(dana.did) };
+    expect((await world.app.request(`/api/campaigns/${world.campaignId}`, { method: "DELETE", headers })).status).toBe(204);
+    expect((await get<{ deleted?: unknown[] }>(wren, "/api/campaigns")).deleted).toHaveLength(1);
+    expect((await world.app.request("/test-users/a-week-later", { method: "POST" })).status).toBe(303);
+    expect(await get(wren, "/api/campaigns")).toMatchObject({ campaigns: [] });
+    expect((await get<{ deleted?: unknown[] }>(wren, "/api/campaigns")).deleted).toBeUndefined();
+    expect((await get<{ characters: unknown[] }>(wren, "/api/characters")).characters).toHaveLength(1);
+    expect(await world.svc.store.listFailures()).toEqual([]);
+    expect(await world.svc.antiphony.listPrompts(dana.did)).toEqual([]);
+  });
+
   it("puts everyone back when asked", async () => {
     expect((await world.app.request("/test-users/start-over", { method: "POST" })).status).toBe(303);
     const { campaigns } = await get<{ campaigns: Array<{ id: string }> }>(dana, "/api/campaigns");

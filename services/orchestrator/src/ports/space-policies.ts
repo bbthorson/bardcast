@@ -12,4 +12,6 @@ export interface SpaceAccessList {
 export interface SpacePolicies {
   /** Who may read and who may write one space, replacing whatever was there. */
   put(space: string, may: SpaceAccessList): Promise<void>;
+  /** Forget a space for good: from then on Bouncer lets nobody in, Bardcast included. One it doesn't know is fine. */
+  delete(space: string): Promise<void>;
 }

@@ -1,8 +1,9 @@
 # Deleting a campaign
 
-**Steps 1 and 2 are built (2027-01-01):** a DM can delete a campaign and bring it back, and until it goes everyone who was in it
-can download the chapters and choose what goes from their own account (`use-cases/deleting.ts`). Step 3 isn't: **the campaign
-itself is never deleted for good yet**, so for now one can still be brought back after its seven days. Leaving a campaign (`use-cases/leaving.ts`) has the same rules.
+**Built (2027-01-01), all three steps:** a DM can delete a campaign and bring it back, until it goes everyone who was in it can
+download the chapters and choose what goes from their own account (`use-cases/deleting.ts`), and after seven days it's deleted for
+good (`use-cases/delete-for-good.ts`). Not yet tried against the real Antiphony, Bouncer or anybody's account.
+Leaving a campaign (`use-cases/leaving.ts`) has the same rules.
 
 ## Decided
 
@@ -57,23 +58,29 @@ This isn't the same as a campaign ending, when nothing is deleted and the party 
 
 ### Deleting it, after seven days
 
-A job in the Worker's 15-minute schedule, which can stop anywhere and be run again. The order matters, because the
-rows are the only list of what to delete:
+From then on nobody can bring it back or save anything from it. The job (`deleteForGood`) runs in the Worker's 15-minute schedule,
+and starts an hour after that, so nothing anybody began at the last moment is still going. It can stop anywhere: each run carries on
+from what's left. **It deletes what Antiphony says it still has,** not only what we noted down: two answers sent at once can each have
+made a copy of a question, and we only kept one. In this order:
 
-1. Write down every recording Antiphony has to delete in `to_forget`, which `forgetWaiting` works through. Antiphony takes about
-   twenty deletes a minute from all of Bardcast. If any question can't be looked up, stop and try next time.
-2. Delete the chapters' audio from R2 (`chapters/{campaignId}/…`). `AudioStorage` has no delete yet.
-3. Delete the questions at Antiphony, once their answers are gone, then its empty spaces. Bardcast only deletes replies today.
-4. Delete each space's policy at Bouncer (`deleteSpacePolicy`; the `spacePolicies` port only uses `put`), once Antiphony has nothing
-   left from it.
-5. Delete the rows, the campaign's own last, and `deleted_campaigns` after that. A chapter still being written would save a row
-   again, so saving one has to check that the campaign is there, deleted or not.
+1. The chapters' audio, from R2.
+2. Antiphony's copies of what's in people's own accounts, space by space. The accounts aren't touched.
+3. The questions and chapters at Antiphony. Deleting one deletes every reply to it, so the answers needn't be looked up.
+4. The spaces they were in, which Antiphony only deletes once they're empty.
+5. Each account space's policy at Bouncer, once Antiphony has nothing from it (see "Hiding it").
+6. Our rows, all at once (`forgetCampaign`). They say which spaces there are, so they're last.
+
+**A long campaign takes a while.** Antiphony takes about twenty deletes a minute from all of Bardcast, so a run does eight: a campaign
+with 500 recordings in accounts takes most of a day. Nobody can reach it meanwhile. If something fails, whoever runs Bardcast is told
+("Deleting a campaign for good") and the next run tries again.
+
+A chapter can't save a row again afterwards: none has been started for a week.
 
 | Goes | Stays |
 |---|---|
 | `campaign_actions`, `campaign_seats`, `chapters`, `prompts`, `question_copies` (by question), `places`, `heard_chapters`, `whispers`, `private_spaces`, `space_keys` (this campaign's), `kept_answers`, `table_talk`, `access_changes`, `campaign_invites`, `campaigns`, `deleted_campaigns` | `characters`, `sheet_versions`, `character_behaviors`, `voice_profiles`, `seal_imprints`, `creations`, `space_keys` with no campaign, `publications`, `handles`, `hosts`, `push_subscriptions`, `to_forget`, `failures` |
 
-A test should fail when a new table has a `campaign_id` and this doesn't delete from it.
+A test fails when a new table has a `campaign_id` and this doesn't delete from it.
 
 ## Checked before building
 
@@ -90,4 +97,5 @@ Read in Bouncer's and Antiphony's code on 2027-01-01, not tried on real accounts
 
 1. **Built.** Hide, undo and the alert, with Bouncer's policies. Useful alone, and nothing is lost if it's wrong.
 2. **Built.** The choice players and the DM get, downloading the chapters, and the preview.
-3. The clean-up job. Try it on the test copy (`bardcast-test`) first. Nothing is deleted for good until this ships.
+3. **Built.** The clean-up job. To see it with the test users, delete a campaign as Dana and press "A week later" where you choose
+   who to be ([`test-users.md`](test-users.md)). It's all stand-ins there, so the first real one is worth watching.

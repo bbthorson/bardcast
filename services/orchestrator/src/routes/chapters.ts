@@ -10,7 +10,7 @@ import {
 } from "@bardcast/domain";
 import type { Context, Hono } from "hono";
 import { z } from "zod";
-import { chapterAudioKey } from "../adapters/r2-audio-storage.js";
+import { chapterAudioKey } from "../ports/audio-storage.js";
 import type { CoreServices } from "../ports/index.js";
 import {
   checkReadiness,

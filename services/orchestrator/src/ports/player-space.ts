@@ -43,6 +43,8 @@ export interface SpaceRecordings {
   read(uri: string): Promise<SpaceRecording | null>;
   /** Drop Antiphony's copy and the transcript. */
   forget(uri: string): Promise<void>;
+  /** Some of the recordings it has from one space, up to a hundred. None once it's forgotten them all. */
+  copiesIn(space: string): Promise<string[]>;
   /** The players' and campaigns' spaces it holds recordings from. */
   spaces(): Promise<string[]>;
   /** Look again at what's in a space, dropping what a player has deleted. */

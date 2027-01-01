@@ -29,6 +29,24 @@ type DataRow = { data: string };
 
 const NOT_DELETED = "NOT EXISTS (SELECT 1 FROM deleted_campaigns d WHERE d.campaign_id = campaigns.id)";
 
+/** Every table with a `campaign_id`: what `forgetCampaign` deletes from. A test fails if one is missing. */
+const OF_A_CAMPAIGN = [
+  "campaign_actions",
+  "campaign_seats",
+  "chapters",
+  "prompts",
+  "places",
+  "heard_chapters",
+  "whispers",
+  "private_spaces",
+  "space_keys",
+  "kept_answers",
+  "table_talk",
+  "access_changes",
+  "campaign_invites",
+  "deleted_campaigns",
+];
+
 /**
  * Cloudflare D1 (SQLite) implementation of the Store port. Mirrors
  * `PostgresStore` query for query; JSON documents live in TEXT columns.
@@ -107,6 +125,21 @@ export class D1Store implements Store {
 
   async listDeletedCampaigns(did: string): Promise<DeletedCampaign[]> {
     return this.deleted("(c.dm_did = ?1 OR EXISTS (SELECT 1 FROM json_each(c.data, '$.party') WHERE json_each.value = 'at://' || ?1))", did);
+  }
+
+  async listDeletedBefore(before: string): Promise<DeletedCampaign[]> {
+    return this.deleted("d.deleted_at < ?1", before);
+  }
+
+  async forgetCampaign(id: string): Promise<void> {
+    // In order: copies are found by their question, and an invite points at its campaign. A batch is all or nothing.
+    await this.db.batch(
+      [
+        "DELETE FROM question_copies WHERE prompt_uri IN (SELECT json_extract(data, '$.antiphonyPromptUri') FROM prompts WHERE campaign_id = ?1)",
+        ...OF_A_CAMPAIGN.map((table) => `DELETE FROM ${table} WHERE campaign_id = ?1`),
+        "DELETE FROM campaigns WHERE id = ?1",
+      ].map((sql) => this.db.prepare(sql).bind(id)),
+    );
   }
 
   private async deleted(where: string, value: string): Promise<DeletedCampaign[]> {
@@ -541,6 +574,18 @@ export class D1Store implements Store {
   async findSpaceKey(key: string): Promise<SpaceOwner | null> {
     const whose = await this.one<{ did: string; campaignId: string }>("SELECT json_object('did', player_did, 'campaignId', campaign_id) AS data FROM space_keys WHERE data = ?1", JSON.stringify(key));
     return whose && { did: whose.did, ...(whose.campaignId ? { campaignId: whose.campaignId } : {}) };
+  }
+
+  async listSpaceKeys(campaignId: string): Promise<Array<{ did: string; key: string }>> {
+    return this.many<{ did: string; key: string }>("SELECT json_object('did', player_did, 'key', json_extract(data, '$')) AS data FROM space_keys WHERE campaign_id = ?1", campaignId);
+  }
+
+  async deleteSpaceKey(key: string): Promise<void> {
+    await this.exec("DELETE FROM space_keys WHERE data = ?1", JSON.stringify(key));
+  }
+
+  async listWhispers(campaignId: string): Promise<Array<{ whose: string; whisper: Whisper }>> {
+    return this.many<{ whose: string; whisper: Whisper }>("SELECT json_object('whose', player_did, 'whisper', json(data)) AS data FROM whispers WHERE campaign_id = ?1", campaignId);
   }
 
   async getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null> {

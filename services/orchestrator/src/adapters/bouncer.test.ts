@@ -31,6 +31,12 @@ describe("policies at Bouncer", () => {
     expect(bouncerRef("did:web:bouncer.example")).toBe("did:web:bouncer.example#bouncer");
   });
 
+  it("forgets a space", async () => {
+    const { policies, asked } = bouncer(() => Response.json({ deleted: false }));
+    await policies.delete(SPACE);
+    expect(asked).toEqual([{ url: "https://bouncer.example/xrpc/com.phonicfactory.bouncer.deleteSpacePolicy", auth: "Bearer signed for com.phonicfactory.bouncer.deleteSpacePolicy", body: { spaceRef: SPACE } }]);
+  });
+
   it("fails when Bouncer refuses, so it's tried again", async () => {
     const { policies } = bouncer(() => Response.json({ error: "NotSpaceAuthority", message: "not your kind of space" }, { status: 403 }));
     await expect(policies.put(SPACE, { readers: ["did:web:bardcast.app"], writers: [] })).rejects.toThrow("not your kind of space");

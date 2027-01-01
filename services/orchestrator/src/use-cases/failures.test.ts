@@ -31,6 +31,9 @@ beforeEach(async () => {
     antiphony: {
       requestTranscript: async () => {},
       deleteReply: async () => {},
+      listPrompts: async () => [],
+      deletePrompt: async () => true,
+      deleteSpace: async () => false,
       ensureSpace: async () => {},
       createPrompt: async () => Promise.reject(new Error("antiphony is down")),
       listReplies: async () => [],

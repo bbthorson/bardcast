@@ -26,4 +26,8 @@ export class BouncerSpacePolicies implements SpacePolicies {
   async put(space: string, { readers, writers }: SpaceAccessList): Promise<void> {
     await this.client.putSpacePolicy({ kind: "allowlist", spaceRef: space, dids: readers, writerDids: writers, allowWrite: false });
   }
+
+  async delete(space: string): Promise<void> {
+    await this.client.deleteSpacePolicy({ spaceRef: space });
+  }
 }

@@ -18,7 +18,7 @@ import {
 import type { Context, Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices, DeletedCampaign } from "../ports/index.js";
-import { AccountError, accessChanged, campaignRole, changed, chaptersToSave, deletedDetail, deleteMine, previewDeleting, leaveCampaign, LeavingError, mayHost, openCampaignSpace, partyOf, deleteCampaign, previewLeaving, restoreCampaign, SeatError, takeSeat } from "../use-cases/index.js";
+import { AccountError, accessChanged, campaignRole, changed, chaptersToSave, deletedDetail, deleteMine, isGoneForGood, previewDeleting, leaveCampaign, LeavingError, mayHost, openCampaignSpace, partyOf, deleteCampaign, previewLeaving, restoreCampaign, SeatError, takeSeat } from "../use-cases/index.js";
 import { sendChapterAudio } from "./chapters.js";
 import { respond } from "./respond.js";
 import { afterAnswering, refuseNonHost, requireCampaignMember, SEAT_ERROR_STATUS, resolvePlayer, seeItThrough } from "./shared.js";
@@ -83,7 +83,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
       return c.json({ error: "unauthorized", message: "Sign-in required to list campaigns." }, 401);
     }
     const [campaigns, gone, hosting] = await Promise.all([svc.store.listCampaigns({ did: player.did }), svc.store.listDeletedCampaigns(player.did), mayHost(svc, player.did)]);
-    const deleted = gone.map(({ id, campaign, deletedAt }) => ({ id, title: campaign.title, goneAt: goneForGoodAt(deletedAt), isDm: campaign.dm === player.did }));
+    const deleted = gone.filter((d) => !isGoneForGood(svc, d)).map(({ id, campaign, deletedAt }) => ({ id, title: campaign.title, goneAt: goneForGoodAt(deletedAt), isDm: campaign.dm === player.did }));
     return respond(c, CampaignsResponse, { campaigns, ...(deleted.length > 0 ? { deleted } : {}), mayHost: hosting });
   });
 
@@ -190,7 +190,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     const player = await resolvePlayer(c, svc);
     if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
     const gone = await svc.store.getDeletedCampaign(c.req.param("campaignId")!);
-    if (!gone || !campaignRole(gone.campaign, player.did)) return c.json({ error: "not_found", message: "There's no deleted campaign of yours there." }, 404);
+    if (!gone || isGoneForGood(svc, gone) || !campaignRole(gone.campaign, player.did)) return c.json({ error: "not_found", message: "There's no deleted campaign of yours there." }, 404);
     return { gone, did: player.did };
   };
 
