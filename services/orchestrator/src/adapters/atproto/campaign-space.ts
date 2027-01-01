@@ -1,6 +1,6 @@
 import { P256Keypair } from "@atproto/crypto";
 import { createDelegationToken, spaceHostAud } from "@atproto/space";
-import { campaignSpace, parseSpaceUri, spaceUri, whisperSpace } from "@bardcast/domain";
+import { campaignSpace, newPrivateSpace, parseSpaceUri, spaceUri } from "@bardcast/domain";
 import { grantsScope } from "@phonicfactory/atproto-cf-auth/spaces";
 import type { CampaignSpaces } from "../../ports/campaign-space.js";
 import { privateKeyBytes } from "./did-document.js";
@@ -25,8 +25,7 @@ export class AtprotoCampaignSpaces implements CampaignSpaces {
   async open({ dm, campaignId, player }: { dm: string; campaignId: string; player?: string }): Promise<string | null> {
     const session = await this.config.restoreSession(dm);
     if (!session || !grantsScope((await session.getTokenInfo()).scope, player ? PRIVATE_HOST_SCOPE : CAMPAIGN_HOST_SCOPE, dm)) return null;
-    // Keyed by the campaign, and the player, so checkAccess can tell who to let in.
-    const { type, skey } = player ? whisperSpace(campaignId, player as `did:${string}`) : campaignSpace(campaignId);
+    const { type, skey } = player ? newPrivateSpace(crypto.randomUUID()) : campaignSpace(campaignId);
     const made = await callPds<{ space?: string }>(
       session,
       "/xrpc/com.atproto.space.createSpace",

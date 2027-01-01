@@ -1,4 +1,4 @@
-import { privateTo, type Campaign, type HeardBy, type StrongRef } from "@bardcast/domain";
+import { parseSpaceRecordUri, spaceOfRecordUri, SpaceTypes, type Campaign, type HeardBy, type StrongRef } from "@bardcast/domain";
 import type { AntiphonyReply } from "../ports/antiphony-gateway.js";
 import type { CoreServices } from "../ports/index.js";
 import { accessChanged } from "./access-changes.js";
@@ -50,11 +50,11 @@ export async function privateSpace(svc: CoreServices, input: { campaignId: strin
   if (has) return has;
   try {
     const space = await svc.campaignSpaces.open({ dm: campaign.dm, campaignId, player: did });
-    if (space) {
-      await svc.store.putPrivateSpace(campaignId, did, space);
-      await accessChanged(svc, campaignId);
-    }
-    return space ?? undefined;
+    if (!space) return undefined;
+    // Two first uses at once would each make one: the store keeps one, and both use it. The other stays empty.
+    const kept = await svc.store.claimPrivateSpace(campaignId, did, space);
+    await accessChanged(svc, campaignId);
+    return kept;
   } catch (err) {
     if (!needsSignIn(err)) await reportFailure(svc, "recording", campaignId, err);
     return undefined;
@@ -85,16 +85,19 @@ export async function keepInCampaign(
  * The answers to a question, or without one the secrets, that are in the
  * players' own accounts. `from` is who the caller may hear, and `open` says the
  * whole table is listening. Nothing else is even looked up, and a recording
- * from a private space never goes to the table, whatever the list says.
+ * from a private space never goes to the table, whatever the list says. Nor does
+ * one from a private space we can't tell the owner of.
  */
 export async function keptReplies(
   svc: CoreServices,
   input: { campaignId: string; promptUri?: string } & ({ open: true; from?: string[] } | { open: boolean; from: string[] }),
 ): Promise<Reply[]> {
   const { campaignId, promptUri, open, from } = input;
-  const kept = (await svc.store.listKeptAnswers(campaignId, promptUri)).filter(({ uri, player }) => {
-    const space = privateTo(uri);
-    return (!from || from.includes(player)) && (!space || (!open && space.did === player));
+  const [answers, alone] = await Promise.all([svc.store.listKeptAnswers(campaignId, promptUri), open ? [] : svc.store.listPrivateSpaces(campaignId)]);
+  const kept = answers.filter(({ uri, player }) => {
+    if (from && !from.includes(player)) return false;
+    if (parseSpaceRecordUri(uri)?.type !== SpaceTypes.whisper) return true;
+    return alone.some(({ did, space }) => did === player && space === spaceOfRecordUri(uri));
   });
   const replies = await Promise.all(
     kept.map(async ({ uri, cid, player, createdAt }): Promise<Reply[]> => {

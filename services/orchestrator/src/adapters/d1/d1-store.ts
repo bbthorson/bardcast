@@ -481,17 +481,22 @@ export class D1Store implements Store {
     return this.one<string>("SELECT data FROM private_spaces WHERE campaign_id = ?1 AND player_did = ?2", campaignId, playerDid);
   }
 
-  async putPrivateSpace(campaignId: string, playerDid: string, space: string): Promise<void> {
+  async claimPrivateSpace(campaignId: string, playerDid: string, space: string): Promise<string> {
     await this.exec(
-      "INSERT INTO private_spaces (campaign_id, player_did, data) VALUES (?1, ?2, ?3) ON CONFLICT (campaign_id, player_did) DO UPDATE SET data = excluded.data",
+      "INSERT INTO private_spaces (campaign_id, player_did, data) VALUES (?1, ?2, ?3) ON CONFLICT (campaign_id, player_did) DO NOTHING",
       campaignId,
       playerDid,
       JSON.stringify(space),
     );
+    return (await this.getPrivateSpace(campaignId, playerDid)) ?? space;
   }
 
-  async listPrivateSpaces(campaignId: string): Promise<string[]> {
-    return this.many<string>("SELECT data FROM private_spaces WHERE campaign_id = ?1 ORDER BY player_did", campaignId);
+  async findPrivateSpace(space: string): Promise<{ campaignId: string; did: string } | null> {
+    return this.one<{ campaignId: string; did: string }>("SELECT json_object('campaignId', campaign_id, 'did', player_did) AS data FROM private_spaces WHERE data = ?1", JSON.stringify(space));
+  }
+
+  async listPrivateSpaces(campaignId: string): Promise<Array<{ did: string; space: string }>> {
+    return this.many<{ did: string; space: string }>("SELECT json_object('did', player_did, 'space', json(data)) AS data FROM private_spaces WHERE campaign_id = ?1 ORDER BY player_did", campaignId);
   }
 
   async getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null> {

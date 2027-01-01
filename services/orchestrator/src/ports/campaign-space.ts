@@ -6,8 +6,8 @@
  */
 export interface CampaignSpaces {
   /**
-   * Make the campaign's space, or with `player` that player's private one, or
-   * find the one there is. Returns its URI, or null
+   * Make the campaign's space, or find the one there is. With `player`, make a
+   * new private one for them, whose address doesn't say who it's for. Returns its URI, or null
    * when the DM's account can't have one: they're signed out, haven't been
    * asked yet, or their provider has no spaces. Throws `PlayerRepoError`.
    */

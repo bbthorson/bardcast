@@ -18,7 +18,8 @@ const BRAM = "did:plc:bram";
 const DM = "did:plc:dm";
 const CAMPAIGN = "campaign.vigil";
 const SPACE = spaceUri({ authority: DM, type: SpaceTypes.campaign, key: CAMPAIGN });
-const privately = (did: string) => spaceUri({ authority: DM, type: SpaceTypes.whisper, key: `${CAMPAIGN}:${did}` });
+/** Whose it is can't be read from the address, as in a real account. */
+const privately = (did: string) => spaceUri({ authority: DM, type: SpaceTypes.whisper, key: `random-${[WREN, BRAM, DM].indexOf(did)}` });
 
 let store: InMemoryStore;
 let svc: CoreServices;
@@ -142,7 +143,8 @@ beforeEach(async () => {
         const wrong = player ? broken.private : broken.open;
         if (wrong === "refused") return null;
         if (wrong) throw wrong;
-        const { type, skey } = player ? whisperSpace(campaignId, player as `did:${string}`) : campaignSpace(campaignId);
+        if (player) return privately(player);
+        const { type, skey } = campaignSpace(campaignId);
         return spaceUri({ authority: dm, type, key: skey });
       },
       pass: async (space) => `Bardcast's pass to ${space}`,
@@ -350,6 +352,46 @@ describe("a player's private space with the DM", () => {
     await send(WREN, "/secrets");
     expect([...accounts.keys()].map(spaceOfRecordUri)).toEqual([privately(WREN), privately(WREN)]);
     expect(made).toBe(1);
+  });
+
+  it("is the same one for two first uses at once, and for good", async () => {
+    let n = 0;
+    let bothAsked = () => {};
+    const both = new Promise<void>((done) => (bothAsked = done));
+    svc.campaignSpaces!.open = async () => {
+      const space = `${privately(WREN)}-${++n}`;
+      if (n === 2) bothAsked();
+      await both;
+      return space;
+    };
+    await Promise.all([send(WREN, "/secrets"), send(WREN, "/secrets")]);
+    await send(WREN, "/secrets");
+    expect(n).toBe(2);
+    expect(new Set([...accounts.keys()].map(spaceOfRecordUri))).toEqual(new Set([await store.getPrivateSpace(CAMPAIGN, WREN)]));
+    expect(await secrets(DM)).toEqual([WREN, WREN, WREN]);
+  });
+
+  it("keeps the address it was made with, if that was before addresses were random", async () => {
+    const before = spaceUri({ authority: DM, type: SpaceTypes.whisper, key: `${CAMPAIGN}:${WREN}` });
+    await store.claimPrivateSpace(CAMPAIGN, WREN, before);
+    const wrens = await ask({ audience: [WREN], heardBy: "dm" });
+    await reply(WREN, wrens);
+    await send(WREN, "/secrets");
+    expect([...accounts].map(([uri, { answers }]) => [spaceOfRecordUri(uri), answers?.uri])).toEqual([[before, wrens], [before, undefined]]);
+    expect(await heard(DM, wrens)).toEqual([WREN]);
+    expect(await heard(BRAM, wrens)).toBeUndefined();
+    expect(await secrets(DM)).toEqual([WREN]);
+  });
+
+  it("is heard by nobody when Bardcast can't tell whose it is", async () => {
+    const open = await ask({ heardBy: "party" });
+    const closed = await ask({ heardBy: "dm" });
+    for (const promptUri of [open, closed]) {
+      const uri = `${privately(WREN)}-lost/${WREN}/dev.antiphony.audio.post/${promptUri === open ? "a" : "b"}`;
+      copies.add(uri);
+      await store.putKeptAnswer(CAMPAIGN, promptUri, { uri, cid: "bafy", player: WREN, createdAt: "2026-01-01T00:00:00Z" });
+      for (const did of [DM, WREN, BRAM]) expect(await heard(did, promptUri)).toEqual([]);
+    }
   });
 
   it("is never stood in for by the campaign's: until there is one, what's private stays with Antiphony", async () => {

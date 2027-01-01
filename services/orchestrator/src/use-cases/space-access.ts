@@ -1,4 +1,4 @@
-import { parseWhisperKey, SpaceTypes, type Campaign, type SpaceParts } from "@bardcast/domain";
+import { parseWhisperKey, spaceUri, SpaceTypes, type Campaign, type SpaceParts } from "@bardcast/domain";
 import type { CoreServices, SpaceAccessList } from "../ports/index.js";
 
 /** Who an account is in a campaign's space: its DM, a party member, or nobody. */
@@ -30,6 +30,11 @@ const MEMBER: SpaceAccess = { read: true, write: true };
 const hostsCampaign = (campaign: Campaign, authority: string, appDid: string) =>
   authority === appDid || (campaign.groupDid !== undefined && authority === campaign.groupDid);
 
+/** Whose private space with their DM this is, and in which campaign. Null if we don't know it. */
+export async function whosePrivateSpace(svc: CoreServices, { authority, type, key }: SpaceParts): Promise<{ campaignId: string; did: string } | null> {
+  return parseWhisperKey(key) ?? svc.store.findPrivateSpace(spaceUri({ authority, type, key }));
+}
+
 /**
  * Who may use one of a campaign's spaces in its DM's account, or null if this
  * isn't one. Bouncer is told this (use-cases/access-changes.ts), and
@@ -41,17 +46,17 @@ const hostsCampaign = (campaign: Campaign, authority: string, appDid: string) =>
  *    Campaigns from before 2026-12-26 have secrets in it too, so don't open it to
  *    the party without leaving those out.
  *  - A player's private one: that player, while they're in the campaign, and the
- *    DM, both read and write. Bardcast reads it.
+ *    DM, both read and write. Bardcast reads it. Its address doesn't say who the
+ *    player is, so the caller does, with `player`.
  */
-export function whoMayUse(campaign: Campaign, space: SpaceParts, appDid: string): SpaceAccessList | null {
+export function whoMayUse(campaign: Campaign, space: SpaceParts, appDid: string, player?: string): SpaceAccessList | null {
   if (space.authority !== campaign.dm) return null;
   if (space.type === SpaceTypes.campaign) {
     const party = campaign.party.map((uri) => uri.slice("at://".length));
     return { readers: [appDid, campaign.dm], writers: [campaign.dm, ...party] };
   }
-  const whisper = space.type === SpaceTypes.whisper ? parseWhisperKey(space.key) : null;
-  if (!whisper) return null;
-  const both = [campaign.dm, ...(campaignRole(campaign, whisper.did) === "member" ? [whisper.did] : [])];
+  if (space.type !== SpaceTypes.whisper || !player) return null;
+  const both = [campaign.dm, ...(campaignRole(campaign, player) === "member" ? [player] : [])];
   return { readers: [appDid, ...both], writers: both };
 }
 
@@ -102,10 +107,10 @@ export async function checkSpaceAccess(
       return campaignRole(campaign, repo) ? MEMBER : NONE;
     }
     case SpaceTypes.whisper: {
-      const whisper = parseWhisperKey(space.key);
+      const whisper = await whosePrivateSpace(svc, space);
       const campaign = whisper && (await svc.store.getCampaign(whisper.campaignId));
       if (!campaign) return NONE;
-      const may = whoMayUse(campaign, space, input.appDid);
+      const may = whoMayUse(campaign, space, input.appDid, whisper.did);
       if (may) return asListed(may, repo);
       if (!hostsCampaign(campaign, space.authority, input.appDid)) return NONE;
       const role = campaignRole(campaign, repo);

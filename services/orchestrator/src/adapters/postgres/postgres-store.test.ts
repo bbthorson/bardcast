@@ -292,12 +292,15 @@ describe("PostgresStore & AT-Proto Stores (PGlite in-process)", () => {
     expect(await store.listKeptBy("camp.k", "did:plc:b")).toEqual([]);
     await store.deleteKeptAnswer(answer(1).uri);
     expect(await store.getPrivateSpace("camp.k", "did:plc:a")).toBeNull();
-    for (const space of ["at:space/one", "at:space/two"]) await store.putPrivateSpace("camp.k", "did:plc:a", space);
-    expect(await store.getPrivateSpace("camp.k", "did:plc:a")).toBe("at:space/two");
+    // The first one made is kept, for whoever asked at the same time.
+    for (const space of ["at:space/one", "at:space/two"]) expect(await store.claimPrivateSpace("camp.k", "did:plc:a", space)).toBe("at:space/one");
+    expect(await store.getPrivateSpace("camp.k", "did:plc:a")).toBe("at:space/one");
     expect(await store.getPrivateSpace("camp.k", "did:plc:b")).toBeNull();
-    await store.putPrivateSpace("camp.k", "did:plc:b", "at:space/b");
-    await store.putPrivateSpace("camp.other", "did:plc:a", "at:space/other");
-    expect(await store.listPrivateSpaces("camp.k")).toEqual(["at:space/two", "at:space/b"]);
+    await store.claimPrivateSpace("camp.k", "did:plc:b", "at:space/b");
+    await store.claimPrivateSpace("camp.other", "did:plc:a", "at:space/other");
+    expect(await store.listPrivateSpaces("camp.k")).toEqual([{ did: "did:plc:a", space: "at:space/one" }, { did: "did:plc:b", space: "at:space/b" }]);
+    expect(await store.findPrivateSpace("at:space/other")).toEqual({ campaignId: "camp.other", did: "did:plc:a" });
+    expect(await store.findPrivateSpace("at:space/two")).toBeNull();
     expect(await store.listKeptAnswers("camp.k", "at://p/1")).toEqual([answer(2)]);
   });
 

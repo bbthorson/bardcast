@@ -277,11 +277,19 @@ export class InMemoryStore implements Store {
   async getPrivateSpace(campaignId: string, playerDid: string) {
     return this.privateSpaces.get(`${campaignId}/${playerDid}`) ?? null;
   }
-  async putPrivateSpace(campaignId: string, playerDid: string, space: string) {
-    this.privateSpaces.set(`${campaignId}/${playerDid}`, space);
+  async claimPrivateSpace(campaignId: string, playerDid: string, space: string) {
+    const key = `${campaignId}/${playerDid}`;
+    const kept = this.privateSpaces.get(key) ?? space;
+    this.privateSpaces.set(key, kept);
+    return kept;
+  }
+  async findPrivateSpace(space: string) {
+    const key = [...this.privateSpaces].find(([, kept]) => kept === space)?.[0];
+    const at = key?.indexOf("/") ?? -1;
+    return key ? { campaignId: key.slice(0, at), did: key.slice(at + 1) } : null;
   }
   async listPrivateSpaces(campaignId: string) {
-    return [...this.privateSpaces].filter(([key]) => key.startsWith(`${campaignId}/`)).map(([, space]) => space);
+    return [...this.privateSpaces].filter(([key]) => key.startsWith(`${campaignId}/`)).map(([key, space]) => ({ did: key.slice(campaignId.length + 1), space }));
   }
   async getWhisper(campaignId: string, playerDid: string) {
     return this.whispers.get(`${campaignId}/${playerDid}`) ?? null;

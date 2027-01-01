@@ -43,10 +43,13 @@ describe("a campaign's space in its DM's account", () => {
 
   it("has a private one beside it for each player, once the DM has agreed to those", async () => {
     const player = "did:plc:wren";
-    const answer = () => Response.json({ error: "SpaceAlreadyExists" }, { status: 400 });
-    const { made, asked } = await spaces({ scope: `atproto ${PRIVATE_HOST_SCOPE}`, answer: answer() });
-    expect(await made.open({ ...campaign, player })).toBe(`at:space/${DM}/app.bardcast.space.whisper/campaign.1a2b:${player}`);
-    expect(asked[0]!.body).toMatchObject({ spaceType: "app.bardcast.space.whisper", skey: `campaign.1a2b:${player}`, policy: { managingApp: BOUNCER } });
+    const { made, asked } = await spaces({ scope: `atproto ${PRIVATE_HOST_SCOPE}`, answer: Response.json({}) });
+    const space = await made.open({ ...campaign, player });
+    expect(asked[0]!.body).toMatchObject({ spaceType: "app.bardcast.space.whisper", policy: { managingApp: BOUNCER } });
+    // It can't say whose it is, or be worked out.
+    const { skey } = asked[0]!.body as { skey: string };
+    expect(space).toBe(`at:space/${DM}/app.bardcast.space.whisper/${skey}`);
+    expect(skey).toMatch(/^[0-9a-f-]{36}$/);
     const before = await spaces();
     expect(await before.made.open({ ...campaign, player })).toBeNull();
     expect(before.asked).toEqual([]);

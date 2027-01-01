@@ -146,9 +146,12 @@ export interface Store {
   claimQuestionCopy(promptUri: string, whose: string, copy: Whisper): Promise<Whisper>;
   /** A player's private space with their DM, in the DM's account, once there is one (use-cases/campaign-space.ts). */
   getPrivateSpace(campaignId: string, playerDid: string): Promise<string | null>;
-  putPrivateSpace(campaignId: string, playerDid: string, space: string): Promise<void>;
+  /** Keep this one unless they already have one. Returns the one that's kept. */
+  claimPrivateSpace(campaignId: string, playerDid: string, space: string): Promise<string>;
+  /** Whose a private space is. Its address doesn't say. */
+  findPrivateSpace(space: string): Promise<{ campaignId: string; did: string } | null>;
   /** Every one a campaign has had, those of players who've left included. */
-  listPrivateSpaces(campaignId: string): Promise<string[]>;
+  listPrivateSpaces(campaignId: string): Promise<Array<{ did: string; space: string }>>;
   /** A player's open line to a campaign's DM, once they've used it. Never among `listPrompts`. */
   getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null>;
   /** Keep this line unless the player already has one. Returns the one that's kept. */
