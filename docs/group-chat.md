@@ -95,6 +95,12 @@ becomes the line on each notice. The characters at the bar move to your room.
 
 ## In a chat
 
+- **One campaign on screen at a time** (agreed 2027-01-01). A chat can have more than one running, and each has its own stream, so it's always clear which
+  story something belongs to. The campaign's name is under the chat's title, and tapping it switches to another. With only one
+  there's nothing to switch, and it doesn't look like there is.
+- **With none running, it's the road:** the characters, talking between campaigns.
+- **A notice on the Lantern's board opens whichever campaign needs you,** or else the one you were last in (*proposed*). In the switcher, a
+  campaign with something new is marked (*proposed*).
 - **One way back,** always top left: the Lantern.
 - **The title opens the chat's own page** (*proposed*): who's in it as their characters, each opening their sheet; past episodes; and
   leaving. This is the view your friends belong in.
@@ -147,8 +153,8 @@ Everybody is in character, so it isn't for that. It's for the line that made the
 
 ## Still to agree
 
-1. **Who may start a campaign in a chat?** *Proposed:* anyone in it. And can two run at once? *Proposed:* yes.
-   What happens to a campaign when its DM leaves the chat, or to a chat when its only admin does, needs an answer too.
+1. **Who may start a campaign in a chat?** *Proposed:* anyone in it. **If its DM leaves?** *Proposed:* it pauses, and somebody else can take it
+   over. What was only for the old DM doesn't pass to the new one. **If a chat's only admin leaves?** *Proposed:* they choose another first.
 2. **Can somebody type a line in character?** *Proposed:* later, and their character says it in their cloned voice. It costs money each time, so
    they'd choose it knowingly, and it would be marked as typed.
 3. **Is five the right number?** It's a guess. Try it with a real group.
