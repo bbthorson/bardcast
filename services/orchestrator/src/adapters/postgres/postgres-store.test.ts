@@ -86,9 +86,11 @@ describe("PostgresStore & AT-Proto Stores (PGlite in-process)", () => {
     await store.putCampaign(id, { ...campaign, title: "Gone, but saved" });
     expect(await store.getCampaign(id)).toBeNull();
     expect(await listed()).toEqual([false, false, false]);
-    const gone = { id, campaign: { ...campaign, title: "Gone, but saved" }, deletedAt: "2027-01-02T00:00:00.000Z" };
+    const gone = { id, campaign: { ...campaign, title: "Gone, but saved" }, deletedAt: "2027-01-02T00:00:00.000Z", questionsGone: false };
     expect(await store.getDeletedCampaign(id)).toEqual(gone);
-    expect([await store.listDeletedCampaigns(dm), await store.listDeletedCampaigns(player)]).toEqual([[gone], []]);
+    expect([await store.listDeletedCampaigns(dm), await store.listDeletedCampaigns(player), await store.listDeletedCampaigns("did:example:other")]).toEqual([[gone], [gone], []]);
+    await store.markQuestionsGone(id);
+    expect((await store.getDeletedCampaign(id))?.questionsGone).toBe(true);
     await store.unmarkCampaignDeleted(id);
     expect((await store.getCampaign(id))?.title).toBe("Gone, but saved");
     expect(await listed()).toEqual([true, true, true]);

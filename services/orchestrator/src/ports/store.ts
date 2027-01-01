@@ -44,6 +44,8 @@ export interface DeletedCampaign {
   id: string;
   campaign: Campaign;
   deletedAt: string;
+  /** The DM has had their questions deleted from their own account since. */
+  questionsGone: boolean;
 }
 
 export interface CampaignInvite {
@@ -74,8 +76,10 @@ export interface Store {
   unmarkCampaignDeleted(id: string): Promise<void>;
   /** Only if it's deleted. */
   getDeletedCampaign(id: string): Promise<DeletedCampaign | null>;
-  /** The deleted ones this DM ran, latest first. */
-  listDeletedCampaigns(dm: string): Promise<DeletedCampaign[]>;
+  /** The DM's questions are gone from their account. Forgotten if it's brought back. */
+  markQuestionsGone(id: string): Promise<void>;
+  /** The deleted ones this person ran or played in, latest first. */
+  listDeletedCampaigns(did: string): Promise<DeletedCampaign[]>;
 
   // campaign invites
   createInvite(code: string, campaignId: string, createdBy: string, createdAt?: string): Promise<void>;

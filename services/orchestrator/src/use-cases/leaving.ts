@@ -1,13 +1,12 @@
-import type { Campaign, LeavingPreview, Prompt } from "@bardcast/domain";
+import type { Campaign, LeavingPreview } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
 import { accessChanged } from "./access-changes.js";
 import { closeSeat } from "./actions.js";
 import { reportFailure } from "./failures.js";
 import { forgetRecordings } from "./forgetting.js";
-import { needsSignIn } from "./own-space.js";
 import { forgetMomentsFor } from "./places.js";
-import { heldByAntiphony } from "./private-questions.js";
 import { partyOf } from "./seats.js";
+import { deleteFromAccount, saidBy } from "./said.js";
 import { letGo } from "./talk.js";
 
 /**
@@ -29,45 +28,6 @@ export class LeavingError extends Error {
   }
 }
 
-/** Questions looked up, or recordings deleted from their account, at once. */
-const AT_ONCE = 10;
-
-interface Said {
-  /** In their own account, with a copy at Antiphony. */
-  inAccount: string[];
-  /** Only at Antiphony: there's no other. */
-  onlyHere: string[];
-  /** Some couldn't be looked up just now, so there may be more. */
-  unsure: boolean;
-}
-
-/** Everything a player has recorded in a campaign, and where it's kept. */
-async function saidBy(svc: CoreServices, input: { campaignId: string; campaign: Campaign; did: string }): Promise<Said> {
-  const { campaignId, campaign, did } = input;
-  const [kept, talk, prompts, line] = await Promise.all([
-    svc.store.listKeptBy(campaignId, did),
-    svc.store.listTalk(campaignId),
-    svc.store.listPrompts(campaignId),
-    svc.store.getWhisper(campaignId, did),
-  ]);
-  const onlyHere = new Set(talk.filter((t) => t.player === did && !t.kept && !t.gone).map((t) => t.uri));
-  let unsure = false;
-  const look = async (ref: string, find: () => Promise<Array<{ uri: string; author: string; authorDid?: string }>>) => {
-    try {
-      for (const r of await find()) if ((r.authorDid ?? r.author) === did) onlyHere.add(r.uri);
-    } catch (err) {
-      unsure = true;
-      await reportFailure(svc, "recording", ref, err);
-    }
-  };
-  if (line) await look(line.promptUri, () => svc.antiphony.listReplies(line.promptUri));
-  const asked = prompts.filter((p): p is Prompt & { antiphonyPromptUri: string } => Boolean(p.antiphonyPromptUri));
-  for (let i = 0; i < asked.length; i += AT_ONCE) {
-    await Promise.all(asked.slice(i, i + AT_ONCE).map((prompt) => look(prompt.antiphonyPromptUri, () => heldByAntiphony(svc, { campaignId, prompt, dm: campaign.dm }, did))));
-  }
-  return { inAccount: kept.map((k) => k.uri), onlyHere: [...onlyHere], unsure };
-}
-
 const NOT_THERE = "They're not in this campaign.";
 
 function check(campaign: Campaign, did: string): void {
@@ -78,7 +38,7 @@ function check(campaign: Campaign, did: string): void {
 /** What would go if they left, to say so before they do. */
 export async function previewLeaving(svc: CoreServices, input: { campaignId: string; campaign: Campaign; did: string }): Promise<LeavingPreview> {
   check(input.campaign, input.did);
-  const { inAccount, onlyHere, unsure } = await saidBy(svc, input);
+  const { inAccount, onlyHere, unsure } = await saidBy(svc, { ...input, dids: [input.did] });
   return { inAccount: inAccount.length, onlyHere: onlyHere.length, ...(unsure ? { unsure } : {}) };
 }
 
@@ -95,20 +55,11 @@ export async function leaveCampaign(
   if (!campaign) throw new LeavingError("not_found", "That campaign isn't there any more.");
   check(campaign, did);
   // While there's still a list of them.
-  const said = await saidBy(svc, { campaignId, campaign, did });
+  const said = await saidBy(svc, { campaignId, campaign, dids: [did] });
 
   if (by === "player" && input.deleteRecordings) {
-    try {
-      const account = svc.ownSpace?.account;
-      if (!account && said.inAccount.length > 0) throw new Error("no way to reach players' own accounts here");
-      for (let i = 0; i < said.inAccount.length; i += AT_ONCE) await Promise.all(said.inAccount.slice(i, i + AT_ONCE).map((uri) => account!.remove({ did, uri })));
-    } catch (err) {
-      // They haven't left yet, so they can try again: afterwards nobody would know what to delete.
-      if (needsSignIn(err)) {
-        throw new LeavingError("conflict", "Your recordings are in your own account. Sign out and in again so we can delete them, then try once more. Or leave and keep them.");
-      }
-      throw err;
-    }
+    // They haven't left yet, so they can try again: afterwards nobody would know what to delete.
+    await deleteFromAccount(svc, did, said.inAccount, "Or leave and keep them.");
   }
 
   const member = (await partyOf(svc, campaignId)).find((m) => m.player === did);

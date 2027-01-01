@@ -67,6 +67,10 @@ export class PostgresStore implements Store {
     await this.sql.query("INSERT INTO deleted_campaigns (campaign_id, deleted_at) VALUES ($1, $2) ON CONFLICT (campaign_id) DO NOTHING", [id, deletedAt]);
   }
 
+  async markQuestionsGone(id: string): Promise<void> {
+    await this.sql.query("UPDATE deleted_campaigns SET questions_gone = TRUE WHERE campaign_id = $1", [id]);
+  }
+
   async unmarkCampaignDeleted(id: string): Promise<void> {
     await this.sql.query("DELETE FROM deleted_campaigns WHERE campaign_id = $1", [id]);
   }
@@ -75,16 +79,16 @@ export class PostgresStore implements Store {
     return (await this.deleted("c.id = $1", id))[0] ?? null;
   }
 
-  async listDeletedCampaigns(dm: string): Promise<DeletedCampaign[]> {
-    return this.deleted("c.dm_did = $1", dm);
+  async listDeletedCampaigns(did: string): Promise<DeletedCampaign[]> {
+    return this.deleted("(c.dm_did = $1 OR c.data->'party' @> $2::jsonb)", did, JSON.stringify([`at://${did}`]));
   }
 
-  private async deleted(where: string, value: string): Promise<DeletedCampaign[]> {
-    const rows = await this.sql.query<{ id: string; data: Campaign; deletedAt: string | Date }>(
-      `SELECT c.id, c.data, d.deleted_at AS "deletedAt" FROM campaigns c JOIN deleted_campaigns d ON d.campaign_id = c.id WHERE ${where} ORDER BY d.deleted_at DESC`,
-      [value],
+  private async deleted(where: string, ...values: string[]): Promise<DeletedCampaign[]> {
+    const rows = await this.sql.query<{ id: string; data: Campaign; deletedAt: string | Date; questionsGone: boolean }>(
+      `SELECT c.id, c.data, d.deleted_at AS "deletedAt", d.questions_gone AS "questionsGone" FROM campaigns c JOIN deleted_campaigns d ON d.campaign_id = c.id WHERE ${where} ORDER BY d.deleted_at DESC`,
+      values,
     );
-    return rows.map(({ id, data, deletedAt }) => ({ id, campaign: data, deletedAt: new Date(deletedAt).toISOString() }));
+    return rows.map(({ id, data, deletedAt, questionsGone }) => ({ id, campaign: data, questionsGone, deletedAt: new Date(deletedAt).toISOString() }));
   }
 
   async createInvite(code: string, campaignId: string, createdBy: string, createdAt?: string): Promise<void> {

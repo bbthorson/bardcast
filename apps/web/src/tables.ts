@@ -33,7 +33,7 @@ export interface Table extends CampaignSummary {
  * is no orchestrator to ask, so nothing loading is expected. Once they've
  * loaded, a reload keeps them up until the new ones are in.
  */
-export function useTables(did: string, simulated: boolean): { tables: Table[]; /** The ones they ran and deleted, while they can still be brought back. */ deleted: DeletedCampaignSummary[]; /** Undefined until we know. */ mayHost: boolean | undefined; loading: boolean; failed: boolean; reload: () => void } {
+export function useTables(did: string, simulated: boolean): { tables: Table[]; /** Deleted ones they ran or played in, until they're gone for good. */ deleted: DeletedCampaignSummary[]; /** Undefined until we know. */ mayHost: boolean | undefined; loading: boolean; failed: boolean; reload: () => void } {
   const [attempt, setAttempt] = useState(0);
   const key = `${did}#${attempt}`;
   const [loaded, setLoaded] = useState<{ did: string; key: string; tables: Table[]; deleted?: DeletedCampaignSummary[]; mayHost?: boolean; failed: boolean }>({ did: "", key: "", tables: [], failed: false });

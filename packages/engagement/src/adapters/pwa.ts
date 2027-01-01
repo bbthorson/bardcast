@@ -37,7 +37,7 @@ const WORDING: Record<NoticeAbout, { kind: AlertKind; heading: (n: Notice) => st
   deleted: {
     kind: "party",
     heading: () => "Your DM has deleted a campaign",
-    body: (n) => `${n.campaignTitle}. ${n.until ? `It's gone for good on ${day(n.until)}, unless they bring it back. ` : ""}Your character, and recordings in your own account, are still yours.`,
+    body: (n) => `${n.campaignTitle}. ${n.until ? `It's gone for good on ${day(n.until)}, unless they bring it back. ` : ""}Until then you can save its chapters.`,
   },
   restored: { kind: "party", heading: () => "Your DM has brought a campaign back", body: (n) => n.campaignTitle },
   // For whoever runs Bardcast.

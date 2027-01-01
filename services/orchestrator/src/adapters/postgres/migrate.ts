@@ -16,7 +16,8 @@ CREATE INDEX IF NOT EXISTS idx_campaigns_dm_did ON campaigns (dm_did);
 -- Campaigns their DM has deleted, until they're gone for good.
 CREATE TABLE IF NOT EXISTS deleted_campaigns (
     campaign_id VARCHAR(128) PRIMARY KEY,
-    deleted_at TIMESTAMPTZ NOT NULL
+    deleted_at TIMESTAMPTZ NOT NULL,
+    questions_gone BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 CREATE TABLE IF NOT EXISTS characters (

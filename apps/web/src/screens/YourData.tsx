@@ -81,8 +81,8 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
           already told stay, and new ones don't use your answers or your voice.
         </Item>
         <Item name="If your DM deletes a campaign">
-          Nobody can open it from then on. Your DM has a week to bring it back. After that it's deleted for good, chapters and all. Your character is still yours, and so is
-          anything in your own account.
+          Nobody can open it from then on. Your DM has a week to bring it back, and until then you can download its chapters from your list of campaigns. After that it's deleted
+          for good. Your character is still yours. What you saved in your own account stays there, unless you ask us to delete it during that week.
         </Item>
         <Item name="Your seal">
           The wax mark by your name is the shape of your voice: how loud each moment of a short recording was. It holds none of your words, and can't be

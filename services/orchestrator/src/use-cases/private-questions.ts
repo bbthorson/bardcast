@@ -60,6 +60,13 @@ export async function askInAccount(
   }
 }
 
+/** Every record of the DM's questions that's in their own account, copies in players' private spaces too. */
+export async function questionsInAccount(svc: CoreServices, campaignId: string, dm: string): Promise<string[]> {
+  const asked = (await svc.store.listPrompts(campaignId)).filter((p) => inDmsAccount(p, dm)).map((p) => p.antiphonyPromptUri!);
+  const copies = await Promise.all(asked.map(async (uri) => [...(await svc.store.listQuestionCopies(uri)).values()].map((c) => c.promptUri)));
+  return [...new Set([...asked, ...copies.flat()])].filter((uri) => inSpaceOf(uri, dm));
+}
+
 /** The question's record that this player's answer names: one in a space they're in. None if it's at Antiphony. */
 async function questionFor(svc: CoreServices, { campaignId, prompt, dm, did }: { campaignId: string; prompt: Prompt; dm: string; did: string }): Promise<StrongRef | undefined> {
   const { antiphonyPromptUri: uri, antiphonyPromptCid: cid } = prompt;
@@ -161,9 +168,9 @@ export async function howOftenAnswered(svc: CoreServices, at: AskedIn, did: stri
   return kept.filter((k) => k.player === did).length + others.length;
 }
 
-/** This player's answers that only Antiphony has. */
-export const heldByAntiphony = (svc: CoreServices, at: AskedIn, did: string): Promise<Reply[]> =>
-  at.prompt.antiphonyPromptUri ? repliesAtAntiphony(svc, at, at.prompt.antiphonyPromptUri, [{ player: did as `did:${string}` }]) : Promise.resolve([]);
+/** These players' answers that only Antiphony has. */
+export const heldByAntiphony = (svc: CoreServices, at: AskedIn, dids: string[]): Promise<Reply[]> =>
+  at.prompt.antiphonyPromptUri ? repliesAtAntiphony(svc, at, at.prompt.antiphonyPromptUri, dids.map((did) => ({ player: did as `did:${string}` }))) : Promise.resolve([]);
 
 interface AskedIn {
   campaignId: string;

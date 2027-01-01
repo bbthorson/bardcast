@@ -1,8 +1,8 @@
 # Deleting a campaign
 
-**Step 1 is built (2027-01-01):** a DM can delete a campaign and bring it back (`use-cases/deleting.ts`). Steps 2 and 3 aren't:
-nobody can choose what goes from their own account yet, and **nothing is deleted for good**, so for now one can still be brought
-back after its seven days. Leaving a campaign (`use-cases/leaving.ts`) has the same rules.
+**Steps 1 and 2 are built (2027-01-01):** a DM can delete a campaign and bring it back, and until it goes everyone who was in it
+can download the chapters and choose what goes from their own account (`use-cases/deleting.ts`). Step 3 isn't: **the campaign
+itself is never deleted for good yet**, so for now one can still be brought back after its seven days. Leaving a campaign (`use-cases/leaving.ts`) has the same rules.
 
 ## Decided
 
@@ -23,11 +23,13 @@ This isn't the same as a campaign ending, when nothing is deleted and the party 
 
 - **Only the DM can delete a campaign, or bring it back.**
 - **The DM is told first what will go:** how many chapters and recordings, and how many recordings are only at Antiphony. Those
-  have no other copy, so they're gone for good. `previewLeaving` counts this for one player already.
+  have no other copy, so they're gone for good.
 - **From then on nobody can open it,** and its invites stop working. The DM sees it in their list as deleted, with the date it
   goes and a way to bring it back.
-- **Every player is alerted,** with that date, and can choose to have their recordings deleted from their own account too. They
-  have to choose in those seven days: afterwards Bardcast no longer knows which recordings they were.
+- **Every player is alerted,** with that date, and sees it in their list as deleted too. "Chapters and recordings" there has the
+  chapters to download, and lets them have their recordings deleted from their own account. They have to choose in those seven days:
+  afterwards Bardcast no longer knows which recordings they were.
+- **That's done at once, and can't be undone,** even if the campaign comes back. The DM's choice covers their questions too.
 - **Characters stay,** with their sheets, traits and voices. They belong to the player.
 
 ## How it works
@@ -43,6 +45,15 @@ This isn't the same as a campaign ending, when nothing is deleted and the party 
   from its own copy, so hiding alone would leave everyone's access in place. Their policies aren't deleted yet: that would shut
   Bardcast out too, and Antiphony's hourly look at them (`recheckSpaces`) would fail each time. Undo sends the usual ones again.
 - **The DM can always open their own spaces** with another app: an account host lets a space's owner in without asking.
+
+### Saving and choosing, until then
+
+- **Only these reach into a deleted campaign:** `GET …/deleted`, its chapters' audio, and `DELETE …/deleted/mine`. They're for
+  whoever was in it, and each person sees only their own counts and the chapters they could already hear (a draft is the DM's).
+- **Recordings are deleted from the account first, and our list of them last,** so one that stops partway can be tried again. What
+  they'd said then goes from the chat and from Antiphony, as when somebody leaves. `use-cases/said.ts` is shared with leaving.
+- **A DM's questions** are deleted from their account with their copies in players' private spaces (`questionsInAccount`). We keep
+  the text, so if the campaign comes back the questions and the players' answers are still there. `questions_gone` remembers it's done.
 
 ### Deleting it, after seven days
 
@@ -78,5 +89,5 @@ Read in Bouncer's and Antiphony's code on 2027-01-01, not tried on real accounts
 ## Build it in this order
 
 1. **Built.** Hide, undo and the alert, with Bouncer's policies. Useful alone, and nothing is lost if it's wrong.
-2. The choice players and the DM get, downloading the chapters, and the preview.
+2. **Built.** The choice players and the DM get, downloading the chapters, and the preview.
 3. The clean-up job. Try it on the test copy (`bardcast-test`) first. Nothing is deleted for good until this ships.

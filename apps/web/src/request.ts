@@ -92,5 +92,8 @@ export async function send(path: string, init: Call): Promise<void> {
   await call(path, init);
 }
 
+/** Somewhere the browser itself goes for a file. It takes the sign-in with it. */
+export const fileUrl = (path: string) => `${ORCHESTRATOR}${path}`;
+
 /** `/api/campaigns/{id}` and what's under it. */
 export const campaignPath = (campaignId: string, rest = "") => `/api/campaigns/${encodeURIComponent(campaignId)}${rest}`;

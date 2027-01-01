@@ -31,7 +31,7 @@ import type { CampaignInvite, DeletedCampaign, SheetVersion, SpaceOwner, Store, 
  */
 export class InMemoryStore implements Store {
   private campaigns = new Map<string, Campaign>();
-  private deletedCampaigns = new Map<string, string>();
+  private deletedCampaigns = new Map<string, { deletedAt: string; questionsGone: boolean }>();
   private characters = new Map<string, CharacterProfile>();
   /** Keyed by version URI. Insert-only: versions are immutable. */
   private sheetVersions = new Map<string, SheetVersion & { characterId: string }>();
@@ -83,19 +83,23 @@ export class InMemoryStore implements Store {
     return list;
   }
   async markCampaignDeleted(id: string, deletedAt: string) {
-    if (!this.deletedCampaigns.has(id)) this.deletedCampaigns.set(id, deletedAt);
+    if (!this.deletedCampaigns.has(id)) this.deletedCampaigns.set(id, { deletedAt, questionsGone: false });
+  }
+  async markQuestionsGone(id: string) {
+    const gone = this.deletedCampaigns.get(id);
+    if (gone) gone.questionsGone = true;
   }
   async unmarkCampaignDeleted(id: string) {
     this.deletedCampaigns.delete(id);
   }
   async getDeletedCampaign(id: string): Promise<DeletedCampaign | null> {
     const campaign = this.campaigns.get(id);
-    const deletedAt = this.deletedCampaigns.get(id);
-    return campaign && deletedAt ? { id, campaign, deletedAt } : null;
+    const gone = this.deletedCampaigns.get(id);
+    return campaign && gone ? { id, campaign, ...gone } : null;
   }
-  async listDeletedCampaigns(dm: string) {
+  async listDeletedCampaigns(did: string) {
     const all = await Promise.all([...this.deletedCampaigns.keys()].map((id) => this.getDeletedCampaign(id)));
-    return all.flatMap((d) => (d?.campaign.dm === dm ? [d] : [])).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+    return all.flatMap((d) => (d && (d.campaign.dm === did || d.campaign.party.includes(`at://${did}`)) ? [d] : [])).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
   }
 
   async createInvite(code: string, campaignId: string, createdBy: string, createdAt?: string) {

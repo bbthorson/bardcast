@@ -4,6 +4,8 @@ import {
   campaignSpace,
   CampaignsResponse,
   CampaignSummary,
+  DeletedCampaignDetail,
+  DeletingPreview,
   Did,
   goneForGoodAt,
   InvitePreview,
@@ -15,8 +17,9 @@ import {
 } from "@bardcast/domain";
 import type { Context, Hono } from "hono";
 import { z } from "zod";
-import type { CoreServices } from "../ports/index.js";
-import { accessChanged, changed, leaveCampaign, LeavingError, mayHost, openCampaignSpace, partyOf, deleteCampaign, previewLeaving, restoreCampaign, SeatError, takeSeat } from "../use-cases/index.js";
+import type { CoreServices, DeletedCampaign } from "../ports/index.js";
+import { AccountError, accessChanged, campaignRole, changed, chaptersToSave, deletedDetail, deleteMine, previewDeleting, leaveCampaign, LeavingError, mayHost, openCampaignSpace, partyOf, deleteCampaign, previewLeaving, restoreCampaign, SeatError, takeSeat } from "../use-cases/index.js";
+import { sendChapterAudio } from "./chapters.js";
 import { respond } from "./respond.js";
 import { afterAnswering, refuseNonHost, requireCampaignMember, SEAT_ERROR_STATUS, resolvePlayer, seeItThrough } from "./shared.js";
 
@@ -80,7 +83,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
       return c.json({ error: "unauthorized", message: "Sign-in required to list campaigns." }, 401);
     }
     const [campaigns, gone, hosting] = await Promise.all([svc.store.listCampaigns({ did: player.did }), svc.store.listDeletedCampaigns(player.did), mayHost(svc, player.did)]);
-    const deleted = gone.map(({ id, campaign, deletedAt }) => ({ id, title: campaign.title, goneAt: goneForGoodAt(deletedAt) }));
+    const deleted = gone.map(({ id, campaign, deletedAt }) => ({ id, title: campaign.title, goneAt: goneForGoodAt(deletedAt), isDm: campaign.dm === player.did }));
     return respond(c, CampaignsResponse, { campaigns, ...(deleted.length > 0 ? { deleted } : {}), mayHost: hosting });
   });
 
@@ -175,15 +178,52 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     return c.body(null, 204);
   });
 
-  app.post("/api/campaigns/:campaignId/restore", async (c) => {
+  app.get("/api/campaigns/:campaignId/deleting", async (c) => {
+    const campaignId = c.req.param("campaignId");
+    const access = await requireCampaignMember(c, svc, campaignId, { dmOnly: true });
+    if (access instanceof Response) return access;
+    return respond(c, DeletingPreview, await previewDeleting(svc, campaignId, access.campaign));
+  });
+
+  // Whoever was in a deleted campaign. Nobody else is told it was ever there.
+  const wasIn = async (c: Context): Promise<{ gone: DeletedCampaign; did: string } | Response> => {
     const player = await resolvePlayer(c, svc);
     if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
-    const campaignId = c.req.param("campaignId");
-    const gone = await svc.store.getDeletedCampaign(campaignId);
-    // Nobody else is told it was ever there.
-    if (gone?.campaign.dm !== player.did) return c.json({ error: "not_found", message: "There's no deleted campaign of yours there." }, 404);
-    await seeItThrough(c, restoreCampaign(svc, campaignId, gone.campaign));
+    const gone = await svc.store.getDeletedCampaign(c.req.param("campaignId")!);
+    if (!gone || !campaignRole(gone.campaign, player.did)) return c.json({ error: "not_found", message: "There's no deleted campaign of yours there." }, 404);
+    return { gone, did: player.did };
+  };
+
+  app.post("/api/campaigns/:campaignId/restore", async (c) => {
+    const who = await wasIn(c);
+    if (who instanceof Response) return who;
+    if (who.gone.campaign.dm !== who.did) return c.json({ error: "forbidden", message: "Only the DM can bring a campaign back." }, 403);
+    await seeItThrough(c, restoreCampaign(svc, who.gone.id, who.gone.campaign));
     return c.body(null, 204);
+  });
+
+  // What they can still save from it, or have deleted from their own account.
+  app.get("/api/campaigns/:campaignId/deleted", async (c) => {
+    const who = await wasIn(c);
+    return who instanceof Response ? who : respond(c, DeletedCampaignDetail, await deletedDetail(svc, who.gone, who.did));
+  });
+
+  app.get("/api/campaigns/:campaignId/deleted/chapters/:chapterId/audio", async (c) => {
+    const who = await wasIn(c);
+    if (who instanceof Response) return who;
+    const { gone, did } = who;
+    const chapter = (await chaptersToSave(svc, gone, did)).find((ch) => `chapter.${gone.id}.${ch.index}` === c.req.param("chapterId"));
+    if (!chapter) return c.json({ error: "not_found", message: "Chapter audio not found." }, 404);
+    return sendChapterAudio(c, svc, gone.id, chapter, `${gone.campaign.title}, chapter ${chapter.index}: ${chapter.title}.mp3`);
+  });
+
+  app.delete("/api/campaigns/:campaignId/deleted/mine", async (c) => {
+    const who = await wasIn(c);
+    if (who instanceof Response) return who;
+    return leaving(c, async () => {
+      await seeItThrough(c, deleteMine(svc, who.gone, who.did));
+      return c.body(null, 204);
+    });
   });
 
   // This player has started a chapter: it isn't a new episode to them any more.
@@ -321,6 +361,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     try {
       return await work();
     } catch (err) {
+      if (err instanceof AccountError) return c.json({ error: "conflict", message: err.message }, 409);
       if (err instanceof LeavingError) return c.json({ error: err.code, message: err.message }, LEAVING_STATUS[err.code]);
       throw err;
     }

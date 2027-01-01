@@ -11,6 +11,7 @@ import { createApp } from "./app.js";
 import type { AntiphonyReply } from "./ports/antiphony-gateway.js";
 import type { CoreServices } from "./ports/index.js";
 import { PlayerRepoError } from "./ports/player-repo.js";
+import { InMemoryAudioStorage } from "./adapters/r2-audio-storage.js";
 import { answerHeard, checkSpaceAccess, forgetWaiting, recheckSpaces, settleAccess } from "./use-cases/index.js";
 
 const WREN = "did:plc:wren";
@@ -117,6 +118,7 @@ beforeEach(async () => {
         remove: async ({ uri }) => {
           if (broken.remove) throw broken.remove;
           accounts.delete(uri);
+          questions.delete(uri);
         },
         pass: async () => {
           throw new Error("a campaign's space isn't the player's to let anyone into");
@@ -1068,7 +1070,7 @@ describe("deleting a campaign", () => {
     expect([await remove(), await remove(WREN), await remove("did:plc:stranger")]).toEqual([401, 403, 403]);
     expect(await restore(DM)).toBe(404);
     expect(await remove(DM)).toBe(204);
-    expect([await restore(), await restore(WREN), await remove(DM)]).toEqual([401, 404, 404]);
+    expect([await restore(), await restore(WREN), await restore("did:plc:stranger"), await remove(DM)]).toEqual([401, 403, 404, 404]);
     expect(await restore(DM)).toBe(204);
     expect(await restore(DM)).toBe(404);
   });
@@ -1086,9 +1088,10 @@ describe("deleting a campaign", () => {
     expect((await call("did:plc:lark", "GET", `/api/invites/${code}`)).status).toBe(404);
     expect(await join()).toBe(404);
     const [gone] = (await list(DM)).deleted!;
-    expect(gone).toMatchObject({ id: CAMPAIGN, title: "Vigil" });
+    expect(gone).toMatchObject({ id: CAMPAIGN, title: "Vigil", isDm: true });
     expect(gone!.goneAt.slice(0, 10)).toBe("2026-01-12");
-    expect((await list(WREN)).deleted).toBeUndefined();
+    expect((await list(WREN)).deleted).toEqual([{ ...gone, isDm: false }]);
+    expect((await list("did:plc:stranger")).deleted).toBeUndefined();
 
     await restore(DM);
     expect((await list(WREN)).campaigns.map((c) => c.id)).toEqual([CAMPAIGN]);
@@ -1118,6 +1121,77 @@ describe("deleting a campaign", () => {
     await restore(DM);
     expect(policies).toEqual(before);
     expect(await heard(BRAM, open)).toEqual([WREN]);
+  });
+
+  const detail = async (did: string) => (await as(did, "/deleted")).json() as Promise<{ chapters: Array<{ id: string; index: number }>; mine: { inAccount: number; onlyHere: number }; questions: number }>;
+  const removeMine = async (did: string) => (await as(did, "/deleted/mine", { method: "DELETE" })).status;
+
+  it("tells the DM first what goes with it, and nobody else", async () => {
+    cannot.add(BRAM);
+    const uri = await ask({ heardBy: "party" });
+    for (const did of [WREN, BRAM]) {
+      await reply(did, uri);
+      await send(did, "/secrets");
+    }
+    await store.putChapter("ch", { campaign: `at://${CAMPAIGN}`, index: 1, title: "One", status: "ready", audioRef: "x", script: [], rollLog: [], beats: [], createdAt: "2026-01-02T00:00:00Z" });
+    expect((await as(WREN, "/deleting")).status).toBe(403);
+    expect(await read(DM, "/deleting")).toEqual({ chapters: 1, recordings: 4, onlyHere: 2 });
+  });
+
+  it("lets each of them have their own things deleted from their account, and nobody else's", async () => {
+    const open = await ask({ heardBy: "party" });
+    await ask({ heardBy: "dm", audience: [WREN, BRAM] });
+    for (const did of [WREN, BRAM]) await reply(did, open);
+    await send(WREN, "/secrets");
+    expect((await as(WREN, "/deleted")).status).toBe(404);
+    expect(await removeMine(WREN)).toBe(404);
+    await remove(DM);
+    expect((await as("did:plc:stranger", "/deleted")).status).toBe(404);
+
+    expect(await detail(WREN)).toMatchObject({ isDm: false, mine: { inAccount: 2, onlyHere: 0 }, questions: 0 });
+    broken.remove = new PlayerRepoError("unauthorized", "signed out");
+    const refused = await as(WREN, "/deleted/mine", { method: "DELETE" });
+    expect([refused.status, ((await refused.json()) as { message: string }).message]).toEqual([409, expect.stringContaining("Sign out and in again")]);
+    expect(await detail(WREN)).toMatchObject({ mine: { inAccount: 2 } });
+    delete broken.remove;
+    expect(await removeMine(WREN)).toBe(204);
+    expect([...accounts.values()].map((r) => r.did)).toEqual([BRAM]);
+    expect(copies.size).toBe(1);
+    expect(await detail(WREN)).toMatchObject({ mine: { inAccount: 0 } });
+
+    // The open question, and one in each player's private space.
+    expect(questions.size).toBe(3);
+    expect(await detail(DM)).toMatchObject({ isDm: true, questions: 3 });
+    expect(await removeMine(DM)).toBe(204);
+    expect([questions.size, accounts.size]).toEqual([0, 1]);
+    expect(await detail(DM)).toMatchObject({ questions: 0 });
+
+    await restore(DM);
+    expect(await heard(DM, open)).toEqual([BRAM]);
+    expect(await secrets(DM)).toEqual([]);
+    expect((await reply(WREN, open)).status).toBe(201);
+  });
+
+  it("lets them download the chapters they could hear, until it's back", async () => {
+    const audio = new InMemoryAudioStorage();
+    svc.audioStorage = audio;
+    for (const [index, more] of [[1, {}], [2, { visibility: "dm_draft" }], [3, { status: "script_ready" }]] as const) {
+      const id = `chapter.${CAMPAIGN}.${index}`;
+      await audio.put(`chapters/${CAMPAIGN}/${id}.mp3`, new Uint8Array([index]), "audio/mpeg");
+      await store.putChapter(id, { campaign: `at://${CAMPAIGN}`, index, title: "Wren's \"road\"\r\nhöme", status: "ready", audioRef: "x", script: [], rollLog: [], beats: [], createdAt: "2026-01-02T00:00:00Z", ...more });
+    }
+    const save = (did: string, index: number) => as(did, `/deleted/chapters/chapter.${CAMPAIGN}.${index}/audio`);
+    expect((await save(WREN, 1)).status).toBe(404);
+    await remove(DM);
+    expect((await detail(WREN)).chapters.map((c) => c.index)).toEqual([1]);
+    expect((await detail(DM)).chapters.map((c) => c.index)).toEqual([1, 2]);
+    const got = await save(WREN, 1);
+    expect(new Uint8Array(await got.arrayBuffer())).toEqual(new Uint8Array([1]));
+    expect(got.headers.get("content-disposition")).toBe(`attachment; filename="chapter-1.mp3"; filename*=UTF-8''Vigil%2C%20chapter%201%20Wren%27s%20road%20h%C3%B6me.mp3`);
+    for (const [did, index] of [[WREN, 2], [DM, 3], ["did:plc:stranger", 1]] as const) expect((await save(did, index)).status).toBe(404);
+    expect((await save(DM, 2)).status).toBe(200);
+    await restore(DM);
+    expect((await save(WREN, 1)).status).toBe(404);
   });
 
   it("isn't undone by something that was already being saved", async () => {

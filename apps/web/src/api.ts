@@ -4,6 +4,8 @@ import {
   CampaignDetail,
   CampaignsResponse,
   CampaignSummary,
+  DeletedCampaignDetail,
+  DeletingPreview,
   type DeletedCampaignSummary,
   CharacterDetail,
   ChatPage,
@@ -37,7 +39,7 @@ import {
   type SealImprint,
   type SrdClass,
 } from "@bardcast/domain";
-import { campaignPath, find, request, send } from "./request.js";
+import { campaignPath, fileUrl, find, request, send } from "./request.js";
 
 export async function fetchUserCampaigns(did?: string): Promise<{ campaigns: CampaignSummary[]; deleted: DeletedCampaignSummary[]; mayHost: boolean }> {
   const found = await find("/api/campaigns", CampaignsResponse, { did });
@@ -87,6 +89,24 @@ export async function joinCampaignApi(code: string, did?: string, characterId?: 
 /** Delete a campaign, as its DM. It can be brought back for a while. */
 export function deleteCampaignApi(campaignId: string): Promise<void> {
   return send(campaignPath(campaignId), { method: "DELETE", failed: "We couldn't delete that campaign, so nothing's changed. Try again." });
+}
+
+/** What goes with a campaign, before its DM deletes it. */
+export function fetchDeletingApi(campaignId: string): Promise<DeletingPreview> {
+  return request(campaignPath(campaignId, "/deleting"), DeletingPreview);
+}
+
+/** What you can still save from a deleted campaign, or have deleted. */
+export function fetchDeletedApi(campaignId: string): Promise<DeletedCampaignDetail> {
+  return request(campaignPath(campaignId, "/deleted"), DeletedCampaignDetail, { failed: "We couldn't load that. Try again." });
+}
+
+/** Where a deleted campaign's chapter downloads from. */
+export const savedChapterUrl = (campaignId: string, chapterId: string) => fileUrl(campaignPath(campaignId, `/deleted/chapters/${encodeURIComponent(chapterId)}/audio`));
+
+/** Delete what you saved in your own account during a deleted campaign. */
+export function deleteMineApi(campaignId: string): Promise<void> {
+  return send(campaignPath(campaignId, "/deleted/mine"), { method: "DELETE", failed: "We couldn't delete all of them. Try again." });
 }
 
 /** Bring back one you deleted. */

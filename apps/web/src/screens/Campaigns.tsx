@@ -3,6 +3,7 @@ import { voice } from "@bardcast/brand";
 import type { DeletedCampaignSummary } from "@bardcast/domain";
 import { useState } from "react";
 import { restoreCampaignApi } from "../api.js";
+import { DeletedDialog } from "../components/campaign/DeletedDialog.js";
 import { Lantern } from "../components/Lantern.js";
 import { campaign } from "../fixtures/gawain.js";
 import { useMayHost } from "../hosting.js";
@@ -55,8 +56,9 @@ export function Campaigns({ tables, deleted, waiting, loading, failed, onRetry }
   );
 }
 
-/** One its DM deleted, until it's gone for good. */
+/** One that's been deleted, until it's gone for good. */
 function Deleted({ gone, onRestored }: { gone: DeletedCampaignSummary; onRestored: () => void }) {
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const day = new Date(gone.goneAt).toLocaleDateString(undefined, { month: "long", day: "numeric" });
@@ -75,12 +77,20 @@ function Deleted({ gone, onRestored }: { gone: DeletedCampaignSummary; onRestore
 
   return (
     <Sheet>
-      <div className="flex flex-wrap items-center gap-3.5">
-        <RowText title={gone.title} note={`You deleted this. It's gone for good on ${day}.`} />
-        <Button onClick={() => void restore()} disabled={busy}>
-          {busy ? "One moment…" : "Bring it back"}
-        </Button>
+      <div className="flex flex-col gap-3">
+        <RowText title={gone.title} note={`${gone.isDm ? "You" : "Your DM"} deleted this. It's gone for good on ${day}.`} />
+        <div className="flex flex-wrap gap-3">
+          {gone.isDm && (
+            <Button onClick={() => void restore()} disabled={busy}>
+              {busy ? "One moment…" : "Bring it back"}
+            </Button>
+          )}
+          <Button look={gone.isDm ? "quiet" : "compact"} onClick={() => setOpen(true)}>
+            Chapters and recordings
+          </Button>
+        </div>
       </div>
+      {open && <DeletedDialog campaignId={gone.id} title={gone.title} onClose={() => setOpen(false)} />}
       {error && <Notice tone="bad">{error}</Notice>}
     </Sheet>
   );

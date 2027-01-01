@@ -93,6 +93,10 @@ export class D1Store implements Store {
     await this.exec("INSERT INTO deleted_campaigns (campaign_id, deleted_at) VALUES (?1, ?2) ON CONFLICT (campaign_id) DO NOTHING", id, deletedAt);
   }
 
+  async markQuestionsGone(id: string): Promise<void> {
+    await this.exec("UPDATE deleted_campaigns SET questions_gone = 1 WHERE campaign_id = ?1", id);
+  }
+
   async unmarkCampaignDeleted(id: string): Promise<void> {
     await this.exec("DELETE FROM deleted_campaigns WHERE campaign_id = ?1", id);
   }
@@ -101,18 +105,18 @@ export class D1Store implements Store {
     return (await this.deleted("c.id = ?1", id))[0] ?? null;
   }
 
-  async listDeletedCampaigns(dm: string): Promise<DeletedCampaign[]> {
-    return this.deleted("c.dm_did = ?1", dm);
+  async listDeletedCampaigns(did: string): Promise<DeletedCampaign[]> {
+    return this.deleted("(c.dm_did = ?1 OR EXISTS (SELECT 1 FROM json_each(c.data, '$.party') WHERE json_each.value = 'at://' || ?1))", did);
   }
 
   private async deleted(where: string, value: string): Promise<DeletedCampaign[]> {
     const { results } = await this.db
-      .prepare(`SELECT c.id, c.data, d.deleted_at AS deletedAt FROM campaigns c JOIN deleted_campaigns d ON d.campaign_id = c.id WHERE ${where} ORDER BY d.deleted_at DESC`)
+      .prepare(`SELECT c.id, c.data, d.deleted_at AS deletedAt, d.questions_gone AS questionsGone FROM campaigns c JOIN deleted_campaigns d ON d.campaign_id = c.id WHERE ${where} ORDER BY d.deleted_at DESC`)
       .bind(value)
-      .all<{ id: string; data: string; deletedAt: string }>();
-    return results.flatMap(({ id, data, deletedAt }) => {
+      .all<{ id: string; data: string; deletedAt: string; questionsGone: number }>();
+    return results.flatMap(({ id, data, deletedAt, questionsGone }) => {
       const campaign = parseJson<Campaign>(data);
-      return campaign ? [{ id, campaign, deletedAt }] : [];
+      return campaign ? [{ id, campaign, deletedAt, questionsGone: questionsGone === 1 }] : [];
     });
   }
 
