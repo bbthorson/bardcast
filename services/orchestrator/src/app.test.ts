@@ -11,6 +11,7 @@ import { StubAudioRenderer } from "./adapters/stub-audio-renderer.js";
 import { PwaEngagementChannel } from "@bardcast/engagement";
 import type { CoreServices } from "./ports/index.js";
 import type { AntiphonyGateway } from "./ports/antiphony-gateway.js";
+import { startMissingChats } from "./use-cases/chats.js";
 import { takeSeat } from "./use-cases/seats.js";
 import { writeSheetVersion } from "./use-cases/sheets.js";
 
@@ -332,7 +333,8 @@ describe("Orchestrator HTTP App", () => {
       characterGuidance: "Bring someone with a debt.",
       createdAt: T,
     });
-    await svc.store.createInvite("ABC123", "campaign.thornwood", "did:plc:dm");
+    await startMissingChats(svc);
+    await svc.store.createInvite({ code: "ABC123", chatId: "chat.thornwood", createdBy: "did:plc:dm", createdAt: svc.clock().toISOString() });
     await svc.store.putCharacter("char.wren", { player: "did:plc:alice", displayName: "Wren", drives: [], createdAt: T });
     await writeSheetVersion(svc, "char.wren", {
       character: "at://did:plc:alice/app.bardcast.character.profile/wren",
@@ -641,7 +643,7 @@ describe("Orchestrator HTTP App", () => {
     expect(code).toMatch(/^[0-9A-F]{16}$/);
 
     // Duplicate invite code throws rather than silently hijacking
-    await expect(svc.store.createInvite(code, "campaign.other", "did:plc:other")).rejects.toThrow();
+    await expect(svc.store.createInvite({ code, chatId: "chat.other", createdBy: "did:plc:other", createdAt: now.toISOString() })).rejects.toThrow();
 
     // Advance 15 days -> expired
     now = new Date("2026-01-16T00:00:00Z");

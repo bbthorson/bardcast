@@ -2,6 +2,7 @@ import type { Campaign, LeavingPreview } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
 import { accessChanged } from "./access-changes.js";
 import { leaveChatOf } from "./chats.js";
+import { cancelInvites } from "./invites.js";
 import { closeSeat } from "./actions.js";
 import { reportFailure } from "./failures.js";
 import { forgetRecordings } from "./forgetting.js";
@@ -64,8 +65,7 @@ export async function leaveCampaign(
   }
 
   const member = (await partyOf(svc, campaignId)).find((m) => m.player === did);
-  // Any link they still have would let them straight back in.
-  if (by === "dm") await svc.store.deleteInvites(campaignId);
+  if (by === "dm") await cancelInvites(svc, campaignId, campaign);
   if (member) await forgetMomentsFor(svc, campaignId, member);
   await leaveChatOf(svc, { campaignId, campaign, did });
   // From here nobody at the table can hear them, whatever goes wrong below.

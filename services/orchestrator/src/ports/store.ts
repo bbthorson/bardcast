@@ -48,12 +48,8 @@ export interface DeletedCampaign {
   questionsGone: boolean;
 }
 
-export interface CampaignInvite {
-  code: string;
-  campaignId: string;
-  createdBy: string;
-  createdAt?: string;
-}
+/** A way into a chat. One from before chats is to a campaign instead, and stops working 14 days after it was made. */
+export type Invite = { code: string; createdBy: string; createdAt: string } & ({ chatId: string } | { campaignId: string });
 
 export interface ChatMember {
   did: string;
@@ -70,6 +66,11 @@ export interface Chat {
   name: string;
   createdAt: string;
   members: ChatMember[];
+}
+
+export interface ChatWithCampaigns extends Chat {
+  /** The id of every campaign in it, deleted ones too. */
+  campaigns: string[];
 }
 
 /**
@@ -114,20 +115,20 @@ export interface Store {
   startChat(chat: Chat, campaignId: string): Promise<void>;
   /** The chat a campaign is in. */
   getChatOf(campaignId: string): Promise<string | null>;
-  /** The chats this person is in, newest first, with the ids of every campaign in each, deleted ones too. */
-  listChats(did: string): Promise<Array<Chat & { campaigns: string[] }>>;
+  getChat(id: string): Promise<ChatWithCampaigns | null>;
+  /** The chats this person is in, newest first. */
+  listChats(did: string): Promise<ChatWithCampaigns[]>;
   /** Somebody already in it stays as they were, but for a character they've now chosen. */
   addChatMember(chatId: string, member: ChatMember): Promise<void>;
   deleteChatMember(chatId: string, did: string): Promise<void>;
   /** Campaigns from before there were chats, deleted ones too. */
   listCampaignsWithoutChat(limit: number): Promise<Array<{ id: string; campaign: Campaign }>>;
 
-  // campaign invites
-  createInvite(code: string, campaignId: string, createdBy: string, createdAt?: string): Promise<void>;
-  getInvite(code: string): Promise<CampaignInvite | null>;
-  deleteInvite(code: string): Promise<void>;
-  /** Every invite to a campaign. */
-  deleteInvites(campaignId: string): Promise<void>;
+  // invites
+  createInvite(invite: { code: string; chatId: string; createdBy: string; createdAt: string }): Promise<void>;
+  getInvite(code: string): Promise<Invite | null>;
+  /** Every invite to a chat, and to the campaigns in it. */
+  deleteInvites(chatId: string): Promise<void>;
 
   // characters and their derived signal
   getCharacter(id: string): Promise<CharacterProfile | null>;

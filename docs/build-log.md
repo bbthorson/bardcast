@@ -253,7 +253,8 @@ Play between chapters. Decisions, data and build order in [`docs/places.md`](pla
 Agreed 2027-01-01. The whole idea is in [`docs/group-chat.md`](group-chat.md), and its first piece in [`docs/chats.md`](chats.md).
 
 - [x] A chat's own record: every campaign has one. No screen shows it yet.
-- [ ] Invites to the chat, a second campaign in one, leaving one, and a DM leaving.
+- [x] Invites are to the chat.
+- [ ] A second campaign in one, leaving one, and a DM leaving.
 - [ ] The Lantern as a tavern, with a board for your chats and your room for settings.
 - [ ] The chat's own page, and the DM running a campaign from the chat. The console goes.
 - [ ] Reactions and inspiration.

@@ -14,6 +14,7 @@ export * from "./creation.js";
 export * from "./turns.js";
 export * from "./chat.js";
 export * from "./chats.js";
+export * from "./invites.js";
 export * from "./path.js";
 export * from "./watching.js";
 export * from "./own-space.js";

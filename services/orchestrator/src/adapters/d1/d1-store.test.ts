@@ -86,7 +86,7 @@ describe("D1Store (node:sqlite stand-in)", () => {
     expect(await store.listDuePublications("2026-12-22T13:00:00.000Z", 10)).toEqual(["char.1"]);
   });
 
-  it("handles campaigns, filtering by DID, and invites", async () => {
+  it("handles campaigns, filtering by DID", async () => {
     const campaignId = "campaign.test-1";
     const now = new Date().toISOString();
     await store.putCampaign(campaignId, {
@@ -106,21 +106,6 @@ describe("D1Store (node:sqlite stand-in)", () => {
     // List by Player DID
     const playerCampaigns = await store.listCampaigns({ did: "did:example:player-bob" });
     expect(playerCampaigns.some((c) => c.id === campaignId)).toBe(true);
-
-    // Invites
-    await store.createInvite("INVITE123", campaignId, "did:example:dm-alice");
-    const invite = await store.getInvite("INVITE123");
-    expect(invite).toMatchObject({
-      code: "INVITE123",
-      campaignId,
-      createdBy: "did:example:dm-alice",
-    });
-
-    await store.deleteInvite("INVITE123");
-    expect(await store.getInvite("INVITE123")).toBeNull();
-    for (const code of ["A1", "A2"]) await store.createInvite(code, campaignId, "did:example:dm-alice");
-    await store.deleteInvites(campaignId);
-    expect([await store.getInvite("A1"), await store.getInvite("A2")]).toEqual([null, null]);
   });
 
   it("forgets a deleted campaign everywhere, and nothing of another's", async () => {

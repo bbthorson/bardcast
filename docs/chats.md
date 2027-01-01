@@ -1,6 +1,6 @@
 # A chat of its own, with campaigns under it
 
-**Status: step 1, the chat's record, is built (2027-01-01, `use-cases/chats.ts`). The rest is a plan.** It's the first piece of [`group-chat.md`](group-chat.md). What's marked *proposed* is still to
+**Status: steps 1 and 2, the chat's record and its invites, are built (`use-cases/chats.ts`, `invites.ts`). The rest is a plan.** It's the first piece of [`group-chat.md`](group-chat.md). What's marked *proposed* is still to
 agree.
 
 Today a campaign is the people, the story and the recordings at once. This gives the people a record of their own, the chat, so a group can
@@ -108,10 +108,16 @@ Each step ships by itself. Until step 3, nobody sees a difference.
 1. **Built: the chat's record.** The tables in all three stores, converting, and every new campaign getting a chat. `GET /api/chats` lists yours, each
    with its campaigns. Until step 3 a chat has just the one: joining or leaving the campaign joins or leaves the chat, and deleting it
    for good deletes the chat.
-2. **Invites.** To the chat, with old codes still working, and `chatRole` to say who can make one.
+2. **Built: invites** are to the chat, and `chatRole` says who can make one. Codes sent before still work until they run out, and then
+   `campaign_invites` can go. Until step 3 an invite also joins the chat's one campaign, and a DM taking somebody out cancels them all.
 3. **A second campaign.** Starting one in a chat, joining it, ending one, and who pays. It needs a small switcher under the campaign's title, and
-   the Lantern can come before or after. From here leaving a campaign keeps you in the chat (`leaveChatOf`), and deleting one for good leaves the chat
-   (`forgetCampaign`), so step 4 has to come with it or straight after: otherwise nobody could get out.
+   the Lantern can come before or after. Until now a chat and its campaign have been the same people, and four things rely on it:
+   - Leaving a campaign leaves the chat (`leaveChatOf`). It should keep you in it.
+   - Deleting a campaign for good deletes a chat with no other (`forgetCampaign`). It should leave it.
+   - An invite joins the one campaign (`openInvite`). There may be none, or several to choose from.
+   - Taking somebody out cancels the chat's invites. It needs `removed` instead.
+
+   So step 4 has to come with it or straight after: otherwise nobody could get out.
 4. **Leaving the chat,** taking somebody out of it, choosing another admin, and deleting an empty one.
 5. **A DM leaving and handing over.** Until it's built, a DM can't leave a chat while they run a campaign in it: they end or delete it first.
 

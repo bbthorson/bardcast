@@ -223,6 +223,7 @@ export const D1_SCHEMA: readonly string[] = [
     campaign_id TEXT PRIMARY KEY,
     added_at TEXT NOT NULL
   )`,
+  // From before chats: nothing's added any more. TODO(bardcast): drop it once the last has expired, 14 days after chat_invites went live.
   `CREATE TABLE IF NOT EXISTS campaign_invites (
     code TEXT PRIMARY KEY,
     campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
@@ -249,6 +250,12 @@ export const D1_SCHEMA: readonly string[] = [
     chat_id TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_chat_campaigns_chat_id ON chat_campaigns (chat_id)`,
+  `CREATE TABLE IF NOT EXISTS chat_invites (
+    code TEXT PRIMARY KEY,
+    chat_id TEXT NOT NULL,
+    created_by TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )`,
 ];
 
 export async function migrateD1(db: D1Database): Promise<void> {

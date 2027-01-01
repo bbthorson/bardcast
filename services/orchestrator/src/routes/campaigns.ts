@@ -19,7 +19,7 @@ import {
 import type { Context, Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices, DeletedCampaign } from "../ports/index.js";
-import { AccountError, accessChanged, campaignRole, changed, chaptersToSave, chatsOf, deletedDetail, deleteMine, isGoneForGood, previewDeleting, joinChatOf, leaveCampaign, LeavingError, mayHost, openCampaignSpace, partyOf, deleteCampaign, previewLeaving, restoreCampaign, SeatError, startChatFor, takeSeat } from "../use-cases/index.js";
+import { AccountError, accessChanged, campaignRole, changed, chaptersToSave, chatsOf, deletedDetail, deleteMine, isGoneForGood, previewDeleting, joinChatOf, leaveCampaign, LeavingError, makeInvite, mayHost, openCampaignSpace, openInvite, partyOf, deleteCampaign, previewLeaving, restoreCampaign, SeatError, startChatFor, takeSeat } from "../use-cases/index.js";
 import { sendChapterAudio } from "./chapters.js";
 import { respond } from "./respond.js";
 import { afterAnswering, refuseNonHost, requireCampaignMember, SEAT_ERROR_STATUS, resolvePlayer, seeItThrough } from "./shared.js";
@@ -44,24 +44,6 @@ const TakeSeatSchema = z.object({ characterId: z.string().min(1).max(128) });
 const LeaveSchema = z.object({ deleteRecordings: z.boolean().optional() });
 
 const LEAVING_STATUS = { not_found: 404, conflict: 409 } as const;
-
-/** Invite codes expire after 14 days. */
-const INVITE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
-
-/** 64-bit random uppercase hex invite code (16 chars). */
-function mintInviteCode(): string {
-  const bytes = new Uint8Array(8);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0"))
-    .join("")
-    .toUpperCase();
-}
-
-function isInviteExpired(invite: { createdAt?: string }, nowMs: number): boolean {
-  if (!invite.createdAt) return false;
-  const created = Date.parse(invite.createdAt);
-  return Number.isFinite(created) && nowMs - created > INVITE_TTL_MS;
-}
 
 /** Campaigns: making and running one, invites, joining, and taking a seat. */
 export function campaignsRoutes(app: Hono, svc: CoreServices): void {
@@ -257,14 +239,14 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     return c.body(null, 204);
   });
 
-  // Generate an invite code for a campaign
+  // An invite to the chat a campaign is in, and to the campaign with it.
   app.post("/api/campaigns/:campaignId/invites", async (c) => {
     const campaignId = c.req.param("campaignId");
     const access = await requireCampaignMember(c, svc, campaignId, { dmOnly: true });
     if (access instanceof Response) return access;
 
-    const code = mintInviteCode();
-    await svc.store.createInvite(code, campaignId, access.player.did, svc.clock().toISOString());
+    const code = await makeInvite(svc, { campaignId, campaign: access.campaign, did: access.player.did });
+    if (!code) return c.json({ error: "forbidden", message: "Only whoever runs the chat can invite people." }, 403);
     return respond(c, InviteResponse, { code, campaignId }, 201);
   });
 
@@ -281,15 +263,9 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
       return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
     }
 
-    const invite = await svc.store.getInvite(parsed.data.code.trim().toUpperCase());
-    if (!invite || isInviteExpired(invite, svc.clock().getTime())) {
-      return c.json({ error: "invalid_invite", message: "Invite code not found or expired." }, 404);
-    }
-
-    const campaign = await svc.store.getCampaign(invite.campaignId);
-    if (!campaign) {
-      return c.json({ error: "not_found", message: "Campaign associated with invite no longer exists." }, 404);
-    }
+    const invite = await openInvite(svc, parsed.data.code);
+    if (!invite) return c.json({ error: "invalid_invite", message: "Invite code not found or expired." }, 404);
+    const { campaign } = invite;
 
     if (parsed.data.characterId) {
       try {
@@ -326,9 +302,9 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
   app.get("/api/invites/:code", async (c) => {
     const player = await resolvePlayer(c, svc);
     if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
-    const invite = await svc.store.getInvite(c.req.param("code").trim().toUpperCase());
-    const campaign = invite && !isInviteExpired(invite, svc.clock().getTime()) ? await svc.store.getCampaign(invite.campaignId) : null;
-    if (!invite || !campaign) return c.json({ error: "invalid_invite", message: "Invite code not found or expired." }, 404);
+    const invite = await openInvite(svc, c.req.param("code"));
+    if (!invite) return c.json({ error: "invalid_invite", message: "Invite code not found or expired." }, 404);
+    const { campaign } = invite;
     return respond(c, InvitePreview, {
       campaignId: invite.campaignId,
       title: campaign.title,

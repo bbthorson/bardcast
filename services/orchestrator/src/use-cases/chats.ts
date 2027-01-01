@@ -10,6 +10,12 @@ import { seatOf } from "./seats.js";
  * `campaignRole`'s to say: being in its chat, or its admin, adds nothing.
  */
 
+/** Who somebody is in a chat: one of its admins, a member, or nobody. */
+export function chatRole(chat: Chat, did: string): "admin" | "member" | null {
+  const member = chat.members.find((m) => m.did === did);
+  return member ? (member.admin ? "admin" : "member") : null;
+}
+
 /** Campaigns from before there were chats, in one run. */
 const AT_ONCE = 50;
 
@@ -17,7 +23,7 @@ const AT_ONCE = 50;
 const chatIdFor = (campaignId: string) => `chat.${campaignId.replace(/^campaign\./, "")}`;
 
 /** The chat a campaign is in, started now if it's from before there were any. The campaign may be a deleted one. */
-async function chatFor(svc: CoreServices, campaignId: string, campaign: Campaign): Promise<string> {
+export async function chatFor(svc: CoreServices, campaignId: string, campaign: Campaign): Promise<string> {
   const has = await svc.store.getChatOf(campaignId);
   if (has) return has;
   const dids = [...new Set([campaign.dm, ...campaign.party.map((uri) => uri.slice("at://".length))])];

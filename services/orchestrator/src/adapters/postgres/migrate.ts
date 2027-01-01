@@ -234,6 +234,7 @@ CREATE TABLE IF NOT EXISTS access_changes (
     added_at TIMESTAMPTZ NOT NULL
 );
 
+-- From before chats, and nothing's added any more.
 CREATE TABLE IF NOT EXISTS campaign_invites (
     code VARCHAR(64) PRIMARY KEY,
     campaign_id VARCHAR(128) NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
@@ -265,6 +266,13 @@ CREATE TABLE IF NOT EXISTS chat_campaigns (
 );
 
 CREATE INDEX IF NOT EXISTS idx_chat_campaigns_chat_id ON chat_campaigns (chat_id);
+
+CREATE TABLE IF NOT EXISTS chat_invites (
+    code VARCHAR(64) PRIMARY KEY,
+    chat_id VARCHAR(128) NOT NULL,
+    created_by VARCHAR(256) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL
+);
 `;
 
 /**

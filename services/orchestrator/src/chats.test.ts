@@ -9,33 +9,41 @@ import { pgliteSqlClient } from "./adapters/postgres/client.js";
 import { runMigrations } from "./adapters/postgres/migrate.js";
 import { PostgresStore } from "./adapters/postgres/postgres-store.js";
 import type { CoreServices, Store } from "./ports/index.js";
-import { chatsOf, joinChatOf, leaveChatOf, startChatFor, startMissingChats } from "./use-cases/index.js";
+import { cancelInvites, chatsOf, joinChatOf, leaveChatOf, makeInvite, openInvite, startChatFor, startMissingChats } from "./use-cases/index.js";
 
 const [DM, WREN, BRAM] = ["did:plc:dm", "did:plc:wren", "did:plc:bram"] as const;
 const NOW = "2027-01-02T12:00:00.000Z";
 const campaign = (title: string, ...party: string[]): Campaign => ({ title, dm: DM, party: party.map((did) => `at://${did}` as never), createdAt: "2027-01-01T00:00:00.000Z" });
 
-const stores: Record<string, () => Promise<Store>> = {
-  memory: async () => new InMemoryStore(),
+/** A store, and how to put an invite from before chats in it. The one in memory never outlives a release, so it has none. */
+interface Opened {
+  store: Store;
+  oldInvite?: (code: string, campaignId: string, createdAt: string) => Promise<unknown>;
+}
+const OLD = "INSERT INTO campaign_invites (code, campaign_id, created_by, created_at) VALUES";
+
+const stores: Record<string, () => Promise<Opened>> = {
+  memory: async () => ({ store: new InMemoryStore() }),
   D1: async () => {
     const db = sqliteD1();
     await migrateD1(db);
-    return new D1Store(db);
+    return { store: new D1Store(db), oldInvite: (...invite) => db.prepare(`${OLD} (?1, ?2, 'did:plc:dm', ?3)`).bind(...invite).run() };
   },
   Postgres: async () => {
     const sql = pgliteSqlClient(new PGlite());
     await runMigrations(sql);
-    return new PostgresStore(sql);
+    return { store: new PostgresStore(sql), oldInvite: (...invite) => sql.query(`${OLD} ($1, $2, 'did:plc:dm', $3)`, invite) };
   },
 };
 
 describe.each(Object.entries(stores))("a chat for every campaign (%s)", (_, open) => {
   let store: Store;
+  let oldInvite: Opened["oldInvite"];
   let svc: CoreServices;
   const people = async (did: string = DM) => (await chatsOf(svc, did)).map((c) => c.members.map((m) => m.did));
 
   beforeEach(async () => {
-    store = await open();
+    ({ store, oldInvite } = await open());
     svc = { store, clock: () => new Date(NOW) } as CoreServices;
   });
 
@@ -108,5 +116,54 @@ describe.each(Object.entries(stores))("a chat for every campaign (%s)", (_, open
     }
     await store.forgetCampaign("campaign.1");
     expect(await store.listChats(DM)).toEqual([{ id: "chat.1", name: "Friends", createdAt: NOW, members: [{ did: DM, admin: true, joinedAt: NOW }], campaigns: ["campaign.2"] }]);
+  });
+
+  describe("invites", () => {
+    const thornwood = campaign("Thornwood", WREN);
+    const invite = (did: string) => makeInvite(svc, { campaignId: "campaign.1", campaign: thornwood, did });
+    const opens = async (code: string) => (await openInvite(svc, code))?.campaignId ?? null;
+
+    beforeEach(async () => {
+      await store.putCampaign("campaign.1", thornwood);
+      await store.putCampaign("campaign.2", campaign("Salt & Iron"));
+    });
+
+    it("are to the chat, and only its admins make them", async () => {
+      const code = (await invite(DM))!;
+      expect(code).toMatch(/^[0-9A-F]{16}$/);
+      expect(await store.getInvite(code)).toEqual({ code, chatId: "chat.1", createdBy: DM, createdAt: NOW });
+      expect([await invite(WREN), await invite(BRAM)]).toEqual([null, null]);
+      expect([await opens(` ${code.toLowerCase()} `), await opens("NOSUCH")]).toEqual(["campaign.1", null]);
+    });
+
+    it("run out after 14 days", async () => {
+      const code = (await invite(DM))!;
+      svc.clock = () => new Date("2027-01-16T12:00:00.000Z");
+      expect(await opens(code)).toBe("campaign.1");
+      svc.clock = () => new Date("2027-01-16T12:00:00.001Z");
+      expect(await opens(code)).toBeNull();
+    });
+
+    it("stop while the campaign's deleted, and go with the chat", async () => {
+      const code = (await invite(DM))!;
+      await store.markCampaignDeleted("campaign.1", NOW);
+      expect(await opens(code)).toBeNull();
+      await store.unmarkCampaignDeleted("campaign.1");
+      expect(await opens(code)).toBe("campaign.1");
+      await store.forgetCampaign("campaign.1");
+      expect(await store.getInvite(code)).toBeNull();
+    });
+
+    it("still work if they were sent before there were chats, and are cancelled with the rest", async () => {
+      if (!oldInvite) return;
+      await oldInvite("OLD1", "campaign.1", "2027-01-01T00:00:00.000Z");
+      await oldInvite("OLD2", "campaign.2", "2027-01-01T00:00:00.000Z");
+      await oldInvite("EXPIRED", "campaign.1", "2026-12-01T00:00:00.000Z");
+      // Even before the campaign has its chat.
+      expect([await opens("old1"), await opens("EXPIRED")]).toEqual(["campaign.1", null]);
+      const code = (await invite(DM))!;
+      await cancelInvites(svc, "campaign.1", thornwood);
+      expect([await opens("OLD1"), await opens(code), await opens("OLD2")]).toEqual([null, null, "campaign.2"]);
+    });
   });
 });
