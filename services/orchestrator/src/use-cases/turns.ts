@@ -1,4 +1,4 @@
-import { parseSpaceRecordUri, parseWhisperKey, SpaceTypes, campaignPath, type Prompt } from "@bardcast/domain";
+import { parseSpaceRecordUri, SpaceTypes, campaignPath, type Prompt } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
 import { reportFailure } from "./failures.js";
 import { ingestReplies } from "./ingest-replies.js";
@@ -7,6 +7,7 @@ import { currentPlace } from "./places.js";
 import { howOftenAnswered, repliesFrom, whoAnswered } from "./private-questions.js";
 import { asks } from "./prompt-answers.js";
 import { partyOf, type PartyMember } from "./seats.js";
+import { whosePrivateSpace } from "./space-access.js";
 import { changed } from "./watching.js";
 
 /**
@@ -51,7 +52,7 @@ export async function whereSaid(svc: CoreServices, replyUri: string): Promise<{ 
   const at = parseSpaceRecordUri(replyUri);
   if (!at) return null;
   const kept = await svc.store.findKeptAnswer(replyUri);
-  const campaignId = kept?.campaignId ?? (at.type === SpaceTypes.whisper ? parseWhisperKey(at.key)?.campaignId : at.type === SpaceTypes.campaign ? at.key : undefined);
+  const campaignId = kept?.campaignId ?? (at.type === SpaceTypes.whisper ? (await whosePrivateSpace(svc, at))?.campaignId : at.type === SpaceTypes.campaign ? at.key : undefined);
   const campaign = campaignId && (await svc.store.getCampaign(campaignId));
   if (!campaignId || !campaign) return null;
   const [party, prompts] = await Promise.all([partyOf(svc, campaignId), svc.store.listPrompts(campaignId)]);

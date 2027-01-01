@@ -47,10 +47,11 @@ export const SpaceTypes = {
    */
   player: nsid("space.player"),
   /**
-   * One per player per campaign; skey: `{campaignId}:{did}`. Private: that
+   * One per player per campaign. Private: that
    * player and the campaign's DM. Holds the secrets they tell the DM, what the
    * DM asks them alone, and their answers that only the DM hears. In the DM's
-   * account, or at Antiphony under Bardcast's DID when it can't be.
+   * account (skey: random), or at Antiphony under Bardcast's DID when it can't
+   * be (skey: `{campaignId}:{did}`).
    */
   whisper: nsid("space.whisper"),
 } as const;

@@ -1,4 +1,4 @@
-import { campaignSpace, parseSpaceUri, rkeyOfRecordUri, UNCLEAR_TRAIT_VALUE, spaceOfRecordUri, spaceRecordUri, spaceUri, SpaceTypes, whisperSpace, type SpaceKey, type StrongRef } from "@bardcast/domain";
+import { campaignSpace, newPrivateSpace, parseSpaceUri, rkeyOfRecordUri, UNCLEAR_TRAIT_VALUE, spaceOfRecordUri, spaceRecordUri, spaceUri, SpaceTypes, type SpaceKey, type StrongRef } from "@bardcast/domain";
 import { TID } from "@atproto/common-web";
 import { cidForLex, type LexValue } from "@atproto/lex-cbor";
 import type { AntiphonyGateway, AntiphonyReply, SpaceAuthor } from "../ports/antiphony-gateway.js";
@@ -239,7 +239,7 @@ export class TestAccounts implements PlayerRepo, PlayerSpace {
 /** Campaigns' spaces in their DMs' accounts. */
 export class TestCampaignSpaces implements CampaignSpaces {
   async open({ dm, campaignId, player }: { dm: string; campaignId: string; player?: string }) {
-    const { type, skey } = player ? whisperSpace(campaignId, player as `did:${string}`) : campaignSpace(campaignId);
+    const { type, skey } = player ? newPrivateSpace(crypto.randomUUID()) : campaignSpace(campaignId);
     return spaceUri({ authority: dm, type, key: skey });
   }
   async pass() {

@@ -182,6 +182,7 @@ CREATE TABLE IF NOT EXISTS private_spaces (
     data JSONB NOT NULL,
     PRIMARY KEY (campaign_id, player_did)
 );
+CREATE INDEX IF NOT EXISTS idx_private_spaces_space ON private_spaces (data);
 
 -- Answers and secrets saved in players' own accounts, by the question ('' for a secret).
 CREATE TABLE IF NOT EXISTS kept_answers (

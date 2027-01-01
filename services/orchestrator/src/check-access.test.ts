@@ -131,6 +131,21 @@ describe("com.atproto.managedspace.checkAccess", () => {
     for (const did of [DM, ALICE, APP]) expect(await may(did, otherAuthority)).toEqual({ read: false, write: false });
   });
 
+  it("knows whose a private space is when its address doesn't say, and lets nobody into one it can't place", async () => {
+    const BRAM = "did:plc:bram";
+    await store.putCampaign("campaign.whispers", { title: "W", dm: DM, party: [`at://${ALICE}`, `at://${BRAM}`], createdAt: "2026-12-22T00:00:00Z" });
+    const key = (skey: string) => ref({ type: whisperSpace("", ALICE).type, skey }, DM);
+    await store.claimPrivateSpace("campaign.whispers", ALICE, key("random"));
+    const may = async (repo: string, skey: string) => {
+      const jwt = await serviceJwt(host, { iss: DM, aud: managingAppRef(APP) });
+      return (await check(svc, { space: key(skey), repo }, jwt)).body;
+    };
+    for (const did of [DM, ALICE]) expect(await may(did, "random")).toEqual({ read: true, write: true });
+    expect(await may(APP, "random")).toEqual({ read: true, write: false });
+    for (const did of [BRAM, STRANGER]) expect(await may(did, "random")).toEqual({ read: false, write: false });
+    for (const did of [DM, ALICE, APP]) expect(await may(did, "unknown")).toEqual({ read: false, write: false });
+  });
+
   it("answers no for public reads (no repo), an unknown campaign, or a space type it doesn't make", async () => {
     expect((await check(svc, { space: ref(campaignSpace(CAMPAIGN)) })).body).toEqual({ read: false, write: false });
     expect((await check(svc, { space: ref(campaignSpace("campaign.gone")), repo: DM })).body).toEqual({ read: false, write: false });

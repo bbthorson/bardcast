@@ -441,15 +441,22 @@ export class PostgresStore implements Store {
     return row?.data ?? null;
   }
 
-  async putPrivateSpace(campaignId: string, playerDid: string, space: string): Promise<void> {
+  async claimPrivateSpace(campaignId: string, playerDid: string, space: string): Promise<string> {
     await this.sql.query(
-      "INSERT INTO private_spaces (campaign_id, player_did, data) VALUES ($1, $2, $3::jsonb) ON CONFLICT (campaign_id, player_did) DO UPDATE SET data = excluded.data",
+      "INSERT INTO private_spaces (campaign_id, player_did, data) VALUES ($1, $2, $3::jsonb) ON CONFLICT (campaign_id, player_did) DO NOTHING",
       [campaignId, playerDid, JSON.stringify(space)],
     );
+    return (await this.getPrivateSpace(campaignId, playerDid)) ?? space;
   }
 
-  async listPrivateSpaces(campaignId: string): Promise<string[]> {
-    return (await this.sql.query<{ data: string }>("SELECT data FROM private_spaces WHERE campaign_id = $1 ORDER BY player_did", [campaignId])).map((r) => r.data);
+  async findPrivateSpace(space: string): Promise<{ campaignId: string; did: string } | null> {
+    const [row] = await this.sql.query<{ campaign_id: string; player_did: string }>("SELECT campaign_id, player_did FROM private_spaces WHERE data = $1::jsonb", [JSON.stringify(space)]);
+    return row ? { campaignId: row.campaign_id, did: row.player_did } : null;
+  }
+
+  async listPrivateSpaces(campaignId: string): Promise<Array<{ did: string; space: string }>> {
+    const rows = await this.sql.query<{ player_did: string; data: string }>("SELECT player_did, data FROM private_spaces WHERE campaign_id = $1 ORDER BY player_did", [campaignId]);
+    return rows.map((r) => ({ did: r.player_did, space: r.data }));
   }
 
   async getWhisper(campaignId: string, playerDid: string): Promise<Whisper | null> {

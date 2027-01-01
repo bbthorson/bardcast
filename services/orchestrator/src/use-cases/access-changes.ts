@@ -30,11 +30,11 @@ async function tell(svc: CoreServices, campaignId: string): Promise<void> {
     if (!policies || !managingApp) return;
     const [campaign, alone] = await Promise.all([svc.store.getCampaign(campaignId), svc.store.listPrivateSpaces(campaignId)]);
     if (campaign) {
-      const spaces = [...(campaign.space ? [campaign.space] : []), ...alone];
+      const spaces = [...(campaign.space ? [{ space: campaign.space, did: undefined }] : []), ...alone];
       await Promise.all(
-        spaces.map(async (uri) => {
+        spaces.map(async ({ space: uri, did }) => {
           const space = parseSpaceUri(uri);
-          const may = space && whoMayUse(campaign, space, managingApp.appDid);
+          const may = space && whoMayUse(campaign, space, managingApp.appDid, did);
           if (may) await policies.put(uri, may);
         }),
       );

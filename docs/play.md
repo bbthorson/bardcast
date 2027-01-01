@@ -155,6 +155,8 @@ Bardcast's answer in `checkSpaceAccess`, without moving a recording. With secret
 
 - **One more permission.** Each kind of space is asked for by itself (`adapters/atproto/scopes.ts`), so everyone is asked
   for this one the next time they sign in. Until they have, their private side is kept at Antiphony.
+- **A private space's address is random** (2027-01-01), because an address never says whose a space is. Bardcast keeps whose
+  each one is (`private_spaces`). A space keeps the address it was made with, because every recording's address includes it.
 - **The DM's account makes a private space the first time something needs one**, using the DM's saved sign-in. If that has
   lapsed it's kept at Antiphony, and tried again the next time.
 - **Nothing already saved moves.** A recording's address names its space. Campaigns started before this keep working as they are,

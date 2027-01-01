@@ -1,4 +1,4 @@
-import { campaignSpace, inSpaceOf, parseSpaceRecordUri, privateTo, SpaceTypes, whisperSpace, type Campaign, type HeardBy, type Prompt, type SpaceKey, type StrongRef, type Whisper } from "@bardcast/domain";
+import { campaignSpace, inSpaceOf, parseSpaceRecordUri, spaceOfRecordUri, SpaceTypes, whisperSpace, type Campaign, type HeardBy, type Prompt, type SpaceKey, type StrongRef, type Whisper } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
 import { keepInCampaign, keptReplies, privateSpace, type Reply } from "./campaign-space.js";
 import { reportFailure } from "./failures.js";
@@ -60,10 +60,10 @@ export async function askInAccount(
 }
 
 /** The question's record that this player's answer names: one in a space they're in. None if it's at Antiphony. */
-async function questionFor(svc: CoreServices, prompt: Prompt, dm: string, did: string): Promise<StrongRef | undefined> {
+async function questionFor(svc: CoreServices, { campaignId, prompt, dm, did }: { campaignId: string; prompt: Prompt; dm: string; did: string }): Promise<StrongRef | undefined> {
   const { antiphonyPromptUri: uri, antiphonyPromptCid: cid } = prompt;
   if (!uri || !cid || !inDmsAccount(prompt, dm)) return undefined;
-  if (parseSpaceRecordUri(uri)?.type === SpaceTypes.campaign || privateTo(uri)?.did === did) return { uri, cid };
+  if (parseSpaceRecordUri(uri)?.type === SpaceTypes.campaign || spaceOfRecordUri(uri) === (await svc.store.getPrivateSpace(campaignId, did))) return { uri, cid };
   const copy = (await svc.store.listQuestionCopies(uri)).get(inPrivate(did));
   return copy && { uri: copy.promptUri, cid: copy.promptCid };
 }
@@ -77,7 +77,7 @@ export async function saveAnswer(
   const { antiphonyPromptUri: promptUri, whisperTo } = prompt;
   if (!promptUri || (whisperTo && whisperTo !== did && whisperTo !== campaign.dm)) return null;
   const text = input.text ? { text: input.text } : {};
-  const answers = await questionFor(svc, prompt, campaign.dm, did);
+  const answers = await questionFor(svc, { campaignId, prompt, dm: campaign.dm, did });
   // Asked before the DM could say who hears: nobody was told, so only they do.
   const heardBy = prompt.heardBy ?? "dm";
   const kept = await keepInCampaign(svc, { campaignId, campaign, heardBy, did, audio, title: prompt.title, promptUri, ...(answers ? { answers } : {}), ...text });

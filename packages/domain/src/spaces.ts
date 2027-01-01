@@ -1,5 +1,4 @@
 import { SpaceTypes } from "./nsid.js";
-import { parseSpaceRecordUri } from "./space-uri.js";
 
 /**
  * Where Bardcast keeps audio on Antiphony: an atproto space (antiphony
@@ -36,17 +35,20 @@ export function whisperSpace(campaignId: string, did: `did:${string}`): SpaceKey
   return { type: SpaceTypes.whisper, skey: `${campaignId}:${did}` };
 }
 
-/** The campaign and player a whisper space's skey names, or null if it isn't one. */
+/**
+ * The same, in the DM's account. An address never says whose a space is, so this
+ * one is random (`random` is a new UUID), and Bardcast keeps whose each one is
+ * (`Store.findPrivateSpace`).
+ */
+export function newPrivateSpace(random: string): SpaceKey {
+  return { type: SpaceTypes.whisper, skey: random };
+}
+
+/** The campaign and player a whisper space's skey names, or null if it doesn't say. Those at Antiphony do, and so do the ones made in DMs' accounts before 2027. */
 export function parseWhisperKey(skey: string): { campaignId: string; did: `did:${string}` } | null {
   const at = skey.indexOf(":did:");
   if (at <= 0) return null;
   return { campaignId: skey.slice(0, at), did: skey.slice(at + 1) as `did:${string}` };
-}
-
-/** Whose private space with their DM a recording is in, and which campaign's. Null if anyone else may hear it, as far as its space says. */
-export function privateTo(recordUri: string): { campaignId: string; did: `did:${string}` } | null {
-  const at = parseSpaceRecordUri(recordUri);
-  return at?.type === SpaceTypes.whisper ? parseWhisperKey(at.key) : null;
 }
 
 /**
