@@ -100,6 +100,11 @@ export interface AntiphonyGateway {
    */
   playbackUrl(postUri: AtUri): Promise<string | undefined>;
   /**
+   * The recording itself, for passing on to somebody who mustn't be told where it
+   * is. `range` is the part their player asked for. Null if there isn't one.
+   */
+  recording(postUri: AtUri, range?: string): Promise<Response | null>;
+  /**
    * Reply to a prompt. The reply, and its audio, go in the prompt's space,
    * which the caller names (`campaignSpace`, `spaceOfPost`).
    * `promptCid` is the prompt's real CID (`AntiphonyPrompt.cid`, stored on the

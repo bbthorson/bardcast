@@ -2,15 +2,19 @@ import { Button, Field, Notice, useViewport } from "@bardcast/app-kit";
 import type { AtTheFire } from "@bardcast/domain";
 import { useEffect, useRef, useState } from "react";
 import { fetchFire } from "../api.js";
+import { FireLines } from "../components/FireLines.js";
 import { FrontBar } from "../components/FrontBar.js";
 import { Stage, useDock } from "../components/Stage.js";
 import { path } from "../routes.js";
-import { CampDock, CampWords } from "./landing/Camp.js";
+import { CampDock, CampWords, SIDEWAYS } from "./landing/Camp.js";
 import { CAMP } from "./landing/demo.js";
-import { Road } from "./landing/Road.js";
+import { Road, SEATS } from "./landing/Road.js";
 
 const WHAT_IT_NEEDS = "Your character lives in your own account, so you need one. It's free, and it's also a Bluesky account.";
 const NO_GOOD = "That invite has run out, or the code isn't quite right. Ask your friend for a new one.";
+
+/** How much of the road there is below whoever's at the fire, with nothing lifting it. */
+const UNDER_THEM = 170;
 
 const together = (names: string[]) => `${new Intl.ListFormat("en").format(names)} ${names.length === 1 ? "is" : "are"} at the fire.`;
 
@@ -54,8 +58,13 @@ export function Friends({
       cancelled = true;
     };
   }, [code, again]);
+  const [speaking, setSpeaking] = useState<number | null>(null);
   const known = found?.code === code ? found : undefined;
   const fire = code ? known?.fire : undefined;
+  /** Whoever has left a line says so themselves. */
+  const quiet = fire?.friends.filter((f) => !f.line) ?? [];
+  const said = fire !== undefined && quiet.length < fire.friends.length;
+  const sideways = vh < SIDEWAYS;
   const looking = code !== null && !known;
 
   // What they typed in has gone, so the keyboard goes to who it found.
@@ -75,21 +84,24 @@ export function Friends({
 
   return (
     <>
-      {/* A box for a code is tall: it covers you and the rocks, not who's at the fire. */}
-      <Road moment="idle_camp" sight={[]} speaking={null} lift={fire ? dock : Math.min(dock, vh * 0.3)} friends={fire ? fire.friends : looking ? [] : undefined} />
+      {/* A box for a code is tall, and so is what somebody says: it covers you and the rocks, not who's at the fire. */}
+      <Road moment="idle_camp" sight={[]} speaking={speaking === null ? null : SEATS[speaking]!} lift={fire && !said ? dock : said && !sideways ? Math.max(0, dock - UNDER_THEM) : Math.min(dock, vh * 0.3)} friends={fire ? fire.friends : looking ? [] : undefined} />
       <Stage
         bar={<FrontBar onOpenLogin={() => onSignIn()} onHost={onHost} />}
         dockRef={dockRef}
         dock={
           fire ? (
-            <CampDock>
-              <Button look="quietGround" className="h-12" onClick={() => onSignIn()}>
-                Been here before? Sign in
-              </Button>
-              <Button look="next" onClick={() => onSignIn({ title: `Join ${fire.group}`, note: WHAT_IT_NEEDS })}>
-                Join them
-              </Button>
-            </CampDock>
+            <>
+              <FireLines code={code!} friends={fire.friends} onSpeaking={setSpeaking} />
+              <CampDock>
+                <Button look="quietGround" className="h-12" onClick={() => onSignIn()}>
+                  Been here before? Sign in
+                </Button>
+                <Button look="next" onClick={() => onSignIn({ title: `Join ${fire.group}`, note: WHAT_IT_NEEDS })}>
+                  Join them
+                </Button>
+              </CampDock>
+            </>
           ) : looking ? null : (
             <form
               className="flex flex-col gap-[inherit]"
@@ -134,8 +146,9 @@ export function Friends({
               <h1 ref={title} tabIndex={-1} className="type-h1 text-center text-hero text-balance wrap-anywhere outline-none">
                 {fire.group}
               </h1>
-              <p className="text-center text-pretty text-on">{CAMP.what}</p>
-              {fire.friends.length > 0 && <p className="text-center text-pretty text-on">{together(fire.friends.map((f) => f.name))}</p>}
+              {/* Held sideways there isn't room for this and what they've said. */}
+              {!(said && sideways) && <p className="text-center text-pretty text-on">{CAMP.what}</p>}
+              {quiet.length > 0 && <p className="text-center text-pretty text-on">{together(quiet.map((f) => f.name))}</p>}
             </>
           ) : (
             <h1 className="type-h1 text-center text-hero text-balance" role={looking ? "status" : undefined}>

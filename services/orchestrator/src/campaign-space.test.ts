@@ -87,6 +87,7 @@ beforeEach(async () => {
   svc = {
     store,
     antiphony: {
+      recording: async () => null,
       requestTranscript: async () => {},
       deleteReply: async (uri) => {
         if (broken.forget) throw broken.forget;

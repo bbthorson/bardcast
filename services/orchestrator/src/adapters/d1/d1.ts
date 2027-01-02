@@ -252,6 +252,13 @@ export const D1_SCHEMA: readonly string[] = [
     there INTEGER NOT NULL,
     PRIMARY KEY (chat_id, did)
   )`,
+  `CREATE TABLE IF NOT EXISTS chat_fire_lines (
+    chat_id TEXT NOT NULL,
+    did TEXT NOT NULL,
+    uri TEXT NOT NULL,
+    said_at TEXT NOT NULL,
+    PRIMARY KEY (chat_id, did)
+  )`,
   `CREATE TABLE IF NOT EXISTS chat_campaigns (
     campaign_id TEXT PRIMARY KEY,
     chat_id TEXT NOT NULL

@@ -64,6 +64,8 @@ export interface ChatMember {
   character?: string;
   /** Whether that character may be seen by whoever opens an invite (use-cases/fire.ts). Missing until they've said. */
   atFire?: boolean;
+  /** What they've said there, at Antiphony. */
+  fireLine?: { uri: string; at: string };
   joinedAt: string;
 }
 
@@ -133,6 +135,8 @@ export interface Store {
   setChatAdmin(chatId: string, did: string, admin: boolean): Promise<void>;
   /** Forgotten when they leave, so coming back they're asked again. */
   setAtFire(chatId: string, did: string, atFire: boolean): Promise<void>;
+  /** Null takes it down. Only our note of it: Antiphony is told to delete the recording (use-cases/fire.ts). */
+  setFireLine(chatId: string, did: string, line: { uri: string; at: string } | null): Promise<void>;
   renameChat(chatId: string, name: string): Promise<void>;
   /** The chat, its members and its invites. The caller has checked there are no campaigns in it. */
   deleteChat(chatId: string): Promise<void>;

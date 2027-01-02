@@ -54,7 +54,8 @@ kit, not the private repo.
   `campaignSpace(campaignId)`, or `whisperAtAntiphony(svc, campaignId, did)`. What's private never falls back to the campaign's space.
   Ask with `publishPrompt`; read answers with `repliesFrom` or `repliesTo`, never `listReplies` alone. A player's creation recordings go in a private space in
   their own account (`use-cases/own-space.ts`), or in `creationSpace(svc, did)` at Antiphony if their account can't
-  take them; the narrator's questions are always there. Antiphony keeps a copy of the ones in accounts, so
+  take them; the narrator's questions are always there. What somebody says at the fire an invite opens on goes in the group's own space at Antiphony
+  (`fireSpace`, `use-cases/fire.ts`), and only Bardcast plays it. Antiphony keeps a copy of the ones in accounts, so
   delete from both, with `removeFromAccount`. Never post audio flat. Audio in a space plays only from
   signed links that expire within the hour: read one when you need it, never store it.
 - **When a player leaves, the table stops hearing them** (`use-cases/leaving.ts`, `docs/campaign-recordings.md`): what they said goes from the

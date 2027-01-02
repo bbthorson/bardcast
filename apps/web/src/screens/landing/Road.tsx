@@ -17,7 +17,7 @@ const SPOTS: Record<"mara" | "tomas" | "third", { camp: Spot; ahead: Spot; after
   tomas: { camp: [118, 190], ahead: [14, 234], after: [104, 88] },
 };
 /** Where friends sit: nearest first. */
-const SEATS = ["mara", "tomas", "third"] as const;
+export const SEATS = ["mara", "tomas", "third"] as const;
 /** On your own, a good way short of the fire; behind the rocks; and on the road after them. */
 const YOU: Record<"camp" | "hidden" | "road", Spot> = { camp: [-34, 44], hidden: [-92, 44], road: [0, 40] };
 const FIRE: Spot = [50, 176];

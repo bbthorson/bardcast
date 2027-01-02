@@ -165,10 +165,17 @@ describe.each(Object.entries(stores))("a chat for every campaign (%s)", (_, open
     await store.setChatAdmin("chat.1", DM, false);
     const chat = { id: "chat.1", name: "Old friends", startedBy: DM, createdAt: NOW, members: [{ did: WREN, admin: true, joinedAt: NOW }, { did: DM, admin: false, joinedAt: NOW }], campaigns: ["campaign.2"] };
     expect([await store.getChat("chat.1"), await store.listChats(DM)]).toEqual([chat, [chat]]);
+    // What somebody said at the fire, and what it answered, go with it.
+    const line = { uri: "at:line", at: NOW };
+    await store.setAtFire("chat.1", DM, true);
+    await store.setFireLine("chat.1", DM, line);
+    await store.setFireLine("chat.1", "did:plc:stranger", line);
+    expect((await store.getChat("chat.1"))!.members.map((m) => m.fireLine)).toEqual([undefined, line]);
+    await store.claimWhisper("chat.1", "fire", { promptUri: "at:prompt", promptCid: "c", createdAt: NOW });
     await store.createInvite({ code: "C", chatId: "chat.1", createdBy: WREN, createdAt: NOW });
     await store.forgetCampaign("campaign.2");
     await store.deleteChat("chat.1");
-    expect([await store.getChat("chat.1"), await store.listChats(DM), await store.getInvite("C")]).toEqual([null, [], null]);
+    expect([await store.getChat("chat.1"), await store.listChats(DM), await store.getInvite("C"), await store.getWhisper("chat.1", "fire")]).toEqual([null, [], null, null]);
   });
 
   describe("invites", () => {

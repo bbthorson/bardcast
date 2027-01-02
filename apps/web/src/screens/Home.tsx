@@ -98,7 +98,7 @@ export function upNextActions(
       key: `fire:${chat.id}`,
       context: chat.name,
       title: `Can ${name} be at the fire?`,
-      body: "When a friend opens an invite, your group is round a fire. Nobody's there unless they've said yes.",
+      body: "When a friend opens an invite, your group is round a fire. Nobody's there unless they've said yes, and you can leave a line for whoever it is.",
       cta: "Have a look",
       href: path.group(chat.id),
     });

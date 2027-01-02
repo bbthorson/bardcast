@@ -29,6 +29,7 @@ function createTestHarness() {
   const renderedInputs: Array<Pick<RenderChapterInput, "voices" | "narratorVoiceRef">> = [];
 
   const antiphony: AntiphonyGateway = {
+    recording: async () => null,
     requestTranscript: async () => {},
     deleteReply: async () => {},
     listPrompts: async () => [],

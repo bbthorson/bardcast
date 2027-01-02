@@ -318,6 +318,15 @@ export class ClientAntiphonyGateway implements AntiphonyGateway, SpaceRecordings
     }
   }
 
+  async recording(postUri: AtUri, range?: string): Promise<Response | null> {
+    const url = await this.playbackUrl(postUri);
+    if (!url) return null;
+    const res = await fetch(url, { ...(range ? { headers: { range } } : {}), signal: AbortSignal.timeout(15_000) });
+    if (res.ok) return res;
+    if (res.status === 404 || res.status === 410) return null;
+    throw new AntiphonyError(`a recording answered ${res.status}`, res.status, "RECORDING_UNAVAILABLE");
+  }
+
   async createReply(input: {
     promptUri: AtUri;
     promptCid: string;

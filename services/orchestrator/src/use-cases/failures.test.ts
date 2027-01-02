@@ -29,6 +29,7 @@ beforeEach(async () => {
   svc = {
     store: new InMemoryStore(),
     antiphony: {
+      recording: async () => null,
       requestTranscript: async () => {},
       deleteReply: async () => {},
       listPrompts: async () => [],

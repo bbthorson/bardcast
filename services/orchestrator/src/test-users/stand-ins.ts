@@ -40,10 +40,6 @@ export class TestAntiphony implements AntiphonyGateway, SpaceRecordings {
     await this.shelf.put(`recordings/${rkey}`, new Uint8Array(await audio.arrayBuffer()), audio.type || "audio/webm");
   }
 
-  recording(rkey: string) {
-    return this.shelf.get(`recordings/${rkey}`);
-  }
-
   async ensureSpace(): Promise<void> {}
   async requestTranscript(): Promise<void> {}
 
@@ -102,7 +98,15 @@ export class TestAntiphony implements AntiphonyGateway, SpaceRecordings {
 
   async playbackUrl(postUri: string) {
     const rkey = rkeyOfRecordUri(postUri);
-    return (await this.recording(rkey)) ? `${this.baseUrl}${RECORDINGS_PATH}/${rkey}` : undefined;
+    return (await this.recordingOf(rkey)) ? `${this.baseUrl}${RECORDINGS_PATH}/${rkey}` : undefined;
+  }
+
+  async recordingOf(rkey: string) {
+    return this.shelf.get(`recordings/${rkey}`);
+  }
+  async recording(postUri: string) {
+    const kept = await this.recordingOf(rkeyOfRecordUri(postUri));
+    return kept ? new Response(kept.body, { headers: { "content-type": kept.contentType } }) : null;
   }
 
   // --- Recordings kept in the test users' own accounts (TestAccounts). ---
@@ -146,6 +150,7 @@ const SPOKEN = [
 
 function readyMade(title: string): string {
   if (/\bname\b/i.test(title)) return "Rowan Thistle";
+  if (title === "At the fire") return "Sit down before the stew's gone. And mind the dog, he bites bards.";
   return SPOKEN[Math.floor(Math.random() * SPOKEN.length)]!;
 }
 

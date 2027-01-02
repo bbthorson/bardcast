@@ -34,6 +34,7 @@ import {
   leaveCampaign,
   letBackIn,
   fireFor,
+  hearLine,
   makeInvite,
   mayHost,
   openInvite,
@@ -49,7 +50,7 @@ import {
 } from "../use-cases/index.js";
 import { sendChapterAudio } from "./chapters.js";
 import { respond } from "./respond.js";
-import { afterAnswering, LeaveSchema, notAHost, refusal, requireCampaignMember, resolvePlayer, seeItThrough } from "./shared.js";
+import { afterAnswering, LeaveSchema, notAHost, passOn, refusal, requireCampaignMember, resolvePlayer, seeItThrough } from "./shared.js";
 
 const CreateCampaignSchema = z.object({
   title: z.string().min(1).max(200),
@@ -340,6 +341,9 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     c.header("Cache-Control", "no-store");
     return respond(c, AtTheFire, fire);
   });
+
+  // A line left there. By the code every time, so it stops when the invite does.
+  app.get("/api/invites/:code/fire/:line", async (c) => passOn(c, await hearLine(svc, c.req.param("code"), c.req.param("line"), c.req.header("range"))));
 
   // What an invite leads to, so a player can choose who to bring before joining.
   app.get("/api/invites/:code", async (c) => {

@@ -26,6 +26,7 @@ async function table(repliesTo: Record<string, string[]>) {
   const svc: CoreServices = {
     store,
     antiphony: {
+      recording: async () => null,
       requestTranscript: async () => {},
       deleteReply: async () => {},
       listPrompts: async () => [],

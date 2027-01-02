@@ -70,6 +70,8 @@ export const ChatSummary = z.object({
   fire: z.object({
     /** Whether their character's there. Missing until they've said. */
     mine: z.boolean().optional(),
+    /** They've left a line there. */
+    line: z.boolean().optional(),
     /** They've been here long enough to be asked. */
     ask: z.boolean(),
     /** Who an invite of theirs would show. */
@@ -141,7 +143,14 @@ export const AtTheFire = z.object({
   /** The handle of whoever sent it. */
   from: z.string().optional(),
   /** Characters whose players have said yes. `place` is how they look: their colour and clothes. */
-  friends: z.array(z.object({ name: z.string(), place: z.number().int() })),
+  friends: z.array(
+    z.object({
+      name: z.string(),
+      place: z.number().int(),
+      /** What they've left for whoever comes next. Played with `id`; its words can be a moment behind. */
+      line: z.object({ id: z.string(), words: z.string().optional() }).optional(),
+    }),
+  ),
 });
 export type AtTheFire = z.infer<typeof AtTheFire>;
 

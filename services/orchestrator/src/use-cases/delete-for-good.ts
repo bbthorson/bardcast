@@ -2,6 +2,7 @@ import { campaignSpace, DELETED_KEPT_DAYS, parseSpaceRecordUri, parseWhisperKey,
 import { chapterAudioKey } from "../ports/audio-storage.js";
 import type { CoreServices, DeletedCampaign } from "../ports/index.js";
 import { reportFailure } from "./failures.js";
+import { forgetFire } from "./fire.js";
 
 /**
  * Antiphony takes about twenty deletes a minute from all of Bardcast, and
@@ -34,7 +35,12 @@ export async function deleteForGood(svc: CoreServices): Promise<void> {
   for (const gone of due) {
     if (budget.left <= 0) return;
     try {
-      if (await clearOut(svc, gone, budget)) await svc.store.forgetCampaign(gone.id);
+      if (!(await clearOut(svc, gone, budget))) continue;
+      // Its group goes with it if that's all there was left of it.
+      const chatId = await svc.store.getChatOf(gone.id);
+      const chat = chatId && (await svc.store.getChat(chatId));
+      if (chat && chat.members.length === 0 && chat.campaigns.length === 1) await forgetFire(svc, chat);
+      await svc.store.forgetCampaign(gone.id);
     } catch (err) {
       await reportFailure(svc, "deleting", gone.id, err);
     }

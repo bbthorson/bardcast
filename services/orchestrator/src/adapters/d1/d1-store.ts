@@ -144,6 +144,7 @@ export class D1Store implements Store {
       [
         "DELETE FROM question_copies WHERE prompt_uri IN (SELECT json_extract(data, '$.antiphonyPromptUri') FROM prompts WHERE campaign_id = ?1)",
         `DELETE FROM chat_invites WHERE chat_id IN (${EMPTY_WITHOUT})`,
+        `DELETE FROM whispers WHERE campaign_id IN (${EMPTY_WITHOUT})`,
         `DELETE FROM chats WHERE id IN (${EMPTY_WITHOUT})`,
         ...OF_A_CAMPAIGN.map((table) => `DELETE FROM ${table} WHERE campaign_id = ?1`),
         "DELETE FROM campaigns WHERE id = ?1",
@@ -193,14 +194,14 @@ export class D1Store implements Store {
     const all = async <T>(sql: string) => (await this.db.prepare(sql).bind(value).all<T>()).results;
     const [chats, members, campaigns] = await Promise.all([
       all<{ id: string; name: string; startedBy: string; createdAt: string }>(`SELECT id, name, started_by AS startedBy, created_at AS createdAt FROM chats WHERE id IN (${which}) ORDER BY created_at DESC, id`),
-      all<{ chatId: string; did: string; admin: number; character: string | null; joinedAt: string; there: number | null }>(
-        `SELECT chat_id AS chatId, did, admin, character_id AS character, joined_at AS joinedAt, there FROM chat_members LEFT JOIN chat_fire USING (chat_id, did) WHERE chat_id IN (${which}) ORDER BY admin DESC, joined_at, did`,
+      all<{ chatId: string; did: string; admin: number; character: string | null; joinedAt: string; there: number | null; lineUri: string | null; saidAt: string | null }>(
+        `SELECT chat_id AS chatId, did, admin, character_id AS character, joined_at AS joinedAt, there, uri AS lineUri, said_at AS saidAt FROM chat_members LEFT JOIN chat_fire USING (chat_id, did) LEFT JOIN chat_fire_lines USING (chat_id, did) WHERE chat_id IN (${which}) ORDER BY admin DESC, joined_at, did`,
       ),
       all<{ chatId: string; id: string }>(`SELECT chat_id AS chatId, campaign_id AS id FROM chat_campaigns WHERE chat_id IN (${which}) ORDER BY campaign_id`),
     ]);
     return chats.map((chat) => ({
       ...chat,
-      members: members.filter((m) => m.chatId === chat.id).map((m) => ({ did: m.did, admin: m.admin === 1, joinedAt: m.joinedAt, ...(m.character ? { character: m.character } : {}), ...(m.there === null ? {} : { atFire: m.there === 1 }) })),
+      members: members.filter((m) => m.chatId === chat.id).map((m) => ({ did: m.did, admin: m.admin === 1, joinedAt: m.joinedAt, ...(m.character ? { character: m.character } : {}), ...(m.there === null ? {} : { atFire: m.there === 1 }), ...(m.lineUri && m.saidAt ? { fireLine: { uri: m.lineUri, at: m.saidAt } } : {}) })),
       campaigns: campaigns.filter((c) => c.chatId === chat.id).map((c) => c.id),
     }));
   }
@@ -218,7 +219,7 @@ export class D1Store implements Store {
   }
 
   async deleteChatMember(chatId: string, did: string): Promise<void> {
-    await this.db.batch(["chat_fire", "chat_members"].map((table) => this.db.prepare(`DELETE FROM ${table} WHERE chat_id = ?1 AND did = ?2`).bind(chatId, did)));
+    await this.db.batch(["chat_fire", "chat_fire_lines", "chat_members"].map((table) => this.db.prepare(`DELETE FROM ${table} WHERE chat_id = ?1 AND did = ?2`).bind(chatId, did)));
   }
 
   async setChatAdmin(chatId: string, did: string, admin: boolean): Promise<void> {
@@ -236,13 +237,25 @@ export class D1Store implements Store {
     );
   }
 
+  async setFireLine(chatId: string, did: string, line: { uri: string; at: string } | null): Promise<void> {
+    if (!line) return this.exec("DELETE FROM chat_fire_lines WHERE chat_id = ?1 AND did = ?2", chatId, did);
+    await this.exec(
+      `INSERT INTO chat_fire_lines (chat_id, did, uri, said_at) SELECT chat_id, did, ?3, ?4 FROM chat_members WHERE chat_id = ?1 AND did = ?2
+       ON CONFLICT (chat_id, did) DO UPDATE SET uri = ?3, said_at = ?4`,
+      chatId,
+      did,
+      line.uri,
+      line.at,
+    );
+  }
+
   async renameChat(chatId: string, name: string): Promise<void> {
     await this.exec("UPDATE chats SET name = ?2 WHERE id = ?1", chatId, name);
   }
 
   async deleteChat(chatId: string): Promise<void> {
     await this.db.batch(
-      ["DELETE FROM chat_invites WHERE chat_id = ?1", "DELETE FROM chat_fire WHERE chat_id = ?1", "DELETE FROM chat_members WHERE chat_id = ?1", "DELETE FROM chats WHERE id = ?1"].map((sql) => this.db.prepare(sql).bind(chatId)),
+      ["DELETE FROM chat_invites WHERE chat_id = ?1", "DELETE FROM chat_fire WHERE chat_id = ?1", "DELETE FROM chat_fire_lines WHERE chat_id = ?1", "DELETE FROM whispers WHERE campaign_id = ?1", "DELETE FROM chat_members WHERE chat_id = ?1", "DELETE FROM chats WHERE id = ?1"].map((sql) => this.db.prepare(sql).bind(chatId)),
     );
   }
 

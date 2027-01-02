@@ -40,6 +40,11 @@ export function whisperSpace(random: string): SpaceKey {
   return { type: SpaceTypes.whisper, skey: random };
 }
 
+/** What a group's characters say at the fire, for whoever has an invite to it. */
+export function fireSpace(random: string): SpaceKey {
+  return { type: SpaceTypes.fire, skey: random };
+}
+
 /** The space a post is in, which is where replies to it go. */
 export function spaceOfPost(uri: string): SpaceKey {
   const at = parseSpaceRecordUri(uri);
