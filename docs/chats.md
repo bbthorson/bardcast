@@ -118,8 +118,7 @@ Each step ships by itself.
 4. **Built: leaving the chat,** taking somebody out of it, choosing another admin, renaming it, and deleting an empty one.
 5. **A DM leaving and handing over.** Until it's built, a DM can't leave a chat while they run a campaign in it: they end or delete it first.
 
-The road between campaigns is later: it needs a space of its own ([`play.md`](play.md), "A trail with no campaign"). Until then a chat with nothing running
-shows its past campaigns and a way to start one.
+**Built since: the road,** where a group talks while nothing's running, and starting a group with no campaign ([`play.md`](play.md), "The road").
 
 ## How we'll know it works
 

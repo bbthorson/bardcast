@@ -34,12 +34,24 @@ export const Campaign = z.object({
   endedAt: IsoDateTime.optional(),
   /** Who its DM has taken out: only the DM can let them back in from the chat. App state, and never sent to the party. */
   removed: z.array(Did).optional(),
+  /**
+   * It's a group's road (docs/play.md, "The road"), not a campaign anybody runs: `dm` is Bardcast itself. Everyone in the
+   * group is in it, and it's where they talk while no campaign is running. App state, not in the record.
+   */
+  road: z.literal(true).optional(),
   createdAt: IsoDateTime,
 });
 export type Campaign = z.infer<typeof Campaign>;
 
 /** How many campaigns can be running in one chat at once. */
 export const MAX_RUNNING = 3;
+
+/** How many groups somebody can have started, and still be in. */
+export const MAX_STARTED = 3;
+
+/** Everyone who can hear a campaign. Nobody runs a road. */
+export const everyoneIn = ({ dm, party, road }: Pick<Campaign, "dm" | "party" | "road">): Array<`did:${string}`> =>
+  [...new Set([...(road ? [] : [dm]), ...party.map((uri) => uri.slice("at://".length))])] as Array<`did:${string}`>;
 
 /** How long a deleted campaign can still be brought back. */
 export const DELETED_KEPT_DAYS = 7;

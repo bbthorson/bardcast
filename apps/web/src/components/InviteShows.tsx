@@ -5,7 +5,7 @@ import { sitAtTheFireApi } from "../api.js";
 import { MyLine } from "./MyLine.js";
 
 /** What opening an invite shows somebody who hasn't signed in. Beside every invite there is to copy. */
-export const INVITE_SHOWS = "Anyone with the link can see your group's name, who sent it, and the characters whose players have said yes, with any line they've left for whoever joins next. Nothing said in your campaigns, and nobody else who's here.";
+export const INVITE_SHOWS = "Anyone with the link can see your group's name, who sent it, and the characters whose players have said yes, with any line they've left for whoever joins next. Nothing said in your campaigns or on the road, and nobody else who's here.";
 
 /** The same, and whether your own character is one of them. */
 export function InviteShows({ did, chat, onChanged }: { did: string; chat: ChatSummary; onChanged: () => void }) {

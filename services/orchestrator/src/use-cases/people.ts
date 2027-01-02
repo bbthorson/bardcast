@@ -1,9 +1,10 @@
 import type { LeavingPreview } from "@bardcast/domain";
 import type { ChatWithCampaigns, CoreServices } from "../ports/index.js";
-import { endCampaign } from "./campaign.js";
+import { changeCampaign, endCampaign } from "./campaign.js";
 import { campaignsIn, chatRole, inChat, PeopleError } from "./chats.js";
 import { reportFailure } from "./failures.js";
 import { forgetFire, forgetLine } from "./fire.js";
+import { forgetRoad, leaveRoad, roadIn } from "./road.js";
 import { leaveCampaign, previewLeaving } from "./leaving.js";
 
 /**
@@ -26,6 +27,8 @@ export async function chatWith(svc: CoreServices, chatId: string, did: string, o
 export async function renameChat(svc: CoreServices, input: { chatId: string; by: string; name: string }): Promise<void> {
   await chatWith(svc, input.chatId, input.by, { admin: true });
   await svc.store.renameChat(input.chatId, input.name);
+  const road = await roadIn(svc, input.chatId);
+  if (road) await changeCampaign(svc, road.id, (now) => ({ ...now, title: input.name }));
 }
 
 const otherAdmins = (chat: ChatWithCampaigns, did: string) => chat.members.some((m) => m.admin && m.did !== did);
@@ -61,9 +64,11 @@ async function going(svc: CoreServices, input: { chatId: string; by: string; did
   return chat;
 }
 
-/** What they've said in all of its campaigns, counted, before they go. */
+/** What they've said in all of its campaigns and on its road, counted, before they go. */
 export async function previewLeavingChat(svc: CoreServices, input: { chatId: string; by: string; did: string }): Promise<LeavingPreview> {
   const { plays } = await placesIn(svc, await going(svc, input), input.did);
+  const road = await roadIn(svc, input.chatId);
+  if (road?.campaign.party.includes(`at://${input.did}` as never)) plays.push(road);
   const each = await Promise.all(plays.map(({ id, campaign }) => previewLeaving(svc, { campaignId: id, campaign, did: input.did })));
   const sum = (of: "inAccount" | "onlyHere") => each.reduce((n, p) => n + p[of], 0);
   return { inAccount: sum("inAccount"), onlyHere: sum("onlyHere"), ...(each.some((p) => p.unsure) ? { unsure: true } : {}) };
@@ -95,12 +100,15 @@ export async function leaveChat(svc: CoreServices, input: { chatId: string; by: 
     if (byThemselves) checkMayLeave(now, did);
     const still = await placesIn(svc, now, did);
     if (still.plays.length + still.runs.length > 0) throw new PeopleError("conflict", "A campaign was joined or started meanwhile. Try again.");
+    await leaveRoad(svc, { chatId, did, by: byThemselves ? "player" : "admin" });
     await forgetLine(svc, now, did);
     await svc.store.deleteChatMember(chatId, did);
     if (now.members.length > 1) return;
     // Nobody's left. Campaigns they ended stay theirs to hear, and the chat goes with the last of those.
-    if (await hasCampaigns(svc, now)) await svc.store.deleteInvites(chatId);
-    else await deleteWithFire(svc, now);
+    if (await hasCampaigns(svc, now)) {
+      await svc.store.deleteInvites(chatId);
+      await forgetRoad(svc, chatId);
+    } else await deleteWithFire(svc, now);
   });
   if (byThemselves) return;
   try {
@@ -113,7 +121,7 @@ export async function leaveChat(svc: CoreServices, input: { chatId: string; by: 
 /** Deleted ones count: they can still be brought back. */
 async function hasCampaigns(svc: CoreServices, chat: ChatWithCampaigns): Promise<boolean> {
   const there = await Promise.all(chat.campaigns.map(async (id) => (await svc.store.getCampaign(id)) ?? (await svc.store.getDeletedCampaign(id))));
-  return there.some(Boolean);
+  return there.some((found) => found && !("campaign" in found ? found.campaign : found).road);
 }
 
 /** Delete a chat with nothing in it. */
@@ -130,5 +138,8 @@ export async function deleteChat(svc: CoreServices, input: { chatId: string; by:
 /** Its rows say what there is at Antiphony to delete, so that's written down first. */
 async function deleteWithFire(svc: CoreServices, chat: ChatWithCampaigns): Promise<void> {
   await forgetFire(svc, chat);
-  await svc.store.deleteChat(chat.id);
+  // What's on its road takes a while to delete, and the last of the group goes with that (use-cases/delete-for-good.ts).
+  if (!(await forgetRoad(svc, chat.id))) return svc.store.deleteChat(chat.id);
+  await svc.store.deleteInvites(chat.id);
+  for (const { did } of chat.members) await svc.store.deleteChatMember(chat.id, did);
 }

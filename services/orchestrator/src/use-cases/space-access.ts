@@ -70,7 +70,8 @@ export async function whosePrivateSpace(svc: CoreServices, { authority, type, ke
  *    the campaign may yet be brought back.
  */
 export function whoMayUse({ campaign, deleted }: EvenIfDeleted, space: SpaceParts, appDid: string, player?: string): SpaceAccessList | null {
-  if (space.authority !== campaign.dm) return null;
+  // A road's is at Antiphony, under the same DID that stands in for its DM.
+  if (campaign.road || space.authority !== campaign.dm) return null;
   if (deleted) return space.type === SpaceTypes.campaign || space.type === SpaceTypes.whisper ? { readers: [appDid], writers: [] } : null;
   if (space.type === SpaceTypes.campaign) {
     const party = campaign.party.map((uri) => uri.slice("at://".length));

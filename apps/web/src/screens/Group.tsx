@@ -1,10 +1,10 @@
 import { Button, Dialog, Field, Notice, Page, RowLink, RowText, Section, Sheet } from "@bardcast/app-kit";
-import { MAX_RUNNING, type ChatSummary, type OwnCharacter } from "@bardcast/domain";
+import { MAX_RUNNING, type ChatSummary } from "@bardcast/domain";
 import { useEffect, useState } from "react";
-import { createChatInviteApi, deleteChatApi, fetchMyCharacters, joinFromGroupApi, renameChatApi, setAdminApi, type Joined } from "../api.js";
+import { createChatInviteApi, deleteChatApi, renameChatApi, setAdminApi, type Joined } from "../api.js";
 import { LeaveDialog } from "../components/campaign/LeaveDialog.js";
 import { InviteShows } from "../components/InviteShows.js";
-import { WhoToBring } from "../components/WhoToBring.js";
+import { JoinDialog } from "../components/JoinDialog.js";
 import { path } from "../routes.js";
 import { LoadFailed } from "../ui.js";
 
@@ -59,7 +59,7 @@ export function Group({
   const running = chat.campaigns.filter((c) => !c.endedAt);
   const past = chat.campaigns.filter((c) => c.endedAt);
   /** The one next thing to do here. */
-  const next = running.find((c) => c.mayJoin)?.id ?? (running.length === 0 && chat.start === "yes" ? "start" : null);
+  const next = running.find((c) => c.mayJoin)?.id ?? (running.length > 0 ? null : chat.road ? "road" : chat.start === "yes" ? "start" : null);
   const byDid = (who: string) => chat.members.find((m) => m.did === who);
   const about = (c: Campaign) => {
     const dm = c.dm === did ? "You're the DM" : `${byDid(c.dm) ? nameOf(byDid(c.dm)) : "Someone who left"} is the DM`;
@@ -104,7 +104,12 @@ export function Group({
 
       <div className="flex flex-col gap-8">
         <Section title="Playing now" aside={`${running.length} of ${MAX_RUNNING}`}>
-          {running.length === 0 && <p className="type-muted">Nothing's running just now.</p>}
+          {running.length === 0 && <p className="type-muted">Nothing's running just now{chat.road ? ", so everyone's on the road, talking to each other" : ""}.</p>}
+          {chat.road && running.length === 0 && (
+            <Button look={next === "road" ? "next" : "sheet"} className="self-start" href={path.campaign(chat.road.id)}>
+              Walk the road
+            </Button>
+          )}
           {running.map((c) => (
             <Sheet key={c.id}>
               {c.role ? <RowLink href={path.campaign(c.id)} title={c.title} note={about(c)} /> : <RowText title={c.title} note={about(c)} />}
@@ -157,6 +162,14 @@ export function Group({
           <InviteShows did={did} chat={chat} onChanged={onChanged} />
         </Section>
 
+        {chat.road && !chat.road.open && (
+          <Section title="Between campaigns">
+            <Sheet>
+              <RowLink href={path.campaign(chat.road.id)} title="The road" note="What's been said there. You can talk on it again when nothing's running." />
+            </Sheet>
+          </Section>
+        )}
+
         {past.length > 0 && (
           <Section title="Ended">
             <Sheet>
@@ -177,7 +190,7 @@ export function Group({
         </div>
       </div>
 
-      {open?.is === "join" && <JoinDialog did={did} campaign={open.campaign} cameAs={me?.character?.id} onClose={() => setOpen(null)} onJoined={onJoined} />}
+      {open?.is === "join" && <JoinDialog did={did} campaignId={open.campaign.id} title={`Join ${open.campaign.title}`} about="It plays from its own copy of your character, so your sheet stays as it is. Its DM can hear every answer you record there." cameAs={me?.character?.id} onClose={() => setOpen(null)} onJoined={onJoined} />}
       {open?.is === "rename" && (
         <RenameDialog
           chat={chat}
@@ -246,67 +259,6 @@ export function Group({
         />
       )}
     </Page>
-  );
-}
-
-/** Joining a campaign here: who they're bringing, which to begin with is who they came as. */
-function JoinDialog({ did, campaign, cameAs, onClose, onJoined }: { did: string; campaign: Campaign; cameAs: string | undefined; onClose: () => void; onJoined: (to: Joined) => void }) {
-  const [mine, setMine] = useState<OwnCharacter[] | null>(null);
-  const [picked, setPicked] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    fetchMyCharacters(did).then(
-      (found) => {
-        if (!cancelled) setMine(found);
-      },
-      (err) => {
-        if (!cancelled) setError(messageOf(err));
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [did]);
-  const chosen = mine?.find((c) => c.id === (picked ?? cameAs)) ?? mine?.[0];
-
-  const join = async () => {
-    if (!chosen) return;
-    setBusy(true);
-    setError(null);
-    try {
-      onJoined(await joinFromGroupApi(campaign.id, chosen.id));
-    } catch (err) {
-      setError(messageOf(err));
-      setBusy(false);
-    }
-  };
-
-  const title = `Join ${campaign.title}`;
-  return (
-    <Dialog label={title} className="w-dialog" onClose={onClose}>
-      <div className="sheet">
-        <h2 className="type-h2">{title}</h2>
-        <p className="type-muted">It plays from its own copy of your character, so your sheet stays as it is. Its DM can hear every answer you record there.</p>
-        {mine === null && !error && <p className="type-small">Finding your characters…</p>}
-        {mine && mine.length > 0 && <WhoToBring mine={mine} chosen={chosen?.id ?? null} onChoose={setPicked} />}
-        {mine?.length === 0 && <p>You need a character first. Make one, then come back here.</p>}
-        {error && <Notice tone="bad">{error}</Notice>}
-        <div className="flex flex-wrap gap-3">
-          {mine?.length === 0 ? (
-            <Button href={path.characters}>Make a character</Button>
-          ) : (
-            <Button disabled={!chosen || busy} onClick={() => void join()}>
-              {busy ? "Joining…" : chosen ? `Join as ${chosen.profile.displayName}` : "Join"}
-            </Button>
-          )}
-          <Button look="quiet" disabled={busy} onClick={onClose}>
-            Not now
-          </Button>
-        </div>
-      </div>
-    </Dialog>
   );
 }
 

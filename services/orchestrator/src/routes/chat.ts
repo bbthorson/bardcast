@@ -1,10 +1,10 @@
-import { ChatPage, RepliesResponse, SentResponse, MAX_AUDIO_UPLOAD_BYTES } from "@bardcast/domain";
+import { ChatPage, RepliesResponse, SentResponse, MAX_AUDIO_UPLOAD_BYTES, type Campaign } from "@bardcast/domain";
 import type { Context, Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
-import { ChatError, chatPage, listTalkUnder, moveToTable, PathError, sayOnPath, sayUnder } from "../use-cases/index.js";
+import { ChatError, chatPage, endQuietStretch, learnFromPath, listTalkUnder, moveToTable, PathError, sayOnPath, sayUnder } from "../use-cases/index.js";
 import { respond } from "./respond.js";
-import { audioBodyLimit, requireCampaignMember, validateAudioBlob } from "./shared.js";
+import { afterAnswering, audioBodyLimit, requireCampaignMember, validateAudioBlob } from "./shared.js";
 
 const Key = z.string().min(1).max(1024);
 const TalkSchema = z.object({
@@ -35,6 +35,11 @@ async function recorded<T extends object>(c: Context, schema: z.ZodType<T>): Pro
 
 /** The campaign as a group chat, and what people say under its posts (docs/table-talk.md). */
 export function chatRoutes(app: Hono, svc: CoreServices): void {
+  /** Talking on a road again after a quiet day: what was said before it counts from here. */
+  const newStretch = async (c: Context, campaignId: string, campaign: Campaign) => {
+    if (campaign.road && (await endQuietStretch(svc, campaignId))) afterAnswering(c, learnFromPath(svc, campaignId));
+  };
+
   app.get("/api/campaigns/:campaignId/chat", async (c) => {
     const campaignId = c.req.param("campaignId");
     const access = await requireCampaignMember(c, svc, campaignId);
@@ -63,11 +68,12 @@ export function chatRoutes(app: Hono, svc: CoreServices): void {
 
   app.post("/api/campaigns/:campaignId/chat/replies", audioBodyLimit, async (c) => {
     const campaignId = c.req.param("campaignId");
-    const access = await requireCampaignMember(c, svc, campaignId);
+    const access = await requireCampaignMember(c, svc, campaignId, { onRoad: true });
     if (access instanceof Response) return access;
     const said = await recorded(c, TalkSchema);
     if (said instanceof Response) return said;
     const { audio, under, to, as } = said;
+    await newStretch(c, campaignId, access.campaign);
     try {
       const replyUri = await sayUnder(svc, { campaignId, campaign: access.campaign, did: access.player.did as `did:${string}`, under, ...(to ? { to } : {}), inCharacter: as === "character", audio });
       return respond(c, SentResponse, { replyUri }, 201);
@@ -79,11 +85,12 @@ export function chatRoutes(app: Hono, svc: CoreServices): void {
   // A post of its own on the path (docs/play.md), to everyone or to one of them.
   app.post("/api/campaigns/:campaignId/chat/path", audioBodyLimit, async (c) => {
     const campaignId = c.req.param("campaignId");
-    const access = await requireCampaignMember(c, svc, campaignId);
+    const access = await requireCampaignMember(c, svc, campaignId, { onRoad: true });
     if (access instanceof Response) return access;
     const said = await recorded(c, PathSchema);
     if (said instanceof Response) return said;
     const { audio, asks } = said;
+    await newStretch(c, campaignId, access.campaign);
     try {
       return respond(c, SentResponse, { replyUri: await sayOnPath(svc, { campaignId, campaign: access.campaign, did: access.player.did as `did:${string}`, ...(asks ? { asks } : {}), audio }) }, 201);
     } catch (err) {
@@ -94,7 +101,7 @@ export function chatRoutes(app: Hono, svc: CoreServices): void {
   // "That was me": off the path, and to the table.
   app.post("/api/campaigns/:campaignId/chat/path/move", async (c) => {
     const campaignId = c.req.param("campaignId");
-    const access = await requireCampaignMember(c, svc, campaignId);
+    const access = await requireCampaignMember(c, svc, campaignId, { onRoad: true });
     if (access instanceof Response) return access;
     const parsed = MoveSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);

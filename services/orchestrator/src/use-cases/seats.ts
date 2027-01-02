@@ -3,6 +3,7 @@ import {
   type Campaign,
   type CampaignSeat,
   type CharacterProfile,
+  everyoneIn,
   joinCampaign,
   type OwnCharacter,
   startingKitFor,
@@ -100,7 +101,7 @@ export async function joinParty(svc: CoreServices, campaignId: string, did: `did
  */
 export async function takeSeat(
   svc: CoreServices,
-  input: { campaignId: string; did: `did:${string}`; characterId: string },
+  input: { campaignId: string; did: `did:${string}`; characterId: string; /** Nobody's told: it isn't news that they're here. */ quietly?: boolean },
 ): Promise<{ characterId: string; seat: CampaignSeat }> {
   const campaign = await svc.store.getCampaign(input.campaignId);
   if (!campaign) throw new SeatError(`no campaign ${input.campaignId}`, "not_found");
@@ -137,14 +138,14 @@ export async function takeSeat(
   await svc.store.putSeat(input.campaignId, input.characterId, seat);
 
   if (!inParty) await joinParty(svc, input.campaignId, input.did);
-  if (!sat) await tellOfArrival(svc, { campaignId: input.campaignId, campaign, did: input.did, name: profile.displayName });
+  if (!sat && !input.quietly) await tellOfArrival(svc, { campaignId: input.campaignId, campaign, did: input.did, name: profile.displayName });
   return { characterId: input.characterId, seat };
 }
 
 /** Once, when somebody new sits down. Coming back isn't news. */
 async function tellOfArrival(svc: CoreServices, input: { campaignId: string; campaign: Campaign; did: string; name: string }): Promise<void> {
   const { campaignId, campaign, did, name } = input;
-  const audience = [...new Set([campaign.dm, ...campaign.party.map((uri) => uri.replace(/^at:\/\//, ""))])].filter((d) => d !== did) as `did:${string}`[];
+  const audience = everyoneIn(campaign).filter((d) => d !== did);
   if (audience.length === 0) return;
   // They're in, whether or not anyone's phone rings.
   try {

@@ -31,6 +31,7 @@ import { LoginDialog } from "./screens/LoginDialog.js";
 import { Mist } from "./screens/Mist.js";
 import { SessionZero } from "./screens/SessionZero.js";
 import { VoiceClone } from "./screens/VoiceClone.js";
+import { StartGroup } from "./screens/StartGroup.js";
 import { You } from "./screens/You.js";
 import { YourData } from "./screens/YourData.js";
 import { playerSeal, unpressed, useMySeal } from "./seal.js";
@@ -353,6 +354,7 @@ function SignedIn({
             episode={Number(query.get("episode")) || undefined}
             question={query.get("question") ?? undefined}
             post={query.get("post") ?? undefined}
+            onSeated={reloadTables}
             onLeft={() => {
               reloadTables();
               navigate(path.campaigns);
@@ -389,6 +391,8 @@ function SignedIn({
         ) : (
           <CreateCampaign player={player} invited={mayHost !== false} chats={chats} chatId={query.get("group") ?? undefined} onBack={back} onCreated={reloadTables} />
         );
+      case "startGroup":
+        return <StartGroup did={player.did} onBack={back} onStarted={joined} />;
       case "join":
         return (
           <JoinInvite

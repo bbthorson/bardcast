@@ -1,6 +1,7 @@
 import { groupPath, MAX_RUNNING, type Campaign, type CampaignDetail, type ChatSummary } from "@bardcast/domain";
 import type { Chat, ChatWithCampaigns, CoreServices } from "../ports/index.js";
 import { reportFailure } from "./failures.js";
+import { roadFor } from "./road.js";
 import { fireIn } from "./fire.js";
 import { mayHost } from "./hosts.js";
 import { seatOf, whyNotJoin } from "./seats.js";
@@ -76,10 +77,10 @@ export class PeopleError extends Error {
 /** One change at a time to who's in a chat and what's running in it, or two could each see room for one more. */
 export const inChat = <T>(svc: CoreServices, chatId: string, work: () => Promise<T>): Promise<T> => (svc.live ? svc.live.inTurn(`chat:${chatId}`, work) : work());
 
-/** The campaigns in a chat that aren't deleted. */
+/** The campaigns in a chat that aren't deleted. Its road isn't one (use-cases/road.ts). */
 export async function campaignsIn(svc: CoreServices, chat: ChatWithCampaigns): Promise<Array<{ id: string; campaign: Campaign }>> {
   const found = await Promise.all(chat.campaigns.map(async (id) => ({ id, campaign: await svc.store.getCampaign(id) })));
-  return found.flatMap(({ id, campaign }) => (campaign ? [{ id, campaign }] : []));
+  return found.flatMap(({ id, campaign }) => (campaign && !campaign.road ? [{ id, campaign }] : []));
 }
 
 export const runningIn = async (svc: CoreServices, chat: ChatWithCampaigns) => (await campaignsIn(svc, chat)).filter((c) => !c.campaign.endedAt);
@@ -129,10 +130,11 @@ export async function chatsOf(svc: CoreServices, did: string): Promise<ChatSumma
   const handles = await svc.store.getHandles([...new Set(chats.flatMap((c) => c.members.map((m) => m.did)))]);
   return Promise.all(
     chats.map(async (chat): Promise<ChatSummary> => {
-      const [campaigns, start, fire, members] = await Promise.all([
+      const [campaigns, start, fire, road, members] = await Promise.all([
         campaignsIn(svc, chat),
         mayStartIn(svc, chat, did),
         fireIn(svc, chat, did),
+        roadFor(svc, chat, did),
         Promise.all(
           chat.members.map(async ({ did: who, admin, character }) => {
             const name = character && (await svc.store.getCharacter(character))?.displayName;
@@ -159,6 +161,7 @@ export async function chatsOf(svc: CoreServices, did: string): Promise<ChatSumma
             };
           }),
         start,
+        ...(road ? { road } : {}),
         fire,
       };
     }),

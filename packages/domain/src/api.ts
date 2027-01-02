@@ -66,6 +66,8 @@ export const ChatSummary = z.object({
   ),
   /** Whether they may start a campaign in it: not while as many as there can be are running, or if nobody behind it may host. */
   start: z.enum(["yes", "full", "not_hosted"]),
+  /** Where they talk while nothing's running (docs/play.md). `open` unless a campaign is: then it can only be read. Missing if it couldn't be found just now, or nobody's been on it. */
+  road: z.object({ id: z.string(), open: z.boolean() }).optional(),
   /** The fire its invites open on. */
   fire: z.object({
     /** Whether their character's there. Missing until they've said. */
@@ -80,6 +82,9 @@ export const ChatSummary = z.object({
 });
 export type ChatSummary = z.infer<typeof ChatSummary>;
 
+/** A group just started, and its road, which is where they go next. */
+export const StartedGroupResponse = z.object({ chatId: z.string(), campaignId: z.string() });
+
 export const ChatsResponse = z.object({ chats: z.array(ChatSummary) });
 
 export const CampaignDetail = CampaignSummary.extend({
@@ -92,6 +97,8 @@ export const CampaignDetail = CampaignSummary.extend({
   dmHandle: z.string().optional(),
   /** The chat it's in, if they're in that, and the other campaigns of theirs running in it. */
   chat: z.object({ id: z.string(), name: z.string(), admin: z.boolean(), others: z.array(z.object({ id: z.string(), title: z.string() })) }).optional(),
+  /** It's a group's road, and what's running there instead, if anything is. Of a campaign they're not in, only what it's called. */
+  road: z.object({ resting: z.object({ id: z.string(), title: z.string(), mine: z.boolean() }).optional() }).optional(),
   /** For the DM: who they've taken out. */
   removed: z.array(z.object({ did: Did, name: z.string().optional() })).optional(),
   /** What the DM's voice pressed into their seal, if they've pressed one. */

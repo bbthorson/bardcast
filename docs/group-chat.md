@@ -37,8 +37,7 @@ the group the normal case, and take the recordings' space out of one person's ac
 
 **What it needs:**
 
-- **Somewhere to talk between campaigns** (*proposed*): one more space, for the road. That's the trail with no campaign in
-  [`play.md`](play.md), so the two become one thing. It lasts as long as the chat does.
+- **Somewhere to talk between campaigns:** one more space, for the road. **Built,** at Antiphony for now ([`play.md`](play.md), "The road"). It lasts as long as the chat does.
 - **What's between one player and the DM stays in the DM's account**, in a private space, as now. In a space the group owns, a
   chat's admin could read it: see below.
 - **Someone can be in the chat and not in a campaign** (*proposed*), so a campaign keeps its own list of who's playing.
@@ -189,7 +188,7 @@ Everybody is in character, so it isn't for that. It's for the line that made the
 1. **Can somebody type a line in character?** *Proposed:* later, and their character says it in their cloned voice. It costs money each time, so
    they'd choose it knowingly, and it would be marked as typed.
 2. **Is five the right number?** It's a guess. Try it with a real group.
-3. **A chat with no DM** is a trail ([`play.md`](play.md)). *Proposed:* after the rest, and with nothing to spend inspiration on until there are dice.
+3. **A chat with no DM** has its road ([`play.md`](play.md)), which is built. *Proposed:* nothing to spend inspiration on there until there are dice.
 4. **Does inspiration belong to the chat or the campaign?** *Proposed:* the campaign, since its DM is who you spend it with.
 
 ## In this order
