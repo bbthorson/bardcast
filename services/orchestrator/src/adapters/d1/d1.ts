@@ -139,6 +139,12 @@ export const D1_SCHEMA: readonly string[] = [
     player_did TEXT PRIMARY KEY,
     data TEXT NOT NULL
   )`,
+  // What each player has been shown about the chat (packages/domain/src/lessons.ts).
+  `CREATE TABLE IF NOT EXISTS lessons (
+    player_did TEXT NOT NULL,
+    lesson TEXT NOT NULL,
+    PRIMARY KEY (player_did, lesson)
+  )`,
   // Who may host campaigns (use-cases/hosts.ts).
   `CREATE TABLE IF NOT EXISTS hosts (
     did TEXT PRIMARY KEY,

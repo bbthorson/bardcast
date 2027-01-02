@@ -21,9 +21,9 @@ export function Stage({ bar, dock, dockRef, storyRef, children }: { bar: ReactNo
 }
 
 /** How tall the dock is just now. */
-export function useDock(): [(el: HTMLDivElement | null) => (() => void) | undefined, number] {
+export function useDock(): [(el: HTMLElement | null) => (() => void) | undefined, number] {
   const [height, setHeight] = useState(0);
-  const ref = useCallback((el: HTMLDivElement | null) => {
+  const ref = useCallback((el: HTMLElement | null) => {
     if (!el) return undefined;
     const seen = new ResizeObserver(() => setHeight(el.offsetHeight));
     seen.observe(el);

@@ -51,6 +51,7 @@ export class InMemoryStore implements Store {
   private accessChanges = new Map<string, string>();
   private toForget = new Map<string, { recording: ToForget; addedAt: string }>();
   private imprints = new Map<string, SealImprint>();
+  private lessons = new Map<string, Set<string>>();
   private handles = new Map<string, { handle: string; signedInAt: string }>();
   private heard = new Map<string, number>();
   private privateSpaces = new Map<string, string>();
@@ -307,6 +308,12 @@ export class InMemoryStore implements Store {
   }
   async getSealImprint(playerDid: string) {
     return this.imprints.get(playerDid) ?? null;
+  }
+  async getLessons(playerDid: string) {
+    return [...(this.lessons.get(playerDid) ?? [])];
+  }
+  async learnLesson(playerDid: string, lesson: string) {
+    this.lessons.set(playerDid, new Set(this.lessons.get(playerDid)).add(lesson));
   }
   async putSealImprint(playerDid: string, imprint: SealImprint) {
     this.imprints.set(playerDid, imprint);

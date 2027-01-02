@@ -1,6 +1,8 @@
 import { Button, Dialog, Page, RowLink, SealMark, SpeakingAs } from "@bardcast/app-kit";
 import { voiceHues } from "@bardcast/brand";
 import {
+  lessonInChat,
+  LESSONS,
   answersOf,
   chapterPost,
   episodeMessage,
@@ -35,6 +37,7 @@ import { TalkDock, type Target } from "../components/campaign/TalkDock.js";
 import { PlaceScene, type SceneCharacter } from "../components/place/PlaceScene.js";
 import { campaign, dm, party, type ChapterView, type PartyMember } from "../fixtures/gawain.js";
 import { useLook } from "../lands/look.js";
+import { useLessons } from "../lessons.js";
 import { useLiveCampaign } from "../live.js";
 import { memberName, memberShortName } from "../names.js";
 import { path } from "../routes.js";
@@ -187,6 +190,7 @@ export function CampaignProgress({
     };
   }, [inRoom, player.did]);
 
+  const lessons = useLessons(player.did, isSample);
   const chat = useChat(isSample ? null : cId, attempt);
   const posts = isSample ? SAMPLE_POSTS : chat.posts;
 
@@ -382,6 +386,12 @@ export function CampaignProgress({
     setFetching(await earlier().then(() => "no" as const, () => "failed" as const));
   };
 
+  const myName = mySeat?.profile ? memberShortName(mySeat) : undefined;
+  const lesson =
+    lessons.learned && !ended
+      ? lessonInChat({ learned: lessons.learned, saying: target.is, hasCharacter: myName !== undefined, othersSpoke: posts?.some((p) => p.thread && p.note && p.note.player !== player.did) ?? false })
+      : null;
+
   const send = async (to: Target, audio: Blob, note: string) => {
     setSealPressed(false);
     if (to.is === "turn") {
@@ -398,6 +408,9 @@ export function CampaignProgress({
     } else {
       await talkApi(liveCampaignId, { under: to.under, to: to.to, inCharacter: !to.self, audio });
     }
+    if (lesson) lessons.learn(lesson);
+    // Nobody who's just replied needs telling how.
+    if (to.is === "reply") lessons.learn("reply");
     // Sent, whatever happens to the page after this.
     atEnd.current = true;
     setChosen(null);
@@ -582,7 +595,8 @@ export function CampaignProgress({
               waiting={waiting}
               round={round}
               about={target.is === "reply" ? wordsOf(target.to ?? target.under) : undefined}
-              character={isSample ? partyList.find((p) => p.id === campaign.prompt.to)?.shortName : mySeat?.profile ? memberShortName(mySeat) : undefined}
+              character={isSample ? partyList.find((p) => p.id === campaign.prompt.to)?.shortName : myName}
+              lesson={lesson && myName ? LESSONS[lesson].chat(myName) : null}
               companions={partyList.flatMap((p) => (p.player && p.player !== player.did && campaignData?.party.some((m) => m.id === p.id && m.profile) ? [{ did: p.player, name: p.shortName }] : []))}
               onPath={onPath}
               mayTell={mySeat !== null && !isDm}

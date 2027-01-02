@@ -130,6 +130,12 @@ CREATE TABLE IF NOT EXISTS handles (
 );
 
 -- What each player's voice pressed into their seal.
+CREATE TABLE IF NOT EXISTS lessons (
+  player_did TEXT NOT NULL,
+  lesson TEXT NOT NULL,
+  PRIMARY KEY (player_did, lesson)
+);
+
 CREATE TABLE IF NOT EXISTS seal_imprints (
     player_did VARCHAR(256) PRIMARY KEY,
     data JSONB NOT NULL

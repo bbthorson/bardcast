@@ -51,14 +51,18 @@ The home page and the mist use it. Making a character and campaigns still use `P
 - **Whatever nobody in particular says is on smoked glass** (`smoked`): narration and dice. Never straight on the
   woods, and never on vellum, which is for people and things you hold.
 - **People stand above the dock**, however tall it is (`useDock`).
-- **A question is a card, and the wax to answer it is below, on its own** (`QuestionSheet` with `apart`, in the
-  dock). On a scrolling page the wax stays on the card. Typing is for when they can't talk (`typing`), never
+- **A question is a card, and the wax to answer it is below, on its own** (`QuestionSheet`, in the
+  dock). Where it's a conversation, it's a bubble, and the wax is in the `Dock`. Typing is for when they can't talk (`typing`), never
   offered beside the wax. Suggested things to do
   belong only to the chapter on the home page, which teaches the game.
 - It fills the screen and stays put, clear of a phone's notch and home bar. On a screen too short to share (580px or
   less), it's an ordinary page that scrolls.
 
 ## The chat
+
+A campaign and making a character are the same chat: `Bubble` for what's said, and `Dock` for the wax and what's over it
+(`components/campaign`). Nothing in a `Dock` goes under the wax that could move it. What it explains once is a lesson
+(`packages/domain/src/lessons.ts`).
 
 A campaign's page (`screens/CampaignProgress.tsx`, `components/campaign`; the rules are in
 [`table-talk.md`](table-talk.md)). It's a page that scrolls, oldest first, with its title held at the top and `TalkDock`

@@ -207,6 +207,9 @@ export interface Store {
   /** What a player's voice pressed into their seal, or null until they've pressed one. */
   getSealImprint(playerDid: string): Promise<SealImprint | null>;
   putSealImprint(playerDid: string, imprint: SealImprint): Promise<void>;
+  /** What they've been shown about how the chat works. */
+  getLessons(playerDid: string): Promise<string[]>;
+  learnLesson(playerDid: string, lesson: string): Promise<void>;
   /** Alerts on for this device. A device belongs to whoever turned them on last. */
   putPushSubscription(playerDid: string, subscription: PushSubscription): Promise<void>;
   listPushSubscriptions(playerDid: string): Promise<PushSubscription[]>;

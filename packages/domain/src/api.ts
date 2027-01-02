@@ -194,6 +194,9 @@ export type CharacterDetail = z.infer<typeof CharacterDetail>;
 
 export const SealResponse = z.object({ imprint: SealImprint.nullable() });
 
+/** What they've already been shown about the chat (lessons.ts). Any string: an app can be older than the list. */
+export const LessonsResponse = z.object({ learned: z.array(z.string()) });
+
 export const VoiceResponse = z.object({ profile: VoiceProfile.nullable() });
 
 export const TrainVoiceResponse = z.object({

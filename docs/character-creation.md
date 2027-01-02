@@ -458,6 +458,9 @@ Decided and built 2026-12-23. The `Store` is still the source of truth; what's i
 
 ## The walk
 
+**Since 2027-01-02 the conversation on it is a chat,** with the same wax and bubbles as a campaign's, and it teaches how that works
+([`onboarding.md`](onboarding.md)). What's asked, and how it's settled, hasn't changed.
+
 Decided 2026-12-22. Session zero is drawn as a walk from the campfire to the tavern
 (`apps/web/src/screens/CreationWalk.tsx`), in the same woods as the home page.
 

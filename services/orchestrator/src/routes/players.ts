@@ -2,6 +2,8 @@ import {
   AccountCopyResponse,
   CharacterDetail,
   openBehavior,
+  isLesson,
+  LessonsResponse,
   OwnCharactersResponse,
   type PlayedSeat,
   playOwnSheet,
@@ -144,6 +146,22 @@ export function playersRoutes(app: Hono, svc: CoreServices): void {
     const parsed = z.object({ imprint: SealImprint }).safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
     await svc.store.putSealImprint(player.did, parsed.data.imprint);
+    return c.body(null, 204);
+  });
+
+  // What they've been shown about the chat, so nothing explains itself twice, on any device.
+  app.get("/api/lessons", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    return respond(c, LessonsResponse, { learned: await svc.store.getLessons(player.did) });
+  });
+
+  app.put("/api/lessons/:lesson", async (c) => {
+    const player = await resolvePlayer(c, svc);
+    if (!player) return c.json({ error: "unauthorized", message: "Sign-in required." }, 401);
+    const lesson = c.req.param("lesson");
+    if (!isLesson(lesson)) return c.json({ error: "not_found", message: "There's no such lesson." }, 404);
+    await svc.store.learnLesson(player.did, lesson);
     return c.body(null, 204);
   });
 

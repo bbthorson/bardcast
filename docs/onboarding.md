@@ -1,6 +1,7 @@
 # Onboarding: hide, or join them
 
-**Status: a plan (2027-01-02). Nothing is built.** What's under "Agreed" came from talking it through. Everything marked *proposed* is still to agree.
+**Status: step 1 is built (2027-01-02), but for the stranger at the door. The rest is a plan.** What's under "Agreed" came from talking it through. Everything
+marked *proposed* is still to agree.
 It builds on [`arrival.md`](arrival.md), which describes what's there today, and replaces the parts listed at the end.
 
 Bardcast is a group chat where you're your character ([`group-chat.md`](group-chat.md)). Arriving was designed for one person making a character by
@@ -15,6 +16,9 @@ themselves. This starts from the friend who's been invited, because that's how m
 5. **Hiding is today's chapter,** and it leads to starting a group: "Who's coming with you?"
 6. **Anyone can start a group and talk in it.** Campaigns stay with people who've been invited to host, because episodes and cloned voices cost money.
 7. **The questions that make a character also teach the chat.**
+8. **Whoever sent the invite is named as themselves,** not as their character.
+9. **Everyone in the group is asked for a line for the fire, once.**
+10. **The first screen says what this is:** "A group chat where you and your friends stay in character."
 
 ## The first screen
 
@@ -26,7 +30,7 @@ themselves. This starts from the friend who's been invited, because that's how m
 | **A friend's link** | Your friends' characters | [Join them] | [Been here before? Sign in] |
 
 - **"I know them" asks for the code.** When it's right, the strangers turn out to be your friends, and it carries on as if you'd had the link.
-- **One plain sentence says what this is** (*proposed*): "A group chat where you and your friends stay in character." It's on the first screen both ways.
+- **One plain sentence says what this is:** "A group chat where you and your friends stay in character." It's on the first screen both ways.
 - **A link that's run out** says so, and to ask your friend for another. The fire goes back to strangers.
 - **Already signed in?** A link skips to choosing who to bring. Without one you never see this screen: you land in The Lantern.
 
@@ -64,12 +68,12 @@ name and a list of people. Until then, someone who can't host gets the character
 
 > "Say something for whoever comes down the road next."
 
-- **When we ask** (*proposed*): whoever makes an invite, as they make it. Everyone else once, after a few days in the group. From then on it's in the group's page,
+- **When we ask:** whoever makes an invite, as they make it. Everyone else once, after a few days in the group (the wait is *proposed*). From then on it's in the group's page,
   to change or take down.
 - **Short:** ten seconds (*proposed*). They hear it back before it's kept.
 - **We say who'll hear it, before they record:** "Anyone with your group's invite link can hear this, and see Bramble's name and face."
 - **Nobody's at the fire unless they've said yes.** That covers the character's name and how they look. Somebody who says yes without leaving a line sits quietly.
-- **Never anyone's own name, handle or account,** except whoever sent the invite, who's named as their account shows them (*proposed*).
+- **Never anyone's own name, handle or account,** except whoever sent the invite, who's named as their account shows them.
 - **One line for each character in each group.** A new one replaces it.
 - **Up to three at the fire** (*proposed*): whoever sent it, then whoever left a line most recently.
 - **It's gone when they leave the group or take it down,** from Antiphony too, and a cancelled invite plays nothing. That's the rule in
@@ -119,6 +123,16 @@ above the wax, what's quoted.
   when you weren't in character.
 - **Once each.** Lessons are a list, like places and moments, and Bardcast keeps which ones somebody has had. Making a second character teaches nothing.
 
+**How it's built** (`screens/CreationChat.tsx`, `packages/domain/src/lessons.ts`):
+
+- **Three things are lessons:** talking as your character, replying, and "Your turn". The rest of the table is just how the screen always looks. Each is one line
+  above the wax, gone once they've said something with it there.
+- **The first three follow-ups show one each,** in that order, whatever they ask about. From the third on they're asked as "Your turn".
+- **In the chat** a lesson shows when it's useful: the first two as they talk to everyone, the third when a question from the DM is up.
+- **Bardcast keeps which ones somebody has had** (`lessons`), so they don't come back on another device or with a second character.
+- **Somebody hiding gives their first answer in the fog, before signing in,** and that screen still looks as it did. The chat starts with their answer in it.
+- **Not built: the stranger.** In the chat, "Only your DM" already says who hears it.
+
 ## Walking in
 
 They're not done when the character is finished. They're done when they've said something and somebody has answered.
@@ -145,7 +159,7 @@ They're not done when the character is finished. They're done when they've said 
 
 Each step ships by itself.
 
-1. **Making a character looks and works like the chat,** with the lessons, and the chat teaches whatever they skipped. Needs nothing else, and helps everyone who
+1. **Built, but for the stranger: making a character looks and works like the chat,** with the lessons, and the chat teaches whatever they skipped. Needs nothing else, and helps everyone who
    arrives.
 2. **The fire with your friends at it.** The two buttons, the sentence saying what this is, what a link shows, and saying yes to being there. Everyone
    sits quietly.
@@ -161,9 +175,3 @@ Each step ships by itself.
   sees it.
 - **Counted, without keeping what anyone said:** how many who open a link join, how many make a character, and how many say something in the chat.
 - **Done when** a friend who's never heard of Bardcast goes from the link to being answered in the chat without asking anybody what to do.
-
-## To agree
-
-1. **Who sent it: their own name, or their character's?** *Proposed:* their own. A new friend knows Dana, and may never have heard of Bramble.
-2. **Do we ask everyone for a line, or only whoever invites?** *Proposed:* everyone, once.
-3. **Is the plain sentence right?** "A group chat where you and your friends stay in character." It's the one thing on the page that isn't a story.

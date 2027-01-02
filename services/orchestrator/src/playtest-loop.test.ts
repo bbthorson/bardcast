@@ -131,6 +131,10 @@ describe("playtest loop: voice lifecycle, multi-player sync, R2 audio, and worke
 
     // Unauthenticated rejected
     expect((await app.request("/api/voice")).status).toBe(401);
+    expect((await app.request("/api/lessons")).status).toBe(401);
+    expect((await app.request("/api/lessons/reply", { method: "PUT", headers: alice })).status).toBe(204);
+    expect((await app.request("/api/lessons/made-up", { method: "PUT", headers: alice })).status).toBe(404);
+    expect(await (await app.request("/api/lessons", { headers: alice })).json()).toEqual({ learned: ["reply"] });
 
     // Before consent, linking PVC or training IVC returns 409
     expect((await app.request("/api/voice/pvc", { method: "POST", headers: alice, body: JSON.stringify({ sharingLink: "https://elevenlabs.io/app/share/u/v1" }) })).status).toBe(409);

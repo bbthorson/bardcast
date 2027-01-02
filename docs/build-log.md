@@ -260,7 +260,7 @@ Agreed 2027-01-01. The whole idea is in [`docs/group-chat.md`](group-chat.md), a
 - [ ] The chat's own page, and the DM running a campaign from the chat. The console goes.
 - [ ] Reactions and inspiration.
 - [ ] The chat looks like where the party is: Forest, then Caves, with Seas later ([`docs/lands.md`](lands.md)). Step 1, naming colours by purpose and making today's look Forest, is built.
-- [ ] Onboarding for a group chat ([`docs/onboarding.md`](onboarding.md)): friends at the fire, questions that teach the chat, and a first line.
+- [ ] Onboarding for a group chat ([`docs/onboarding.md`](onboarding.md)): friends at the fire, and a first line. Step 1, making a character in the chat with questions that teach it, is built.
 - [ ] Try Bluesky's group host, so a chat can be a real atproto group.
 
 ## Explicitly out of MVP
