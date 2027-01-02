@@ -53,6 +53,7 @@ export function TalkDock({
   mayTell,
   pressed,
   lesson,
+  opening,
   below,
   busy,
   party,
@@ -81,6 +82,8 @@ export function TalkDock({
   pressed: Seal | null;
   /** Something about the chat they haven't been shown yet. */
   lesson: string | null;
+  /** Something from the story to answer, for somebody who's just walked in. */
+  opening: string | null;
   /** Something new has arrived further down than they've read. */
   below: boolean;
   busy: boolean;
@@ -125,6 +128,7 @@ export function TalkDock({
       <div className={`flex min-h-11 items-center gap-3 px-4 ${busy && target.is !== "turn" ? "invisible" : ""}`}>
         <div className="flex min-w-0 flex-1 flex-col">
           {target.is === "turn" && <p className="line-clamp-2 font-display text-plain text-pretty">{target.prompt.title}</p>}
+          {opening && <p className="font-display text-plain text-pretty">{opening}</p>}
           {target.is === "reply" && (
             <p className="truncate text-small">
               Replying to {target.name}

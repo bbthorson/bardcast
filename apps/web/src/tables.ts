@@ -1,4 +1,4 @@
-import type { CampaignSummary, Chapter, ChatSummary, DeletedCampaignSummary, PartyReadiness, PromptAnswers, PromptWithAnswers } from "@bardcast/domain";
+import { isAnswered, type CampaignSummary, type Chapter, type ChatSummary, type DeletedCampaignSummary, type PartyReadiness, type PromptAnswers, type PromptWithAnswers } from "@bardcast/domain";
 import { useCallback, useEffect, useState } from "react";
 import {
   fetchCampaignDetail,
@@ -17,6 +17,8 @@ export interface Table extends CampaignSummary {
   chapters: Chapter[];
   /** The last chapter (by index) the signed-in player has played; 0 for none. */
   heardThrough: number;
+  /** They're playing in it, and haven't said anything yet. */
+  newHere: boolean;
   /** Null when the orchestrator couldn't say. */
   readiness: PartyReadiness | null;
   /** The signed-in player's character at this table, if they've brought one. */
@@ -72,11 +74,16 @@ async function loadTable(t: CampaignSummary, did: string): Promise<Table> {
     const names = Object.fromEntries((detail?.party ?? []).map((p) => [p.id, memberShortName(p)]));
     const mine = detail?.party.find((p) => p.player === did);
     prompts.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    return { ...t, isDm, prompts, chapters: detail?.chapters ?? [], heardThrough: detail?.heardThrough ?? 0, readiness, myCharacterId: mine && mine.id !== did ? mine.id : null, names, partial: false };
+    const myCharacterId = mine && mine.id !== did ? mine.id : null;
+    return { ...t, isDm, newHere: isNewHere(detail?.spoken, prompts, myCharacterId), prompts, chapters: detail?.chapters ?? [], heardThrough: detail?.heardThrough ?? 0, readiness, myCharacterId, names, partial: false };
   } catch {
-    return { ...t, isDm, prompts: [], chapters: [], heardThrough: 0, readiness: null, myCharacterId: null, names: {}, partial: true };
+    return { ...t, isDm, newHere: false, prompts: [], chapters: [], heardThrough: 0, readiness: null, myCharacterId: null, names: {}, partial: true };
   }
 }
+
+/** Somebody has brought a character, and not said a word or answered anything. An older server doesn't say, and then they aren't. */
+export const isNewHere = (spoken: boolean | undefined, prompts: PromptWithAnswers[], characterId: string | null, sent: ReadonlySet<string> = new Set()): boolean =>
+  spoken === false && characterId !== null && !prompts.some((p) => isAnswered(p, characterId, sent));
 
 /** The ones that haven't ended. */
 export const goingOn = (tables: Table[]): Table[] => tables.filter((t) => !t.campaign.endedAt);

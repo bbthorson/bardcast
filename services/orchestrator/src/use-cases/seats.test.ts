@@ -77,6 +77,29 @@ async function table(svc: CoreServices, extra: Partial<Campaign> = {}) {
 }
 
 describe("taking a seat", () => {
+  it("tells the others once when somebody new comes in, and not when they come back", async () => {
+    const svc = services();
+    const pushes: Array<[string, string, string]> = [];
+    svc.engagement = new PwaEngagementChannel({ apiBaseUrl: "http://test", sendPush: async ({ to, title, kind }) => void pushes.push([kind, to, title]) });
+    await made(svc, ALICE, "char.wren", "Wren Ashdown");
+    await table(svc, { party: [`at://${BOB}`] });
+    const sit = () => takeSeat(svc, { campaignId: TABLE, did: ALICE, characterId: "char.wren" });
+    await sit();
+    expect(pushes).toEqual(["did:plc:dm", BOB].map((to) => ["party", to, "Wren Ashdown just walked in"]));
+    await sit();
+    await leaveCampaign(svc, { campaignId: TABLE, did: ALICE, by: "player" });
+    pushes.length = 0;
+    await sit();
+    expect(pushes).toEqual([]);
+
+    // They're in, even if nobody can be told.
+    await made(svc, "did:plc:cara", "char.cara", "Cara");
+    svc.engagement.notify = async () => Promise.reject(new Error("down"));
+    await takeSeat(svc, { campaignId: TABLE, did: "did:plc:cara", characterId: "char.cara" });
+    expect(await partyOf(svc, TABLE)).toHaveLength(3);
+    expect((await svc.store.listFailures()).map((f) => f.kind)).toEqual(["alerts"]);
+  });
+
   it("branches a seat from the character's sheet, reset to the table's level", async () => {
     const svc = services();
     await made(svc, ALICE, "char.wren", "Wren", 5);

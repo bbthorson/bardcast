@@ -12,7 +12,7 @@ import type { AtUri, Did } from "@bardcast/domain";
  */
 
 /** Something worth telling people about. */
-export type NoticeAbout = "question" | "answered" | "reply" | "asked" | "chat" | "place" | "episode" | "secret" | "left" | "removed" | "started" | "ended" | "reopened" | "out" | "deleted" | "restored" | "failure";
+export type NoticeAbout = "question" | "answered" | "reply" | "asked" | "chat" | "place" | "episode" | "secret" | "arrived" | "left" | "removed" | "started" | "ended" | "reopened" | "out" | "deleted" | "restored" | "failure";
 
 export interface Notice {
   about: NoticeAbout;

@@ -30,6 +30,8 @@ const WORDING: Record<NoticeAbout, { kind: AlertKind; heading: (n: Notice) => st
   chat: { kind: "chat", heading: (n) => `${n.title ?? "Someone"} is talking`, body: (n) => n.campaignTitle },
   // Never who told it: someone may be looking over the DM's shoulder.
   secret: { kind: "secret", heading: () => "A player told you a secret", body: (n) => n.campaignTitle },
+  // `title` is the character who's new.
+  arrived: { kind: "party", heading: (n) => `${n.title ?? "Someone"} just walked in`, body: (n) => n.campaignTitle },
   // `title` is who left, for the DM.
   left: { kind: "party", heading: (n) => `${n.title ?? "A player"} has left`, body: (n) => n.campaignTitle },
   // For them: anything in their own account is still theirs.

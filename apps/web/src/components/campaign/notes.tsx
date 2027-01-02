@@ -1,4 +1,4 @@
-import { HexKey, Notice, PlayGlyph } from "@bardcast/app-kit";
+import { Button, HexKey, Notice, PlayGlyph } from "@bardcast/app-kit";
 import { color } from "@bardcast/brand";
 import type { ChatNote } from "@bardcast/domain";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -99,6 +99,24 @@ export function PlayThrough({ notes, renew, onPlaying, children }: { notes: Chat
 
   const value = useMemo(() => ({ ...now, toggle: player.toggle, seek: player.seek }), [now, player]);
   return <Notes value={value}>{children}</Notes>;
+}
+
+/** Catch up from here, one going on to the next. */
+export function ListenFrom({ note, children }: { note: ChatNote; children: ReactNode }) {
+  const playing = useContext(Notes)!;
+  return (
+    <Button
+      look="sheet"
+      className="self-center"
+      onClick={() => {
+        if (playing.uri) return playing.toggle(playing.uri);
+        document.getElementById(note.uri)?.scrollIntoView();
+        playing.toggle(note.uri);
+      }}
+    >
+      {playing.going ? "Pause" : playing.uri ? "Go on" : children}
+    </Button>
+  );
 }
 
 /** One voice note, on a line: play it, whose it is (`children`), and how far it's got. Its words go under it. */

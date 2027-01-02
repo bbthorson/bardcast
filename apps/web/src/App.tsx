@@ -347,6 +347,7 @@ function SignedIn({
             onAnswered={onAnswered}
             mySeal={mySeal}
             voice={voice}
+            alerts={alerts}
             heard={heard.get(place.campaignId) ?? 0}
             onHeard={onHeard}
             episode={Number(query.get("episode")) || undefined}

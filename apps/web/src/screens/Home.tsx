@@ -292,7 +292,8 @@ export function Home({
             </Sheet>
           )}
 
-          {hasTables && answered.length === 0 && (alerts.state === "off" || alerts.state === "install") && (
+          {/* Not to somebody who hasn't said anything: there's nothing to hear back yet. */}
+          {tables.some((t) => !t.newHere) && answered.length === 0 && (alerts.state === "off" || alerts.state === "install") && (
             <div className="card">
               <AlertsControl alerts={alerts} />
             </div>

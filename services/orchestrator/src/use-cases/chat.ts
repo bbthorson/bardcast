@@ -1,4 +1,4 @@
-import { campaignPath, chapterPost, PATH_POST, TABLE_POST, type Campaign, type Chapter, type ChatNote, type ChatPage, type ChatPost, type Prompt, type TalkNote } from "@bardcast/domain";
+import { campaignPath, chapterPost, FIRST_LAND, LANDS, PATH_POST, TABLE_POST, type Campaign, type Chapter, type ChatNote, type ChatPage, type ChatPost, type Prompt, type TalkNote } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
 import { reportFailure } from "./failures.js";
 import { pathNow, speaksAs } from "./path.js";
@@ -42,8 +42,8 @@ const toNote = (player: string, r: { uri: string; createdAt: string; audioUrl?: 
 });
 
 /** A page of the campaign's chat, as this member may see it: the newest, or the one before `before`. */
-export async function chatPage(svc: CoreServices, input: { campaignId: string; campaign: Campaign; reader: Reader; before?: string; /** Everything in the order it was said, rather than replies under posts. */ stream?: boolean }): Promise<ChatPage> {
-  const { campaignId, campaign, reader, before, stream = false } = input;
+export async function chatPage(svc: CoreServices, input: { campaignId: string; campaign: Campaign; reader: Reader; before?: string; /** Everything in the order it was said, rather than replies under posts. */ stream?: boolean; /** When each character came in, too. */ arrivals?: boolean }): Promise<ChatPage> {
+  const { campaignId, campaign, reader, before, stream = false, arrivals = false } = input;
   const [allPrompts, chapters, places, party, secrets, talk] = await Promise.all([
     svc.store.listPrompts(campaignId),
     svc.store.listChapters(campaignId),
@@ -91,6 +91,11 @@ export async function chatPage(svc: CoreServices, input: { campaignId: string; c
     const at = allPrompts.filter((p) => p.antiphonyPromptUri && asked.has(p.antiphonyPromptUri)).reduce((first, p) => (p.createdAt < first ? p.createdAt : first), place.openedAt);
     if (here(at)) posts.push({ key: `place.${place.index}`, kind: "place", place: place.name, at });
   }
+  if (arrivals) {
+    for (const { id, player, profile, seat } of party) {
+      if (profile && seat && here(seat.createdAt)) posts.push({ key: `arrived.${id}`, kind: "arrival", at: seat.createdAt, arrived: { player, line: LANDS[FIRST_LAND].arrival } });
+    }
+  }
   for (const s of secrets) {
     const player = party.find((m) => m.id === s.characterId)?.player;
     if (player && here(s.createdAt)) posts.push({ key: s.replyUri, kind: "secret", at: s.createdAt, note: toNote(player, { ...s, uri: s.replyUri }) });
@@ -111,6 +116,17 @@ export async function chatPage(svc: CoreServices, input: { campaignId: string; c
   } else await addReplies(svc, campaignId, posts, talk, reader.did);
   const path = before ? undefined : pathNow({ places, chapters, party, talk, reader: reader.did, now: svc.clock() });
   return { posts, ...(older ? { older } : {}), ...(path ? { path } : {}) };
+}
+
+/**
+ * Whether they've ever said anything here: talked, told a secret, or answered
+ * something we've since learned from. One they've only just answered may not
+ * count yet, but the app sees those in the questions.
+ */
+export async function hasSpoken(svc: CoreServices, campaignId: string, member: Pick<PartyMember, "player" | "seat">): Promise<boolean> {
+  if (member.seat?.sourceReplies.length) return true;
+  const [talk, secrets, whisper] = await Promise.all([svc.store.listTalk(campaignId), svc.store.listKeptAnswers(campaignId), svc.store.getWhisper(campaignId, member.player)]);
+  return whisper !== null || secrets.some((k) => k.player === member.player) || talk.some((t) => t.player === member.player);
 }
 
 const none = () => ({ count: 0, latest: [] as ChatNote[] });

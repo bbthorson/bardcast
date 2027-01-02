@@ -1,4 +1,5 @@
 import {
+  campaignPath,
   type Campaign,
   type CampaignSeat,
   type CharacterProfile,
@@ -10,6 +11,7 @@ import type { CoreServices } from "../ports/index.js";
 import { accessChanged } from "./access-changes.js";
 import { changeCampaign } from "./campaign.js";
 import { joinChatOf } from "./chats.js";
+import { reportFailure } from "./failures.js";
 import { accountCopyOf } from "./publish-character.js";
 import { currentSheet } from "./sheets.js";
 
@@ -119,7 +121,8 @@ export async function takeSeat(
   const current = await currentSheet(svc, input.characterId);
   if (!current) throw new SeatError(`${profile.displayName} has no sheet yet`, "conflict");
 
-  const { closedAt: left, ...before } = (await svc.store.getSeat(input.campaignId, input.characterId)) ?? {};
+  const sat = await svc.store.getSeat(input.campaignId, input.characterId);
+  const { closedAt: left, ...before } = sat ?? {};
   // TODO(bardcast): once players can bring progress home, this seat must remember what they already did.
   const seat = left ? (before as CampaignSeat) : joinCampaign({
     campaign: `at://${input.campaignId}`,
@@ -134,7 +137,21 @@ export async function takeSeat(
   await svc.store.putSeat(input.campaignId, input.characterId, seat);
 
   if (!inParty) await joinParty(svc, input.campaignId, input.did);
+  if (!sat) await tellOfArrival(svc, { campaignId: input.campaignId, campaign, did: input.did, name: profile.displayName });
   return { characterId: input.characterId, seat };
+}
+
+/** Once, when somebody new sits down. Coming back isn't news. */
+async function tellOfArrival(svc: CoreServices, input: { campaignId: string; campaign: Campaign; did: string; name: string }): Promise<void> {
+  const { campaignId, campaign, did, name } = input;
+  const audience = [...new Set([campaign.dm, ...campaign.party.map((uri) => uri.replace(/^at:\/\//, ""))])].filter((d) => d !== did) as `did:${string}`[];
+  if (audience.length === 0) return;
+  // They're in, whether or not anyone's phone rings.
+  try {
+    await svc.engagement.notify({ about: "arrived", ref: `arrived.${campaignId}.${did}`, campaignTitle: campaign.title, title: name, url: campaignPath(campaignId), audience });
+  } catch (err) {
+    await reportFailure(svc, "alerts", campaignId, err);
+  }
 }
 
 /** The player's own characters that can take a seat: saved, with a sheet. */
