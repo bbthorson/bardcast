@@ -122,6 +122,8 @@ export interface RenderedAudio {
  * First adapter is a TTS provider; long renders likely run as a background job.
  */
 export interface AudioRenderer {
+  /** Voices for characters whose players haven't given theirs. Without any, they're spoken in the narrator's. */
+  readonly stockVoices?: readonly string[];
   render(input: RenderChapterInput): Promise<RenderedAudio>;
   /** Speak one line, e.g. a narrator question in session zero or a casting audition line. */
   renderLine(input: RenderLineInput): Promise<RenderedLine>;

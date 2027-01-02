@@ -11,10 +11,10 @@ interface VoiceActions {
   busy: boolean;
   error: string | null;
   notice: string | null;
-  startClone: () => Promise<void>;
-  trainIvc: () => Promise<void>;
-  linkPvc: (sharingLink: string) => Promise<void>;
-  revoke: () => Promise<void>;
+  startClone: () => Promise<boolean>;
+  trainIvc: () => Promise<boolean>;
+  linkPvc: (sharingLink: string) => Promise<boolean>;
+  revoke: () => Promise<boolean>;
 }
 
 export function VoiceClone({
@@ -113,7 +113,7 @@ const CONSENT_TERMS: { title: string; body: string }[] = [
   },
   {
     title: "Taking it back",
-    body: "Revoke whenever you like. We delete the clone at ElevenLabs and stop using your voice in new chapters. Chapters already told stay as they are, and your recordings stay where they are.",
+    body: "Revoke whenever you like. We delete the clone at ElevenLabs and stop using your voice in new chapters: your character speaks in a stock voice instead. Chapters already told stay as they are, and your recordings stay where they are.",
   },
 ];
 
@@ -263,7 +263,7 @@ function Ready({
         <div role="group" aria-labelledby="revoke-question" className="flex flex-col gap-2.5 border-t border-t-on-line pt-4">
           <h3 id="revoke-question" className="type-h3">Delete your voice clone?</h3>
           <p className="type-muted">
-            We'll delete the clone at ElevenLabs and stop using your voice in new chapters. Chapters already told keep it, and your recordings stay where
+            We'll delete the clone at ElevenLabs and stop using your voice in new chapters: your character speaks in a stock voice instead. Chapters already told keep it, and your recordings stay where
             they are.
           </p>
           <div className="flex flex-wrap gap-3">

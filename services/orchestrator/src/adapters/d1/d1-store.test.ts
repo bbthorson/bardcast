@@ -328,6 +328,14 @@ describe("D1Store (node:sqlite stand-in)", () => {
     expect(await store.getSealImprint("did:plc:b")).toBeNull();
   });
 
+  it("keeps what each player has been shown about the chat, once each", async () => {
+    await store.learnLesson("did:plc:a", "reply");
+    await store.learnLesson("did:plc:a", "reply");
+    await store.learnLesson("did:plc:a", "your_turn");
+    expect((await store.getLessons("did:plc:a")).sort()).toEqual(["reply", "your_turn"]);
+    expect(await store.getLessons("did:plc:b")).toEqual([]);
+  });
+
   it("remembers the furthest chapter a player has played", async () => {
     expect(await store.getHeard("camp.h", "did:plc:a")).toBe(0);
     await store.putHeard("camp.h", "did:plc:a", 3);

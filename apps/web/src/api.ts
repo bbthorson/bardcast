@@ -39,6 +39,8 @@ import {
   type PromptAnswer,
   type PromptWithAnswers,
   type SealImprint,
+  type LessonId,
+  LessonsResponse,
   type SrdClass,
 } from "@bardcast/domain";
 import { campaignPath, fileUrl, find, request, send } from "./request.js";
@@ -251,6 +253,15 @@ export async function fetchSealApi(): Promise<SealImprint | null> {
 
 export function pressSealApi(imprint: SealImprint): Promise<void> {
   return send("/api/seal", { method: "POST", json: { imprint } });
+}
+
+/** What they've been shown about the chat (packages/domain/src/lessons.ts). */
+export async function fetchLessons(): Promise<string[]> {
+  return (await request("/api/lessons", LessonsResponse)).learned;
+}
+
+export function learnLessonApi(lesson: LessonId): Promise<void> {
+  return send(`/api/lessons/${lesson}`, { method: "PUT" });
 }
 
 /** The key a browser subscribes to alerts with, and whether this player runs Bardcast. */

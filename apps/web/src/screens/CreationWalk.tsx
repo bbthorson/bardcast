@@ -43,7 +43,7 @@ function useTravel(goal: number, still: boolean): { up: number; walking: boolean
 }
 
 /** The woods behind session zero: whoever they're making, walking up to the tavern as they answer. */
-export function CreationWalk({ id, creation, hue, entering }: { id: string; creation: Pick<Creation, "status" | "turns" | "settled" | "name">; hue: number; /** Kept: in they go. */ entering: boolean }) {
+export function CreationWalk({ id, creation, hue, entering, lift = 0 }: { id: string; creation: Pick<Creation, "status" | "turns" | "settled" | "name">; hue: number; /** Kept: in they go. */ entering: boolean; /** How tall what covers the bottom of the screen is, so they stand on top of it. */ lift?: number }) {
   const still = useReducedMotion();
   const { vw, vh } = useViewport();
   const lead = vh - FROM_BOTTOM;
@@ -64,27 +64,29 @@ export function CreationWalk({ id, creation, hue, entering }: { id: string; crea
 
   return (
     <div aria-hidden className="fixed inset-0 -z-1 overflow-hidden" style={{ background: forestScene.ground }}>
-      <div className="absolute inset-0 will-change-transform" style={{ transform: `translate3d(0,${view.toFixed(1)}px,0)` }}>
-        <Woods ground={ground} />
-        <VoiceSmoke ground={ground} lane={-0.35} tint={scene.smokeBone} from={90} heard />
-        <VoiceSmoke ground={ground} lane={0.7} tint={scene.smoke(hue)} from={150} heard={spoken} />
-        <svg width={1} height={1} className="absolute left-1/2 overflow-visible" style={{ top: lead - TRAIL.length - TO_DOOR }}>
-          <TavernOutside open={creation.status !== "talking"} />
+      <div className={`absolute inset-0 ${still || !lift ? "" : "transition-transform duration-300"}`} style={{ transform: `translateY(${-lift}px)` }}>
+        <div className="absolute inset-0 will-change-transform" style={{ transform: `translate3d(0,${view.toFixed(1)}px,0)` }}>
+          <Woods ground={ground} />
+          <VoiceSmoke ground={ground} lane={-0.35} tint={scene.smokeBone} from={90} heard />
+          <VoiceSmoke ground={ground} lane={0.7} tint={scene.smoke(hue)} from={150} heard={spoken} />
+          <svg width={1} height={1} className="absolute left-1/2 overflow-visible" style={{ top: lead - TRAIL.length - TO_DOOR }}>
+            <TavernOutside open={creation.status !== "talking"} />
+          </svg>
+          {view < vh && (
+            <div className="absolute left-1/2 h-45 w-41 -translate-x-47.5 scale-80" style={{ top: lead - 130 }}>
+              <Fire motion={!still} />
+            </div>
+          )}
+        </div>
+        <svg
+          width={1}
+          height={1}
+          className="absolute top-0 left-1/2 overflow-visible"
+          style={{ transform: `translate(${trailX(TRAIL, view).toFixed(1)}px,${(lead - past).toFixed(1)}px)`, opacity: 1 - clamp((past - TO_DOOR * 0.75) / (TO_DOOR * 0.25)) }}
+        >
+          <Pose look={lookOf(id)} made={made} cloak={voiceColor(hue)} edge={placeScene.cutout.me} step={walking ? Math.floor(up / 13) : 0} back={walking || entering} />
         </svg>
-        {view < vh && (
-          <div className="absolute left-1/2 h-45 w-41 -translate-x-47.5 scale-80" style={{ top: lead - 130 }}>
-            <Fire motion={!still} />
-          </div>
-        )}
       </div>
-      <svg
-        width={1}
-        height={1}
-        className="absolute top-0 left-1/2 overflow-visible"
-        style={{ transform: `translate(${trailX(TRAIL, view).toFixed(1)}px,${(lead - past).toFixed(1)}px)`, opacity: 1 - clamp((past - TO_DOOR * 0.75) / (TO_DOOR * 0.25)) }}
-      >
-        <Pose look={lookOf(id)} made={made} cloak={voiceColor(hue)} edge={placeScene.cutout.me} step={walking ? Math.floor(up / 13) : 0} back={walking || entering} />
-      </svg>
     </div>
   );
 }

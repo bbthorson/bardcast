@@ -1,6 +1,7 @@
 # Arriving: the mist and the tavern
 
-**Status: the tavern as home (build order, step 1) is built. The rest is a script to react to, 2026-12-23.** How someone new gets from the home
+**Status: the tavern as home (build order, step 1) is built. The rest is a script to react to, 2026-12-23.** **What happens next is planned in
+[`onboarding.md`](onboarding.md)**, which changes how somebody with an invite arrives, and where it ends. How someone new gets from the home
 page to a character, and where everyone lands after signing in.
 
 ## What we decided
@@ -104,8 +105,8 @@ Then the moment the whole thing is for: **something they said, and what it says 
 
 ### 5. The road
 
-Character creation as it is now: a question at a time, clothes with the class, a face with the name, and
-"Should Bramble sound like you?" once there's a name. Leave whenever; it waits.
+Character creation as it is now: a question at a time, clothes with the class, a face with the name.
+Leave whenever; it waits. Cloning their voice isn't asked about until there's an episode to make.
 
 If their account already has an rpg.actor character, somebody passes with a lantern before the second
 question:

@@ -30,6 +30,8 @@ export interface ElevenLabsAudioRendererConfig {
    */
   gateway?: AiGatewayConfig;
   defaultNarratorVoiceId?: string;
+  /** Voices for characters whose players haven't given theirs. Defaults to `STOCK_VOICES`. */
+  stockVoiceIds?: readonly string[];
   /** Default ElevenLabs model id. Defaults to `"eleven_v4"`. */
   modelId?: string;
   /** Optional explicit ElevenLabs `output_format` query parameter (e.g. `"mp3_44100_128"`). */
@@ -41,6 +43,12 @@ export interface ElevenLabsAudioRendererConfig {
   storage?: AudioStorageAdapter;
   fetchImpl?: typeof fetch;
 }
+
+/**
+ * Talia, Darian and Warren: three ElevenLabs suggested when its default voices
+ * ended on 2026-12-31. They're in its Voice Library, which needs a paid plan.
+ */
+export const STOCK_VOICES = ["OZ0L6eISlOejga3XjDFt", "gOupLcAkjEnguROwi4oS", "7QN34D2r3hCNwbOYIeK0"] as const;
 
 const SCENE_BREAK_RE = /^\s*(?:-{3,}|\*{3,}|(?:\*\s+){2,}\*)\s*$/;
 
@@ -116,6 +124,7 @@ function computePauseMs(
  * 5. Cloudflare AI Gateway pass-through and R2/S3 persistence (or base64 data URI fallback).
  */
 export class ElevenLabsAudioRenderer implements AudioRenderer {
+  readonly stockVoices: readonly string[];
   private readonly baseUrl: string;
   private readonly fetchImpl: typeof fetch;
   private readonly defaultNarratorVoiceId: string;
@@ -131,6 +140,7 @@ export class ElevenLabsAudioRenderer implements AudioRenderer {
     this.fetchImpl = config.fetchImpl ?? ((...args) => globalThis.fetch(...args));
     // Default narrator voice: Rachel (calm, clear storytelling)
     this.defaultNarratorVoiceId = config.defaultNarratorVoiceId ?? "21m00Tcm4TlvDq8ikWAM";
+    this.stockVoices = config.stockVoiceIds?.length ? config.stockVoiceIds : STOCK_VOICES;
     this.modelId = config.modelId ?? "eleven_v4";
     this.outputFormat = config.outputFormat;
     this.defaultStability = config.defaultStability ?? 0.5;

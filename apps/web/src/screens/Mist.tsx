@@ -11,7 +11,7 @@ import { Road } from "./landing/Road.js";
 const STUCK_MS = 10_000;
 
 /** Who's asking, by what they ask. */
-const ASKERS = {
+export const ASKERS = {
   nobody: { ...CAST.voice, title: "Someone is out here with you.", says: "I can hear you, but I can't see you." },
   road: { ...CAST.mara, title: "Mara is out here with you.", says: "I can hear you, stray, but I can't see you." },
 } satisfies Record<OpenerId, { name: string; hue: number; title: string; says: string }>;
@@ -23,7 +23,7 @@ const REPLIES = {
 } as const;
 
 /** Something said to you in the mist. */
-export function Said({ opener, children }: { opener: OpenerId; children: ReactNode }) {
+function Said({ opener, children }: { opener: OpenerId; children: ReactNode }) {
   const { name, hue } = ASKERS[opener];
   return (
     <Speech who={name} hue={hue}>
@@ -32,8 +32,8 @@ export function Said({ opener, children }: { opener: OpenerId; children: ReactNo
   );
 }
 
-/** What the voice says before the first question, the question itself (`children`, if it isn't in the dock), and a hint if they're stuck. */
-export function InTheMist({ opener, invited = false, children }: { opener: OpenerId; invited?: boolean; children?: ReactNode }) {
+/** What the voice says before the first question, and a hint if they're stuck. */
+function InTheMist({ opener, invited }: { opener: OpenerId; invited: boolean }) {
   const [stuck, setStuck] = useState(false);
   useEffect(() => {
     const timer = window.setTimeout(() => setStuck(true), STUCK_MS);
@@ -47,7 +47,6 @@ export function InTheMist({ opener, invited = false, children }: { opener: Opene
       <Said opener={opener}>
         {invited && "They're waiting for you. "}Hold on. {ASKERS[opener].says}
       </Said>
-      {children}
       <div role="status" className="flex flex-col">
         {stuck && <Said opener={opener}>Doesn't have to be true yet. Say the first thing.</Said>}
       </div>
@@ -94,7 +93,6 @@ export function Mist({ invited, asked, onSignIn, onHost, onLeave }: { invited: b
           ) : (
             <>
               <QuestionSheet
-                apart
                 asked={{ text: OPENERS[opener] }}
                 answer={{
                   sendLabel: "That's my answer",

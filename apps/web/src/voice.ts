@@ -7,7 +7,7 @@ import { request } from "./request.js";
  *
  * One voice profile per player (keyed by DID on the orchestrator). Consent is a
  * real, revocable gate: granting consent persists to D1, training an IVC sends
- * the player's session-zero recordings (or arms auto-cloning on first campaign
+ * what the player has recorded (or arms auto-cloning on their next campaign
  * reply), linking a PVC imports a private ElevenLabs share link, and revoking
  * deletes the model at ElevenLabs.
  */
@@ -44,15 +44,17 @@ export function useVoiceClone(did: string, simulated: boolean) {
     };
   }, [did, key, simulated]);
 
-  /** Make one change: hold the buttons, say what went wrong. */
+  /** Make one change: hold the buttons, say what went wrong. True if it worked. */
   const run = useCallback(async (change: () => Promise<{ profile: VoiceProfile | null }>) => {
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
       setProfile((await change()).profile);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -64,14 +66,14 @@ export function useVoiceClone(did: string, simulated: boolean) {
     [did, run],
   );
 
-  /** Train an Instant Voice Clone from the player's session-zero recordings (or arm auto-clone). */
+  /** Train an Instant Voice Clone from what the player has recorded (or arm auto-clone). */
   const trainIvc = useCallback(
     () =>
       run(async () => {
         const res = await request("/api/voice/ivc", TrainVoiceResponse, { method: "POST", json: {}, did, failed: "We couldn't build your voice. Try again." });
         setNotice(
           !res.trained
-            ? "No recordings yet. We'll build your voice from your first recorded answer."
+            ? "No recordings yet. We'll build your voice from the next answer you record."
             : res.sampleCount > 0
               ? `Built your voice from ${res.sampleCount} ${res.sampleCount === 1 ? "recording" : "recordings"}.`
               : "Your voice is ready.",
@@ -88,13 +90,19 @@ export function useVoiceClone(did: string, simulated: boolean) {
     [did, run],
   );
 
+  /** No to a clone, before there is one: their character speaks in a stock voice. */
+  const sayNo = useCallback(
+    () => run(() => request("/api/voice", VoiceResponse, { method: "DELETE", did, failed: "We couldn't save that. Try again." })),
+    [did, run],
+  );
+
   /** Honour a consent revocation: delete the provider clone and unlink. */
   const revoke = useCallback(
     () => run(() => request("/api/voice", VoiceResponse, { method: "DELETE", did, failed: "We couldn't delete your voice. Try again." })),
     [did, run],
   );
 
-  return { profile, loading, loadFailed, reload, busy, error, notice, startClone, trainIvc, linkPvc, revoke };
+  return { profile, loading, loadFailed, reload, busy, error, notice, startClone, trainIvc, linkPvc, sayNo, revoke };
 }
 
 const LABEL: Record<VoiceProfile["status"], string> = {

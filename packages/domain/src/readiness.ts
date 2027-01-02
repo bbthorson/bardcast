@@ -21,7 +21,7 @@ export const ReadinessThresholds = z.object({
   minTraitConfidence: z.number().int().min(0).max(100).default(60),
   /** Min exemplars (or a trained modelRef) before behavior counts as ready. */
   minBehaviorExemplars: z.number().int().min(0).default(8),
-  /** Voice must be ready + consented. */
+  /** Everyone has said whether their character speaks in their own voice, and a yes has become one. */
   requireVoice: z.boolean().default(true),
 });
 export type ReadinessThresholds = z.infer<typeof ReadinessThresholds>;
@@ -32,12 +32,12 @@ export const DEFAULT_THRESHOLDS: ReadinessThresholds = ReadinessThresholds.parse
 export const READINESS_PRESETS = {
   playtest: {
     label: "Quick start",
-    about: "One answer and a voice each is enough.",
+    about: "One answer each is enough.",
     thresholds: ReadinessThresholds.parse({ minConfidentTraits: 0, minBehaviorExemplars: 1 }),
   },
   standard: {
     label: "Full",
-    about: `${DEFAULT_THRESHOLDS.minConfidentTraits} traits, ${DEFAULT_THRESHOLDS.minBehaviorExemplars} answers and a voice each, so characters sound more like themselves.`,
+    about: `${DEFAULT_THRESHOLDS.minConfidentTraits} traits, ${DEFAULT_THRESHOLDS.minBehaviorExemplars} answers each, so characters sound more like themselves.`,
     thresholds: DEFAULT_THRESHOLDS,
   },
 } as const satisfies Record<string, { label: string; about: string; thresholds: ReadinessThresholds }>;
@@ -115,14 +115,20 @@ export function evaluateCharacter(
       : `${exemplars}/${thresholds.minBehaviorExemplars} behavior exemplars`,
   };
 
+  // A no is an answer: they speak in a stock voice, and the episode goes on.
+  const saidNo = signal.voice?.consent === false;
   const voiceReady = (signal.voice?.status === "ivc" || signal.voice?.status === "pvc") && signal.voice?.consent === true;
   const voice: AxisStatus = {
-    ready: !thresholds.requireVoice || voiceReady,
-    progress: voiceReady ? 1 : 0,
+    ready: !thresholds.requireVoice || voiceReady || saidNo,
+    progress: voiceReady || saidNo ? 1 : 0,
     detail: thresholds.requireVoice
       ? voiceReady
-        ? `voice clone active (${signal.voice?.status})`
-        : `voice ${signal.voice?.status ?? "missing"}${signal.voice && !signal.voice?.consent ? " (no consent)" : ""}`
+        ? "voice ready"
+        : !signal.voice
+          ? "hasn't said yet"
+          : saidNo
+            ? "a stock voice: they said no to a clone"
+            : "needs one more recorded answer"
       : "voice not required",
   };
 

@@ -52,6 +52,7 @@ const svc = buildServices({
   ...(databaseUrl !== undefined ? { databaseUrl } : {}),
   ...(elevenLabsApiKey !== undefined ? { elevenLabsApiKey } : {}),
   ...(defaultNarratorVoiceId !== undefined ? { defaultNarratorVoiceId } : {}),
+  ...(process.env["ELEVENLABS_STOCK_VOICE_IDS"] !== undefined ? { stockVoiceIds: process.env["ELEVENLABS_STOCK_VOICE_IDS"] } : {}),
   ...(cloudflareAccountId !== undefined ? { cloudflareAccountId } : {}),
   ...(cloudflareAiToken !== undefined ? { cloudflareAiToken } : {}),
   ...(decisionModel !== undefined ? { decisionModel } : {}),

@@ -1,6 +1,6 @@
 import { Button, Page, Sheet } from "@bardcast/app-kit";
 import { voice as lines, voiceHues } from "@bardcast/brand";
-import { answersOf, myQuestions, type ChatSummary, type Player, type RpgActorSpriteView, type VoiceProfile } from "@bardcast/domain";
+import { answersOf, myQuestions, type ChatSummary, type Player, type RpgActorSpriteView } from "@bardcast/domain";
 import { useMemo } from "react";
 import { goingOn, newEpisodes, waitingOn, type Table } from "../tables.js";
 import type { Alerts } from "../alerts.js";
@@ -29,10 +29,10 @@ export interface UpNextAction {
 }
 
 /**
- * What needs you now, derived from your tables and your voice seal. Order is
+ * What needs you now, derived from your tables. Order is
  * priority: episodes you haven't heard (the next question may follow from one),
  * then the DM's open questions to you, then campaigns your friends have started,
- * then tables you run with nobody in them, then your voice seal.
+ * then tables you run with nobody in them. Your voice is asked for in the chat, when there's an episode to make.
  */
 export function upNextActions(
   player: Player,
@@ -41,8 +41,6 @@ export function upNextActions(
   sent: ReadonlySet<string>,
   /** Chapters played since the page loaded, by campaign. */
   heard: ReadonlyMap<string, number>,
-  /** "unknown" while it loads, or if it didn't: don't tell someone to set up a voice they may have. */
-  voice: VoiceProfile | null | "unknown",
   chats: ChatSummary[] = [],
 ): UpNextAction[] {
   const actions: UpNextAction[] = [];
@@ -105,18 +103,6 @@ export function upNextActions(
         href: path.campaign(t.id),
       });
     }
-  }
-
-  // Only where there's a story to tell in it. A campaign can be friends talking, and never want more.
-  if (goingOn(tables).some((t) => t.prompts.length > 0 || t.chapters.length > 0) && voice !== "unknown" && (!voice || voice.status === "unlinked")) {
-    actions.push({
-      key: "voice",
-      context: "your voice",
-      title: "Set up your voice",
-      body: "Chapters are told in the party's own voices. Yours isn't ready yet.",
-      cta: "Set up my voice",
-      href: path.voice,
-    });
   }
 
   return actions;

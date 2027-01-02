@@ -134,7 +134,7 @@ into the loop. `apps/web` is the live PWA; `packages/engagement/src/adapters/blu
 
 - Shared types live in `@bardcast/domain` and are imported everywhere. Don't redefine them per app.
 - Content that comes in variations is data in `@bardcast/domain`, not code: places (`PLACE_TEMPLATES`),
-  ready-written moments (`MOMENT_LIBRARY`), lands (`LANDS`), readiness levels (`READINESS_PRESETS`), alert kinds
+  ready-written moments (`MOMENT_LIBRARY`), lands (`LANDS`), readiness levels (`READINESS_PRESETS`), what the chat explains once (`LESSONS`), alert kinds
   (`ALERT_KINDS`). Add an entry; the typecheck and tests say if anything else is needed. Make a new
   template only when a second example is really coming.
 - What a new page is built from (`Page`, `Section`, `Sheet`, `Button`, `Field`, `Notice`, `Dialog`, the

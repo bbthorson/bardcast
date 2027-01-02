@@ -5,6 +5,7 @@ export * from "./Dialog.js";
 export * from "./failures.js";
 export * from "./Field.js";
 export * from "./HearAnswers.js";
+export * from "./HearIt.js";
 export * from "./motion.js";
 export * from "./Notice.js";
 export * from "./orchestrator.js";

@@ -506,6 +506,15 @@ export class D1Store implements Store {
     return this.one<SealImprint>("SELECT data FROM seal_imprints WHERE player_did = ?1", playerDid);
   }
 
+  async getLessons(playerDid: string): Promise<string[]> {
+    const { results } = await this.db.prepare("SELECT lesson FROM lessons WHERE player_did = ?1").bind(playerDid).all<{ lesson: string }>();
+    return results.map((r) => r.lesson);
+  }
+
+  async learnLesson(playerDid: string, lesson: string): Promise<void> {
+    await this.exec("INSERT INTO lessons (player_did, lesson) VALUES (?1, ?2) ON CONFLICT DO NOTHING", playerDid, lesson);
+  }
+
   async putSealImprint(playerDid: string, imprint: SealImprint): Promise<void> {
     await this.exec(
       `INSERT INTO seal_imprints (player_did, data) VALUES (?1, ?2)

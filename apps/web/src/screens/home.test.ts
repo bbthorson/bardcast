@@ -24,18 +24,18 @@ it("keeps a corner for a character you've started on, and none for one you haven
   expect(whoIsIn(undefined, { made: [made("blank", "talking", false), made("half", "talking")], imported: [] })).toEqual({ party: [], atBar: [], unfinished: "half" });
 });
 
-it("leaves friends who are only talking alone, until there's a story", () => {
+it("never asks for a voice here, story or not", () => {
   const me = { did: "did:plc:me" } as Player;
   const table = (more: Partial<Table>) => ({ id: "campaign.x", campaign: { title: "X", party: ["at://did:plc:me"] }, isDm: true, prompts: [], chapters: [], heardThrough: 0, names: {}, myCharacterId: null, partial: false, ...more }) as unknown as Table;
-  const keys = (t: Table) => upNextActions(me, [t], new Set(), new Map(), null).map((a) => a.key);
+  const keys = (t: Table) => upNextActions(me, [t], new Set(), new Map()).map((a) => a.key);
   expect(keys(table({}))).toEqual([]);
-  expect(keys(table({ prompts: [{}] as unknown as Table["prompts"] }))).toEqual(["voice"]);
+  expect(keys(table({ prompts: [{}] as unknown as Table["prompts"] }))).toEqual([]);
 });
 
 it("asks nothing of you in a campaign that's ended, but still tells you of an episode you haven't heard", () => {
   const me = { did: "did:plc:me" } as Player;
   const ended = { id: "campaign.x", campaign: { title: "X", party: [], endedAt: "2027-01-01T00:00:00Z" }, isDm: true, prompts: [{}], chapters: [], heardThrough: 0, names: {}, myCharacterId: null, partial: false } as unknown as Table;
-  const keys = (t: Table) => upNextActions(me, [t], new Set(), new Map(), null).map((a) => a.key);
+  const keys = (t: Table) => upNextActions(me, [t], new Set(), new Map()).map((a) => a.key);
   expect(keys(ended)).toEqual([]);
   expect(keys({ ...ended, isDm: false, prompts: [], chapters: [{ status: "ready", index: 1, title: "One" }] as unknown as Table["chapters"] })).toEqual(["episode:campaign.x"]);
 });
@@ -43,7 +43,7 @@ it("asks nothing of you in a campaign that's ended, but still tells you of an ep
 it("points you to a campaign your friends are playing, until you're in one with them", () => {
   const me = { did: "did:plc:me" } as Player;
   const campaign = { id: "campaign.a", title: "A", dm: "did:plc:dm", players: [], role: null, mayJoin: true };
-  const keys = (...campaigns: object[]) => upNextActions(me, [], new Set(), new Map(), null, [{ id: "chat.1", name: "Friends", members: [], start: "yes", campaigns } as unknown as ChatSummary]).map((a) => a.key);
+  const keys = (...campaigns: object[]) => upNextActions(me, [], new Set(), new Map(), [{ id: "chat.1", name: "Friends", members: [], start: "yes", campaigns } as unknown as ChatSummary]).map((a) => a.key);
   expect(keys(campaign)).toEqual(["join:chat.1"]);
   expect(keys({ ...campaign, mayJoin: false })).toEqual([]);
   expect(keys(campaign, { ...campaign, id: "campaign.b", role: "member", mayJoin: false })).toEqual([]);

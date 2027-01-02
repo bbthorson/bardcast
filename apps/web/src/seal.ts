@@ -55,5 +55,5 @@ export function playerSeal(did: string, imprint: SealImprint | null | undefined,
   return seal(did, { ...options, ...(imprint ? { envelope: imprint } : {}) });
 }
 
-/** Wax nobody has pressed yet: someone who hasn't signed in. */
-export const unpressed = seal("you", { hue: 35, envelope: [] });
+/** Wax that's nobody's yet: they haven't signed in, or haven't said who they are. It takes their colour when they do. */
+export const unpressed = seal("you", { bone: true, envelope: [] });

@@ -19,10 +19,13 @@ export type WhoIs = (did: string) => Speaker;
 /** Where a link or a new message scrolls to: clear of the title above, and the party and the dock below. */
 const reach = "scroll-mt-20 scroll-mb-96";
 
-const toneOf = ({ hue }: Speaker) => (hue === undefined ? color.words : voiceColor(hue));
+/** All a bubble needs to know of whoever said it. */
+type Talker = Pick<Speaker, "name" | "hue" | "you">;
+
+const toneOf = ({ hue }: Talker) => (hue === undefined ? color.words : voiceColor(hue));
 
 /** Something somebody said or asked: you on the right, everyone else on the left. What's behind shows through it. */
-function Bubble({ id, who, aside = false, children }: { id: string; who: Speaker; aside?: boolean; children: ReactNode }) {
+export function Bubble({ id, who, aside = false, children }: { id?: string; who: Talker; aside?: boolean; children: ReactNode }) {
   return (
     <article id={id} className={`flex max-w-[84%] min-w-0 flex-col gap-1 rounded-bubble px-3 pt-1.5 pb-2.5 text-words glass ${aside ? "border-dashed" : ""} ${who.you ? "self-end" : "self-start"} ${reach}`} style={{ "--bc-tint": toneOf(who) } as CSSProperties}>
       {children}
@@ -30,7 +33,15 @@ function Bubble({ id, who, aside = false, children }: { id: string; who: Speaker
   );
 }
 
-const Name = ({ who }: { who: Speaker }) => (
+/** What something answers, over it. */
+export const Quoted = ({ name, words }: { name: string; words?: string | undefined }) => (
+  <p className="truncate border-b border-ground-faint pt-1 pb-1.5 text-note text-words-dim">
+    {name}
+    {words && `: “${words}”`}
+  </p>
+);
+
+export const Name = ({ who }: { who: Talker }) => (
   <span className="max-w-32 flex-none truncate text-note font-semibold" style={{ color: toneOf(who) }}>
     {who.you ? "You" : who.name}
   </span>
@@ -88,12 +99,7 @@ export function SaidPost({
   const said = <span className={`text-pretty wrap-anywhere ${note.transcript ? "text-body" : "text-small text-words-dim"}`}>{words}</span>;
   return (
     <Bubble id={post.key} who={who} aside={post.aside ?? false}>
-      {about && (
-        <p className="truncate border-b border-ground-faint pt-1 pb-1.5 text-note text-words-dim">
-          {about.name}
-          {about.words && `: “${about.words}”`}
-        </p>
-      )}
+      {about && <Quoted {...about} />}
       <VoiceNote note={note} name={who.name} tone={toneOf(who)}>
         <Name who={who} />
         {quiet && <span className="truncate text-note text-words-dim">{quiet}</span>}

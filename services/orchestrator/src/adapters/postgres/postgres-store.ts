@@ -463,6 +463,15 @@ export class PostgresStore implements Store {
     return rows[0]?.data ?? null;
   }
 
+  async getLessons(playerDid: string): Promise<string[]> {
+    const rows = await this.sql.query<{ lesson: string }>("SELECT lesson FROM lessons WHERE player_did = $1", [playerDid]);
+    return rows.map((r) => r.lesson);
+  }
+
+  async learnLesson(playerDid: string, lesson: string): Promise<void> {
+    await this.sql.query("INSERT INTO lessons (player_did, lesson) VALUES ($1, $2) ON CONFLICT DO NOTHING", [playerDid, lesson]);
+  }
+
   async putSealImprint(playerDid: string, imprint: SealImprint): Promise<void> {
     await this.sql.query(
       `INSERT INTO seal_imprints (player_did, data)

@@ -76,6 +76,8 @@ DM's account. A space can't change owner, so those started before stay there and
 **Try it first:** run the host on a test domain, start a group from the test copy of Bardcast, open a campaign's space in it with Bouncer deciding, and
 save and play a recording from two real accounts.
 
+How people arrive is in [`onboarding.md`](onboarding.md).
+
 ## The Lantern
 
 - **The board is the biggest thing in it, and readable as you arrive.** Each chat is a notice: its name, the newest thing in it, and

@@ -3,6 +3,7 @@ import { voice, type Seal } from "@bardcast/brand";
 import { HEARD_BY_LINE, type PromptWithAnswers } from "@bardcast/domain";
 import type { ReactNode, Ref } from "react";
 import { hush } from "../../sound.js";
+import { Dock, Lesson, Pick } from "./Dock.js";
 
 /** What the button does if you talk now. */
 export type Target =
@@ -35,14 +36,6 @@ function hearsOf(t: Target, character: string | undefined, nameOf: (did: string)
   return `Everyone hears this${character ? ", and it can go in the story" : ""}.${put}`;
 }
 
-function Pick({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <Button look="bare" aria-pressed={on} onClick={onClick} className={`min-h-11 flex-none rounded-bubble px-3.5 text-label ${on ? "bg-words text-ground" : "border border-ground-faint text-words"}`}>
-      {children}
-    </Button>
-  );
-}
-
 /**
  * Always at the bottom, and the wax is always in the same place in it: who it's
  * going to is chosen above, and changing that never moves the wax. It says who
@@ -59,6 +52,7 @@ export function TalkDock({
   onPath,
   mayTell,
   pressed,
+  lesson,
   below,
   busy,
   party,
@@ -85,6 +79,8 @@ export function TalkDock({
   mayTell: boolean;
   /** The seal their answer has just made, the first time. */
   pressed: Seal | null;
+  /** Something about the chat they haven't been shown yet. */
+  lesson: string | null;
   /** Something new has arrived further down than they've read. */
   below: boolean;
   busy: boolean;
@@ -104,85 +100,90 @@ export function TalkDock({
   // A reply goes to whoever said it. Someone it can't be put to any more is still named in the line above.
   const to = target.is === "path" ? target.asks : target.is === "reply" ? target.by : undefined;
   return (
-    <section ref={ref} aria-label="Talk" className="pointer-events-none sticky bottom-0 z-2 flex flex-col">
-      {below && !busy && (
-        <Button look="sheet" className="pointer-events-auto mb-2 self-center" onClick={onBelow}>
-          New messages ↓
-        </Button>
-      )}
-      {/* What they've scrolled back to goes dark behind the party, or its words would show through them. */}
-      {party && <div className="flex flex-col bg-linear-to-t from-ground to-transparent">{party}</div>}
-      <div className="surface-ground pointer-events-auto flex flex-col gap-2 border-t border-ground-line pt-2.5 bc-talk">
-        {pressed && !busy && (
-          <div role="status" className="flex items-center gap-3 px-4">
-            <SealMark seal={pressed} size={44} />
-            <p className="type-small">That answer pressed your seal: the shape of your voice, and nothing you said. You can make a new one under You.</p>
-          </div>
-        )}
-        {/* It all holds its place while they talk, or the wax would move from under their thumb and never hear them let go. */}
-        <div className={`flex min-h-11 items-center gap-3 px-4 ${busy && target.is !== "turn" ? "invisible" : ""}`}>
-          <div className="flex min-w-0 flex-1 flex-col">
-            {target.is === "turn" && <p className="line-clamp-2 font-display text-plain text-pretty">{target.prompt.title}</p>}
-            {target.is === "reply" && (
-              <p className="truncate text-small">
-                Replying to {target.name}
-                {about && `: “${about}”`}
-              </p>
-            )}
-            <p className="type-small text-note">{hearsOf(target, character, nameOf)}</p>
-          </div>
-          {onSend && other && (
-            <Button look="tiny" className="flex-none" aria-label={self ? (character ? voice.talkAs(character) : "Talk as the DM") : voice.talkAsYourself} onClick={() => onTarget(other)}>
-              As {self ? (character ?? "the DM") : "yourself"}
+    <Dock
+      ref={ref}
+      above={
+        <>
+          {below && !busy && (
+            <Button look="sheet" className="pointer-events-auto mb-2 self-center" onClick={onBelow}>
+              New messages ↓
             </Button>
           )}
+          {/* What they've scrolled back to goes dark behind the party, or its words would show through them. */}
+          {party && <div className="flex flex-col bg-linear-to-t from-ground to-transparent">{party}</div>}
+        </>
+      }
+    >
+      {lesson && <Lesson>{lesson}</Lesson>}
+      {pressed && !busy && (
+        <div role="status" className="flex items-center gap-3 px-4">
+          <SealMark seal={pressed} size={44} />
+          <p className="type-small">That answer pressed your seal: the shape of your voice, and nothing you said. You can make a new one under You.</p>
         </div>
-        {onSend && (
-          <div role="group" aria-label="Who it's going to" className={`flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] ${busy ? "invisible" : ""}`}>
-            {waiting && (
-              <Pick on={target.is === "turn"} onClick={() => onTarget(waiting)}>
-                Your turn
-              </Pick>
-            )}
-            <Pick on={(target.is === "path" && !target.asks) || target.is === "table"} onClick={() => onTarget(everyone)}>
-              Everyone
-            </Pick>
-            {companions.map(({ did, name }) =>
-              onPath || to === did ? (
-                <Pick key={did} on={to === did} onClick={() => to !== did && onTarget({ is: "path", asks: did })}>
-                  {name}
-                </Pick>
-              ) : null,
-            )}
-            {mayTell && (
-              <Pick on={target.is === "secret"} onClick={() => onTarget({ is: "secret" })}>
-                Only your DM
-              </Pick>
-            )}
-          </div>
+      )}
+      {/* It all holds its place while they talk, or the wax would move from under their thumb and never hear them let go. */}
+      <div className={`flex min-h-11 items-center gap-3 px-4 ${busy && target.is !== "turn" ? "invisible" : ""}`}>
+        <div className="flex min-w-0 flex-1 flex-col">
+          {target.is === "turn" && <p className="line-clamp-2 font-display text-plain text-pretty">{target.prompt.title}</p>}
+          {target.is === "reply" && (
+            <p className="truncate text-small">
+              Replying to {target.name}
+              {about && `: “${about}”`}
+            </p>
+          )}
+          <p className="type-small text-note">{hearsOf(target, character, nameOf)}</p>
+        </div>
+        {onSend && other && (
+          <Button look="tiny" className="flex-none" aria-label={self ? (character ? voice.talkAs(character) : "Talk as the DM") : voice.talkAsYourself} onClick={() => onTarget(other)}>
+            As {self ? (character ?? "the DM") : "yourself"}
+          </Button>
         )}
-        <div className="flex flex-col px-4">
-          {onSend ? (
-            <AnswerRecorder
-              key={`${round} ${targetKey(target)}`}
-              label={labelOf(target, character)}
-              sendLabel={target.is === "secret" ? "Send to your DM" : "Send"}
-              withNote={target.is === "turn"}
-              // What's asked of them, and what they're trusting the DM with, they hear back first.
-              quick={target.is !== "turn" && target.is !== "secret"}
-              onBusy={(on) => {
-                if (on) hush();
-                onBusy(on);
-              }}
-              onSend={async ({ audio, text }) => {
-                if (audio) await onSend(target, audio, text ?? "");
-              }}
-            />
-          ) : (
-            <p className="type-muted">This is a sample campaign. Join or start your own to talk in it.</p>
+      </div>
+      {onSend && (
+        <div role="group" aria-label="Who it's going to" className={`flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] ${busy ? "invisible" : ""}`}>
+          {waiting && (
+            <Pick on={target.is === "turn"} onClick={() => onTarget(waiting)}>
+              Your turn
+            </Pick>
+          )}
+          <Pick on={(target.is === "path" && !target.asks) || target.is === "table"} onClick={() => onTarget(everyone)}>
+            Everyone
+          </Pick>
+          {companions.map(({ did, name }) =>
+            onPath || to === did ? (
+              <Pick key={did} on={to === did} onClick={() => to !== did && onTarget({ is: "path", asks: did })}>
+                {name}
+              </Pick>
+            ) : null,
+          )}
+          {mayTell && (
+            <Pick on={target.is === "secret"} onClick={() => onTarget({ is: "secret" })}>
+              Only your DM
+            </Pick>
           )}
         </div>
+      )}
+      <div className="flex flex-col px-4">
+        {onSend ? (
+          <AnswerRecorder
+            key={`${round} ${targetKey(target)}`}
+            label={labelOf(target, character)}
+            sendLabel={target.is === "secret" ? "Send to your DM" : "Send"}
+            withNote={target.is === "turn"}
+            // What's asked of them, and what they're trusting the DM with, they hear back first.
+            quick={target.is !== "turn" && target.is !== "secret"}
+            onBusy={(on) => {
+              if (on) hush();
+              onBusy(on);
+            }}
+            onSend={async ({ audio, text }) => {
+              if (audio) await onSend(target, audio, text ?? "");
+            }}
+          />
+        ) : (
+          <p className="type-muted">This is a sample campaign. Join or start your own to talk in it.</p>
+        )}
       </div>
-    </section>
+    </Dock>
   );
 }
