@@ -61,8 +61,8 @@ The chapter on the home page, the fog and the voice stay as they are, and so doe
 
 So the home page opens on strangers at a fire, and ends with you at one. The first friend you ask finds only you there.
 
-**This needs somewhere for a group to talk with no campaign.** That's the trail in [`play.md`](play.md), and it isn't built. Without it a new group is a
-name and a list of people. Until then, someone who can't host gets the character and "Join with a code", as now.
+**A group talks on its road while it has no campaign.** That's built ([`play.md`](play.md), "The road"), and so is starting a group from The Lantern.
+What's left is asking at the end of this walk. Until then, someone who can't host arrives at The Lantern with their character, as now.
 
 ## Lines at the fire
 
@@ -152,7 +152,7 @@ They're not done when the character is finished. They're done when they've said 
   they've said or answered anything, and no lesson shows while it's there. Where the party has stopped somewhere, there's only what there is to do there.
 - **They can listen first.** What was said before they came plays through from "Listen to them first", and nothing hurries them.
 - **Alerts are offered after their first line,** not before. That's when there's something to hear back. The Lantern doesn't offer them sooner either.
-- **A group with nothing running has no chat to walk into** until step 5, so they arrive on the group's page.
+- **With nothing running, they walk onto the group's road** ([`play.md`](play.md)), and it goes the same way.
 
 ## What it replaces
 
@@ -176,7 +176,7 @@ Each step ships by itself.
    sits quietly.
 3. **Built: lines at the fire.** Recording one, playing it, taking it down.
 4. **Built: walking in.** The chat says they came in, the others are told, and there's one line to answer.
-5. **"Who's coming with you?"** After The Lantern ([`group-chat.md`](group-chat.md), step 2) and the trail ([`play.md`](play.md)).
+5. **"Who's coming with you?"** Next. The road it needed is built ([`play.md`](play.md)), and it doesn't have to wait for The Lantern.
 
 ## How we'll know it works
 

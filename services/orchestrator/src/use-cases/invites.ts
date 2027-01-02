@@ -1,12 +1,13 @@
 import type { Campaign } from "@bardcast/domain";
-import type { Chat, ChatWithCampaigns, CoreServices } from "../ports/index.js";
+import type { ChatWithCampaigns, CoreServices } from "../ports/index.js";
 import { chatRole, inChat, runningIn } from "./chats.js";
 import { joinParty, SeatError, takeSeat, whyNotJoin } from "./seats.js";
+import { openRoad } from "./road.js";
 import { campaignRole } from "./space-access.js";
 
 /**
  * An invite is to a chat, and only its admins can make one (docs/chats.md). If just one
- * campaign is running there, whoever uses it joins that too.
+ * campaign is running there, whoever uses it joins that too. With none, they walk onto its road.
  */
 
 const LASTS_MS = 14 * 24 * 60 * 60 * 1000;
@@ -30,7 +31,7 @@ export async function makeInvite(svc: CoreServices, chatId: string, did: string)
 }
 
 interface Opened {
-  chat: Chat;
+  chat: ChatWithCampaigns;
   /** What they'd join with it: the campaign running there, if there's just one and they may. */
   joins: { campaignId: string; campaign: Campaign } | null;
 }
@@ -71,6 +72,9 @@ export async function acceptInvite(svc: CoreServices, input: { code: string; did
     if (characterId && (await svc.store.getCharacter(characterId))?.player !== did) throw new SeatError("That character belongs to another player.", "forbidden");
     await svc.store.addChatMember(chatId, { did, admin: false, joinedAt: svc.clock().toISOString(), ...(characterId ? { character: characterId } : {}) });
     if (joins && !joins.campaign.party.includes(`at://${did}`)) await joinParty(svc, joins.campaignId, did);
-    return { chatId, joins, ...(characterId ? { characterId } : {}) };
+    // Somebody already in it isn't arriving.
+    const arriving = chatRole(opened.chat, did) ? undefined : did;
+    const road = joins || (await runningIn(svc, opened.chat)).length > 0 ? null : await openRoad(svc, chatId, arriving);
+    return { chatId, joins: joins ?? (road && { campaignId: road.id, campaign: road.campaign }), ...(characterId ? { characterId } : {}) };
   });
 }

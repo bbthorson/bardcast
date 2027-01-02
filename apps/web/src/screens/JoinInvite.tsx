@@ -113,9 +113,7 @@ export function JoinInvite({
         back={onBack}
         eyebrow="You're invited to"
         title={invite.title}
-        lede={`${
-          invite.campaignId ? `Everyone starts at level ${invite.startingLevel ?? 1}.` : "It's a group of friends. Once you're in, you can see what they're playing and join in."
-        } A campaign plays from its own copy of your character, so your sheet stays as it is. Your DM can hear every answer you record, and so can any app they let in. Chapters told in your voice stay with the campaign, even if you leave.`}
+        lede={!invite.campaignId ? "It's a group of friends. Everyone in it can hear what your character says on the road, and your sheet stays as it is." : `Everyone starts at level ${invite.startingLevel ?? 1}. A campaign plays from its own copy of your character, so your sheet stays as it is. Your DM can hear every answer you record, and so can any app they let in. Chapters told in your voice stay with the campaign, even if you leave.`}
       >
         {invite.characterGuidance && <HandNote on="ground">“{invite.characterGuidance}” — your DM</HandNote>}
 

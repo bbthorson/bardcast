@@ -69,7 +69,13 @@ export function SideMenu({
         <>
           <h2 className="type-eyebrow px-3 pt-5 pb-1.5">Your groups</h2>
           {quiet.map((c) => (
-            <Entry key={c.id} on={here === c.id} title={c.name} note={c.campaigns.some((x) => x.mayJoin) ? "A campaign to join" : "You're not playing in anything here"} href={path.group(c.id)} />
+            <Entry
+              key={c.id}
+              on={here === c.id || (here !== undefined && here === c.road?.id)}
+              title={c.name}
+              note={c.road?.open ? "On the road" : c.campaigns.some((x) => x.mayJoin) ? "A campaign to join" : "You're not playing in anything here"}
+              href={c.road?.open ? path.campaign(c.road.id) : path.group(c.id)}
+            />
           ))}
         </>
       )}

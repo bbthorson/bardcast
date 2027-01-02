@@ -1,4 +1,4 @@
-import { campaignPath, campaignSpace, CHAT_QUIET_MS, PATH_POST, type Campaign, type StrongRef, type TalkNote, type Whisper } from "@bardcast/domain";
+import { campaignPath, campaignSpace, CHAT_QUIET_MS, everyoneIn, PATH_POST, type Campaign, type StrongRef, type TalkNote, type Whisper } from "@bardcast/domain";
 import type { CoreServices } from "../ports/index.js";
 import { keepInCampaign, type Reply } from "./campaign-space.js";
 import { reportFailure } from "./failures.js";
@@ -125,7 +125,7 @@ export async function wakeQuietChat(svc: CoreServices, input: { campaignId: stri
     const talk = await svc.store.listTalk(campaignId);
     if (talk.some((t) => t.uri !== said.uri && now - Date.parse(t.createdAt) < CHAT_QUIET_MS)) return;
     const party = await partyOf(svc, campaignId);
-    const audience = [...new Set([campaign.dm, ...party.map((m) => m.player)])].filter((did) => did !== said.player && did !== to) as `did:${string}`[];
+    const audience = everyoneIn(campaign).filter((did) => did !== said.player && did !== to);
     if (audience.length === 0) return;
     await svc.engagement.notify({
       about: "chat",

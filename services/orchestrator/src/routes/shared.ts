@@ -4,7 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { AtprotoIdentityProvider } from "../adapters/atproto/identity-provider.js";
 import type { CoreServices } from "../ports/index.js";
-import { AccountError, campaignRole, LeavingError, PeopleError, SeatError, type CampaignRole } from "../use-cases/index.js";
+import { AccountError, campaignRole, LeavingError, PeopleError, restingFor, SeatError, type CampaignRole } from "../use-cases/index.js";
 
 export const SEAT_ERROR_STATUS = { not_found: 404, forbidden: 403, conflict: 409 } as const;
 
@@ -72,7 +72,7 @@ export async function requireCampaignMember(
   svc: CoreServices,
   campaignId: string,
   /** Once a campaign has ended, nothing but reading it goes through unless the route says so. */
-  opts: { dmOnly?: boolean; evenIfEnded?: boolean } = {},
+  opts: { dmOnly?: boolean; evenIfEnded?: boolean; /** Something there is to do on a road, which is only talking. */ onRoad?: boolean } = {},
 ): Promise<{ player: Player; campaign: Campaign; role: CampaignRole } | Response> {
   const player = await resolvePlayer(c, svc);
   if (!player) {
@@ -91,6 +91,11 @@ export async function requireCampaignMember(
   }
   if (campaign.endedAt && c.req.method !== "GET" && !opts.evenIfEnded) {
     return c.json({ error: "ended", message: "This campaign has ended. You can still listen to everything in it." }, 409);
+  }
+  if (campaign.road && c.req.method !== "GET") {
+    if (!opts.onRoad) return c.json({ error: "conflict", message: "There's no DM on the road, so that can't be done here." }, 409);
+    const instead = await restingFor(svc, campaignId);
+    if (instead) return c.json({ error: "resting", message: `The road's quiet while ${instead.campaign.title} is running.` }, 409);
   }
   return { player, campaign, role };
 }

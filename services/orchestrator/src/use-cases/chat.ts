@@ -114,7 +114,7 @@ export async function chatPage(svc: CoreServices, input: { campaignId: string; c
       delete post.replies;
     }
   } else await addReplies(svc, campaignId, posts, talk, reader.did);
-  const path = before ? undefined : pathNow({ places, chapters, party, talk, reader: reader.did, now: svc.clock() });
+  const path = before ? undefined : pathNow({ places, chapters, party, talk, reader: reader.did, road: campaign.road === true, now: svc.clock() });
   return { posts, ...(older ? { older } : {}), ...(path ? { path } : {}) };
 }
 

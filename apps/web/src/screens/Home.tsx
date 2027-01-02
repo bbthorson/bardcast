@@ -195,6 +195,7 @@ export function Home({
   const mayHost = useMayHost();
   const tables = goingOn(all);
   const hasTables = tables.length > 0;
+  const onRoad = chats.filter((c) => c.road?.open);
   // Whoever is in the campaign that needs you, or else the last one you joined.
   const inWith = tables.find((t) => t.id === actions.find((a) => a.campaignId)?.campaignId) ?? tables[0];
   const sprite = mine.rpgActor?.actor?.sprite;
@@ -255,15 +256,17 @@ export function Home({
 
           {failed && <LoadFailed what="everything on this page" onRetry={onRetry} />}
 
-          {!hasTables && !failed && chats.length > 0 && actions.length === 0 && (
-            <Sheet className="gap-1.5">
-              <h2 className="type-h2">{chats[0]!.name}</h2>
-              <p className="type-muted">You're not playing in anything just now. See who's here, and what there's been.</p>
-              <Button look="next" href={path.group(chats[0]!.id)} className="mt-2.5 self-start">
-                See the group
-              </Button>
-            </Sheet>
-          )}
+          {!hasTables &&
+            !failed &&
+            (onRoad.length > 0 ? onRoad : actions.length === 0 ? chats.slice(0, 1) : []).map((chat, i) => (
+              <Sheet key={chat.id} className="gap-1.5">
+                <h2 className="type-h2">{chat.name}</h2>
+                <p className="type-muted">{chat.road?.open ? "Nothing's running just now, so everyone's on the road. Drop in and say something." : "You're not playing in anything just now. See who's here, and what there's been."}</p>
+                <Button look={i === 0 && actions.length === 0 ? "next" : "compact"} href={chat.road?.open ? path.campaign(chat.road.id) : path.group(chat.id)} className="mt-2.5 self-start">
+                  {chat.road?.open ? "Walk the road" : "See the group"}
+                </Button>
+              </Sheet>
+            ))}
 
           {!hasTables && !failed && chats.length === 0 && (
             <Sheet className="gap-1.5">
@@ -277,6 +280,9 @@ export function Home({
                 )}
                 <Button look={actions.length === 0 && !mayHost ? "next" : "secondary"} href={path.join}>
                   Join with a code
+                </Button>
+                <Button look="secondary" href={path.startGroup}>
+                  Start a group
                 </Button>
               </div>
             </Sheet>

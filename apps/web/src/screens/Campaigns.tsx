@@ -37,6 +37,7 @@ export function Campaigns({ tables, chats, deleted, waiting, loading, failed, on
         {chats.map((chat) => (
           <Sheet key={chat.id}>
             {row(tables.filter((t) => chat.campaigns.some((c) => c.id === t.id)))}
+            {chat.road?.open && <RowLink href={path.campaign(chat.road.id)} title="On the road" note="Nothing's running, so your characters are just talking" />}
             <RowLink
               href={path.group(chat.id)}
               // A group is called after its first campaign until somebody renames it.
@@ -53,6 +54,9 @@ export function Campaigns({ tables, chats, deleted, waiting, loading, failed, on
         <div className="mt-2 flex flex-wrap gap-3">
           <Button look={none ? "next" : "sheet"} href={path.join}>
             Join with a code
+          </Button>
+          <Button look="sheet" href={path.startGroup}>
+            Start a group
           </Button>
           {mayHost && (
             <Button look="sheet" href={path.create}>

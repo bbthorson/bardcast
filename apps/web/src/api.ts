@@ -19,6 +19,7 @@ import {
   InvitePreview,
   InviteResponse,
   JoinResponse,
+  StartedGroupResponse,
   LeavingPreview,
   AccountCopyResponse,
   OwnCharactersResponse,
@@ -58,6 +59,11 @@ export async function fetchChats(did?: string): Promise<ChatSummary[]> {
 
 const chatPath = (chatId: string, rest = "") => `/api/chats/${encodeURIComponent(chatId)}${rest}`;
 const memberPath = (chatId: string, did: string, rest = "") => chatPath(chatId, `/members/${encodeURIComponent(did)}${rest}`);
+
+/** Start a group of their own. They're on its road as this character. */
+export function startGroupApi(name: string, characterId: string): Promise<Joined> {
+  return request("/api/chats", StartedGroupResponse, { method: "POST", json: { name, characterId }, failed: "We couldn't start that. Try again." });
+}
 
 export function renameChatApi(chatId: string, name: string): Promise<void> {
   return send(chatPath(chatId), { method: "PUT", json: { name }, failed: "We couldn't rename it. Try again." });

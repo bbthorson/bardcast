@@ -43,7 +43,9 @@ import {
   previewDeleting,
   previewLeaving,
   reopenCampaign,
+  restingFor,
   restoreCampaign,
+  roadChanged,
   startCampaign,
   takenOut,
   takeSeat,
@@ -96,7 +98,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     }
     const [campaigns, gone, hosting] = await Promise.all([svc.store.listCampaigns({ did: player.did }), svc.store.listDeletedCampaigns(player.did), mayHost(svc, player.did)]);
     const deleted = gone.filter((d) => !isGoneForGood(svc, d)).map(({ id, campaign, deletedAt }) => ({ id, title: campaign.title, goneAt: goneForGoodAt(deletedAt), isDm: campaign.dm === player.did }));
-    return respond(c, CampaignsResponse, { campaigns: campaigns.map(({ id, campaign }) => ({ id, campaign: withoutRemoved(campaign) })), ...(deleted.length > 0 ? { deleted } : {}), mayHost: hosting });
+    return respond(c, CampaignsResponse, { campaigns: campaigns.filter((t) => !t.campaign.road).map(({ id, campaign }) => ({ id, campaign: withoutRemoved(campaign) })), ...(deleted.length > 0 ? { deleted } : {}), mayHost: hosting });
   });
 
   // Create a new campaign (creator becomes DM) and provision its AT-Protocol space.
@@ -118,7 +120,9 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
         ...(chatId ? { chatId } : {}),
         fields: { title, ...(premise ? { premise } : {}), ...(calendar ? { calendar } : {}), ...(groupDid ? { groupDid } : {}) },
       });
-      return made ? respond(c, CampaignSummary, made, 201) : notAHost(c);
+      if (!made) return notAHost(c);
+      afterAnswering(c, roadChanged(svc, made.id));
+      return respond(c, CampaignSummary, made, 201);
     } catch (err) {
       return refusal(c, err);
     }
@@ -142,12 +146,13 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     const access = await requireCampaignMember(c, svc, campaignId);
     if (access instanceof Response) return access;
 
-    const [allChapters, heardThrough, dmImprint, chat, removed] = await Promise.all([
+    const [allChapters, heardThrough, dmImprint, chat, removed, instead] = await Promise.all([
       svc.store.listChapters(campaignId),
       svc.store.getHeard(campaignId, access.player.did),
       svc.store.getSealImprint(access.campaign.dm),
       chatOfCampaign(svc, campaignId, access.campaign, access.player.did),
       access.role === "dm" ? takenOut(svc, campaignId, access.campaign) : [],
+      access.campaign.road ? restingFor(svc, campaignId) : null,
     ]);
     const chapters =
       access.role === "dm"
@@ -182,6 +187,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
       heardThrough,
       ...(mine ? { spoken: await hasSpoken(svc, campaignId, mine) } : {}),
       ...(chat ? { chat } : {}),
+      ...(access.campaign.road ? { road: instead ? { resting: { id: instead.id, title: instead.campaign.title, mine: campaignRole(instead.campaign, me.did) !== null } } : {} } : {}),
       ...(removed.length > 0 ? { removed } : {}),
     });
   });
@@ -192,6 +198,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     const access = await requireCampaignMember(c, svc, campaignId, { dmOnly: true, evenIfEnded: true });
     if (access instanceof Response) return access;
     await seeItThrough(c, deleteCampaign(svc, campaignId, access.campaign));
+    afterAnswering(c, roadChanged(svc, campaignId));
     return c.body(null, 204);
   });
 
@@ -216,6 +223,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     if (who instanceof Response) return who;
     if (who.gone.campaign.dm !== who.did) return c.json({ error: "forbidden", message: "Only the DM can bring a campaign back." }, 403);
     await seeItThrough(c, restoreCampaign(svc, who.gone.id, who.gone.campaign));
+    afterAnswering(c, roadChanged(svc, who.gone.id));
     return c.body(null, 204);
   });
 
@@ -274,6 +282,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     if (!parsed.success) return c.json({ error: "validation_failed", issues: parsed.error.issues }, 400);
     try {
       await (parsed.data.ended ? endCampaign : reopenCampaign)(svc, campaignId);
+      afterAnswering(c, roadChanged(svc, campaignId));
       return c.body(null, 204);
     } catch (err) {
       return refusal(c, err);

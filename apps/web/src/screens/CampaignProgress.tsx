@@ -32,6 +32,7 @@ import { AlertsControl } from "../components/AlertsControl.js";
 import { AskForVoice, voiceWanted } from "../components/campaign/AskForVoice.js";
 import { chapterViews } from "../components/campaign/chapterView.js";
 import { GatheringChapter, ToldChapter } from "../components/campaign/chapters.js";
+import { JoinDialog } from "../components/JoinDialog.js";
 import { LeaveDialog } from "../components/campaign/LeaveDialog.js";
 import { notesIn, useChat } from "../components/campaign/chat.js";
 import { ListenFrom, PlayThrough } from "../components/campaign/notes.js";
@@ -93,6 +94,7 @@ export function CampaignProgress({
   episode,
   question,
   post: cameForPost,
+  onSeated,
   onLeft,
 }: {
   campaignId?: string;
@@ -114,6 +116,8 @@ export function CampaignProgress({
   question: string | undefined;
   /** Came for what's been said under this post. */
   post: string | undefined;
+  /** They've brought somebody onto their group's road. */
+  onSeated: () => void;
   /** They've left this campaign. */
   onLeft: () => void;
 }) {
@@ -142,6 +146,7 @@ export function CampaignProgress({
   const [offeringAlerts, setOfferingAlerts] = useState(false);
   const [sealPressed, setSealPressed] = useState(false);
   const [seeingParty, setSeeingParty] = useState(false);
+  const [bringing, setBringing] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [switching, setSwitching] = useState(false);
   /**
@@ -168,9 +173,9 @@ export function CampaignProgress({
       const charIds = detail.party.map((p) => p.id);
       const [promptList, ready, open] = await Promise.all([
         fetchCampaignPrompts(cId),
-        charIds.length > 0 ? fetchPartyReadiness(cId, charIds) : Promise.resolve(null),
+        charIds.length > 0 && !detail.road ? fetchPartyReadiness(cId, charIds) : Promise.resolve(null),
         // The questions are all listed anyway, so the page works without the room. The DM's side of it is in the console.
-        detail.campaign.dm === player.did ? null : fetchPlace(cId).catch(() => null),
+        detail.campaign.dm === player.did || detail.road ? null : fetchPlace(cId).catch(() => null),
       ]);
       return { campaignData: detail, prompts: promptList, readiness: ready, place: open, load: "ready" as const };
     })()
@@ -235,7 +240,11 @@ export function CampaignProgress({
   );
 
   /** It can all still be heard, and nothing more is said. */
-  const ended = Boolean(campaignData?.campaign.endedAt);
+  const over = Boolean(campaignData?.campaign.endedAt);
+  /** It's their group's road (docs/play.md): nobody runs it, and there's no story. */
+  const groupRoad = campaignData?.road;
+  const resting = groupRoad?.resting;
+  const ended = over || resting !== undefined;
   const road = ended ? undefined : chat.path;
   const isDm = Boolean(campaignData && campaignData.campaign.dm === player.did);
 
@@ -582,7 +591,7 @@ export function CampaignProgress({
                 <Button look="bare" aria-haspopup="dialog" className="flex min-h-11 w-full min-w-0 flex-col justify-center text-left" onClick={() => setSwitching(true)}>
                   <span className="block w-full truncate font-display text-name">{title}</span>
                   <span className="type-meta block w-full truncate">
-                    {group.name === title ? "The group" : group.name} <span aria-hidden>▾</span>
+                    {groupRoad ? "The road" : group.name === title ? "The group" : group.name} <span aria-hidden>▾</span>
                   </span>
                 </Button>
               </h1>
@@ -590,7 +599,7 @@ export function CampaignProgress({
               <h1 className="min-w-0 flex-1 truncate font-display text-name">{title}</h1>
             )}
             {partyList.length > 0 && (
-              <Button look="bare" aria-haspopup="dialog" aria-label="The party, and who's ready" className="flex min-h-11 items-center" onClick={() => setSeeingParty(true)}>
+              <Button look="bare" aria-haspopup="dialog" aria-label={groupRoad ? "Who's on the road" : "The party, and who's ready"} className="flex min-h-11 items-center" onClick={() => setSeeingParty(true)}>
                 {partyList.map((p) => (
                   <SealMark key={p.id} seal={seals[p.id]!} size={30} className="-ml-1.5" />
                 ))}
@@ -617,6 +626,15 @@ export function CampaignProgress({
             {starter && (
               <World about="On the path">{starter.line}</World>
             )}
+            {groupRoad && group && !ended && partyList.length === 1 && (
+              <Sheet>
+                <h2 className="type-h2">It's a long road alone</h2>
+                <p className="type-muted">Nobody else is here yet. Send a friend an invite, and they'll walk in as whoever they play.</p>
+                <Button className="self-start" href={path.group(group.id)}>
+                  Invite someone
+                </Button>
+              </Sheet>
+            )}
             {newHere && missed && <ListenFrom note={missed}>Listen to them first</ListenFrom>}
             {offeringAlerts && (alerts.state === "off" || alerts.state === "install") && (
               <Sheet>
@@ -627,13 +645,27 @@ export function CampaignProgress({
                 </Button>
               </Sheet>
             )}
+            {groupRoad && !ended && !myName && (
+              <Sheet>
+                <h2 className="type-h2">Who are you on the road?</h2>
+                <p className="type-muted">Here it's your characters talking. Until you bring one, you can only talk as yourself.</p>
+                <Button className="self-start" aria-haspopup="dialog" onClick={() => setBringing(true)}>
+                  Bring a character
+                </Button>
+              </Sheet>
+            )}
             {!isSample && !ended && myName && voiceWanted(readiness, mySeat?.id) && <AskForVoice name={myName} voice={voice} />}
           </div>
 
           {ended ? (
             <footer className="surface-ground sticky bottom-0 z-2 border-t border-ground-line px-5 pt-4 bc-talk">
-              <p>This campaign has ended.</p>
-              <p className="type-muted">You can still listen to everything in it.{isDm && " You can open it again from the console."}</p>
+              <p>{resting ? `${resting.title} is running, so the road's quiet.` : "This campaign has ended."}</p>
+              <p className="type-muted">{resting ? "You can still listen to what was said here, and talk again when it ends." : "You can still listen to everything in it."}{isDm && " You can open it again from the console."}</p>
+              {resting && group && (
+                <Button look="next" className="mt-3" href={resting.mine ? path.campaign(resting.id) : path.group(group.id)}>
+                  {resting.mine ? `Go to ${resting.title}` : "See the group"}
+                </Button>
+              )}
             </footer>
           ) : (
           <TalkDock
@@ -647,7 +679,8 @@ export function CampaignProgress({
               opening={opening}
               companions={others}
               onPath={onPath}
-              mayTell={mySeat !== null && !isDm}
+              mayTell={mySeat !== null && !isDm && !groupRoad}
+              story={!groupRoad}
               pressed={(sealPressed && mySeat && seals[mySeat.id]) || null}
               below={below}
               busy={pinned !== null}
@@ -671,12 +704,20 @@ export function CampaignProgress({
       {seeingParty && (
         <Dialog label="The party" className="w-dialog" onClose={() => setSeeingParty(false)}>
           <div className="sheet">
-            {coming && <GatheringChapter ch={coming} seals={seals} partyList={partyList} readiness={readiness} hrefOf={(id) => path.character(liveCampaignId, id)} />}
+            {groupRoad && (
+              <>
+                <h2 className="type-h2">On the road</h2>
+                {partyList.map((p) => (
+                  <RowLink key={p.id} href={path.character(liveCampaignId, p.id)} title={p.name} />
+                ))}
+              </>
+            )}
+            {coming && !groupRoad && <GatheringChapter ch={coming} seals={seals} partyList={partyList} readiness={readiness} hrefOf={(id) => path.character(liveCampaignId, id)} />}
             <div className="flex flex-wrap justify-between gap-3">
               <Button look="quiet" onClick={() => setSeeingParty(false)}>
                 Close
               </Button>
-              {!isSample && mySeat && !isDm && (
+              {!isSample && mySeat && !isDm && !groupRoad && (
                 <Button
                   look="quiet"
                   onClick={() => {
@@ -703,6 +744,20 @@ export function CampaignProgress({
             </Button>
           </div>
         </Dialog>
+      )}
+      {bringing && (
+        <JoinDialog
+          did={player.did}
+          campaignId={liveCampaignId}
+          title="Who are you on the road?"
+          about="Everyone in the group can hear what you say there. Your sheet stays as it is."
+          onClose={() => setBringing(false)}
+          onJoined={() => {
+            setBringing(false);
+            reload();
+            onSeated();
+          }}
+        />
       )}
       {leaving && <LeaveDialog from={{ campaignId: liveCampaignId }} name={title} did={player.did} onClose={() => setLeaving(false)} onDone={onLeft} />}
     </SpeakingAs>

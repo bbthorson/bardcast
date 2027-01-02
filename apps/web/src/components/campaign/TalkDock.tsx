@@ -28,12 +28,12 @@ function labelOf(t: Target, character: string | undefined): string {
 }
 
 /** Who will hear it and what it's for, said before anyone speaks. */
-function hearsOf(t: Target, character: string | undefined, nameOf: (did: string) => string): string {
+function hearsOf(t: Target, character: string | undefined, nameOf: (did: string) => string, story: boolean): string {
   if (t.is === "secret") return "Only your DM will hear this. They may work it into the story, where everyone will hear it, or leave it.";
   if (t.is === "turn") return t.prompt.heardBy ? HEARD_BY_LINE[t.prompt.heardBy] : "";
-  if (t.is === "table" || (t.is === "reply" && t.self)) return "Everyone hears this. It stays out of the story.";
+  if (t.is === "table" || (t.is === "reply" && t.self)) return story ? "Everyone hears this. It stays out of the story." : "Everyone hears this, as you and not your character.";
   const put = t.is === "path" && t.asks ? ` You're asking ${nameOf(t.asks)}.` : "";
-  return `Everyone hears this${character ? ", and it can go in the story" : ""}.${put}`;
+  return `Everyone hears this${character && story ? ", and it can go in the story" : ""}.${put}`;
 }
 
 /**
@@ -51,6 +51,7 @@ export function TalkDock({
   companions,
   onPath,
   mayTell,
+  story,
   pressed,
   lesson,
   opening,
@@ -78,6 +79,8 @@ export function TalkDock({
   onPath: boolean;
   /** There's a DM to tell something in private. */
   mayTell: boolean;
+  /** There's a story for it to go in. */
+  story: boolean;
   /** The seal their answer has just made, the first time. */
   pressed: Seal | null;
   /** Something about the chat they haven't been shown yet. */
@@ -135,7 +138,7 @@ export function TalkDock({
               {about && `: “${about}”`}
             </p>
           )}
-          <p className="type-small text-note">{hearsOf(target, character, nameOf)}</p>
+          <p className="type-small text-note">{hearsOf(target, character, nameOf, story)}</p>
         </div>
         {onSend && other && (
           <Button look="tiny" className="flex-none" aria-label={self ? (character ? voice.talkAs(character) : "Talk as the DM") : voice.talkAsYourself} onClick={() => onTarget(other)}>

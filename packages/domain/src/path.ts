@@ -10,6 +10,10 @@ export const PATH_POST = "path";
 
 /** This long without a word on the path, and someone's offered something to talk about. */
 export const PATH_QUIET_MS = 6 * 60 * 60 * 1000;
+/** On a group's road it's sooner: there's no DM to ask them anything. */
+export const ROAD_QUIET_MS = 3 * 60 * 60 * 1000;
+/** This long without a word there, and what was said counts once somebody speaks again. */
+export const ROAD_STRETCH_MS = 24 * 60 * 60 * 1000;
 
 /** Something to talk about when it's gone quiet, in this land. The same one until `turn` changes, so it doesn't flicker as people look again. */
 export function pathStarter(land: LandId, { name, place, turn }: { name?: string | undefined; place?: string | undefined; turn: number }): string {

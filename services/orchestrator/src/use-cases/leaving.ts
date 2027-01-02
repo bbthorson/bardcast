@@ -89,8 +89,8 @@ export async function leaveCampaign(
   // Nothing plays what Antiphony has any more, its copies included.
   await forgetRecordings(svc, [...said.inAccount.map((uri) => ({ uri, onlyCopy: false })), ...said.onlyHere.map((uri) => ({ uri, onlyCopy: true }))]);
 
-  // Nobody has a deleted one to go back to.
-  if (deleted) return;
+  // Nobody has a deleted one to go back to, and a road has no DM to tell.
+  if (deleted || campaign.road) return;
   // They've left, whether or not anyone's phone rings.
   try {
     const name = (seated?.profile ?? (await svc.store.getCharacter(did)))?.displayName;

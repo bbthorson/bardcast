@@ -68,6 +68,7 @@ kit, not the private repo.
   but only once the stretch ends (`settlePath`), so "That was me" can take it back to the table until then.
 - **A chat is the people; a campaign is what they play** (`use-cases/chats.ts`, `docs/chats.md`). On screen it's "the group". Every campaign is in one, and whoever joins a
   campaign goes through `joinChatOf`; leaving one doesn't leave its chat (`use-cases/people.ts` does that). Being in a chat, or its admin, lets nobody into a campaign: only `campaignRole` says who may.
+  **A group's road is where it talks while no campaign runs** (`use-cases/road.ts`, `docs/play.md`): kept as a campaign marked `road`, with Bardcast as its `dm`. Count or list campaigns with `campaignsIn` and `runningIn`, tell people with `everyoneIn`, and let a route change one only with `onRoad`.
   What an invite shows somebody who hasn't signed in is only what `use-cases/fire.ts` answers: a character's there only if its player said yes.
   Change a campaign with `changeCampaign`, never by saving an old copy. One that's ended takes nothing new: `requireCampaignMember` refuses unless a route says `evenIfEnded`.
 - **Space URIs are spelled in one file.** Build, parse and validate record URIs only through

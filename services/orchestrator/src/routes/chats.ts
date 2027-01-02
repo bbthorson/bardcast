@@ -1,12 +1,13 @@
-import { ChatsResponse, InviteResponse, LeavingPreview, MAX_LINE_UPLOAD_BYTES } from "@bardcast/domain";
+import { ChatsResponse, InviteResponse, StartedGroupResponse, LeavingPreview, MAX_LINE_UPLOAD_BYTES } from "@bardcast/domain";
 import type { Context, Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
-import { chatsOf, chatWith, deleteChat, leaveChat, leaveLine, makeInvite, myLine, previewLeavingChat, renameChat, setAdmin, sitAtTheFire, takeLineDown } from "../use-cases/index.js";
+import { chatsOf, chatWith, deleteChat, leaveChat, leaveLine, makeInvite, myLine, previewLeavingChat, renameChat, setAdmin, sitAtTheFire, startGroup, takeLineDown } from "../use-cases/index.js";
 import { respond } from "./respond.js";
 import { audioBodyLimit, LeaveSchema, passOn, refusal, resolvePlayer, seeItThrough, validateAudioBlob } from "./shared.js";
 
 const RenameSchema = z.object({ name: z.string().trim().min(1).max(200) });
+const StartSchema = RenameSchema.extend({ characterId: z.string().min(1).max(200) });
 const FireSchema = z.object({ there: z.boolean() });
 const AdminSchema = z.object({ admin: z.boolean() });
 
@@ -29,6 +30,8 @@ export function chatsRoutes(app: Hono, svc: CoreServices): void {
     });
 
   app.get("/api/chats", (c) => signedIn(c, async (did) => respond(c, ChatsResponse, { chats: await chatsOf(svc, did) })));
+
+  app.post("/api/chats", (c) => sent(c, StartSchema, async (did, { name, characterId }) => respond(c, StartedGroupResponse, await startGroup(svc, { did, name, characterId }), 201)));
 
   app.put("/api/chats/:chatId", (c) =>
     sent(c, RenameSchema, async (by, { name }) => {

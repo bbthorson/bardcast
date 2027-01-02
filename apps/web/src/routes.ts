@@ -18,6 +18,7 @@ export const path = {
   createIn: (chatId: string) => `/campaigns/new?group=${seg(chatId)}`,
   /** A group of friends and what they play. Everywhere but on screen it's a chat (docs/chats.md). */
   group: groupPath,
+  startGroup: "/groups/new",
   join: "/join",
   /** Somebody new, before they've signed in: the first question. `asked` is which, for someone who has just heard it. */
   mist: (asked?: OpenerId) => (asked ? `/mist?asked=${asked}` : "/mist"),
@@ -33,7 +34,7 @@ export const path = {
 
 /** Where an address leads. */
 export type Place =
-  | { at: "home" | "dm" | "you" | "characters" | "campaigns" | "create" | "join" | "mist" | "voice" | "data" }
+  | { at: "home" | "dm" | "you" | "characters" | "campaigns" | "create" | "startGroup" | "join" | "mist" | "voice" | "data" }
   | { at: "campaign"; campaignId: string }
   | { at: "group"; chatId: string }
   | { at: "character"; campaignId: string; characterId: string }
@@ -45,6 +46,7 @@ const FIXED: Record<string, Exclude<Place["at"], "campaign" | "group" | "charact
   [path.characters]: "characters",
   [path.campaigns]: "campaigns",
   [path.create]: "create",
+  [path.startGroup]: "startGroup",
   [path.join]: "join",
   "/mist": "mist",
   [path.voice]: "voice",

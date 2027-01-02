@@ -5,6 +5,7 @@ import {
   PATH_POST,
   PATH_QUIET_MS,
   pathStarter,
+  ROAD_QUIET_MS,
   TABLE_POST,
   type Campaign,
   type Chapter,
@@ -23,7 +24,7 @@ import { hearTalk, saveTalk, wakeQuietChat } from "./talk.js";
  * counts, as an answer does, but nobody has to and nobody's waited for.
  *
  * What's learned can't be cleanly unlearned, so nothing is until the stretch
- * ends: a place opens, or a chapter is written. Until then whoever said it can
+ * ends: a place opens, a chapter is written, or on a group's road, as `road.ts` says. Until then whoever said it can
  * say "That was me", and it goes to the table.
  */
 
@@ -43,7 +44,7 @@ export class PathError extends Error {
 export const speaksAs = (party: PartyMember[], did: string): PartyMember | undefined => party.find((m) => m.player === did && m.profile);
 
 /** A post of its own on the path, or somebody's reply to one as their character. */
-const isPathTalk = (t: TalkNote) => t.under === PATH_POST || t.as !== undefined;
+export const isPathTalk = (t: TalkNote) => t.under === PATH_POST || t.as !== undefined;
 
 /** One at a time in a campaign: something taken back mustn't be learned from as it goes. */
 const inTurn = <T>(svc: CoreServices, campaignId: string, work: () => Promise<T>): Promise<T> => (svc.live ? svc.live.inTurn(`path:${campaignId}`, work) : work());
@@ -85,7 +86,7 @@ export function moveToTable(svc: CoreServices, input: { campaignId: string; did:
     const talk = await svc.store.listTalk(campaignId);
     const said = talk.find((t) => t.uri === uri && t.player === did && t.as);
     if (!said) throw new PathError("not_found", "That isn't there any more.");
-    if (said.settled) throw new PathError("conflict", "The party's moved on since you said that, so it's part of the story now.");
+    if (said.settled) throw new PathError("conflict", "Everyone's moved on since you said that, so it can't be taken back now.");
     const move = async ({ as: _, asks: __, to: ___, ...note }: TalkNote, to?: string) => svc.store.putTalk(campaignId, { ...note, under: TABLE_POST, ...(to ? { to } : {}) });
     await move(said);
     // What followed the post itself now says so.
@@ -152,12 +153,12 @@ export async function pathRounds(
 }
 
 /** Whether the party's on the path, for the chat, with something to talk about if it's gone quiet. */
-export function pathNow(input: { places: Place[]; chapters: Chapter[]; party: PartyMember[]; talk: TalkNote[]; reader: string; now: Date }): ChatPage["path"] {
-  const { places, chapters, party, talk, reader, now } = input;
+export function pathNow(input: { places: Place[]; chapters: Chapter[]; party: PartyMember[]; talk: TalkNote[]; reader: string; /** Nobody's asking them anything there. */ road: boolean; now: Date }): ChatPage["path"] {
+  const { places, chapters, party, talk, reader, road, now } = input;
   if (!isOnPath(places, chapters)) return undefined;
   const stretch = talk.filter((t) => isPathTalk(t) && !t.settled);
   const last = stretch.at(-1);
-  if (last && now.getTime() - Date.parse(last.createdAt) < PATH_QUIET_MS) return {};
+  if (last && now.getTime() - Date.parse(last.createdAt) < (road ? ROAD_QUIET_MS : PATH_QUIET_MS)) return {};
   // Nobody stands out when nobody has spoken.
   const quiet = stretch.length > 0 ? party.find((m) => m.profile && m.player !== reader && !stretch.some((t) => t.player === m.player)) : undefined;
   const line = pathStarter(FIRST_LAND, { name: quiet?.profile?.displayName, place: places.filter((p) => p.openedAt).at(-1)?.name, turn: talk.length });
