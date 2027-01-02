@@ -31,6 +31,8 @@ export interface AnswerRecorderProps {
   withNote?: boolean;
   /** Just talk, as in a group chat: it's sent when they let go, with a few seconds to take it back. One with no voice in it isn't. */
   quick?: boolean;
+  /** The longest it can be, when that's shorter than usual. */
+  maxMs?: number;
   /**
    * Throw to say it didn't go. The recording is kept either way, so nobody has to
    * say it twice: whoever shows this takes it down once the answer is in.
@@ -84,8 +86,8 @@ function SendingItself({ seal, sending, onSend, onTakeBack }: { seal: ReactNode;
 }
 
 /** Answering, wherever a player is asked something: record, listen back, send. */
-export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send answer", typing, withNote = false, quick = false, onSend, onCancel, onBusy, apart = false }: AnswerRecorderProps) {
-  const recorder = useAudioRecorder({ maxDurationMs: MAX_AUDIO_DURATION_MS, analyser: true, fftSize: 4096 });
+export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send answer", typing, withNote = false, quick = false, maxMs = MAX_AUDIO_DURATION_MS, onSend, onCancel, onBusy, apart = false }: AnswerRecorderProps) {
+  const recorder = useAudioRecorder({ maxDurationMs: maxMs, analyser: true, fftSize: 4096 });
   useReportMicrophone(recorder);
   const levels = useLevels(recorder.analyser);
   const [byHand, setByHand] = useState(false);
@@ -205,9 +207,9 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
         levels={levels}
         recording={recording}
         elapsedMs={recorder.elapsedMs}
-        maxMs={MAX_AUDIO_DURATION_MS}
+        maxMs={maxMs}
         label={label}
-        time={`${clock(recorder.elapsedMs)} of ${clock(MAX_AUDIO_DURATION_MS)}`}
+        time={`${clock(recorder.elapsedMs)} of ${clock(maxMs)}`}
         onStart={recorder.start}
         onStop={recorder.stop}
         apart={apart}

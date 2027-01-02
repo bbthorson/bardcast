@@ -1,0 +1,15 @@
+{
+    "lexicon": 1,
+    "id": "app.bardcast.space.fire",
+    "defs": {
+        "main": {
+            "type": "space",
+            "description": "What a group's characters say to whoever joins next. Under Bardcast's DID, one per group. Whoever has an invite to the group hears it through Bardcast; nobody else is let in.",
+            "key": "any",
+            "title": "Lines at the fire",
+            "collections": [
+                "dev.antiphony.audio.post"
+            ]
+        }
+    }
+}

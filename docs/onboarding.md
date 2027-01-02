@@ -1,6 +1,6 @@
 # Onboarding: hide, or join them
 
-**Status: steps 1 and 2 are built (2027-01-02), but for the stranger at the door. The rest is a plan.** What's under "Agreed" came from talking it through. Everything
+**Status: steps 1 to 3 are built (2027-01-02), but for the stranger at the door. The rest is a plan.** What's under "Agreed" came from talking it through. Everything
 marked *proposed* is still to agree.
 It builds on [`arrival.md`](arrival.md), which describes what's there today, and replaces the parts listed at the end.
 
@@ -66,27 +66,30 @@ name and a list of people. Until then, someone who can't host gets the character
 
 ## Lines at the fire
 
+**Built** (`use-cases/fire.ts`, `components/MyLine.tsx`, `components/FireLines.tsx`).
+
 > "Say something for whoever comes down the road next."
 
 - **When we ask:** whoever makes an invite, as they make it. Everyone else once, after a few days in the group (the wait is *proposed*). From then on it's in the group's page,
   to change or take down.
-- **Short:** ten seconds (*proposed*). They hear it back before it's kept.
+- **Short:** ten seconds. They hear it back before it's kept.
 - **We say who'll hear it, before they record:** "Anyone with your group's invite link can hear this, and see Bramble's name and face."
 - **Nobody's at the fire unless they've said yes.** That covers the character's name and how they look. Somebody who says yes without leaving a line sits quietly.
 - **Never anyone's own name, handle or account,** except whoever sent the invite, who's named as their account shows them.
 - **One line for each character in each group.** A new one replaces it.
-- **Up to three at the fire** (*proposed*): whoever sent it, then whoever left a line most recently.
+- **Up to three at the fire:** whoever sent it, then whoever left a line most recently. One line shows at a time, and playing it goes on to the next.
 - **It's gone when they leave the group or take it down,** from Antiphony too, and a cancelled invite plays nothing. That's the rule in
   [`campaign-recordings.md`](campaign-recordings.md).
 
 **Where it's kept:** not with anything said in a campaign, and not publicly in anyone's account. It goes in a space of its own for each group, at Antiphony, for
-"whoever has an invite". Bardcast checks the code and hands out links that run out, as it does for the party. It teaches nothing about the character, trains no
+"whoever has an invite". Bardcast checks the code each time and plays the recording itself. It gives out no Antiphony link, which would go on working for a while
+after a line is taken down, and could say whose account it was. It teaches nothing about the character, trains no
 voice and reaches no episode.
 
 ## What a link shows before you sign in
 
-**Built** (`use-cases/fire.ts`, `screens/Friends.tsx`), but for the lines. It shows the group's name, the handle of whoever sent it while they're still in the
-group, and up to three characters who've said yes: their names, and how they look. **Not** how many people are in it, the campaign, its DM, or anything that was said.
+**Built** (`use-cases/fire.ts`, `screens/Friends.tsx`). It shows the group's name, the handle of whoever sent it while they're still in the
+group, and up to three characters who've said yes: their names, how they look, and any line they've left. **Not** how many people are in it, the campaign, its DM, or anything that was said.
 
 - **How they look is how they look in their campaign,** which goes by their place in its party. So a code can hint that a party has at least so many people in it, and no more.
 
@@ -166,7 +169,7 @@ Each step ships by itself.
    arrives.
 2. **Built: the fire with your friends at it.** The two buttons, the sentence saying what this is, what a link shows, and saying yes to being there. Everyone
    sits quietly.
-3. **Lines at the fire.** Recording one, playing it, taking it down.
+3. **Built: lines at the fire.** Recording one, playing it, taking it down.
 4. **Walking in.** It needs the chat as it is, and nothing more.
 5. **"Who's coming with you?"** After The Lantern ([`group-chat.md`](group-chat.md), step 2) and the trail ([`play.md`](play.md)).
 

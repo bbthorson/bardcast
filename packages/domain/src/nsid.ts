@@ -53,4 +53,10 @@ export const SpaceTypes = {
    * account, or at Antiphony under Bardcast's DID when it can't be. skey: random.
    */
   whisper: nsid("space.whisper"),
+  /**
+   * One per group of friends: what their characters say to whoever joins next.
+   * Anyone with an invite hears it, through Bardcast. Only at Antiphony, under
+   * Bardcast's DID. skey: random.
+   */
+  fire: nsid("space.fire"),
 } as const;

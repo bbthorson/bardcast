@@ -168,12 +168,19 @@ export class InMemoryStore implements Store {
     const member = this.chats.get(chatId)?.members.find((m) => m.did === did);
     if (member) member.atFire = atFire;
   }
+  async setFireLine(chatId: string, did: string, line: { uri: string; at: string } | null) {
+    const member = this.chats.get(chatId)?.members.find((m) => m.did === did);
+    if (!member) return;
+    if (line) member.fireLine = line;
+    else delete member.fireLine;
+  }
   async renameChat(chatId: string, name: string) {
     const chat = this.chats.get(chatId);
     if (chat) chat.name = name;
   }
   async deleteChat(chatId: string) {
     await this.deleteInvites(chatId);
+    for (const key of this.whispers.keys()) if (key.startsWith(`${chatId}/`)) this.whispers.delete(key);
     this.chats.delete(chatId);
   }
   async listCampaignsWithoutChat(limit: number) {

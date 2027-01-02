@@ -71,6 +71,9 @@ class FakeAntiphony implements AntiphonyGateway {
   async deleteSpace() {
     return false;
   }
+  async recording() {
+    return null;
+  }
   async requestTranscript(input: Parameters<AntiphonyGateway["requestTranscript"]>[0]) {
     this.requested.push(input);
     this.transcription.set(input.replyUri, "pending");

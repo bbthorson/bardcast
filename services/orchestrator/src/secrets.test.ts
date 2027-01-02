@@ -46,6 +46,7 @@ beforeEach(async () => {
   svc = {
     store,
     antiphony: {
+      recording: async () => null,
       requestTranscript: async () => {},
       deleteReply: async () => {},
       listPrompts: async () => [],

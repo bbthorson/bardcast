@@ -45,13 +45,17 @@ export function Narration({ children }: { children: ReactNode }) {
 }
 
 /** A person talking, or doing something: you on the right, everyone else on the left. */
-export function Speech({ who, hue, children }: { who: "you" | (string & {}); /** Their voice's colour. */ hue?: number; children: ReactNode }) {
+export function Speech({ who, hue, sound = (name) => name, children }: { who: "you" | (string & {}); /** Their voice's colour. */ hue?: number; /** To play it: put round their name. */ sound?: (name: ReactNode) => ReactNode; children: ReactNode }) {
   const you = who === "you";
   return (
     <div
       className={`max-w-[84%] rounded-card px-3.5 pt-2.5 pb-3 shadow-card ${you ? "bc-from-right self-end border border-ground-faint bg-ground-raised text-words text-shadow-none" : "bc-from-left self-start surface-sheet"}`}
     >
-      <p className="mb-0.5 text-note font-semibold text-on-dim" style={{ color: hue === undefined ? undefined : voiceColor(hue, you ? "ground" : "sheet") }}>{you ? "You" : who}</p>
+      {sound(
+        <p className="mb-0.5 text-note font-semibold text-on-dim" style={{ color: hue === undefined ? undefined : voiceColor(hue, you ? "ground" : "sheet") }}>
+          {you ? "You" : who}
+        </p>,
+      )}
       <p className="font-display text-said text-pretty wrap-anywhere">{children}</p>
     </div>
   );

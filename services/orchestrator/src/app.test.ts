@@ -19,6 +19,7 @@ type ReplyInput = Parameters<AntiphonyGateway["createReply"]>[0];
 
 function fakeGateway(replies: ReplyInput[] = []): AntiphonyGateway {
   return {
+    recording: async () => null,
     requestTranscript: async () => {},
     deleteReply: async () => {},
     listPrompts: async () => [],
@@ -389,6 +390,7 @@ describe("Orchestrator HTTP App", () => {
     const svc = mockServices();
     svc.antiphony = {
       ...svc.antiphony,
+      recording: async () => null,
       requestTranscript: async () => {},
       async ensureSpace() {
         throw new AntiphonyError("missing ANTIPHONY_PLAYBACK_SECRET", 503, "PLAYBACK_SECRET_MISSING");

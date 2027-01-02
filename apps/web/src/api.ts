@@ -107,6 +107,21 @@ export function sitAtTheFireApi(chatId: string, there: boolean): Promise<void> {
   return send(chatPath(chatId, "/fire"), { method: "PUT", json: { there }, failed: "That didn't save. Try again." });
 }
 
+/** Where to play a line left at the fire, for as long as the invite works. */
+export const lineUrl = (code: string, id: string) => fileUrl(`/api/invites/${encodeURIComponent(code)}/fire/${encodeURIComponent(id)}`);
+/** Your own. `take` is only so a new one isn't the last one again. */
+export const myLineUrl = (chatId: string, take: number) => fileUrl(`${chatPath(chatId, "/fire/line")}?take=${take}`);
+
+export async function leaveLineApi(chatId: string, audio: Blob): Promise<void> {
+  const form = new FormData();
+  form.append("audio", audio, "line.webm");
+  await send(chatPath(chatId, "/fire/line"), { method: "POST", form, failed: "We couldn't save that. Try again." });
+}
+
+export function takeLineDownApi(chatId: string): Promise<void> {
+  return send(chatPath(chatId, "/fire/line"), { method: "DELETE", failed: "We couldn't delete it. Try again." });
+}
+
 /** Where an invite leads, before joining. Null when the code isn't one. */
 export function fetchInvite(code: string, did?: string): Promise<InvitePreview | null> {
   return find(`/api/invites/${encodeURIComponent(code)}`, InvitePreview, { did, failed: "We couldn't check that invite. Try again in a moment." });

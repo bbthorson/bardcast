@@ -3,6 +3,7 @@ import type { ChatWithCampaigns, CoreServices } from "../ports/index.js";
 import { endCampaign } from "./campaign.js";
 import { campaignsIn, chatRole, inChat, PeopleError } from "./chats.js";
 import { reportFailure } from "./failures.js";
+import { forgetFire, forgetLine } from "./fire.js";
 import { leaveCampaign, previewLeaving } from "./leaving.js";
 
 /**
@@ -94,11 +95,12 @@ export async function leaveChat(svc: CoreServices, input: { chatId: string; by: 
     if (byThemselves) checkMayLeave(now, did);
     const still = await placesIn(svc, now, did);
     if (still.plays.length + still.runs.length > 0) throw new PeopleError("conflict", "A campaign was joined or started meanwhile. Try again.");
+    await forgetLine(svc, now, did);
     await svc.store.deleteChatMember(chatId, did);
     if (now.members.length > 1) return;
     // Nobody's left. Campaigns they ended stay theirs to hear, and the chat goes with the last of those.
     if (await hasCampaigns(svc, now)) await svc.store.deleteInvites(chatId);
-    else await svc.store.deleteChat(chatId);
+    else await deleteWithFire(svc, now);
   });
   if (byThemselves) return;
   try {
@@ -121,6 +123,12 @@ export async function deleteChat(svc: CoreServices, input: { chatId: string; by:
     if (await hasCampaigns(svc, await chatWith(svc, chatId, by, { admin: true }))) {
       throw new PeopleError("conflict", "There are still campaigns in this group. They have to be gone for good first, which takes a week once they're deleted.");
     }
-    await svc.store.deleteChat(chatId);
+    await deleteWithFire(svc, await chatWith(svc, chatId, by, { admin: true }));
   });
+}
+
+/** Its rows say what there is at Antiphony to delete, so that's written down first. */
+async function deleteWithFire(svc: CoreServices, chat: ChatWithCampaigns): Promise<void> {
+  await forgetFire(svc, chat);
+  await svc.store.deleteChat(chat.id);
 }

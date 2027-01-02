@@ -22,3 +22,8 @@ export function isAllowedAudioMimeType(mimeType: string): boolean {
   if (!base) return true;
   return base.startsWith("audio/") || base === "video/webm";
 }
+
+/** A line for the fire an invite opens on: long enough to be somebody, short enough that three are heard. */
+export const MAX_LINE_DURATION_MS = 10_000;
+/** Generous for ten seconds however a phone records it, and far less than a whole answer. */
+export const MAX_LINE_UPLOAD_BYTES = 1.5 * 1024 * 1024;

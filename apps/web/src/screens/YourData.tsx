@@ -85,7 +85,7 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
           for good. Your character is still yours. What you saved in your own account stays there, unless you ask us to delete it during that week.
         </Item>
         <Item name="Your character, on an invite">
-          Only if you say yes. Then anyone with an invite link to your group can see your character's name and how they look, without signing in. Everyone who opens one sees the
+          Only if you say yes. Then anyone with an invite link to your group can see your character's name and how they look, without signing in. If you leave a line there, they can hear it. Antiphony keeps that recording for us, it isn't used for anything else, and it's deleted when you take it down. Everyone who opens one sees the
           group's name and the handle of whoever sent it. You can change your answer on the group's page, and it's gone when you leave.
         </Item>
         <Item name="Your seal">

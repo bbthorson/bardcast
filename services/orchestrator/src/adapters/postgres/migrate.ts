@@ -267,6 +267,14 @@ CREATE TABLE IF NOT EXISTS chat_fire (
     PRIMARY KEY (chat_id, did)
 );
 
+CREATE TABLE IF NOT EXISTS chat_fire_lines (
+    chat_id VARCHAR(128) NOT NULL,
+    did VARCHAR(256) NOT NULL,
+    uri TEXT NOT NULL,
+    said_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (chat_id, did)
+);
+
 CREATE TABLE IF NOT EXISTS chat_campaigns (
     campaign_id VARCHAR(128) PRIMARY KEY,
     chat_id VARCHAR(128) NOT NULL

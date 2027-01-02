@@ -1,10 +1,10 @@
-import { ChatsResponse, InviteResponse, LeavingPreview } from "@bardcast/domain";
+import { ChatsResponse, InviteResponse, LeavingPreview, MAX_LINE_UPLOAD_BYTES } from "@bardcast/domain";
 import type { Context, Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
-import { chatsOf, chatWith, deleteChat, leaveChat, makeInvite, previewLeavingChat, renameChat, setAdmin, sitAtTheFire } from "../use-cases/index.js";
+import { chatsOf, chatWith, deleteChat, leaveChat, leaveLine, makeInvite, myLine, previewLeavingChat, renameChat, setAdmin, sitAtTheFire, takeLineDown } from "../use-cases/index.js";
 import { respond } from "./respond.js";
-import { LeaveSchema, refusal, resolvePlayer, seeItThrough } from "./shared.js";
+import { audioBodyLimit, LeaveSchema, passOn, refusal, resolvePlayer, seeItThrough, validateAudioBlob } from "./shared.js";
 
 const RenameSchema = z.object({ name: z.string().trim().min(1).max(200) });
 const FireSchema = z.object({ there: z.boolean() });
@@ -56,6 +56,30 @@ export function chatsRoutes(app: Hono, svc: CoreServices): void {
   app.put("/api/chats/:chatId/fire", (c) =>
     sent(c, FireSchema, async (did, { there }) => {
       await sitAtTheFire(svc, { chatId: c.req.param("chatId"), did, there });
+      return c.body(null, 204);
+    }),
+  );
+
+  // A line for whoever opens one: hear your own again, leave one, take it down.
+  app.get("/api/chats/:chatId/fire/line", (c) =>
+    signedIn(c, async (did) => passOn(c, await myLine(svc, { chatId: c.req.param("chatId"), did, ...(c.req.header("range") ? { range: c.req.header("range")! } : {}) }))),
+  );
+
+  app.post("/api/chats/:chatId/fire/line", audioBodyLimit, (c) =>
+    signedIn(c, async (did) => {
+      const audio = (await c.req.formData().catch(() => null))?.get("audio");
+      if (!(audio instanceof Blob)) return c.json({ error: "validation_failed", message: "audio file is required" }, 400);
+      const wrong = validateAudioBlob(audio);
+      if (wrong) return c.json({ error: "validation_failed", message: wrong }, 400);
+      if (audio.size > MAX_LINE_UPLOAD_BYTES) return c.json({ error: "payload_too_large", message: "That's too long for the fire. Ten seconds is the most." }, 413);
+      await seeItThrough(c, leaveLine(svc, { chatId: c.req.param("chatId"), did, audio }));
+      return c.body(null, 204);
+    }),
+  );
+
+  app.delete("/api/chats/:chatId/fire/line", (c) =>
+    signedIn(c, async (did) => {
+      await takeLineDown(svc, { chatId: c.req.param("chatId"), did });
       return c.body(null, 204);
     }),
   );

@@ -95,6 +95,17 @@ export async function requireCampaignMember(
   return { player, campaign, role };
 }
 
+/** A recording passed on, for somebody who isn't told where it's kept. Nothing keeps a copy: it can be taken down. */
+export function passOn(c: Context, recording: Response | null): Response {
+  if (!recording) return c.json({ error: "not_found", message: "That isn't there any more." }, 404);
+  const headers = new Headers({ "cache-control": "no-store", "x-content-type-options": "nosniff" });
+  for (const name of ["content-type", "content-length", "content-range", "accept-ranges"]) {
+    const value = recording.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  return new Response(recording.body, { status: recording.status, headers });
+}
+
 /** Uploads are capped before they're read. */
 export const audioBodyLimit = bodyLimit({
   maxSize: Math.ceil(MAX_AUDIO_UPLOAD_BYTES * 1.4),

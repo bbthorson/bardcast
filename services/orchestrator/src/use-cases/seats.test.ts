@@ -21,6 +21,7 @@ function services(): CoreServices {
   return {
     store: new InMemoryStore(),
     antiphony: {
+      recording: async () => null,
       requestTranscript: async () => {},
       deleteReply: async () => {},
       listPrompts: async () => [],

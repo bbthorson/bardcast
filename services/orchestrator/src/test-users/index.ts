@@ -141,7 +141,7 @@ export async function testWorld(opts: TestUsersOptions): Promise<TestWorld> {
   app.get("/test-users/accounts/:did", async (c) => c.json(await accounts.records(c.req.param("did"))));
 
   app.get(`${RECORDINGS_PATH}/:rkey`, async (c) => {
-    const audio = await antiphony.recording(c.req.param("rkey"));
+    const audio = await antiphony.recordingOf(c.req.param("rkey"));
     return audio ? c.body(audio.body, 200, { "content-type": audio.contentType }) : c.notFound();
   });
 
@@ -219,9 +219,11 @@ export async function testWorld(opts: TestUsersOptions): Promise<TestWorld> {
     const inviteCode = (await as(dana)<{ code: string }>("POST", `${table}/invites`)).code;
     await as(wren)("POST", "/api/campaigns/join", { code: inviteCode, characterId: wrenId });
     await as(bram)("POST", "/api/campaigns/join", { code: inviteCode, characterId: bramId });
-    // Wren's said yes to being seen at the fire. Bram's been there four days, and hasn't said.
+    // Wren's left a line for the fire. Bram's been there four days, and hasn't said.
+    const line = new FormData();
+    line.append("audio", new Blob([hum(4)], { type: "audio/wav" }), "line.wav");
     const [group] = (await as(wren)<{ chats: Array<{ id: string }> }>("GET", "/api/chats")).chats;
-    await as(wren)("PUT", `/api/chats/${encodeURIComponent(group!.id)}/fire`, { there: true });
+    await as(wren)("POST", `/api/chats/${encodeURIComponent(group!.id)}/fire/line`, line);
 
     const askAll = async (title: string, scene: string, heardBy: "party" | "dm") =>
       (await as(dana)<{ antiphonyPromptUri: string }>("POST", `${table}/prompts`, { title, scene, heardBy })).antiphonyPromptUri;
