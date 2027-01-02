@@ -6,6 +6,7 @@ import {
   DeletingPreview,
   Did,
   goneForGoodAt,
+  AtTheFire,
   InvitePreview,
   InviteResponse,
   JoinResponse,
@@ -32,6 +33,7 @@ import {
   joinFromChat,
   leaveCampaign,
   letBackIn,
+  fireFor,
   makeInvite,
   mayHost,
   openInvite,
@@ -329,6 +331,14 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     } catch (err) {
       return refusal(c, err);
     }
+  });
+
+  // What an invite shows before signing in. The only thing here anybody at all can read: the Worker limits how often (worker.ts).
+  app.get("/api/invites/:code/fire", async (c) => {
+    const fire = await fireFor(svc, c.req.param("code"));
+    if (!fire) return c.json({ error: "invalid_invite", message: "Invite code not found or expired." }, 404);
+    c.header("Cache-Control", "no-store");
+    return respond(c, AtTheFire, fire);
   });
 
   // What an invite leads to, so a player can choose who to bring before joining.

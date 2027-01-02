@@ -26,6 +26,8 @@ import { recentAccounts } from "../session.js";
 interface LoginDialogProps {
   /** What signing in is for, when it's for something in particular. */
   title?: string | undefined;
+  /** Why they need to, if it wants saying. */
+  note?: string | undefined;
   /** Navigate to the player's PDS, or throw an `AuthError`. */
   onSignIn: (handle: string) => Promise<void>;
   /** Navigate to the sign-up host, or throw an `AuthError`. */
@@ -60,7 +62,7 @@ export function LoginDialog(props: LoginDialogProps) {
   return controller ? <SignIn {...props} controller={controller} /> : null;
 }
 
-function SignIn({ controller, title = "Sign in", error, onClose }: LoginDialogProps & { controller: SignInController }) {
+function SignIn({ controller, title = "Sign in", note, error, onClose }: LoginDialogProps & { controller: SignInController }) {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -84,7 +86,8 @@ function SignIn({ controller, title = "Sign in", error, onClose }: LoginDialogPr
         <Button look="icon" aria-label="Close" onClick={onClose} className={`absolute top-1.5 right-1.5 ${cross}`}>
           ×
         </Button>
-        <h2 className="type-h2 mr-9">{title}</h2>
+        <h2 className="type-h2 mr-9 wrap-anywhere">{title}</h2>
+        {note && <p className="mt-1">{note}</p>}
         <p className="type-muted mt-1">Use your Bluesky handle, or any AT Protocol handle. We look it up on Bluesky as you type.</p>
 
         {hasAccounts && (

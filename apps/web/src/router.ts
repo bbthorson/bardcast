@@ -19,23 +19,27 @@ function currentIdx(): number {
   return (window.history.state as { idx?: number } | null)?.idx ?? 0;
 }
 
+const here = () => window.location.pathname + window.location.search;
+
 export function useRouter() {
-  const [path, setPath] = useState(() => window.location.pathname);
+  // The query too, so going from `/join` to `/join?code=…` is somewhere new.
+  const [at, setAt] = useState(here);
+  const path = at.split("?")[0]!;
 
   useEffect(() => {
     // Stamp the entry we loaded on as depth 0 so `back` knows there's nothing
     // in-app behind it.
     if (window.history.state === null) window.history.replaceState({ idx: 0 }, "");
-    const onPop = () => setPath(window.location.pathname);
+    const onPop = () => setAt(here());
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
   // `to` may carry a query (`/join?code=…`); routes match on the path alone, and screens read the query.
   const navigate = useCallback((to: string) => {
-    if (to !== window.location.pathname + window.location.search) {
+    if (to !== here()) {
       window.history.pushState({ idx: currentIdx() + 1 }, "", to);
-      setPath(to.split("?")[0]!);
+      setAt(to);
     }
   }, []);
 

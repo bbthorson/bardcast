@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type Ref } from "react";
 import { FrontBar } from "../components/FrontBar.js";
 import { Aside, Narration, smoked, Speech, Stage, useDock } from "../components/Stage.js";
 import { Die } from "../ui.js";
+import { path } from "../routes.js";
+import { CampDock, CampWords } from "./landing/Camp.js";
 import { beatOf, BONUS, CAMP, CAST, CHAPTERS, CHOICES, COLD_OPEN, DC, openingMoment, resultOf, SKIP_FROM, throwDie, type Choice, type Ending, type Line, type Moment } from "./landing/demo.js";
 import { Road } from "./landing/Road.js";
 import { useScene } from "./landing/useScene.js";
@@ -80,9 +82,14 @@ export function Landing({ onAnswer, onOpenLogin, onHost }: { /** Into the mist, 
         dockRef={dockRef}
         dock={
           at === "camp" ? (
-            <Button look="next" onClick={start}>
-              {CAMP.action}
-            </Button>
+            <CampDock>
+              <Button look="quietGround" className="h-12" href={path.join}>
+                I know them
+              </Button>
+              <Button look="next" onClick={start}>
+                {CAMP.action}
+              </Button>
+            </CampDock>
           ) : at === "open" ? (
             // Holds its place until then, so nobody on the road moves when it comes.
             <Button look="quietGround" className={`h-12 self-center ${scene.now < SKIP_FROM ? "invisible" : ""}`} onClick={scene.skip}>
@@ -111,7 +118,10 @@ export function Landing({ onAnswer, onOpenLogin, onHost }: { /** Into the mist, 
         }
       >
         {at === "camp" ? (
-          <h1 className="type-h1 text-center text-hero text-balance">{CAMP.line}</h1>
+          <CampWords>
+            <h1 className="type-h1 text-center text-hero text-balance">{CAMP.line}</h1>
+            <p className="text-center text-pretty text-on">{CAMP.what}</p>
+          </CampWords>
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-center gap-x-3.5">

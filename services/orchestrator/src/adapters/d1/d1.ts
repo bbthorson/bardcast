@@ -245,6 +245,13 @@ export const D1_SCHEMA: readonly string[] = [
     PRIMARY KEY (chat_id, did)
   )`,
   `CREATE INDEX IF NOT EXISTS idx_chat_members_did ON chat_members (did)`,
+  // Who's said whether they may be seen at the fire (use-cases/fire.ts).
+  `CREATE TABLE IF NOT EXISTS chat_fire (
+    chat_id TEXT NOT NULL,
+    did TEXT NOT NULL,
+    there INTEGER NOT NULL,
+    PRIMARY KEY (chat_id, did)
+  )`,
   `CREATE TABLE IF NOT EXISTS chat_campaigns (
     campaign_id TEXT PRIMARY KEY,
     chat_id TEXT NOT NULL

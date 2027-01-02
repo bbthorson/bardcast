@@ -84,6 +84,8 @@ export interface Env {
   BARDCAST_DID?: string;
   /** Bouncer's DID: who DMs' PDSes ask about new campaign spaces (docs/spaces-beta-readiness.md). Unset, they ask Bardcast. */
   BOUNCER_DID?: string;
+  /** How often one address may look up an invite, which nobody has to sign in for. */
+  INVITE_LOOKUPS?: { limit(of: { key: string }): Promise<{ success: boolean }> };
 }
 
 let migrated: Promise<void> | undefined;
@@ -167,6 +169,11 @@ export default {
     const url = new URL(request.url);
     if (!isApiPath(url.pathname)) {
       return env.ASSETS.fetch(request);
+    }
+
+    if (url.pathname.startsWith("/api/invites/") && env.INVITE_LOOKUPS) {
+      const { success } = await env.INVITE_LOOKUPS.limit({ key: request.headers.get("cf-connecting-ip") ?? "unknown" });
+      if (!success) return Response.json({ error: "too_many", message: "That's a lot of tries. Wait a minute, then try again." }, { status: 429 });
     }
 
     let app: Hono;

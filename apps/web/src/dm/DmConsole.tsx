@@ -17,6 +17,7 @@ import { CharacterCard } from "./CharacterCard.js";
 import { Panel } from "./Panel.js";
 import { PlaceSection } from "./PlaceSection.js";
 import { Questions } from "./Questions.js";
+import { INVITE_SHOWS } from "../components/InviteShows.js";
 import { LeaveDialog } from "../components/campaign/LeaveDialog.js";
 import { DeleteDialog } from "./DeleteDialog.js";
 import { createInviteApi, fetchCampaignDetail, fetchCampaignPrompts, fetchPartyReadiness, fetchSecrets, letBackInApi, setEndedApi } from "../api.js";
@@ -319,6 +320,7 @@ export default function DmConsole({
           </Sheet>
         )}
 
+        {inviteCode && <p className="type-muted mt-3.5">{INVITE_SHOWS}</p>}
         {selectedCampaignId && (
           <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
             {campaignDetail && isOwner && inviteCode ? (

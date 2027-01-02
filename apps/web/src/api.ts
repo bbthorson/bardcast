@@ -15,6 +15,7 @@ import {
   FailuresResponse,
   Host,
   HostsResponse,
+  AtTheFire,
   InvitePreview,
   InviteResponse,
   JoinResponse,
@@ -94,6 +95,16 @@ export function createCampaignApi(params: { title: string; premise?: string; cal
 
 export async function createInviteApi(campaignId: string, did?: string): Promise<string> {
   return (await request(campaignPath(campaignId, "/invites"), InviteResponse, { method: "POST", did, failed: "We couldn't make an invite. Try again." })).code;
+}
+
+/** What an invite shows before signing in. Null when it doesn't work. */
+export function fetchFire(code: string): Promise<AtTheFire | null> {
+  return find(`/api/invites/${encodeURIComponent(code)}/fire`, AtTheFire, { failed: "We couldn't check that invite. Try again in a moment." });
+}
+
+/** Whether your character may be seen by whoever opens one. */
+export function sitAtTheFireApi(chatId: string, there: boolean): Promise<void> {
+  return send(chatPath(chatId, "/fire"), { method: "PUT", json: { there }, failed: "That didn't save. Try again." });
 }
 
 /** Where an invite leads, before joining. Null when the code isn't one. */

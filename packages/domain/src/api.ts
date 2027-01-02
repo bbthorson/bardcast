@@ -66,6 +66,15 @@ export const ChatSummary = z.object({
   ),
   /** Whether they may start a campaign in it: not while as many as there can be are running, or if nobody behind it may host. */
   start: z.enum(["yes", "full", "not_hosted"]),
+  /** The fire its invites open on. */
+  fire: z.object({
+    /** Whether their character's there. Missing until they've said. */
+    mine: z.boolean().optional(),
+    /** They've been here long enough to be asked. */
+    ask: z.boolean(),
+    /** Who an invite of theirs would show. */
+    there: z.array(z.string()),
+  }),
 });
 export type ChatSummary = z.infer<typeof ChatSummary>;
 
@@ -125,6 +134,16 @@ export const DeletedCampaignDetail = DeletedCampaignSummary.extend({
   questions: z.number().int(),
 });
 export type DeletedCampaignDetail = z.infer<typeof DeletedCampaignDetail>;
+
+/** What an invite shows anyone who has it, before they sign in (docs/onboarding.md). Nothing else may. */
+export const AtTheFire = z.object({
+  group: z.string(),
+  /** The handle of whoever sent it. */
+  from: z.string().optional(),
+  /** Characters whose players have said yes. `place` is how they look: their colour and clothes. */
+  friends: z.array(z.object({ name: z.string(), place: z.number().int() })),
+});
+export type AtTheFire = z.infer<typeof AtTheFire>;
 
 /** Where an invite leads, before joining: a chat, and the campaign running in it if there's just the one. */
 export const InvitePreview = z.object({

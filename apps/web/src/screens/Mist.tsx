@@ -33,7 +33,7 @@ function Said({ opener, children }: { opener: OpenerId; children: ReactNode }) {
 }
 
 /** What the voice says before the first question, and a hint if they're stuck. */
-function InTheMist({ opener, invited }: { opener: OpenerId; invited: boolean }) {
+function InTheMist({ opener }: { opener: OpenerId }) {
   const [stuck, setStuck] = useState(false);
   useEffect(() => {
     const timer = window.setTimeout(() => setStuck(true), STUCK_MS);
@@ -45,7 +45,7 @@ function InTheMist({ opener, invited }: { opener: OpenerId; invited: boolean }) 
         {ASKERS[opener].title}
       </h1>
       <Said opener={opener}>
-        {invited && "They're waiting for you. "}Hold on. {ASKERS[opener].says}
+        Hold on. {ASKERS[opener].says}
       </Said>
       <div role="status" className="flex flex-col">
         {stuck && <Said opener={opener}>Doesn't have to be true yet. Say the first thing.</Said>}
@@ -59,7 +59,7 @@ function InTheMist({ opener, invited }: { opener: OpenerId; invited: boolean }) 
  * the first question, and sign in to keep the answer. SessionZero picks it up
  * from there, on the same stretch of road.
  */
-export function Mist({ invited, asked, onSignIn, onHost, onLeave }: { invited: boolean; /** What they were just asked, if they played the chapter. */ asked: OpenerId | undefined; /** `keeping` an answer, or only coming back. */ onSignIn: (keeping: boolean) => void; onHost: () => void; onLeave: () => void }) {
+export function Mist({ asked, onSignIn, onHost, onLeave }: { /** What they were just asked, if they played the chapter. */ asked: OpenerId | undefined; /** `keeping` an answer, or only coming back. */ onSignIn: (keeping: boolean) => void; onHost: () => void; onLeave: () => void }) {
   const [dockRef, dock] = useDock();
   // Unknown until we've looked: they may have come back from the sign-in page without signing in.
   const [held, setHeld] = useState<{ opener: OpenerId; answer: Answer } | null>();
@@ -120,7 +120,7 @@ export function Mist({ invited, asked, onSignIn, onHost, onLeave }: { invited: b
             <Said opener={opener}>{REPLIES[answeredVia(held.answer)]}</Said>
           </div>
         ) : (
-          <InTheMist opener={opener} invited={invited} />
+          <InTheMist opener={opener} />
         )}
       </Stage>
     </>

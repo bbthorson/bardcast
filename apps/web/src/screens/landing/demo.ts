@@ -60,6 +60,8 @@ export const BONUS = 2;
 /** Before anything happens: all there is to read, and the one thing to do. */
 export const CAMP = {
   line: "A campfire burns down the road. Three travelers are resting.",
+  /** What Bardcast is. */
+  what: "A group chat where you and your friends stay in character.",
   action: "Hide behind some rocks",
 } as const;
 

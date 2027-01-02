@@ -151,6 +151,7 @@ describe("Orchestrator HTTP App", () => {
         members: [{ did: dmDid, admin: true }, { did: playerDid, admin: false }],
         campaigns: [{ id: campaignId, title: "Quest for the Sunken Relic", dm: dmDid, players: [playerDid], role: "member", mayJoin: false }],
         start: "yes",
+        fire: { ask: false, there: [] },
       },
     ]);
     expect([await chats("did:example:stranger"), await chats()]).toEqual([[], 401]);

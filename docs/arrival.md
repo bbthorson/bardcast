@@ -171,7 +171,7 @@ with the one lit button, on the first screen of an ordinary phone.
 
 | Who | Lands |
 |---|---|
-| Followed a link | Where it goes. On an invitation, [I'm new here] goes through the mist first, and the voice knows: "They're waiting for you." It doesn't name the campaign: nobody sees that until they've signed in |
+| Followed a link | Where it goes. An invitation is the fire, with the friends who've said yes at it, then signing in ([`onboarding.md`](onboarding.md)) |
 | Pressed "Host a campaign" | Making one, no mist |
 | Half-made character, nothing else | Back on the road, where they stopped |
 | Anyone else with a character or a campaign | The Lantern |

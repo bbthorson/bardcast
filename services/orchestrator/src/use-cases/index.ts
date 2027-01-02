@@ -15,6 +15,7 @@ export * from "./turns.js";
 export * from "./chat.js";
 export * from "./campaign.js";
 export * from "./chats.js";
+export * from "./fire.js";
 export * from "./invites.js";
 export * from "./people.js";
 export * from "./path.js";

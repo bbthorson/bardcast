@@ -9,7 +9,7 @@ import { pgliteSqlClient } from "./adapters/postgres/client.js";
 import { runMigrations } from "./adapters/postgres/migrate.js";
 import { PostgresStore } from "./adapters/postgres/postgres-store.js";
 import type { CoreServices, Store } from "./ports/index.js";
-import { chatsOf, joinChatOf, leaveChat, makeInvite, openInvite, startChatFor, startMissingChats } from "./use-cases/index.js";
+import { chatsOf, joinChatOf, leaveChat, makeInvite, openInvite, fireFor, fireIn, sitAtTheFire, startChatFor, startMissingChats } from "./use-cases/index.js";
 
 const [DM, WREN, BRAM] = ["did:plc:dm", "did:plc:wren", "did:plc:bram"] as const;
 const NOW = "2027-01-02T12:00:00.000Z";
@@ -51,6 +51,8 @@ describe.each(Object.entries(stores))("a chat for every campaign (%s)", (_, open
         members: [{ did: DM, admin: true }, { did: BRAM, admin: false }, { did: WREN, admin: false, character: { id: "char.wren", name: "Wren" } }],
         campaigns: [{ id: "campaign.1a2b", title: "Thornwood", dm: DM, players: [WREN, BRAM], role: "member", mayJoin: false }],
         start: "yes",
+        // Nobody's said yes, and they've only been here a day.
+        fire: { ask: false, there: [] },
       },
     ]);
     expect(await store.listCampaignsWithoutChat(10)).toEqual([]);
@@ -89,6 +91,50 @@ describe.each(Object.entries(stores))("a chat for every campaign (%s)", (_, open
     expect((await store.getChat("chat.1"))!.members.find((m) => m.did === WREN)!.character).toBe("char.wren");
     await leaveChat(svc, { chatId: "chat.1", by: WREN, did: WREN });
     expect(await people()).toEqual([[DM, BRAM]]);
+  });
+
+  it("shows whoever has an invite the characters who've said yes, and nothing else", async () => {
+    await store.putCampaign("campaign.1", campaign("Thornwood", WREN, BRAM));
+    await startMissingChats(svc);
+    await store.renameChat("chat.1", "Friday people");
+    await store.keepHandle(DM, "dana.test", NOW);
+    for (const did of [DM, WREN, BRAM]) {
+      const id = `char.${did.slice(8)}`;
+      await store.putCharacter(id, { displayName: did.slice(8), drives: [], player: did, createdAt: NOW });
+      await store.addChatMember("chat.1", { did, admin: did === DM, character: id, joinedAt: NOW });
+    }
+    const code = (await makeInvite(svc, "chat.1", DM))!;
+    const sit = (did: string, there: boolean) => sitAtTheFire(svc, { chatId: "chat.1", did, there });
+    expect(await fireFor(svc, code)).toEqual({ group: "Friday people", from: "dana.test", friends: [] });
+    await sit(WREN, true);
+    await sit(BRAM, false);
+    // Looking as they do in their campaign.
+    expect((await fireFor(svc, code.toLowerCase()))!.friends).toEqual([{ name: "wren", place: 0 }]);
+    await sit(BRAM, true);
+    await sit(DM, true);
+    // Whoever sent it is first.
+    const names = async () => (await fireFor(svc, code))?.friends.map((f) => f.name);
+    expect(await names()).toEqual(["dm", "bram", "wren"]);
+    expect((await chatsOf(svc, WREN))[0]!.fire).toEqual({ mine: true, ask: false, there: ["wren", "dm", "bram"] });
+    await expect(sit("did:plc:stranger", true)).rejects.toThrow();
+
+    await sit(BRAM, false);
+    expect(await names()).toEqual(["dm", "wren"]);
+    await leaveChat(svc, { chatId: "chat.1", by: WREN, did: WREN });
+    expect(await names()).toEqual(["dm"]);
+    // Back again, they haven't said.
+    await store.addChatMember("chat.1", { did: WREN, admin: false, character: "char.wren", joinedAt: NOW });
+    expect(await names()).toEqual(["dm"]);
+
+    // Asked after a few days, until they say.
+    svc.clock = () => new Date("2027-01-06T12:00:00.000Z");
+    const ask = async (did: string) => (await fireIn(svc, (await store.getChat("chat.1"))!, did)).ask;
+    expect([await ask(WREN), await ask(BRAM), await ask(DM)]).toEqual([true, false, false]);
+    svc.clock = () => new Date("2027-02-01T12:00:00.000Z");
+    expect(await fireFor(svc, code)).toBeNull();
+    svc.clock = () => new Date(NOW);
+    await store.deleteInvites("chat.1");
+    expect(await fireFor(svc, code)).toBeNull();
   });
 
   it("stays when its campaign goes, until there's nobody in it either", async () => {

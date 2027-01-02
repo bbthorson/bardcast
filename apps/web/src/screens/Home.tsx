@@ -32,7 +32,7 @@ export interface UpNextAction {
  * What needs you now, derived from your tables. Order is
  * priority: episodes you haven't heard (the next question may follow from one),
  * then the DM's open questions to you, then campaigns your friends have started,
- * then tables you run with nobody in them. Your voice is asked for in the chat, when there's an episode to make.
+ * then whether your character may be seen on an invite, then tables you run with nobody in them. Your voice is asked for in the chat, when there's an episode to make.
  */
 export function upNextActions(
   player: Player,
@@ -86,6 +86,20 @@ export function upNextActions(
       context: chat.name,
       title: `${join.title} is open to join`,
       cta: "See the group",
+      href: path.group(chat.id),
+    });
+  }
+
+  // Once: it's gone when they've said, either way.
+  for (const chat of chats) {
+    const name = chat.fire.ask && chat.members.find((m) => m.did === player.did)?.character?.name;
+    if (!name) continue;
+    actions.push({
+      key: `fire:${chat.id}`,
+      context: chat.name,
+      title: `Can ${name} be at the fire?`,
+      body: "When a friend opens an invite, your group is round a fire. Nobody's there unless they've said yes.",
+      cta: "Have a look",
       href: path.group(chat.id),
     });
   }

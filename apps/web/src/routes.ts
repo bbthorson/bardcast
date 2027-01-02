@@ -20,8 +20,7 @@ export const path = {
   group: groupPath,
   join: "/join",
   /** Somebody new, before they've signed in: the first question. `asked` is which, for someone who has just heard it. */
-  mist: ({ invite, asked }: { invite?: string | undefined; asked?: OpenerId } = {}) =>
-    invite ? `/mist?invite=${seg(invite)}` : asked ? `/mist?asked=${asked}` : "/mist",
+  mist: (asked?: OpenerId) => (asked ? `/mist?asked=${asked}` : "/mist"),
   joinWith: (code: string) => `/join?code=${seg(code)}`,
   voice: "/voice",
   /** Public: what lives in your account vs the campaign's space. Reachable signed in or out. */
