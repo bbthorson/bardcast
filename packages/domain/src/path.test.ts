@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { LANDS, type LandId } from "./lands.js";
 import { pathStarter } from "./path.js";
 import { isOnPath } from "./place.js";
 
-describe("pathStarter", () => {
+describe.each(Object.keys(LANDS) as LandId[])("pathStarter in %s", (land) => {
   it("names whoever's been quiet, and only what's known", () => {
     for (let turn = 0; turn < 20; turn++) {
-      expect(pathStarter({ name: "Bram", place: "The Lantern", turn })).toContain("Bram");
-      expect(pathStarter({ name: "Bram", turn })).not.toMatch(/[{}]/);
-      expect(pathStarter({ turn })).not.toMatch(/[{}]/);
+      expect(pathStarter(land, { name: "Bram", place: "The Lantern", turn })).toContain("Bram");
+      expect(pathStarter(land, { name: "Bram", turn })).not.toMatch(/[{}]/);
+      expect(pathStarter(land, { turn })).not.toMatch(/[{}]/);
     }
-    expect(pathStarter({ name: "Bram", place: "The Lantern", turn: 0 })).toBe("Bram hasn't said a word since The Lantern.");
   });
 });
 

@@ -54,7 +54,7 @@ function Leaving() {
   }, [still]);
   return (
     <>
-      <p role="status" className="absolute inset-x-6 top-[26%] text-center font-display text-headline leading-tight text-balance text-chalk text-shadow-woods">
+      <p role="status" className="absolute inset-x-6 top-[26%] text-center font-display text-headline leading-tight text-balance text-words text-shadow-ground">
         Off to check it's you
       </p>
       <svg aria-hidden width={1} height={1} className="absolute top-[76%] left-1/2 overflow-visible" style={{ transform: `translateY(${(-190 * k).toFixed(1)}px)`, opacity: 1 - Math.max(0, (k - 0.6) / 0.4) }}>

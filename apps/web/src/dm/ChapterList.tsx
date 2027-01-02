@@ -166,11 +166,11 @@ export function ChapterList({
           {chapters.map((ch: Chapter) => {
             const badgeTone =
               ch.status === "ready"
-                ? { background: color.moss, color: color.ink }
+                ? { background: color.good, color: color.sheetWords }
                 : ch.status === "script_ready"
-                  ? { background: color.ink, color: color.vellum }
+                  ? { background: color.sheetWords, color: color.sheet }
                   : ch.status === "awaiting_input" || ch.status === "failed"
-                    ? { background: color.hearthInk, color: color.vellum }
+                    ? { background: color.sheetBad, color: color.sheet }
                     : {};
             const unpairedRolls = (ch.rollLog ?? []).slice(ch.beats?.length ?? 0);
             const spokenLines = (ch.script ?? []).filter((l) => l.spoken !== false && l.text.trim());

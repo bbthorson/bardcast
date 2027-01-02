@@ -116,7 +116,7 @@ function Spot({ area: [x, y, width, height], href, card = false, badge = false, 
       className={`absolute flex flex-col ${card ? "justify-stretch" : "justify-end"} ${className}`}
       style={{ left: `${(x / WIDTH) * 100}%`, top: `${(y / HEIGHT) * 100}%`, width: `${(width / WIDTH) * 100}%`, height: `${(height / HEIGHT) * 100}%`, zIndex: HEIGHT + 2 }}
     >
-      <span className={`relative bg-vellum font-ui text-note leading-4.5 font-semibold whitespace-nowrap text-ink text-shadow-none ${card ? "grid flex-1 place-items-center self-stretch" : "rounded-well px-2 py-px shadow-sheet"}`}>
+      <span className={`relative bg-sheet font-ui text-note leading-4.5 font-semibold whitespace-nowrap text-sheet-words text-shadow-none ${card ? "grid flex-1 place-items-center self-stretch" : "rounded-well px-2 py-px shadow-sheet"}`}>
         {children}
         {badge && <Badge className="absolute -top-1 -right-1" />}
       </span>

@@ -217,7 +217,7 @@ export function SessionZero({
   const suggest = (as: string) => void run("suggest", () => creations.suggest(did, id, as));
   const picking = view.next.kind === "pick" ? view.next.attribute : null;
   const name = creation.name.confirmed;
-  const ink = voiceColor(hue, "vellum");
+  const ink = voiceColor(hue, "sheet");
   const done = creation.turns.filter((t) => t !== last);
   // Nobody can see them until they've said something, and it's been heard.
   const inMist = creation.status === "talking" && creation.turns.length === 1 && (!last?.reply || unheard);
@@ -241,7 +241,7 @@ export function SessionZero({
             <h2 className="type-h2">Your answer hasn't reached us yet</h2>
             <p className="type-muted">It's still safe on this device. Try sending it again, or answer afresh.</p>
             <div className="flex flex-wrap gap-3">
-              <Button look="candle" onClick={() => void bring()}>
+              <Button look="next" onClick={() => void bring()}>
                 Send it again
               </Button>
               <Button
@@ -331,7 +331,7 @@ export function SessionZero({
                 <Sheet>
                   <h2 className="type-h2">So that's who you are.</h2>
                   <p className="type-muted">Have a look at {name} before you go in, and change anything that's off.</p>
-                  <Button look="candle" className="self-start" disabled={busy === "propose"} onClick={() => run("propose", () => creations.propose(did, id))}>
+                  <Button look="next" className="self-start" disabled={busy === "propose"} onClick={() => run("propose", () => creations.propose(did, id))}>
                     {busy === "propose" ? "Writing their card…" : `Meet ${name}`}
                   </Button>
                 </Sheet>
@@ -352,11 +352,11 @@ export function SessionZero({
                 {last?.reply?.transcript && !impression && (
                   <>
                     <p className="type-meta">You said</p>
-                    <p className="type-muted wrap-anywhere text-ink">“{last.reply.transcript}”</p>
+                    <p className="type-muted wrap-anywhere text-sheet-words">“{last.reply.transcript}”</p>
                   </>
                 )}
                 <p role="status" className="type-muted flex items-center gap-2.5">
-                  <Dot tone={color.inkDim} />
+                  <Dot tone={color.sheetWordsDim} />
                   {troubled === answeredAt
                     ? "Your answer is saved, but we're having trouble reading it. We'll keep trying."
                     : slow === answeredAt
@@ -404,7 +404,7 @@ export function SessionZero({
             )}
 
             {quick && name && (
-              <Button look="quietWoods" className="-ml-2.5 self-start" disabled={busy !== null} onClick={() => suggest(name)}>
+              <Button look="quietGround" className="-ml-2.5 self-start" disabled={busy !== null} onClick={() => suggest(name)}>
                 {busy === "suggest" ? "Working out who you are…" : `That's enough. Meet ${name}`}
               </Button>
             )}
@@ -431,13 +431,13 @@ function Impression({ impression: { quote, trait }, busy, onRefuse }: { impressi
   return (
     <Sheet className="mt-3.5 gap-2.5">
       <p className="type-meta">You said</p>
-      <p className="type-muted wrap-anywhere text-ink">“{quote}”</p>
+      <p className="type-muted wrap-anywhere text-sheet-words">“{quote}”</p>
       {trait ? (
         <>
           <p className="font-display text-wordmark leading-[1.3]">“{trait.line}”</p>
           <div className="flex flex-wrap items-center gap-3">
             <span className="type-muted">
-              So far: <strong className="text-ink">{chipLabel(trait.attribute, trait.value)}</strong>
+              So far: <strong className="text-sheet-words">{chipLabel(trait.attribute, trait.value)}</strong>
             </span>
             <Button look="tinyQuiet" disabled={busy} onClick={() => onRefuse(trait.attribute)}>
               That's not me
@@ -496,7 +496,7 @@ function StartOver({
 
   if (!asking) {
     return (
-      <Button look="quietWoods" className="mt-3 -ml-2.5" disabled={disabled} onClick={() => setAsking(true)}>
+      <Button look="quietGround" className="mt-3 -ml-2.5" disabled={disabled} onClick={() => setAsking(true)}>
         Start over
       </Button>
     );
@@ -560,7 +560,7 @@ function NameCheck({
       {onMeet && <p className="type-muted">That's enough to be somebody. We'll suggest the rest, and you can change it.</p>}
       <div className="flex flex-wrap gap-3">
         {onMeet && (
-          <Button look="candle" disabled={busy || !name.trim()} onClick={() => onMeet(name.trim())}>
+          <Button look="next" disabled={busy || !name.trim()} onClick={() => onMeet(name.trim())}>
             {busy ? "Working out who you are…" : `Meet ${name.trim() || "them"}`}
           </Button>
         )}
@@ -592,7 +592,7 @@ function AskForVoice({ name, voice, onNotNow }: { name: string; voice: Voice; on
         </div>
       </details>
       <div className="flex flex-wrap gap-3">
-        <Button look="candle" disabled={voice.busy} onClick={() => void voice.startClone()}>
+        <Button look="next" disabled={voice.busy} onClick={() => void voice.startClone()}>
           {voice.busy ? "Saving…" : "Yes, clone my voice"}
         </Button>
         <Button look="quiet" disabled={voice.busy} onClick={onNotNow}>
@@ -640,13 +640,13 @@ function InTheTavern({
       ) : (
         <div className="flex flex-wrap gap-3">
           {!consented && !voiceUnknown && (
-            <Button look="candle" onClick={() => setAsking(true)}>
+            <Button look="next" onClick={() => setAsking(true)}>
               Set up my voice
             </Button>
           )}
           {mayHost ? (
             <>
-              <Button look={consented || voiceUnknown ? "candle" : "secondary"} href={path.create}>
+              <Button look={consented || voiceUnknown ? "next" : "secondary"} href={path.create}>
                 {lines.host}
               </Button>
               <Button look="quiet" href={path.home}>
@@ -654,7 +654,7 @@ function InTheTavern({
               </Button>
             </>
           ) : (
-            <Button look={consented || voiceUnknown ? "candle" : "secondary"} href={path.home}>
+            <Button look={consented || voiceUnknown ? "next" : "secondary"} href={path.home}>
               Look around
             </Button>
           )}
@@ -673,7 +673,7 @@ function VoiceNews({ name, voice, step }: { name: string; voice: Voice; step: Wa
     return (
       <div role="alert" className="mt-3.5 flex flex-wrap gap-3">
         <span className="type-muted">We couldn't build your voice.</span>
-        <Button look="paper" onClick={() => void voice.trainIvc()}>
+        <Button look="sheet" onClick={() => void voice.trainIvc()}>
           Try again
         </Button>
       </div>
@@ -681,7 +681,7 @@ function VoiceNews({ name, voice, step }: { name: string; voice: Voice; step: Wa
   }
   return (
     <p role="status" className="type-muted mt-3.5 flex items-center gap-2.5">
-      <Dot tone={step === "built" ? color.moss : color.chalkDim} />
+      <Dot tone={step === "built" ? color.good : color.wordsDim} />
       {step === "built"
         ? `Your voice is ready. ${name} will sound like you in the episodes.`
         : step === "build"
@@ -781,7 +781,7 @@ function TakeSeat({
     <Sheet>
       <h2 className="type-h2">This is the place.</h2>
       <p className="type-muted">{name} is yours to keep. Go in, and you've joined your friends.</p>
-      <Button look="candle" className="self-start" disabled={busy} onClick={sit}>
+      <Button look="next" className="self-start" disabled={busy} onClick={sit}>
         {busy ? "Going in…" : `Go in as ${name}`}
       </Button>
       {error && <Notice tone="bad">{error}</Notice>}

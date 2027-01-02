@@ -259,7 +259,7 @@ Agreed 2027-01-01. The whole idea is in [`docs/group-chat.md`](group-chat.md), a
 - [ ] The Lantern as a tavern, with a board for your chats and your room for settings.
 - [ ] The chat's own page, and the DM running a campaign from the chat. The console goes.
 - [ ] Reactions and inspiration.
-- [ ] The chat looks like where the party is: Forest, then Caves, with Seas later ([`docs/lands.md`](lands.md)). Its first step comes before The Lantern.
+- [ ] The chat looks like where the party is: Forest, then Caves, with Seas later ([`docs/lands.md`](lands.md)). Step 1, naming colours by purpose and making today's look Forest, is built.
 - [ ] Try Bluesky's group host, so a chat can be a real atproto group.
 
 To talk about after that:

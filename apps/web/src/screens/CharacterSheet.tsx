@@ -75,8 +75,8 @@ type SheetView = Omit<CharacterView, "stats" | "voice"> & {
 };
 
 /**
- * A character's sheet. The seal and name sit on the felt; the sheet itself is
- * vellum torn off a pad — light stats, what drives them, traits as heard with
+ * A character's sheet. The seal and name sit on the page; the sheet itself is
+ * paper torn off a pad — light stats, what drives them, traits as heard with
  * their confidence, quotes in their own voice, and their arc so far.
  *
  * Fetches real character signal from the orchestrator. The sample table passes
@@ -178,7 +178,7 @@ export function CharacterSheet({
   const chapterLabel = propChapterLabel ?? "Character sheet";
   const heroSeal = useMemo(() => playerSeal(c.player.startsWith("did:") ? c.player : c.id, liveData?.imprint, { hue, bars: 72, amp: 15 }), [c.player, c.id, liveData?.imprint, hue]);
   const torn = useMemo(() => tornEdge(`sheet-${c.id}`), [c.id]);
-  const inkVoice = voiceColor(hue, "vellum");
+  const inkVoice = voiceColor(hue, "sheet");
   const pronoun = c.pronouns.startsWith("she")
     ? { subj: "her", poss: "Her" }
     : c.pronouns.startsWith("they")
@@ -227,14 +227,14 @@ export function CharacterSheet({
           )}
         </div>
         <div className="type-meta flex items-center gap-2">
-          <Dot tone={c.voice.status === "unlinked" ? color.hearthSoft : color.moss} />
+          <Dot tone={c.voice.status === "unlinked" ? color.bad : color.good} />
           {c.voice.status === "unlinked"
             ? "voice not set up"
             : "voice ready" + (c.voice.sampledMinutes ? ` · ${c.voice.sampledMinutes} min sampled` : "")}
         </div>
       </div>
 
-      <div className="relative -mx-6 flex flex-col gap-7.5 surface-vellum px-6 pt-10 pb-9" style={{ clipPath: torn }}>
+      <div className="relative -mx-6 flex flex-col gap-7.5 surface-sheet px-6 pt-10 pb-9" style={{ clipPath: torn }}>
         {/* The one stain on this screen: a cup ring in the corner, clear of the text. */}
         <RingStain seed="cup-3" tone="tea" className="-top-10 -right-11.5 size-45" />
 
@@ -245,7 +245,7 @@ export function CharacterSheet({
               {played.conditions.map((cond) => (
                 <span
                   key={cond}
-                  className="rounded-chip bg-hearth-ink px-2 py-0.5 font-mono text-tick text-chalk"
+                  className="rounded-chip bg-sheet-bad px-2 py-0.5 font-mono text-tick text-words"
                 >
                   {cond}
                 </span>
@@ -256,10 +256,10 @@ export function CharacterSheet({
             {c.stats.abilities.map(([k, v]) => {
               const mod = Math.floor((v - 10) / 2);
               return (
-                <div key={k} className="flex flex-col items-center gap-0.5 rounded-well border border-vellum-line px-0 pt-2 pb-2.5">
-                  <span className="font-mono text-mini tracking-figure text-ink-dim">{k}</span>
+                <div key={k} className="flex flex-col items-center gap-0.5 rounded-well border border-sheet-line px-0 pt-2 pb-2.5">
+                  <span className="font-mono text-mini tracking-figure text-sheet-words-dim">{k}</span>
                   <span className="font-display text-figure">{(mod >= 0 ? "+" : "") + mod}</span>
-                  <span className="font-mono text-tick text-ink-dim">{v}</span>
+                  <span className="font-mono text-tick text-sheet-words-dim">{v}</span>
                 </div>
               );
             })}
@@ -275,7 +275,7 @@ export function CharacterSheet({
               <span key={d}>{d}</span>
             ))}
             {c.dmNote && (
-              <HandNote ground="vellum" className="mt-0.5 self-end">
+              <HandNote on="sheet" className="mt-0.5 self-end">
                 {c.dmNote}
               </HandNote>
             )}
@@ -284,34 +284,34 @@ export function CharacterSheet({
         )}
 
         <Section title="Traits, as heard" aside="confidence" gap={14}>
-          {c.traits.length === 0 && <span className="text-button-small text-ink-dim">No traits yet. They show up as answers come in.</span>}
+          {c.traits.length === 0 && <span className="text-button-small text-sheet-words-dim">No traits yet. They show up as answers come in.</span>}
           {c.traits.map(([name, conf]) => {
             const learning = conf < LINE;
             return (
               <div key={name} className="flex flex-col gap-1.5">
                 <div className="flex justify-between text-button-small">
                   <span className="font-medium">{name}</span>
-                  <span className="font-mono text-note text-ink-dim">{learning ? `${conf}% · learning` : `${conf}%`}</span>
+                  <span className="font-mono text-note text-sheet-words-dim">{learning ? `${conf}% · learning` : `${conf}%`}</span>
                 </div>
-                <div className="relative h-1 rounded-bar bg-vellum-line" role="meter" aria-valuenow={conf} aria-valuemin={0} aria-valuemax={100} aria-label={name}>
+                <div className="relative h-1 rounded-bar bg-sheet-line" role="meter" aria-valuenow={conf} aria-valuemin={0} aria-valuemax={100} aria-label={name}>
                   <div className="absolute inset-y-0 left-0 rounded-bar" style={{ width: `${conf}%`, background: learning ? color.learning : inkVoice }} />
-                  <div className="absolute -inset-y-0.75 w-px bg-ink-dim" style={{ left: `${LINE}%` }} />
+                  <div className="absolute -inset-y-0.75 w-px bg-sheet-words-dim" style={{ left: `${LINE}%` }} />
                 </div>
               </div>
             );
           })}
-          <span className="text-note text-ink-dim">Tick marks the {LINE}% line. Traits below it are still being learned.</span>
+          <span className="text-note text-sheet-words-dim">Tick marks the {LINE}% line. Traits below it are still being learned.</span>
         </Section>
 
         {c.exemplars.length > 0 && (
         <Section title={`In ${pronoun.poss.toLowerCase()} own words`}>
           {c.exemplars.map((e, i) => (
-            <figure key={i} className="flex flex-col gap-3 rounded-well border border-vellum-line bg-vellum-raised p-4 shadow-scrap">
+            <figure key={i} className="flex flex-col gap-3 rounded-well border border-sheet-line bg-sheet-raised p-4 shadow-scrap">
               <blockquote className="font-display text-said">“{e.quote}”</blockquote>
               <div className="flex items-center gap-2.5">
                 {/* TODO(bardcast): add a play button here once the reply this quote came from can be played. */}
                 <Waveform seed={`ex${i + 1}`} bars={30} height={24} fill={inkVoice} />
-                <span className="ml-auto font-mono text-meta text-ink-dim">{e.chapter}</span>
+                <span className="ml-auto font-mono text-meta text-sheet-words-dim">{e.chapter}</span>
               </div>
             </figure>
           ))}
@@ -325,8 +325,8 @@ export function CharacterSheet({
             const mod = roll ? (roll.modifier >= 0 ? `+${roll.modifier}` : String(roll.modifier)) : "";
             const chips = effectChipsFor(action, charUris);
             return (
-              <div key={uri} className="grid grid-cols-[--spacing(24)_1fr] gap-3 border-t border-t-vellum-line px-0 py-3">
-                <span className="pt-0.5 font-mono text-meta text-ink-dim">
+              <div key={uri} className="grid grid-cols-[--spacing(24)_1fr] gap-3 border-t border-t-sheet-line px-0 py-3">
+                <span className="pt-0.5 font-mono text-meta text-sheet-words-dim">
                   {storyDate ?? chapterTitle ?? "Table"}
                 </span>
                 <div className="flex flex-col gap-1">
@@ -334,7 +334,7 @@ export function CharacterSheet({
                   <div className="flex flex-wrap items-center gap-1.5">
                     {roll && (
                       <span
-                        className={`rounded-chip border border-vellum-line px-1.5 py-px font-mono text-tick ${roll.outcome === "failure" || roll.outcome === "critical-failure" ? "text-on-bad" : "text-ink-dim"}`}
+                        className={`rounded-chip border border-sheet-line px-1.5 py-px font-mono text-tick ${roll.outcome === "failure" || roll.outcome === "critical-failure" ? "text-on-bad" : "text-sheet-words-dim"}`}
                       >
                         d20 {roll.d20}{mod} = {roll.total} vs DC {roll.dc}
                       </span>
@@ -342,7 +342,7 @@ export function CharacterSheet({
                     {chips.map((chip, ci) => (
                       <span
                         key={ci}
-                        className={`rounded-chip border border-vellum-line bg-vellum-raised px-1.5 py-px font-mono text-tick ${chip.startsWith("-") ? "text-on-bad" : "text-ink-dim"}`}
+                        className={`rounded-chip border border-sheet-line bg-sheet-raised px-1.5 py-px font-mono text-tick ${chip.startsWith("-") ? "text-on-bad" : "text-sheet-words-dim"}`}
                       >
                         {chip}
                       </span>
@@ -356,11 +356,11 @@ export function CharacterSheet({
         ) : c.arc.length > 0 && (
         <Section title={`${pronoun.poss} arc so far`} gap={0}>
           {c.arc.map((a) => (
-            <div key={a.date} className="grid grid-cols-[--spacing(24)_1fr] gap-3 border-t border-t-vellum-line px-0 py-3">
-              <span className="pt-0.5 font-mono text-meta text-ink-dim">{a.date}</span>
+            <div key={a.date} className="grid grid-cols-[--spacing(24)_1fr] gap-3 border-t border-t-sheet-line px-0 py-3">
+              <span className="pt-0.5 font-mono text-meta text-sheet-words-dim">{a.date}</span>
               <div className="flex flex-col gap-0.75">
                 <span className="text-button-small leading-[1.4]">{a.state}</span>
-                <span className="font-mono text-tick text-ink-dim">{REGISTER[a.register]}</span>
+                <span className="font-mono text-tick text-sheet-words-dim">{REGISTER[a.register]}</span>
               </div>
             </div>
           ))}

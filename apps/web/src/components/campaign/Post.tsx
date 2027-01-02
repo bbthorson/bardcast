@@ -19,12 +19,12 @@ export type WhoIs = (did: string) => Speaker;
 /** Where a link or a new message scrolls to: clear of the title above, and the party and the dock below. */
 const reach = "scroll-mt-20 scroll-mb-96";
 
-const toneOf = ({ hue }: Speaker) => (hue === undefined ? color.chalk : voiceColor(hue));
+const toneOf = ({ hue }: Speaker) => (hue === undefined ? color.words : voiceColor(hue));
 
-/** Something somebody said or asked: you on the right, everyone else on the left. The woods show through it. */
+/** Something somebody said or asked: you on the right, everyone else on the left. What's behind shows through it. */
 function Bubble({ id, who, aside = false, children }: { id: string; who: Speaker; aside?: boolean; children: ReactNode }) {
   return (
-    <article id={id} className={`flex max-w-[84%] min-w-0 flex-col gap-1 rounded-bubble px-3 pt-1.5 pb-2.5 text-chalk glass ${aside ? "border-dashed" : ""} ${who.you ? "self-end" : "self-start"} ${reach}`} style={{ "--bc-tint": toneOf(who) } as CSSProperties}>
+    <article id={id} className={`flex max-w-[84%] min-w-0 flex-col gap-1 rounded-bubble px-3 pt-1.5 pb-2.5 text-words glass ${aside ? "border-dashed" : ""} ${who.you ? "self-end" : "self-start"} ${reach}`} style={{ "--bc-tint": toneOf(who) } as CSSProperties}>
       {children}
     </article>
   );
@@ -85,18 +85,18 @@ export function SaidPost({
   const movable = note.movable && !post.aside ? onMove : undefined;
   const words = note.transcript ?? (note.gone ? "This one's been deleted." : "The words are on their way.");
   const press = who.you ? (movable || onReply ? () => setOpen((o) => !o) : undefined) : onReply;
-  const said = <span className={`text-pretty wrap-anywhere ${note.transcript ? "text-body" : "text-small text-chalk-dim"}`}>{words}</span>;
+  const said = <span className={`text-pretty wrap-anywhere ${note.transcript ? "text-body" : "text-small text-words-dim"}`}>{words}</span>;
   return (
     <Bubble id={post.key} who={who} aside={post.aside ?? false}>
       {about && (
-        <p className="truncate border-b border-felt-worn pt-1 pb-1.5 text-note text-chalk-dim">
+        <p className="truncate border-b border-ground-faint pt-1 pb-1.5 text-note text-words-dim">
           {about.name}
           {about.words && `: “${about.words}”`}
         </p>
       )}
       <VoiceNote note={note} name={who.name} tone={toneOf(who)}>
         <Name who={who} />
-        {quiet && <span className="truncate text-note text-chalk-dim">{quiet}</span>}
+        {quiet && <span className="truncate text-note text-words-dim">{quiet}</span>}
       </VoiceNote>
       {press ? (
         <Button look="bare" className="text-left [text-shadow:inherit]" aria-expanded={who.you ? open : undefined} aria-label={who.you ? `${words} More` : `${words} Reply to ${who.name}`} onClick={press}>
@@ -151,7 +151,7 @@ export function QuestionPost({
     <Bubble id={post.key} who={dm}>
       <p className="flex gap-2">
         <Name who={dm} />
-        {meta && <span className="truncate text-note text-chalk-dim">{meta}</span>}
+        {meta && <span className="truncate text-note text-words-dim">{meta}</span>}
       </p>
       {prompt.scene && <p className="type-small">{prompt.scene}</p>}
       <p className="font-display text-said text-pretty wrap-anywhere">{prompt.title}</p>
@@ -195,11 +195,11 @@ export function WidePost({ id, children, onReply }: { id: string; children: Reac
   );
 }
 
-/** The world talking, straight on the woods. */
+/** The world talking, straight on what's behind. */
 export function World({ id, about, children }: { id?: string; about?: string; children: ReactNode }) {
   return (
-    <p id={id} className={`max-w-80 self-center px-2 text-center font-display text-plain text-balance text-shadow-woods ${reach}`}>
-      {about && <span className="block font-ui text-note text-chalk-dim">{about}</span>}
+    <p id={id} className={`max-w-80 self-center px-2 text-center font-display text-plain text-balance text-shadow-ground ${reach}`}>
+      {about && <span className="block font-ui text-note text-words-dim">{about}</span>}
       {children}
     </p>
   );

@@ -79,7 +79,7 @@ export function WaxKey({
   time: ReactNode;
   onStart: () => Promise<void>;
   onStop: () => void;
-  /** Bigger, with its words underneath, straight on the woods. */
+  /** Bigger, with its words underneath, straight on the page. */
   apart?: boolean;
 }) {
   const [held, setHeld] = useState(false);
@@ -124,8 +124,8 @@ export function WaxKey({
     >
       <span className="relative grid flex-none place-items-center" style={{ width: size, height: size }}>
         <svg viewBox="0 0 100 100" aria-hidden className="absolute inset-0 -rotate-90">
-          <circle cx="50" cy="50" r="46" fill="none" stroke={recording ? on.line : color.candle} strokeWidth="4" />
-          {recording && <circle cx="50" cy="50" r="46" fill="none" stroke={color.hearth} strokeWidth="4" strokeDasharray={around} strokeDashoffset={around * (1 - Math.min(1, elapsedMs / maxMs))} />}
+          <circle cx="50" cy="50" r="46" fill="none" stroke={recording ? on.line : color.next} strokeWidth="4" />
+          {recording && <circle cx="50" cy="50" r="46" fill="none" stroke={color.alert} strokeWidth="4" strokeDasharray={around} strokeDashoffset={around * (1 - Math.min(1, elapsedMs / maxMs))} />}
         </svg>
         <span className="bc-wax" data-pressed={held || recording}>
           <SealMark seal={pressInto(wax ?? PLAIN, recording ? cut(levels) : [])} size={size * 0.8} rotate={-7} />

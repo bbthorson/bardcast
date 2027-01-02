@@ -155,7 +155,7 @@ function SignIn({ controller, title = "Sign in", error, onClose }: LoginDialogPr
             </Notice>
           )}
           {/* The candle when no account is remembered; otherwise the card above has it. */}
-          <Button type="submit" look={hasAccounts ? "secondary" : "candle"} className="mt-4 w-full" disabled={!canSubmit}>
+          <Button type="submit" look={hasAccounts ? "secondary" : "next"} className="mt-4 w-full" disabled={!canSubmit}>
             {loading && state.action === "sign-in" && !isAccount(state.pending, state.accounts) ? "Opening sign-in…" : "Sign in with your handle"}
           </Button>
         </form>
@@ -194,7 +194,7 @@ const optionId = (i: number) => `${SUGGESTIONS}-${i}`;
 /** Accounts that match what's typed so far, laid over the rest of the dialog. */
 function Suggestions({ found, active, onHover, onChoose }: { found: readonly HandleSuggestion[]; active: number; onHover: (i: number) => void; onChoose: (account: HandleSuggestion) => void }) {
   return (
-    <ul id={SUGGESTIONS} role="listbox" aria-label="Matching accounts" hidden={!found.length} className="absolute inset-x-0 top-full z-1 list-none rounded-well border border-vellum-line bg-vellum-raised p-1 shadow-sheet">
+    <ul id={SUGGESTIONS} role="listbox" aria-label="Matching accounts" hidden={!found.length} className="absolute inset-x-0 top-full z-1 list-none rounded-well border border-sheet-line bg-sheet-raised p-1 shadow-sheet">
       {found.map((account, i) => (
         <li
           key={account.did}
@@ -205,7 +205,7 @@ function Suggestions({ found, active, onHover, onChoose }: { found: readonly Han
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => onChoose(account)}
           onMouseEnter={() => onHover(i)}
-          className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-chip px-2.5 py-1 ${i === active ? "bg-vellum-line" : "bg-transparent"}`}
+          className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-chip px-2.5 py-1 ${i === active ? "bg-sheet-line" : "bg-transparent"}`}
         >
           {account.avatar ? (
             <img src={account.avatar} alt="" width={32} height={32} className={avatar} referrerPolicy="no-referrer" />
@@ -214,7 +214,7 @@ function Suggestions({ found, active, onHover, onChoose }: { found: readonly Han
           )}
           <span className="flex min-w-0 flex-col leading-tight">
             <span className={`font-semibold ${ellipsis}`}>{account.displayName ?? account.handle}</span>
-            <span className={`text-note text-ink-dim ${ellipsis}`}>@{account.handle}</span>
+            <span className={`text-note text-sheet-words-dim ${ellipsis}`}>@{account.handle}</span>
           </span>
         </li>
       ))}
@@ -245,7 +245,7 @@ function AccountCard({
     <li className="flex items-center gap-1.5">
       <Button
         ref={focusRef}
-        look={lit ? "candle" : "secondary"}
+        look={lit ? "next" : "secondary"}
         disabled={disabled}
         onClick={onChoose}
         aria-label={`Continue as @${account.handle}`}
@@ -254,7 +254,7 @@ function AccountCard({
         {account.avatar ? (
           <img src={account.avatar} alt="" width={32} height={32} className={avatar} referrerPolicy="no-referrer" />
         ) : (
-          <span aria-hidden className={`inline-flex items-center justify-center text-label text-chalk ${avatar} ${lit ? "bg-felt" : "bg-felt-raised"}`}>
+          <span aria-hidden className={`inline-flex items-center justify-center text-label text-words ${avatar} ${lit ? "bg-ground" : "bg-ground-raised"}`}>
             {account.handle.charAt(0).toUpperCase()}
           </span>
         )}

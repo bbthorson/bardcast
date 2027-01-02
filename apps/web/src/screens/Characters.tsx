@@ -109,7 +109,7 @@ function Made({ did, simulated, mine, onStarted }: { did: string; simulated: boo
           {mine.syncing.error}
         </Notice>
       )}
-      <Button look={none ? "candle" : "paper"} className="self-start" disabled={making} onClick={() => void make()}>
+      <Button look={none ? "next" : "sheet"} className="self-start" disabled={making} onClick={() => void make()}>
         {making ? "Getting started…" : "Make a character"}
       </Button>
       {error && (

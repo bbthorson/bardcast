@@ -17,10 +17,10 @@ export class CrashScreen extends Component<{ children: ReactNode }, { crashed: b
   override render() {
     if (!this.state.crashed) return this.props.children;
     return (
-      <main role="alert" className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-felt p-6 text-center font-ui text-chalk">
+      <main role="alert" className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-ground p-6 text-center font-ui text-words">
         <h1 className="font-display text-title">Something went wrong</h1>
-        <p className="max-w-95 leading-normal text-chalk-dim">This page stopped working. Anything you already sent is saved. Reload to carry on.</p>
-        <Button look="candle" onClick={() => window.location.reload()}>
+        <p className="max-w-95 leading-normal text-words-dim">This page stopped working. Anything you already sent is saved. Reload to carry on.</p>
+        <Button look="next" onClick={() => window.location.reload()}>
           Reload
         </Button>
       </main>

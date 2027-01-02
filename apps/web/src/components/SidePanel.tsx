@@ -13,7 +13,7 @@ export function SidePanel({ side, label, heading, onClose, children }: { side: "
   return (
     <Dialog
       label={label}
-      className={`bc-menu fixed inset-y-0 m-0 h-dvh max-h-none w-drawer surface-vellum font-ui ${left ? "right-auto left-0" : "right-0 left-auto"}`}
+      className={`bc-menu fixed inset-y-0 m-0 h-dvh max-h-none w-drawer surface-sheet font-ui ${left ? "right-auto left-0" : "right-0 left-auto"}`}
       onClose={onClose}
       style={{ "--bc-menu-from": left ? "-100%" : "100%", clipPath: tornSide(label, left ? "right" : "left") } as CSSProperties}
     >
@@ -48,7 +48,7 @@ export function Entry({ on: here = false, title, note, hand, badge, href }: { on
       <span className="min-w-0 flex-1">
         <span className="block font-display text-name leading-[1.2] wrap-anywhere">{title}</span>
         {note && <span className="block text-note leading-[1.4] text-on-dim">{note}</span>}
-        {hand && <HandNote ground="vellum">{hand}</HandNote>}
+        {hand && <HandNote on="sheet">{hand}</HandNote>}
       </span>
       {badge}
     </Button>
@@ -57,7 +57,7 @@ export function Entry({ on: here = false, title, note, hand, badge, href }: { on
 
 export function MenuIcon() {
   return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden className="text-chalk" style={{ filter: `drop-shadow(${shadow.mark})` }}>
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden className="text-words" style={{ filter: `drop-shadow(${shadow.mark})` }}>
       <path d="M4 7h16M4 12h11M4 17h16" />
     </svg>
   );

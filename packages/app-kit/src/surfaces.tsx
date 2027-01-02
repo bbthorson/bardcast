@@ -3,16 +3,16 @@ import { Button } from "./Button.js";
 
 /** The whole page. */
 export const shell = [
-  "surface-felt flex min-h-dvh flex-col font-ui text-chalk",
+  "surface-ground flex min-h-dvh flex-col font-ui text-words",
   // Stains and hero seals are positioned against the page column.
   "relative",
   // `clip`, not `hidden`: a phone still scrolls the page itself.
   "overflow-x-clip",
-  // Keeps the woods (components/Backdrop.tsx) behind the page and in front of the felt.
+  // Keeps what's behind (the app's Backdrop) behind the words and in front of the ground.
   "isolate",
 ].join(" ");
 
-/** Something handed to you to read or act on: a sheet of vellum, lying straight. */
+/** Something handed to you to read or act on: a sheet, lying straight. */
 export function Sheet({ className = "", children }: { className?: string; children: ReactNode }) {
   return <article className={`sheet ${className}`}>{children}</article>;
 }
@@ -34,7 +34,7 @@ export function HexKey({
   style?: CSSProperties;
 }) {
   return (
-    <Button look="icon" aria-label={label} onClick={onClick} className="text-chalk hex" style={{ width: size, height: size, background, ...style }}>
+    <Button look="icon" aria-label={label} onClick={onClick} className="text-words hex" style={{ width: size, height: size, background, ...style }}>
       {children}
     </Button>
   );

@@ -1,6 +1,7 @@
-import { placeScene as paint, scene } from "@bardcast/brand";
+import { forestScene, placeScene as paint, scene } from "@bardcast/brand";
 import type { PieceKind, PlaceSetting } from "@bardcast/domain";
 import type { ReactElement } from "react";
+import { useLook } from "../../lands/look.js";
 import { Figure } from "./Figure.js";
 
 /**
@@ -48,9 +49,9 @@ export const PIECES: Record<PieceKind, (props: { seed: number }) => ReactElement
   doorway: () => (
     <>
       <path d="M-29 0V-66q29 -28 58 0V0z" fill={paint.wood.mid} />
-      <path d="M-23 0V-62q23 -23 46 0V0z" fill={paint.outdoor.sky} />
-      <path d="M-23 -26L-15 -50L-7 -28L2 -56L11 -30L18 -46L23 -34V0H-23z" fill={paint.outdoor.trees} />
-      <path d="M-5 -24H4L17 0H-17z" fill={paint.outdoor.grass} />
+      <path d="M-23 0V-62q23 -23 46 0V0z" fill={forestScene.clearing.sky} />
+      <path d="M-23 -26L-15 -50L-7 -28L2 -56L11 -30L18 -46L23 -34V0H-23z" fill={forestScene.clearing.trees} />
+      <path d="M-5 -24H4L17 0H-17z" fill={forestScene.grass} />
       <circle cx={12} cy={-22} r={11} fill={paint.glow} fillOpacity={0.35} />
       <path d="M12 -16V0" stroke={paint.wood.light} strokeWidth={2} />
       <path d="M9 -27h6v11h-6z" fill={scene.ember} />
@@ -141,17 +142,8 @@ export const SETTINGS: Record<PlaceSetting, (props: { width: number; height: num
       <path d={`M0 122H${width}`} stroke={paint.indoor.edge} strokeWidth={4} />
     </>
   ),
-  outdoor: ({ width, height }) => (
-    <>
-      <path d={`M0 0H${width}V110H0z`} fill={paint.outdoor.sky} />
-      <path d={`M0 110V60L22 24L44 62L70 18L98 64L126 34L150 66L182 22L212 64L240 36L264 66L296 20L326 62L352 32L${width} 66V110z`} fill={paint.outdoor.trees} />
-      <path d={`M0 100Q${width / 2} 82 ${width} 100V${height}H0z`} fill={paint.outdoor.ground} />
-      <path
-        d="M30 200l3 -8l3 8M150 150l3 -8l3 8M248 178l3 -8l3 8M360 236l3 -8l3 8M44 300l3 -8l3 8M210 372l3 -8l3 8M330 384l3 -8l3 8"
-        stroke={paint.outdoor.grass}
-        strokeWidth={2}
-        fill="none"
-      />
-    </>
-  ),
+  outdoor: function Outdoors(size) {
+    const look = useLook();
+    return <look.Outdoors {...size} />;
+  },
 };

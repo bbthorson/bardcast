@@ -19,7 +19,7 @@ import { useMemo, type ReactNode } from "react";
 /** Something didn't load. Never shown as an empty state: say so, and offer another go. */
 export function LoadFailed({ what, onRetry }: { what: string; onRetry: () => void }) {
   return (
-    <div role="alert" className="flex flex-col items-start gap-3 rounded-card surface-vellum p-5 shadow-card">
+    <div role="alert" className="flex flex-col items-start gap-3 rounded-card surface-sheet p-5 shadow-card">
       <p className="type-muted text-on">We couldn't load {what}. Check your connection and try again.</p>
       <Button onClick={onRetry}>Try again</Button>
     </div>
@@ -108,8 +108,8 @@ export function EpisodeWave({
 }
 
 /**
- * A thrown die beside the story beat it decided. Hearth for a failure, chalk
- * for a success, moss for a natural 20. Candle stays reserved for the next action.
+ * A thrown die beside the story beat it decided. Red for a failure, pale
+ * for a success, green for a natural 20. The candle stays reserved for the next action.
  */
 export function Die({
   value,
@@ -117,7 +117,7 @@ export function Die({
   label,
   rotate,
   detail,
-  ground = "felt",
+  on = "ground",
 }: {
   value: number;
   tone: "fail" | "success" | "crit";
@@ -125,28 +125,28 @@ export function Die({
   rotate: number;
   detail?: string;
   /** What it was thrown on. */
-  ground?: "felt" | "vellum";
+  on?: "ground" | "sheet";
 }) {
-  const onVellum = ground === "vellum";
+  const onSheet = on === "sheet";
   const face =
-    tone === "fail" ? "bg-hearth-ink text-chalk" : tone === "crit" ? "bg-moss text-felt" : onVellum ? "bg-felt-line text-chalk" : "bg-chalk text-felt";
+    tone === "fail" ? "bg-sheet-bad text-words" : tone === "crit" ? "bg-good text-ground" : onSheet ? "bg-ground-line text-words" : "bg-words text-ground";
   return (
-    <span className={`flex flex-none items-center gap-1.5 ${onVellum ? "" : "ml-auto"}`} style={{ transform: `rotate(${rotate}deg)` }} title={detail ?? `${label} ${value}`}>
+    <span className={`flex flex-none items-center gap-1.5 ${onSheet ? "" : "ml-auto"}`} style={{ transform: `rotate(${rotate}deg)` }} title={detail ?? `${label} ${value}`}>
       <span className={`flex size-7.5 items-center justify-center font-mono text-note font-medium hex ${face}`}>{value}</span>
-      <span className={`font-mono text-tick ${onVellum ? "text-ink-dim" : "text-chalk-dim"}`}>{label}</span>
+      <span className={`font-mono text-tick ${onSheet ? "text-sheet-words-dim" : "text-words-dim"}`}>{label}</span>
     </span>
   );
 }
 
 /** A told chapter's number, on a hexagon over the top of its sheet. */
 export function Stop({ numeral, className = "" }: { numeral: string; className?: string }) {
-  return <div className={`flex size-11 items-center justify-center bg-chalk font-mono text-note font-medium text-felt hex ${className}`}>{numeral}</div>;
+  return <div className={`flex size-11 items-center justify-center bg-words font-mono text-note font-medium text-ground hex ${className}`}>{numeral}</div>;
 }
 
-/** The DM's handwriting. Chalk on felt, pencil on vellum. Never more than a line. */
-export function HandNote({ children, ground, rotate = -1.5, className = "" }: { children: ReactNode; ground: "felt" | "vellum"; rotate?: number; className?: string }) {
+/** The DM's handwriting. Chalk on the ground, pencil on a sheet. Never more than a line. */
+export function HandNote({ children, on, rotate = -1.5, className = "" }: { children: ReactNode; on: "ground" | "sheet"; rotate?: number; className?: string }) {
   return (
-    <span className={`inline-block font-hand text-hand ${ground === "felt" ? "text-chalk" : "text-pencil"} ${className}`} style={{ transform: `rotate(${rotate}deg)` }}>
+    <span className={`inline-block font-hand text-hand ${on === "ground" ? "text-words" : "text-sheet-hand"} ${className}`} style={{ transform: `rotate(${rotate}deg)` }}>
       {children}
     </span>
   );
@@ -158,7 +158,7 @@ export function Dot({ tone, size = 7 }: { tone: string; size?: number }) {
 }
 
 /**
- * A ring left by a mug (ale, on felt) or a cup (tea, on vellum). One stain per
+ * A ring left by a mug (ale, on the ground) or a cup (tea, on a sheet). One stain per
  * screen at most, and never under text.
  */
 export function RingStain({ seed, tone, className }: { seed: string; tone: "ale" | "tea"; className: string }) {
@@ -166,7 +166,7 @@ export function RingStain({ seed, tone, className }: { seed: string; tone: "ale"
   return (
     <svg viewBox="0 0 100 100" aria-hidden className={`pointer-events-none absolute ${tone === "tea" ? "mix-blend-multiply" : ""} ${className}`}>
       {strokes.map((s, i) => (
-        <path key={i} d={s.d} stroke={tone === "ale" ? color.ale : color.tea} strokeWidth={s.width} opacity={s.opacity} fill="none" strokeLinecap="round" />
+        <path key={i} d={s.d} stroke={tone === "ale" ? color.stain : color.sheetStain} strokeWidth={s.width} opacity={s.opacity} fill="none" strokeLinecap="round" />
       ))}
     </svg>
   );

@@ -84,10 +84,10 @@ export function Mist({ invited, asked, onSignIn, onHost, onLeave }: { invited: b
           held === undefined ? null : held ? (
             <>
               <Aside>Sign in to keep your answer, and the character it turns into. It's only on this device: answering again, or going home, throws it away.</Aside>
-              <Button look="paper" onClick={() => void throwAway()}>
+              <Button look="sheet" onClick={() => void throwAway()}>
                 Answer again
               </Button>
-              <Button look="candle" onClick={() => onSignIn(true)}>
+              <Button look="next" onClick={() => onSignIn(true)}>
                 Continue
               </Button>
             </>
@@ -107,7 +107,7 @@ export function Mist({ invited, asked, onSignIn, onHost, onLeave }: { invited: b
               />
               <Aside>
                 It stays on this device until you{" "}
-                <Button look="link" className="inline text-chalk" onClick={() => onSignIn(false)}>
+                <Button look="link" className="inline text-words" onClick={() => onSignIn(false)}>
                   sign in
                 </Button>
                 .

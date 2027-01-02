@@ -1,4 +1,4 @@
-import { Button, Dialog, Page, PassingRoad, RowLink, SealMark, SpeakingAs } from "@bardcast/app-kit";
+import { Button, Dialog, Page, RowLink, SealMark, SpeakingAs } from "@bardcast/app-kit";
 import { voiceHues } from "@bardcast/brand";
 import {
   answersOf,
@@ -34,6 +34,7 @@ import { QuestionPost, SaidPost, WidePost, World, type Speaker } from "../compon
 import { TalkDock, type Target } from "../components/campaign/TalkDock.js";
 import { PlaceScene, type SceneCharacter } from "../components/place/PlaceScene.js";
 import { campaign, dm, party, type ChapterView, type PartyMember } from "../fixtures/gawain.js";
+import { useLook } from "../lands/look.js";
 import { useLiveCampaign } from "../live.js";
 import { memberName, memberShortName } from "../names.js";
 import { path } from "../routes.js";
@@ -102,6 +103,7 @@ export function CampaignProgress({
   /** They've left this campaign. */
   onLeft: () => void;
 }) {
+  const look = useLook();
   const cId = campaignId || campaign.id;
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [loadedState, setLoadedState] = useState<{
@@ -470,7 +472,7 @@ export function CampaignProgress({
           {here && (
             <section aria-label={room.name} className="overflow-hidden rounded-card shadow-card">
               <PlaceScene template={room.template} characters={room.characters} markers={room.markers} onPick={goTo} disabled={pinned !== null || ended} />
-              <p className="surface-vellum type-muted px-4 py-3">{room.line}</p>
+              <p className="surface-sheet type-muted px-4 py-3">{room.line}</p>
             </section>
           )}
         </article>
@@ -522,10 +524,10 @@ export function CampaignProgress({
   return (
     // Here they speak as their character, in its colour.
     <SpeakingAs value={(mySeat && seals[mySeat.id]) ?? (isDm ? dmSeal : null)}>
-      {road && <PassingRoad walked={walked} ms={walked === 0 ? 0 : WALK_MS} />}
+      {road && <look.GoingBy walked={walked} ms={walked === 0 ? 0 : WALK_MS} />}
       <PlayThrough notes={notesIn(posts ?? [])} renew={async () => notesIn(await chat.renew())} onPlaying={setHearing}>
         <Page className="flex flex-1 flex-col p-0">
-          <div className="surface-felt sticky top-0 z-2 flex items-center gap-3 border-b border-felt-line px-5 py-1.5">
+          <div className="surface-ground sticky top-0 z-2 flex items-center gap-3 border-b border-ground-line px-5 py-1.5">
             {group ? (
               <h1 className="min-w-0 flex-1">
                 <Button look="bare" aria-haspopup="dialog" className="flex min-h-11 w-full min-w-0 flex-col justify-center text-left" onClick={() => setSwitching(true)}>
@@ -554,7 +556,7 @@ export function CampaignProgress({
 
           <div className="flex flex-1 flex-col justify-end gap-3 px-3.5 pt-5 pb-3">
             {earlier ? (
-              <Button look="paper" className="self-center" disabled={fetching === "yes"} onClick={() => void seeEarlier()}>
+              <Button look="sheet" className="self-center" disabled={fetching === "yes"} onClick={() => void seeEarlier()}>
                 {fetching === "yes" ? "Loading…" : fetching === "failed" ? "That didn't load. Try again" : "Earlier"}
               </Button>
             ) : (
@@ -569,7 +571,7 @@ export function CampaignProgress({
           </div>
 
           {ended ? (
-            <footer className="surface-felt sticky bottom-0 z-2 border-t border-felt-line px-5 pt-4 bc-talk">
+            <footer className="surface-ground sticky bottom-0 z-2 border-t border-ground-line px-5 pt-4 bc-talk">
               <p>This campaign has ended.</p>
               <p className="type-muted">You can still listen to everything in it.{isDm && " You can open it again from the console."}</p>
             </footer>

@@ -233,7 +233,7 @@ export function Home({
               <span className="type-meta">{a.context}</span>
               <h2 className="type-h2">{a.title}</h2>
               {a.body && <p className="type-muted">{a.body}</p>}
-              <Button look={i === 0 ? "candle" : "compact"} href={a.href} className="mt-2.5 self-start">
+              <Button look={i === 0 ? "next" : "compact"} href={a.href} className="mt-2.5 self-start">
                 {a.cta}
               </Button>
             </Sheet>
@@ -259,7 +259,7 @@ export function Home({
             <Sheet className="gap-1.5">
               <h2 className="type-h2">{chats[0]!.name}</h2>
               <p className="type-muted">You're not playing in anything just now. See who's here, and what there's been.</p>
-              <Button look="candle" href={path.group(chats[0]!.id)} className="mt-2.5 self-start">
+              <Button look="next" href={path.group(chats[0]!.id)} className="mt-2.5 self-start">
                 See the group
               </Button>
             </Sheet>
@@ -271,11 +271,11 @@ export function Home({
               <p className="type-muted">Got a code from your DM? Use it to join.{mayHost && " Or host a campaign and be the DM yourself."}</p>
               <div className="mt-2.5 flex flex-wrap gap-3">
                 {mayHost && (
-                  <Button look={actions.length === 0 ? "candle" : "secondary"} href={path.create}>
+                  <Button look={actions.length === 0 ? "next" : "secondary"} href={path.create}>
                     {lines.host}
                   </Button>
                 )}
-                <Button look={actions.length === 0 && !mayHost ? "candle" : "secondary"} href={path.join}>
+                <Button look={actions.length === 0 && !mayHost ? "next" : "secondary"} href={path.join}>
                   Join with a code
                 </Button>
               </div>
@@ -286,7 +286,7 @@ export function Home({
             <Sheet className="gap-1.5">
               <h2 className="type-h2">{inWith!.campaign.title}</h2>
               <p className="type-muted">Nobody's waiting on you. Drop in and say something.</p>
-              <Button look="candle" href={path.campaign(inWith!.id)} className="mt-2.5 self-start">
+              <Button look="next" href={path.campaign(inWith!.id)} className="mt-2.5 self-start">
                 Join the party
               </Button>
             </Sheet>

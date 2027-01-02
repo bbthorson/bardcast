@@ -111,7 +111,7 @@ export function VoiceNote({ note, name, tone, children }: { note: ChatNote; name
       <div className="flex min-h-9 items-center gap-2">
         {note.audioUrl && (
           <HexKey size={36} background={tone} label={going ? `Pause ${name}` : `Play ${name}`} onClick={() => playing.toggle(note.uri)}>
-            {going ? <span className="font-mono text-note font-bold text-felt">||</span> : <PlayGlyph size={32} fill={color.felt} />}
+            {going ? <span className="font-mono text-note font-bold text-ground">||</span> : <PlayGlyph size={32} fill={color.ground} />}
           </HexKey>
         )}
         {children}

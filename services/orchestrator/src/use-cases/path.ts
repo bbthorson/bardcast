@@ -1,5 +1,6 @@
 import {
   campaignPath,
+  FIRST_LAND,
   isOnPath,
   PATH_POST,
   PATH_QUIET_MS,
@@ -159,6 +160,6 @@ export function pathNow(input: { places: Place[]; chapters: Chapter[]; party: Pa
   if (last && now.getTime() - Date.parse(last.createdAt) < PATH_QUIET_MS) return {};
   // Nobody stands out when nobody has spoken.
   const quiet = stretch.length > 0 ? party.find((m) => m.profile && m.player !== reader && !stretch.some((t) => t.player === m.player)) : undefined;
-  const line = pathStarter({ name: quiet?.profile?.displayName, place: places.filter((p) => p.openedAt).at(-1)?.name, turn: talk.length });
+  const line = pathStarter(FIRST_LAND, { name: quiet?.profile?.displayName, place: places.filter((p) => p.openedAt).at(-1)?.name, turn: talk.length });
   return { starter: { line, ...(quiet ? { asks: quiet.player } : {}) } };
 }

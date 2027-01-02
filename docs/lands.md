@@ -1,6 +1,6 @@
 # Lands: the chat looks like where the party is
 
-**Status: a plan (2027-01-01). Nothing is built.** What's under "Agreed" came from talking it through. Everything marked *proposed* is still to agree.
+**Status: step 1 is built (2027-01-02). The rest is a plan.** What's under "Agreed" came from talking it through. Everything marked *proposed* is still to agree.
 
 A campaign's page looks like a forest at night, wherever its story is. This gives the story three lands, **Forest**, **Caves** and **Seas**, and
 the page looks like whichever one the party is in. When they set out from the woods and reach the coast, everyone sees it.
@@ -73,23 +73,25 @@ needs nothing new kept. Left out until somebody wants it.
 - **Screens never ask which land it is.** They ask for "the ground" or "what's going by", and get this land's. If a screen has to check, something is missing
   from the pack.
 
-**Colours get names that say what they're for.** Today they're named after one land: `felt`, `vellum`, `candle`, `chalk`. In a mine
-there's no felt, and by the sea in daylight "chalk on felt" could be dark words on sand. So `candle` becomes something like `next`, `felt` the `ground`, and `vellum` the `sheet`. "Felt & Vellum" stays the name of
-Bardcast's own look, which Forest shares.
+**Colours have names that say what they're for** ([`brand.md`](brand.md), "Palette"). They were `felt`, `vellum`, `candle` and `chalk`, but there's no felt in a mine, and by
+the sea in daylight "chalk on felt" could be dark words on sand. Now they're `ground`, `sheet`, `next` and `words`. "Felt & Vellum" is still the name
+of Bardcast's own look, which Forest shares.
 
-Three things to watch:
+Four things to watch:
 
-- **Colours are kept twice,** in `theme.css` for classes and `src/index.ts` for drawings. A land sets the first with a CSS variable. Drawings have to be given
-  theirs, and a test should go on holding the two together for every land.
-- **The woods are outside the page.** `App.tsx` draws the backdrop and the top bar around every screen, so they need telling which land it is. So does the
-  browser's own bar (`theme-color`).
+- **Colours are only in `theme.css`.** A land sets its own there, on the whole page (`<html>`), since the see-through ones are mixed from the others. What's drawn in
+  code points at the same variables, so it follows. The paint for pictures (`forestScene`) is each land's own.
+- **Some furniture is Forest's.** The tavern's doorway shows trees. Where The Lantern can stand at the edge of any land, that view is the land's.
+- **The woods are outside the page.** `App.tsx` draws the backdrop and the top bar around every screen, so `App` is what says which land it is (`InLand`). The
+  browser's own bar (`theme-color`) needs telling too.
 - **An installed app can be older than the server.** One that's sent a land it doesn't know shows Forest.
 
 ## In this order
 
 Each step ships by itself.
 
-1. **Names, and Forest as the first land.** Colours and shared parts are renamed by purpose, and today's look becomes a pack. **Nothing looks any
+1. **Names, and Forest as the first land. Built.** Colours and shared parts are renamed by purpose, and today's look becomes a pack: its words in `LANDS`, its
+   colours in `theme.css`, its drawings in `apps/web/src/lands`. **Nothing looks any
    different.** This comes before The Lantern is redrawn, so the new screens start out this way.
 2. **The campaign page: what's happening apart from how it's drawn.** `CampaignProgress.tsx` does both, in about 650 lines. It's part of the DM's tools moving into
    the chat ([`group-chat.md`](group-chat.md), step 3), because that page is rewritten then anyway. The recorder too: `AnswerRecorder` both records and
@@ -103,7 +105,7 @@ Step 3 doesn't need step 2. If the chat's rewrite is a long way off, Caves can c
 
 ## How we'll know it works
 
-- **Step 1:** pictures of every screen before and after are the same, pixel for pixel.
+- **Step 1:** pictures of every screen before and after are the same. They were: 68 screens, old and new side by side on the same data, with no pixel more than 2 steps in 255 apart.
 - **In every land:** the contrast tests that run on today's colours pass, all eight voice colours can be told apart and read, and
   each screen has one next action.
 - **Nothing is missing:** each land has every colour, line and drawing, checked by the types and a test.

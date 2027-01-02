@@ -29,7 +29,7 @@ In `apps/web`: `LoadFailed` for something that didn't load, `SrdCredit` wherever
         {(control) => <input {...control} className="field" value={code} onChange={(e) => setCode(e.target.value)} />}
       </Field>
       {error && <Notice tone="bad">{error}</Notice>}
-      <Button type="submit" look="candle">Find campaign</Button>
+      <Button type="submit" look="next">Find campaign</Button>
     </Sheet>
   </form>
 </Page>
@@ -88,12 +88,12 @@ campaign's page sets it to the character they play there. A screen doesn't have 
 
 ## Which button
 
-- `candle`: the one next action. One per screen, always. `candleSmall` where there's no room for it.
+- `next`: the one next action, lit like a candle. One per screen, always. `nextSmall` where there's no room for it.
 - `secondary`: as big as the candle, beside it or instead of it.
 - `compact` (what you get if you don't say): anything else on a sheet.
-- `paper`: anything else straight on the woods, where a dark green button is lost among the trees.
+- `sheet`: anything else straight on the page, where a dark button is lost against what's behind.
 - `quiet`: words only. Cancel, not now.
-- `quietWoods`: the same straight on the woods, where dim words are lost.
+- `quietGround`: the same straight on the page, where dim words are lost.
 - `danger`: deletes something. Ask twice first.
 - `tiny`, `tinyQuiet`: several beside a thing in a list.
 - `link`: underlined words in a sentence.
@@ -111,7 +111,7 @@ These are in `packages/app-kit/base.css`:
   `type-label`. None has a margin: the stack around them makes the space.
 - **To fill in:** `field`; in the DM console `field-dense`, and `field-tall` beside it for several lines.
 - **Surfaces:** `card`, `sheet` (what `Sheet` is), `well` (set into one), `chip`, `tag`. A surface of its own is
-  `surface-vellum` or `surface-felt`.
+  `surface-sheet` or `surface-ground`.
 
 Any other class wins over all of these, whatever order they're written in: `type-muted text-on` is muted words at
 full strength, and `<Sheet className="gap-3">` is a tighter sheet. Two ordinary classes for the same thing don't work
@@ -131,5 +131,6 @@ To add a page: an address in `path`, a case in `Place` and `placeOf`, and a case
 ## What checks this
 
 - The linter rejects a fixed value in `style`, a raw colour, `<button>` or `<dialog>` outside app-kit's own.
-- `apps/web/src/contrast.test.ts` holds every text role and button look to 4.5:1 on felt and vellum. It
-  can't see a colour a screen picks for itself, so use `on.*` for words.
+- `apps/web/src/contrast.test.ts` holds every text role and button look to 4.5:1 on the ground and on a sheet. It
+  can't see a colour a screen picks for itself, so use `text-on` and the rest of those for words.
+- `apps/web/src/theme.test.ts` fails if code points at a colour the theme hasn't got.

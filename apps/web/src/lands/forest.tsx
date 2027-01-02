@@ -1,6 +1,6 @@
-import { placeScene, walkScene } from "@bardcast/brand";
+import { useViewport } from "@bardcast/app-kit";
+import { forestScene, placeScene } from "@bardcast/brand";
 import { memo, useId, useMemo, type ReactNode } from "react";
-import { useViewport } from "./motion.js";
 
 export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 /** 0 to 1, slow at both ends. */
@@ -104,18 +104,18 @@ export const Woods = memo(function Woods({ ground }: { ground: Ground }) {
     stones += `M${(x(y) + (r() - 0.5) * 40).toFixed(0)} ${y}h5v3h-5z`;
   }
 
-  const paint = walkScene.trail;
+  const paint = forestScene.trail;
   return (
     <WoodsLayer ground={ground}>
-      <path d={grass} fill="none" stroke={placeScene.outdoor.grass} strokeWidth={2} />
+      <path d={grass} fill="none" stroke={forestScene.grass} strokeWidth={2} />
       <g fill="none" strokeLinecap="round">
         <path d={trail} stroke={paint.edge} strokeWidth={66} />
         <path d={trail} stroke={paint.path} strokeWidth={54} />
       </g>
       <path d={stones} fill={paint.stone} />
       <path d={trunks} fill={placeScene.wood.dark} />
-      <path d={far} fill={walkScene.trees[1]} />
-      <path d={near} fill={walkScene.trees[0]} />
+      <path d={far} fill={forestScene.trees[1]} />
+      <path d={near} fill={forestScene.trees[0]} />
     </WoodsLayer>
   );
 });
@@ -152,22 +152,22 @@ export const PassingRoad = memo(function PassingRoad({ walked, ms }: { walked: n
     }
     return { trunks, near, far, grass, stones };
   }, [half]);
-  const paint = walkScene.trail;
+  const paint = forestScene.trail;
   // One more each way than can be seen: they're still coming from where they were.
   const first = Math.floor(walked / STRETCH) - 1;
   const copies = Array.from({ length: Math.ceil(vh / STRETCH) + 3 }, (_, i) => first + i);
   return (
-    <div aria-hidden className="fixed inset-0 -z-1 overflow-hidden" style={{ background: walkScene.ground }}>
+    <div aria-hidden className="fixed inset-0 -z-1 overflow-hidden" style={{ background: forestScene.ground }}>
       <svg className="absolute top-0 left-1/2 block overflow-visible will-change-transform" width={1} height={1} style={{ transform: `translateY(${-walked}px)`, transition: `transform ${ms}ms linear` }}>
         <defs>
           <g id={id}>
-            <path d={stretch.grass} fill="none" stroke={placeScene.outdoor.grass} strokeWidth={2} />
+            <path d={stretch.grass} fill="none" stroke={forestScene.grass} strokeWidth={2} />
             <path d={`M0 0V${STRETCH}`} stroke={paint.edge} strokeWidth={66} />
             <path d={`M0 0V${STRETCH}`} stroke={paint.path} strokeWidth={54} />
             <path d={stretch.stones} fill={paint.stone} />
             <path d={stretch.trunks} fill={placeScene.wood.dark} />
-            <path d={stretch.far} fill={walkScene.trees[1]} />
-            <path d={stretch.near} fill={walkScene.trees[0]} />
+            <path d={stretch.far} fill={forestScene.trees[1]} />
+            <path d={stretch.near} fill={forestScene.trees[0]} />
           </g>
         </defs>
         {copies.map((n) => (
@@ -182,7 +182,7 @@ export const PassingRoad = memo(function PassingRoad({ walked, ms }: { walked: n
 const HERE: Walk = { stops: [], length: 0 };
 
 /**
- * The woods behind every signed-in page, in every app. They stay put while the
+ * The woods behind every signed-in page. They stay put while the
  * page moves over them. `clearing` is where a fire is, down from the top of the
  * screen: the trees stand back from it. `children` go in front of the trees.
  * `walked` slides the trees down by up to `ABOVE`, as `transition` says, for somebody walking up the trail.
@@ -194,7 +194,7 @@ export const WoodsBackdrop = memo(function WoodsBackdrop({ clearing, walked = 0,
     [vw, vh, clearing],
   );
   return (
-    <div aria-hidden className="fixed inset-0 -z-1 overflow-hidden" style={{ background: walkScene.ground }}>
+    <div aria-hidden className="fixed inset-0 -z-1 overflow-hidden" style={{ background: forestScene.ground }}>
       <div className="absolute inset-0" style={{ transform: `translateY(${Math.min(walked, ABOVE)}px)`, transition }}>
         <Woods ground={ground} />
       </div>
@@ -202,3 +202,18 @@ export const WoodsBackdrop = memo(function WoodsBackdrop({ clearing, walked = 0,
     </div>
   );
 });
+
+/** A clearing with the trees round it, filling a place that's out in the open. */
+export const Clearing = ({ width, height }: { width: number; height: number }) => (
+  <>
+    <path d={`M0 0H${width}V110H0z`} fill={forestScene.clearing.sky} />
+    <path d={`M0 110V60L22 24L44 62L70 18L98 64L126 34L150 66L182 22L212 64L240 36L264 66L296 20L326 62L352 32L${width} 66V110z`} fill={forestScene.clearing.trees} />
+    <path d={`M0 100Q${width / 2} 82 ${width} 100V${height}H0z`} fill={forestScene.clearing.ground} />
+    <path
+      d="M30 200l3 -8l3 8M150 150l3 -8l3 8M248 178l3 -8l3 8M360 236l3 -8l3 8M44 300l3 -8l3 8M210 372l3 -8l3 8M330 384l3 -8l3 8"
+      stroke={forestScene.grass}
+      strokeWidth={2}
+      fill="none"
+    />
+  </>
+);

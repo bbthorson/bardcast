@@ -142,16 +142,16 @@ export function PlaceScene({
               <g transform="translate(4 4) scale(0.4)">
                 <polygon
                   points="25,6 75,6 100,50 75,94 25,94 0,50"
-                  fill={marker.selected ? color.ink : marker.done ? color.feltLine : color.vellum}
-                  stroke={marker.selected ? color.vellum : color.felt}
+                  fill={marker.selected ? color.sheetWords : marker.done ? color.groundLine : color.sheet}
+                  stroke={marker.selected ? color.sheet : color.ground}
                   strokeWidth={marker.selected ? 7 : 5}
                   strokeLinejoin="round"
                 />
               </g>
               {marker.done ? (
-                <path d="M17 24.500l5 5l9 -10" fill="none" stroke={color.moss} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M17 24.500l5 5l9 -10" fill="none" stroke={color.good} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
               ) : (
-                <path d="M16 17h16v11h-8l-5 5v-5h-3z" fill={marker.selected ? color.vellum : color.ink} />
+                <path d="M16 17h16v11h-8l-5 5v-5h-3z" fill={marker.selected ? color.sheet : color.sheetWords} />
               )}
             </svg>
           </Button>
