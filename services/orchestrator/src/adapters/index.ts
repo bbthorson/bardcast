@@ -101,6 +101,8 @@ export interface BuildServicesConfig {
   elevenLabsApiKey?: string;
   /** Default ElevenLabs voice ID for DM narration. */
   defaultNarratorVoiceId?: string;
+  /** ElevenLabs voice IDs, comma-separated, for characters whose players said no to a clone. */
+  stockVoiceIds?: string;
   /** Native Cloudflare Workers AI binding (`env.AI`) for the DecisionModel (Clef). */
   ai?: WorkersAiBinding;
   /** Cloudflare account + Workers AI token for the DecisionModel (Clef) REST API fallback. Both or neither. */
@@ -227,6 +229,7 @@ export function buildServices(config: BuildServicesConfig): CoreServices {
     ? new ElevenLabsAudioRenderer({
         apiKey: config.elevenLabsApiKey,
         ...(config.defaultNarratorVoiceId ? { defaultNarratorVoiceId: config.defaultNarratorVoiceId } : {}),
+        ...(config.stockVoiceIds ? { stockVoiceIds: config.stockVoiceIds.split(",").map((id) => id.trim()).filter(Boolean) } : {}),
         ...(gateway ? { gateway } : {}),
         ...(audioStorage ? { storage: audioStorage } : {}),
       })

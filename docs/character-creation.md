@@ -481,11 +481,12 @@ clone a voice for.
 
 - **Asked in the campaign's chat** (`components/campaign/AskForVoice.tsx`), once everyone's sheet and answers are ready and voices are all the episode is
   waiting for. Only whoever hasn't got one is asked. Nothing is cloned without a yes.
-- **Everyone still needs one before an episode** (`ROADMAP.md`, choice 3), and the question says so. "Not now" is asked again next time they open the chat.
-  Somebody who took their voice back isn't asked. They can change their mind under You.
+- **No is an answer, and doesn't stop the episode** (`ROADMAP.md`, choice 3). Their character speaks in a stock voice, a different one for each while there
+  are enough (`stockVoicesFor`). They aren't asked again, and neither is somebody who took their voice back. They can change their mind under You.
+- **The episode waits only for people who haven't answered,** or who said yes and haven't recorded enough yet.
 - **Built as soon as they say yes,** from what they've already said: their longest answers from making characters, then their newest from campaigns, eight
   at most (`trainVoiceIvc`). If they've only ever typed, the next answer they record finishes it.
-- **The DM sees whose is missing, and why,** beside each character in the console.
+- **The DM sees how each of them will sound, and whose answer is missing,** beside each character in the console.
 
 ## Navigation
 

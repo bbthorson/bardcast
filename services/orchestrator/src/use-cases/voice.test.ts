@@ -2,7 +2,7 @@ import type { Creation } from "@bardcast/domain";
 import { describe, expect, it } from "vitest";
 import { InMemoryStore } from "../adapters/in-memory-store.js";
 import type { CoreServices } from "../ports/index.js";
-import { MAX_VOICE_SAMPLES, trainVoiceIvc } from "./voice.js";
+import { MAX_VOICE_SAMPLES, stockVoicesFor, trainVoiceIvc } from "./voice.js";
 
 const ALICE = "did:plc:alice" as const;
 const now = "2026-12-22T20:00:00.000Z";
@@ -54,5 +54,19 @@ describe("building a voice from the walk", () => {
     await expect(trainVoiceIvc(svc, { did: ALICE })).rejects.toThrow("down");
     expect((await store.listFailures()).map((f) => f.kind)).toEqual(["voice_clone"]);
     expect(await store.getVoice(ALICE)).toMatchObject({ status: "unlinked", consent: true });
+  });
+});
+
+describe("stock voices", () => {
+  const party = ["a", "b", "c", "d"];
+
+  it("go to whoever hasn't got their own, all different while there are enough", () => {
+    expect(stockVoicesFor(party, { b: "clone" }, ["x", "y", "z"])).toEqual({ a: "x", c: "z", d: "y" });
+    expect(stockVoicesFor(["a", "b"], {}, ["x"])).toEqual({ a: "x", b: "x" });
+    expect(stockVoicesFor(party, {}, [])).toEqual({});
+  });
+
+  it("stay the same when somebody else gives theirs", () => {
+    expect(stockVoicesFor(party, {}, ["x", "y", "z", "w"])["c"]).toBe(stockVoicesFor(party, { a: "clone" }, ["x", "y", "z", "w"])["c"]);
   });
 });

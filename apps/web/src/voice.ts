@@ -90,13 +90,19 @@ export function useVoiceClone(did: string, simulated: boolean) {
     [did, run],
   );
 
+  /** No to a clone, before there is one: their character speaks in a stock voice. */
+  const sayNo = useCallback(
+    () => run(() => request("/api/voice", VoiceResponse, { method: "DELETE", did, failed: "We couldn't save that. Try again." })),
+    [did, run],
+  );
+
   /** Honour a consent revocation: delete the provider clone and unlink. */
   const revoke = useCallback(
     () => run(() => request("/api/voice", VoiceResponse, { method: "DELETE", did, failed: "We couldn't delete your voice. Try again." })),
     [did, run],
   );
 
-  return { profile, loading, loadFailed, reload, busy, error, notice, startClone, trainIvc, linkPvc, revoke };
+  return { profile, loading, loadFailed, reload, busy, error, notice, startClone, trainIvc, linkPvc, sayNo, revoke };
 }
 
 const LABEL: Record<VoiceProfile["status"], string> = {

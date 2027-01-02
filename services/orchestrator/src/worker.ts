@@ -65,6 +65,7 @@ export interface Env {
   ANTIPHONY_SERVICE_AUTH_KID?: string;
   ELEVENLABS_API_KEY?: string;
   ELEVENLABS_NARRATOR_VOICE_ID?: string;
+  ELEVENLABS_STOCK_VOICE_IDS?: string;
   CLOUDFLARE_ACCOUNT_ID?: string;
   CLOUDFLARE_AI_TOKEN?: string;
   DECISION_MODEL?: string;
@@ -123,6 +124,7 @@ function appFor(origin: string, env: Env): { svc: CoreServices; app: Hono } {
       ...(env.ELEVENLABS_NARRATOR_VOICE_ID !== undefined
         ? { defaultNarratorVoiceId: env.ELEVENLABS_NARRATOR_VOICE_ID }
         : {}),
+      ...(env.ELEVENLABS_STOCK_VOICE_IDS !== undefined ? { stockVoiceIds: env.ELEVENLABS_STOCK_VOICE_IDS } : {}),
       ...(env.CLOUDFLARE_ACCOUNT_ID !== undefined ? { cloudflareAccountId: env.CLOUDFLARE_ACCOUNT_ID } : {}),
       ...(env.CLOUDFLARE_AI_TOKEN !== undefined ? { cloudflareAiToken: env.CLOUDFLARE_AI_TOKEN } : {}),
       ...(env.DECISION_MODEL !== undefined ? { decisionModel: env.DECISION_MODEL } : {}),

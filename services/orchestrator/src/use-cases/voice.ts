@@ -78,6 +78,25 @@ export function usableVoiceRef(voice: VoiceProfile | null | undefined): string |
   return voice.status === "ivc" || voice.status === "pvc" ? voice.modelRef : undefined;
 }
 
+/**
+ * A stock voice for each of these who has none of their own. A place in the
+ * party means the same voice every time, whatever the others decide; two share
+ * one only when there are no more to give.
+ */
+export function stockVoicesFor(inOrder: readonly string[], own: Readonly<Record<string, string>>, stock: readonly string[]): Record<string, string> {
+  const given: Record<string, string> = {};
+  if (stock.length === 0) return given;
+  const taken = new Set<string>();
+  for (const [place, id] of inOrder.entries()) {
+    if (own[id]) continue;
+    const fromTheirs = stock.map((_, i) => stock[(place + i) % stock.length]!);
+    const voice = fromTheirs.find((v) => !taken.has(v)) ?? fromTheirs[0]!;
+    taken.add(voice);
+    given[id] = voice;
+  }
+  return given;
+}
+
 /** Storage key for a character's voice profile (the player's DID when known). */
 export async function voiceKeyForCharacter(svc: CoreServices, characterId: string): Promise<string> {
   const profile = await svc.store.getCharacter(characterId);
@@ -171,12 +190,16 @@ export async function trainVoiceIvc(
     createdAt: existing.createdAt,
   };
   await svc.store.putVoice(input.did, next);
-  // It may have been all an episode was waiting for.
-  await Promise.all((await svc.store.listCampaigns({ did: input.did })).map(({ id }) => changed(svc, id)));
+  await tellCampaigns(svc, input.did);
   return { profile: next, trained: true, sampleCount: sampleAudioUrls.length };
 }
 
-/** Honour consent revocation: delete the provider-side model and unlink the profile. */
+/** What somebody said about their voice may have been all an episode was waiting for. */
+async function tellCampaigns(svc: CoreServices, did: string): Promise<void> {
+  await Promise.all((await svc.store.listCampaigns({ did })).map(({ id }) => changed(svc, id)));
+}
+
+/** No to a clone, first time or changing their mind: delete any provider-side model, and their characters speak in a stock voice. */
 export async function revokeVoice(svc: CoreServices, input: { did: PlayerDid }): Promise<VoiceProfile> {
   const existing = await svc.store.getVoice(input.did);
   if (existing?.modelRef) {
@@ -188,5 +211,6 @@ export async function revokeVoice(svc: CoreServices, input: { did: PlayerDid }):
     createdAt: existing?.createdAt ?? svc.clock().toISOString(),
   };
   await svc.store.putVoice(input.did, next);
+  await tellCampaigns(svc, input.did);
   return next;
 }

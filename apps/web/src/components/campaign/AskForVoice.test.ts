@@ -13,6 +13,12 @@ describe("when to ask for a voice", () => {
     expect(voiceWanted(party(who(1), who(1)), "wren")).toBe(true);
   });
 
+  it("takes no for an answer, and lets the episode go on", () => {
+    const both = party(who(1, {}), who(1, { status: "unlinked", consent: false }));
+    expect(voiceWanted(both, "bram")).toBe(false);
+    expect(both.ready).toBe(true);
+  });
+
   it("asks only whoever hasn't got one", () => {
     expect(voiceWanted(party(who(1, {}), who(1)), "wren")).toBe(false);
     expect(voiceWanted(party(who(1, {}), who(1)), "bram")).toBe(true);

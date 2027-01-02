@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import type { VoiceProfile } from "@bardcast/domain";
 import { sqliteD1 } from "../adapters/d1/sqlite-d1.js";
 import { TEST_USERS, testWorld } from "./index.js";
+import { renderChapterAudio } from "../use-cases/index.js";
 import { signInCookie } from "./stand-ins.js";
 
 it("builds a voice, when they say yes, from what they've already said in a campaign", async () => {
@@ -28,4 +29,14 @@ it("builds a voice, when they say yes, from what they've already said in a campa
   await call("POST", "/api/voice/consent");
   const built = await call<{ profile: VoiceProfile; trained: boolean; sampleCount: number }>("POST", "/api/voice/ivc", {});
   expect(built).toMatchObject({ trained: true, sampleCount: 1, profile: { status: "ivc" } });
+
+  // Changing her mind is a no: a stock voice, and nothing waits for her.
+  await call("DELETE", "/api/voice");
+  const readiness = await call<{ perCharacter: Record<string, { voice: { ready: boolean } }> }>("GET", `${table}/readiness?character=${encodeURIComponent(characterId)}`);
+  expect(readiness.perCharacter[characterId]!.voice.ready).toBe(true);
+  const voices: Array<Record<string, unknown>> = [];
+  svc.audio = { ...svc.audio, stockVoices: ["stock-1", "stock-2", "stock-3"], renderLine: svc.audio.renderLine.bind(svc.audio), render: async (input) => (voices.push(input.voices), { audioRef: "x", durationSeconds: 1 }) };
+  const [chapter] = await svc.store.listChapters(campaignId);
+  await renderChapterAudio(svc, { campaignId, chapterId: `chapter.${campaignId}.${chapter!.index}` });
+  expect(voices[0]![characterId]).toBe("stock-3");
 });

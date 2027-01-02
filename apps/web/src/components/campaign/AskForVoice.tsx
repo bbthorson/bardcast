@@ -1,6 +1,5 @@
 import { Button, Notice, Sheet } from "@bardcast/app-kit";
 import type { CharacterReadiness, PartyReadiness } from "@bardcast/domain";
-import { useState } from "react";
 import { ConsentTerms } from "../../screens/VoiceClone.js";
 import { Dot } from "../../ui.js";
 import type { useVoiceClone } from "../../voice.js";
@@ -19,10 +18,9 @@ export function voiceWanted(readiness: PartyReadiness | null, characterId: strin
  * happens to a recording is in plain words, and nothing is cloned without a yes.
  */
 export function AskForVoice({ name, voice }: { name: string; voice: ReturnType<typeof useVoiceClone> }) {
-  const [notNow, setNotNow] = useState(false);
   const { profile, loading, loadFailed, busy, error } = voice;
-  // Somebody who took their voice back isn't asked again. They can change their mind under You.
-  if (loading || loadFailed || notNow || (profile && !profile.consent) || (profile && profile.status !== "unlinked")) return null;
+  // A no is an answer, and so is taking a voice back: neither is asked again. They can change their mind under You.
+  if (loading || loadFailed || (profile && !profile.consent) || (profile && profile.status !== "unlinked")) return null;
 
   if (profile) {
     return (
@@ -43,8 +41,9 @@ export function AskForVoice({ name, voice }: { name: string; voice: ReturnType<t
     <Sheet>
       <h2 className="type-h2">Should {name} sound like you?</h2>
       <p className="type-muted">
-        There's enough for an episode, and in it {name} speaks in your voice. If you say yes, we send answers you've recorded to ElevenLabs, which builds a voice
-        clone from them. They can include ones only your DM heard. You can delete it whenever you like. The episode waits until everyone in it has a voice.
+        There's enough for an episode, and {name} can speak in your voice in it. If you say yes, we send answers you've recorded to ElevenLabs, which builds a voice
+        clone from them. They can include ones only your DM heard. You can delete it whenever you like. If you say no, {name} speaks in
+        a stock voice, and you can change your mind under You. The episode waits until everyone's answered.
       </p>
       <details>
         <summary className="type-muted cursor-pointer">Exactly what it takes</summary>
@@ -56,8 +55,8 @@ export function AskForVoice({ name, voice }: { name: string; voice: ReturnType<t
         <Button disabled={busy} onClick={() => void voice.startClone().then((saved) => saved && voice.trainIvc())}>
           {busy ? "Saving…" : "Yes, clone my voice"}
         </Button>
-        <Button look="quiet" disabled={busy} onClick={() => setNotNow(true)}>
-          Not now
+        <Button look="quiet" disabled={busy} onClick={() => void voice.sayNo()}>
+          No, use a stock voice
         </Button>
       </div>
       {error && <Notice tone="bad">{error}</Notice>}

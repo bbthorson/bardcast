@@ -32,7 +32,7 @@ import type {
 import { commitChapterActions } from "./actions.js";
 import { checkReadiness } from "./check-readiness.js";
 import { partyOf } from "./seats.js";
-import { resolveCharacterVoice, usableVoiceRef } from "./voice.js";
+import { resolveCharacterVoice, stockVoicesFor, usableVoiceRef } from "./voice.js";
 import { learnFromPath, pathRounds, settlePath } from "./path.js";
 import { repliesTo } from "./private-questions.js";
 import { reportFailure } from "./failures.js";
@@ -352,6 +352,10 @@ async function resolveVoicesForChapter(
     }),
   );
 
+  // The party first, in the order they joined, so a character keeps the voice it had in the last episode.
+  const inOrder = [...new Set([...party.map((m) => m.id), ...[...ids].sort()])];
+  Object.assign(voiceRefs, stockVoicesFor(inOrder, voiceRefs, svc.audio.stockVoices ?? []));
+
   const dmVoice = await svc.store.getVoice(campaign.dm);
   const narratorVoiceRef = usableVoiceRef(dmVoice);
   return { voiceRefs, ...(narratorVoiceRef ? { narratorVoiceRef } : {}), nameById };
@@ -429,14 +433,12 @@ export async function draftChapterScript(
   const characters: NarrativeCharacter[] = [];
   const playedByCharacter = new Map<string, PlayedSheet | null>();
   const currentHpByCharacter = new Map<string, number | null>();
-  const voiceRefs: Record<string, string> = {};
   for (const id of input.characterIds) {
     const profile = await svc.store.getCharacter(id);
     if (!profile) continue;
-    const [seat, behavior, voice, rpgActor] = await Promise.all([
+    const [seat, behavior, rpgActor] = await Promise.all([
       svc.store.getSeat(input.campaignId, id),
       svc.store.getBehavior(id),
-      resolveCharacterVoice(svc, id),
       svc.rpgActor && profile.player
         ? svc.rpgActor.readActor(profile.player as `did:${string}`).catch(() => null)
         : Promise.resolve(null),
@@ -454,12 +456,8 @@ export async function draftChapterScript(
     const played = seat ? playSeat(seat) : null;
     playedByCharacter.set(id, played);
     currentHpByCharacter.set(id, seat?.state?.hitPoints ?? played?.maxHitPoints ?? null);
-    const voiceRef = usableVoiceRef(voice);
-    if (voiceRef) voiceRefs[id] = voiceRef;
   }
 
-  const dmVoice = await svc.store.getVoice(campaign.dm);
-  const narratorVoiceRef = usableVoiceRef(dmVoice);
   const { roundPrompts, sourcePrompts } = await gatherRoundPrompts(
     svc,
     input.campaignId,
@@ -551,6 +549,7 @@ export async function draftChapterScript(
     throw err;
   }
 
+  const { voiceRefs, narratorVoiceRef } = await resolveVoicesForChapter(svc, input.campaignId, campaign, script, input.characterIds);
   const renderPlan = await computeRenderPlan(svc, {
     transcript,
     script,

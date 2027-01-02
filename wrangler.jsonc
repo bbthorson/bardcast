@@ -97,6 +97,7 @@
   //   ANTIPHONY_SERVICE_AUTH_KID   optional; key fragment in BARDCAST_DID's DID doc (defaults to atproto)
   //   ELEVENLABS_API_KEY           optional; stubs voice and audio without it
   //   ELEVENLABS_NARRATOR_VOICE_ID optional; default ElevenLabs voice ID for narrator lines
+  //   ELEVENLABS_STOCK_VOICE_IDS   optional; comma-separated voice IDs for characters whose players said no to a clone
   //   CLOUDFLARE_AI_TOKEN          optional; local Node dev only (Workers uses the native `AI` binding above)
   //   DECISION_MODEL               optional; Workers AI decision model (defaults to @cf/cloudflare/clef-flash)
   //   ANTHROPIC_API_KEY        optional; Claude writes session zero's questions and card (stubbed without it)

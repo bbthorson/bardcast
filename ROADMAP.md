@@ -61,10 +61,10 @@ what's worth building.
 
 **Before gate 2**
 - [ ] Campaigns on the new layout, with the question on a card above the recorder.
-- [ ] Say before someone joins that playing means a cloned voice (choice 3), so nobody finds out after
-      making a character.
-- [ ] One missing voice mustn't stop everyone without a word. Show the DM whose it is and why, and decide what
-      happens to a character whose player takes their clone back.
+- [x] Nobody has to have their voice cloned to play (choice 3), and the DM sees whose answer is missing. Somebody who
+      takes their clone back gets a stock voice.
+- [ ] Listen to the stock voices and the narrator's. ElevenLabs ended its default voices on 2026-12-31, and the
+      narrator's is one of its older ones unless `ELEVENLABS_NARRATOR_VOICE_ID` is set.
 - [ ] What happens when someone goes quiet. Today one silent player stops the chapter for everyone.
 
 **Before gate 3**
@@ -107,7 +107,7 @@ Things we decided by reasoning. Each has a gate that can prove it wrong.
 | --- | --- | --- | --- | --- |
 | 1 | Cloned voices are the point | It's *them* in the story | They wince, or it sounds like nobody. Try the same chapter in stock voices | 1 |
 | 2 | Players answer out loud, in 90 seconds | Voice carries character | How many tap "Type instead", and why | 1, 2 |
-| 3 | Everyone needs a cloned voice before a chapter. **Confirmed 2026-12-23**, no stock voices for players | Your friends should hear you, not a stranger | Anyone who'd play but not be cloned, and whether they knew before joining. Since 2027-01-02 they're asked when an episode is next, not while making a character | 2 |
+| 3 | Everyone's asked for their voice before an episode, and a no means a stock one. **Decided 2027-01-02**, replacing no stock voices for players | Your friends should hear you, but one no shouldn't stop everybody | How many say no, and whether the episode still feels like theirs. They're asked when an episode is next, not while making a character | 2 |
 | 4 | One answer each is enough to start ("Quick start") | A quick first episode beats a good one | Chapter 1 characters who could be anybody | 1, 2 |
 | 5 | Sign-in is an AT Protocol account. **Confirmed 2026-12-23** | It's an AT Protocol product: your character is saved to your own account | Where friends without one get stuck, so we can help them make one | 2, 3 |
 | 6 | Try it before signing in: the chapter, then the mist | They've already begun | Whether they finish the chapter, and come back after signing in | 3 |
