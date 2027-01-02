@@ -6,13 +6,36 @@ import { ServiceAuthError, type ServiceAuthVerifier } from "../../ports/service-
 export type DidLookup = Pick<AtprotoDidResolver, "resolve">;
 
 /**
- * For hosts a caller names: a `did:web` issuer's document. HTTPS only, so never `localhost`; the
- * resolver itself refuses redirects and limits time and size. A Worker's `fetch` can't reach a private network.
+ * The most a DID document may hold. The resolver stops at 256 KB, which isn't enough: it checks the
+ * document with zod 3, and that much of nothing but `{}` takes over a gigabyte to refuse (GHSA-mrhx-c7xc-m3w5).
+ * JSON separates entries with commas, so counting them limits the entries. The same limits as signing in
+ * (`limitResponse` in @phonicfactory/atproto-cf-auth, which doesn't export it). Real documents are under 2 KB.
+ */
+const MAX_BYTES = 64 * 1024;
+const MAX_COMMAS = 1000;
+const COMMA = 0x2c;
+
+/**
+ * For hosts a caller names, before we know who they are: a `did:web` issuer's document. HTTPS only, so never
+ * `localhost`, and nothing too big to check; the resolver itself refuses redirects and limits time. A Worker's
+ * `fetch` can't reach a private network.
  */
 export const httpsFetch: typeof fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : input);
   if (url.protocol !== "https:") throw new TypeError(`${url.origin} is not HTTPS`);
-  return fetch(input, init);
+  const res = await fetch(input, init);
+  if (!res.body) return res;
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let bytes = 0;
+  let commas = 0;
+  // Leaving the loop early stops the download.
+  for await (const chunk of res.body) {
+    bytes += chunk.byteLength;
+    if (bytes <= MAX_BYTES) for (const byte of chunk) if (byte === COMMA) commas++;
+    if (bytes > MAX_BYTES || commas > MAX_COMMAS) throw new TypeError(`${url.origin} sent too much`);
+    chunks.push(chunk);
+  }
+  return new Response(new Blob(chunks), { status: res.status, statusText: res.statusText, headers: res.headers });
 };
 
 /**
