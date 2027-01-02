@@ -1,4 +1,4 @@
-import { type Walk } from "@bardcast/app-kit";
+import { type Walk } from "../lands/forest.js";
 import { CREATION_ATTRIBUTES, isPersonality, MIN_PERSONALITY_TRAITS, REQUIRED_ATTRIBUTES, settledPersonality, type Creation } from "@bardcast/domain";
 
 /**

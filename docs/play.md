@@ -82,7 +82,7 @@ bantering means characters answering each other.
 
 - The bottom of the chat gets "The path", with who it's to: everyone, or one character. A DM who isn't playing can speak
   there too, as the DM, to give them something to talk about. What the DM says teaches nothing, but the writer sees it.
-- When nobody's said anything for six hours, a line from the world offers something (`PATH_STARTERS`), about whoever hasn't
+- When nobody's said anything for six hours, a line from the world offers something (each land's `starters`, in `LANDS`), about whoever hasn't
   spoken if others have. It's never about the person reading it, and nobody's phone rings.
 - A player needs a character to talk on the path. A reply from an app too old to know about it is kept as table talk,
   because that app tells people it won't count.

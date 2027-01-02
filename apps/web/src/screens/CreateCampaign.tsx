@@ -73,7 +73,7 @@ export function CreateCampaign({
   if (!created && cameFrom?.start === "full") {
     return (
       <Page back={onBack} title={voice.host} lede={`${cameFrom.name} has ${MAX_RUNNING} campaigns running, which is as many as there can be. One has to end first.`}>
-        <Button look="candle" href={path.group(cameFrom.id)}>
+        <Button look="next" href={path.group(cameFrom.id)}>
           See the group
         </Button>
       </Page>
@@ -88,10 +88,10 @@ export function CreateCampaign({
         lede="Hosting is by invitation while we get started. You can still play in any campaign you're invited to."
       >
         <div className="flex flex-wrap gap-3">
-          <Button look="candle" href={path.join}>
+          <Button look="next" href={path.join}>
             Join with a code
           </Button>
-          <Button look="paper" href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("I'd like to host a campaign")}`}>
+          <Button look="sheet" href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("I'd like to host a campaign")}`}>
             Ask to host
           </Button>
         </div>
@@ -120,10 +120,10 @@ export function CreateCampaign({
           <p className="type-muted mt-4">A campaign's recordings can be kept in its DM's own account. To let Bardcast do that with yours, sign out and back in. Until then we look after them.</p>
         )}
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Button look="candle" href={path.campaign(created.id)}>
+          <Button look="next" href={path.campaign(created.id)}>
             Go to the campaign
           </Button>
-          <Button look="paper" href={path.dm(created.id)}>
+          <Button look="sheet" href={path.dm(created.id)}>
             Open the DM console
           </Button>
         </div>
@@ -168,7 +168,7 @@ export function CreateCampaign({
             {(control) => <input {...control} className="field" placeholder="Reckoning of Ash" value={calendar} onChange={(e) => setCalendar(e.target.value)} disabled={loading} />}
           </Field>
           {error && <Notice tone="bad">{error}</Notice>}
-          <Button type="submit" look="candle" disabled={!canSubmit}>
+          <Button type="submit" look="next" disabled={!canSubmit}>
             {loading ? "Creating…" : "Create campaign"}
           </Button>
         </Sheet>

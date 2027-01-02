@@ -39,7 +39,7 @@ export interface AnswerRecorderProps {
   onCancel?: (() => void) | undefined;
   /** They've started, or have something they haven't sent: leave this where it is until they're done. */
   onBusy?: ((busy: boolean) => void) | undefined;
-  /** Straight on the woods, in the middle, with the question on a card of its own above (`QuestionSheet`'s `apart`). */
+  /** Straight on the page, in the middle, with the question on a card of its own above (`QuestionSheet`'s `apart`). */
   apart?: boolean;
 }
 
@@ -143,7 +143,7 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
         {typing.hint && <p className="type-small">{typing.hint}</p>}
         {problem}
         <div className={row}>
-          <Button look="candle" disabled={sending || !text.trim()} onClick={() => void send({ text: text.trim() })}>
+          <Button look="next" disabled={sending || !text.trim()} onClick={() => void send({ text: text.trim() })}>
             {sending ? "Sending…" : sendLabel}
           </Button>
           <Button look="quiet" disabled={sending} onClick={() => setByHand(false)}>
@@ -174,10 +174,10 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
         )}
         {problem}
         <div className={apart ? stack : row}>
-          <Button look="candle" disabled={sending} onClick={() => void send({ audio: blob, ...(note.trim() ? { text: note.trim() } : {}) })}>
+          <Button look="next" disabled={sending} onClick={() => void send({ audio: blob, ...(note.trim() ? { text: note.trim() } : {}) })}>
             {sending ? "Sending…" : sendLabel}
           </Button>
-          <Button look={apart ? "quietWoods" : "quiet"} disabled={sending} onClick={() => {
+          <Button look={apart ? "quietGround" : "quiet"} disabled={sending} onClick={() => {
             setFailed(null);
             recorder.reset();
           }}>
@@ -193,7 +193,7 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
   const broken = recorder.status === "error";
   const or = typing ? "type this one" : "try on your phone";
   const typeThis = (
-    <Button look={apart ? "paper" : "compact"} className={apart ? "self-center" : "self-start"} onClick={() => setByHand(true)}>
+    <Button look={apart ? "sheet" : "compact"} className={apart ? "self-center" : "self-start"} onClick={() => setByHand(true)}>
       Type this one
     </Button>
   );
@@ -231,7 +231,7 @@ export function AnswerRecorder({ label = "Answer out loud", sendLabel = "Send an
         // Holds its place while they talk, so nothing moves under their thumb.
         <div className={`${row} -mt-1.5 -mb-2.5 ${apart ? "justify-center" : ""} ${recording ? "invisible" : ""}`}>
           {typing && !broken && !typing.ready && !quiet && (
-            <Button look={apart ? "quietWoods" : "quiet"} className="px-1 text-label" onClick={() => setQuiet(true)}>
+            <Button look={apart ? "quietGround" : "quiet"} className="px-1 text-label" onClick={() => setQuiet(true)}>
               Can't talk right now?
             </Button>
           )}

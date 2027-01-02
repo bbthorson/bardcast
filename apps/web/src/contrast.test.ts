@@ -1,6 +1,6 @@
 import { looks } from "@bardcast/app-kit";
 import baseCss from "@bardcast/app-kit/base.css?raw";
-import { color, on, wash } from "@bardcast/brand";
+import { on } from "@bardcast/brand";
 import theme from "@bardcast/brand/theme.css?raw";
 import { describe, expect, it } from "vitest";
 
@@ -9,11 +9,19 @@ const READABLE = 4.5;
 
 type Rgba = [number, number, number, number];
 
+/** Every colour in the theme that's a plain value. */
+const colors = Object.fromEntries([...theme.matchAll(/^ {2}--color-([\w-]+): (#[0-9a-f]{6});/gm)].map(([, name, value]) => [name!, value!]));
+const colorOf = (name: string): string => {
+  const value = colors[name];
+  if (!value) throw new Error(`The theme has no colour ${name}`);
+  return value;
+};
+
 function parse(value: string): Rgba {
-  if (/^#[0-9a-f]{6}$/i.test(value)) return [...[1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16)), 1] as Rgba;
-  const parts = /^rgba\(([^)]+)\)$/.exec(value)?.[1]?.split(",").map(Number);
-  if (parts?.length !== 4) throw new Error(`Can't read the colour ${value}`);
-  return parts as Rgba;
+  const [, name, percent] = /^color-mix\(in srgb, var\(--color-([\w-]+)\) (\d+)%, transparent\)$/.exec(value) ?? [];
+  if (name) return [...parse(colorOf(name)).slice(0, 3), Number(percent) / 100] as Rgba;
+  if (/^#[0-9a-f]{6}$/.test(value)) return [...[1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16)), 1] as Rgba;
+  throw new Error(`Can't read the colour ${value}`);
 }
 
 const over = ([r, g, b, a]: Rgba, under: Rgba): Rgba => [r * a + under[0] * (1 - a), g * a + under[1] * (1 - a), b * a + under[2] * (1 - a), 1];
@@ -29,10 +37,10 @@ function contrast(text: string, fill: string, surface: string): number {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-/** `var(--bc-on-text, #ECE7DB)` as it comes out on a surface: what the surface sets, or else the default. */
+/** `var(--bc-on-text, var(--color-words))` as it comes out on a surface: what the surface sets, or else the default. */
 function resolve(value: string, surface: Record<string, string>): string {
-  const [, name, fallback] = /^var\((--[\w-]+), (.+)\)$/.exec(value) ?? [];
-  return name ? (surface[name] ?? fallback!) : value;
+  const [, name, fallback] = /^var\((--[\w-]+), var\(--color-([\w-]+)\)\)$/.exec(value) ?? [];
+  return name ? (surface[name] ?? colorOf(fallback!)) : value;
 }
 
 /** What a colour's name in a class stands for: `on-dim` follows the surface, and the rest are what they are. */
@@ -41,8 +49,8 @@ const named: Record<string, string> = {
   on: on.text,
   "on-dim": on.dim,
   "on-bad": on.bad,
-  "wash-hearth": wash.hearth,
-  ...Object.fromEntries(Object.entries(color).map(([name, value]) => [name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), value])),
+  "wash-alert": /--color-wash-alert: ([^;]+);/.exec(theme)![1]!,
+  ...colors,
 };
 
 /** The words and the fill of a button, from its own rule in base.css. */
@@ -56,16 +64,16 @@ function colorsOf(look: string): { ink: string; fill: string } {
   return { ink: one("text-"), fill: one("bg-") };
 }
 
-/** What `surface-vellum` sets for whatever is on it. */
-const vellum = Object.fromEntries(
-  [.../@utility surface-vellum \{([^}]*)\}/.exec(theme)![1]!.matchAll(/(--bc-on-\w+): var\(--color-([\w-]+)\);/g)].map(([, name, value]) => [name!, named[value!]!]),
+/** What `surface-sheet` sets for whatever is on it. */
+const sheet = Object.fromEntries(
+  [.../@utility surface-sheet \{([^}]*)\}/.exec(theme)![1]!.matchAll(/(--bc-on-\w+): var\(--color-([\w-]+)\);/g)].map(([, name, value]) => [name!, colorOf(value!)]),
 );
 
 const surfaces = [
-  { name: "felt", fill: color.felt, sets: {} },
-  { name: "raised felt", fill: color.feltRaised, sets: {} },
-  { name: "vellum", fill: color.vellum, sets: vellum },
-  { name: "raised vellum", fill: color.vellumRaised, sets: vellum },
+  { name: "the ground", fill: colorOf("ground"), sets: {} },
+  { name: "the raised ground", fill: colorOf("ground-raised"), sets: {} },
+  { name: "a sheet", fill: colorOf("sheet"), sets: sheet },
+  { name: "a raised sheet", fill: colorOf("sheet-raised"), sets: sheet },
 ];
 
 describe.each(surfaces)("on $name", ({ fill, sets }) => {

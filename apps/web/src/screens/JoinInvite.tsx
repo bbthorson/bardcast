@@ -117,7 +117,7 @@ export function JoinInvite({
           invite.campaignId ? `Everyone starts at level ${invite.startingLevel ?? 1}.` : "It's a group of friends. Once you're in, you can see what they're playing and join in."
         } A campaign plays from its own copy of your character, so your sheet stays as it is. Your DM can hear every answer you record, and so can any app they let in. Chapters told in your voice stay with the campaign, even if you leave.`}
       >
-        {invite.characterGuidance && <HandNote ground="felt">“{invite.characterGuidance}” — your DM</HandNote>}
+        {invite.characterGuidance && <HandNote on="ground">“{invite.characterGuidance}” — your DM</HandNote>}
 
         {mine.length === 0 && <p className="mt-5">Two questions, out loud or typed, and you're somebody. Then you're in.</p>}
         {mine.length > 0 && (
@@ -128,11 +128,11 @@ export function JoinInvite({
 
         <div className="mt-4.5 flex flex-wrap items-center gap-3">
           {mine.length > 0 && (
-            <Button look="candle" disabled={!chosen || loading !== null} onClick={join}>
+            <Button look="next" disabled={!chosen || loading !== null} onClick={join}>
               {loading === "join" ? "Joining…" : `Join as ${name ?? "them"}`}
             </Button>
           )}
-          <Button look={mine.length > 0 ? "quiet" : "candle"} disabled={loading !== null} onClick={makeNew}>
+          <Button look={mine.length > 0 ? "quiet" : "next"} disabled={loading !== null} onClick={makeNew}>
             {loading === "make" ? "Getting started…" : mine.length > 0 ? "Make a new character" : "Make a character"}
           </Button>
         </div>
@@ -170,7 +170,7 @@ export function JoinInvite({
             )}
           </Field>
           {error && <Notice tone="bad">{error}</Notice>}
-          <Button type="submit" look="candle" disabled={!code.trim() || loading !== null}>
+          <Button type="submit" look="next" disabled={!code.trim() || loading !== null}>
             {loading === "invite" ? "Looking…" : "Look it up"}
           </Button>
         </Sheet>

@@ -1,5 +1,5 @@
 /*
- * What every app starts from: the felt canvas, on top of Tailwind's reset. Import
+ * What every app starts from: the ground, on top of Tailwind's reset. Import
  * it after @bardcast/brand/theme.css. Everything is in a layer, so a class always
  * wins over what's here.
  */
@@ -13,7 +13,7 @@
   html,
   body {
     margin: 0;
-    background: var(--color-felt);
+    background: var(--color-ground);
     -webkit-font-smoothing: antialiased;
   }
 
@@ -24,7 +24,7 @@
 
   /* Whatever isn't given a face or a colour still gets ours. */
   body {
-    color: var(--color-chalk);
+    color: var(--color-words);
     font-family: var(--font-ui);
   }
 
@@ -36,14 +36,14 @@
 
   input::placeholder,
   textarea::placeholder {
-    color: var(--color-felt-worn);
+    color: var(--color-ground-faint);
   }
 
-  /* Focus is a chalk ring, not the browser's pale default. An outline (not set
+  /* Focus is a ring in our own colour, not the browser's pale default. An outline (not set
      inline like the border is) avoids an inline-style specificity clash. */
   input:focus,
   textarea:focus {
-    outline: 2px solid var(--color-chalk-dim);
+    outline: 2px solid var(--color-words-dim);
     outline-offset: 1px;
   }
 
@@ -67,30 +67,30 @@
 
   /* A page's column (Page), a heading and what's under it (Section). */
   .page {
-    @apply relative mx-auto w-full px-6 pt-3 pb-12 text-shadow-woods;
+    @apply relative mx-auto w-full px-6 pt-3 pb-12 text-shadow-ground;
   }
   .section {
     @apply relative flex flex-col;
   }
-  /* Vellum set down on the page. A `sheet` (Sheet) is for a stack of things. */
+  /* Paper set down on the page. A `sheet` (Sheet) is for a stack of things. */
   .card {
-    @apply rounded-card surface-vellum p-5 shadow-card;
+    @apply rounded-card surface-sheet p-5 shadow-card;
   }
   .sheet {
-    @apply relative flex flex-col gap-4 rounded-card surface-vellum p-5 shadow-sheet;
+    @apply relative flex flex-col gap-4 rounded-card surface-sheet p-5 shadow-sheet;
   }
   /* Set into a sheet. */
   .well {
     @apply rounded-card border border-on-line bg-on-well p-4;
   }
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-chip bg-felt-raised px-3 py-1.5 text-note text-chalk text-shadow-none;
+    @apply inline-flex items-center gap-1.5 rounded-chip bg-ground-raised px-3 py-1.5 text-note text-words text-shadow-none;
   }
   .tag {
     @apply flex-none rounded-chip bg-on-line px-1.75 py-0.5 font-mono text-meta text-on;
   }
 
-  /* The type scale. Colours follow the surface, so each works on felt, on the woods and on vellum. */
+  /* The type scale. Colours follow the surface, so each works on the ground, on a picture and on a sheet. */
   .type-eyebrow {
     @apply font-mono text-meta font-normal tracking-widest text-on-dim uppercase;
   }
@@ -139,27 +139,27 @@
    * Every look a button has (docs/ui.md says when to use which). The filled ones
    * are the side of a d6. contrast.test.ts reads the colours from here.
    */
-  .look-candle,
-  .look-candleSmall,
+  .look-next,
+  .look-nextSmall,
   .look-secondary,
   .look-compact,
-  .look-paper,
+  .look-sheet,
   .look-quiet,
-  .look-quietWoods,
+  .look-quietGround,
   .look-danger,
   .look-tiny,
   .look-tinyQuiet {
     @apply inline-flex cursor-pointer items-center justify-center gap-2.5 font-ui no-underline text-shadow-none;
   }
-  .look-candle,
+  .look-next,
   .look-secondary {
     @apply h-14 px-8 text-button bevel-16;
   }
-  .look-candleSmall,
+  .look-nextSmall,
   .look-compact,
-  .look-paper,
+  .look-sheet,
   .look-quiet,
-  .look-quietWoods,
+  .look-quietGround,
   .look-danger {
     @apply h-11 px-5.5 text-button-small bevel-13;
   }
@@ -176,41 +176,41 @@
   }
 
   /* The one next action on a screen. */
-  .look-candle {
-    @apply bg-candle font-semibold text-felt;
+  .look-next {
+    @apply bg-next font-semibold text-next-words;
   }
   /* The candle where there's only room for a small one. */
-  .look-candleSmall {
-    @apply bg-candle font-semibold text-felt;
+  .look-nextSmall {
+    @apply bg-next font-semibold text-next-words;
   }
   /* The same size, beside or instead of the candle. */
   .look-secondary {
-    @apply bg-felt-line font-medium text-chalk;
+    @apply bg-ground-line font-medium text-words;
   }
   /* Any other button on a sheet. */
   .look-compact {
-    @apply bg-felt-line font-medium text-chalk;
+    @apply bg-ground-line font-medium text-words;
   }
-  /* Any other button straight on the woods, where a felt one is lost among the trees. */
-  .look-paper {
-    @apply bg-vellum font-medium text-ink;
+  /* Any other button straight on the page, where a dark one is lost against what's behind. */
+  .look-sheet {
+    @apply bg-sheet font-medium text-sheet-words;
   }
   /* Words only: cancel, not now. */
   .look-quiet {
     @apply bg-transparent text-on-dim;
     text-shadow: inherit;
   }
-  /* The same straight on the woods, where dim words are lost too. */
-  .look-quietWoods {
+  /* The same straight on the page, where dim words are lost too. */
+  .look-quietGround {
     @apply bg-transparent text-on;
     text-shadow: inherit;
   }
   .look-danger {
-    @apply bg-wash-hearth text-on-bad;
+    @apply bg-wash-alert text-on-bad;
   }
   /* One of several beside a thing in a list; `tinyQuiet` for all but the first. */
   .look-tiny {
-    @apply bg-felt-line font-medium text-chalk;
+    @apply bg-ground-line font-medium text-words;
   }
   .look-tinyQuiet {
     @apply bg-transparent px-2.5 text-on-dim;
@@ -226,16 +226,16 @@
     @apply inline-flex size-11 flex-none items-center justify-center bg-transparent text-on;
   }
 
-  .look-candle:disabled,
-  .look-candleSmall:disabled,
+  .look-next:disabled,
+  .look-nextSmall:disabled,
   .look-secondary:disabled,
   .look-compact:disabled,
-  .look-paper:disabled,
+  .look-sheet:disabled,
   .look-tiny:disabled {
-    @apply bg-felt-line text-chalk-dim;
+    @apply bg-ground-line text-words-dim;
   }
   .look-quiet:disabled,
-  .look-quietWoods:disabled,
+  .look-quietGround:disabled,
   .look-danger:disabled,
   .look-tinyQuiet:disabled,
   .look-link:disabled,

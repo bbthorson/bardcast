@@ -134,11 +134,11 @@ into the loop. `apps/web` is the live PWA; `packages/engagement/src/adapters/blu
 
 - Shared types live in `@bardcast/domain` and are imported everywhere. Don't redefine them per app.
 - Content that comes in variations is data in `@bardcast/domain`, not code: places (`PLACE_TEMPLATES`),
-  ready-written moments (`MOMENT_LIBRARY`), readiness levels (`READINESS_PRESETS`), alert kinds
+  ready-written moments (`MOMENT_LIBRARY`), lands (`LANDS`), readiness levels (`READINESS_PRESETS`), alert kinds
   (`ALERT_KINDS`). Add an entry; the typecheck and tests say if anything else is needed. Make a new
   template only when a second example is really coming.
 - What a new page is built from (`Page`, `Section`, `Sheet`, `Button`, `Field`, `Notice`, `Dialog`, the
-  type scale, the woods, the seal, `QuestionSheet`) lives in `@bardcast/app-kit`; `docs/ui.md` says which
+  type scale, the seal, `QuestionSheet`) lives in `@bardcast/app-kit`; `docs/ui.md` says which
   to use when. The linter rejects a raw `<button>` or `<dialog>` in an app.
 - What the server answers the app with has one schema, in `packages/domain/src/api.ts`. A route answers
   with `respond(c, Schema, body)`; the app asks with `request`, `find` (403/404 is null) or `send` from
@@ -157,7 +157,8 @@ into the loop. `apps/web` is the live PWA; `packages/engagement/src/adapters/blu
 - Mark every unimplemented seam with `TODO(bardcast): ...` so they're greppable.
 - The visual identity is "Felt & Vellum", `docs/brand.md` (it replaced the placeholder "Tavern
   Table" in September 2026). Colors, fonts, and voice lines come from `@bardcast/brand` (`theme.css`
-  for classes, `src/index.ts` for code, tested to match); never write a raw colour, or a size like `p-[13px]`, in an app
+  says what each is, `src/index.ts` points code at them), and are named for what they're for (`ground`, `sheet`, `next`), because
+  a campaign will look like where its party is (`docs/lands.md`): ask `useLook` for a drawing, never which land it is; never write a raw colour, or a size like `p-[13px]`, in an app
   (the linter rejects them; add a named one to the brand package). The candle accent marks the single next action on a
   screen — one per screen, always.
 - This is a sibling of `../antiphony` (the engine) and `../universe-starter-kit` (the

@@ -101,4 +101,20 @@ describe("the resolver it runs with", () => {
     await expect(httpsFetch("http://localhost:3000/.well-known/did.json")).rejects.toThrow("not HTTPS");
     expect(fetchImpl).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["thousands of empty entries", `{"id":"did:web:host.example","service":[${Array(20_000).fill("{}").join(",")}]}`],
+    ["a long document", `{"id":"${"x".repeat(70_000)}"}`],
+  ])("won't read %s from an issuer it doesn't know", async (_, body) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(body, { headers: { "content-type": "application/json" } })));
+    await expect(httpsFetch("https://host.example/.well-known/did.json")).rejects.toThrow("sent too much");
+  });
+
+  it("reads an ordinary document whole", async () => {
+    const doc = didDoc(HOST, await P256Keypair.create());
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(doc)));
+    const res = await httpsFetch("https://host.example/.well-known/did.json");
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect(await res.json()).toEqual(doc);
+  });
 });

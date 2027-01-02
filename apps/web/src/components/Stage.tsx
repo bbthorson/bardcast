@@ -8,7 +8,7 @@ import { useCallback, useState, type ReactNode, type Ref } from "react";
  */
 export function Stage({ bar, dock, dockRef, storyRef, children }: { bar: ReactNode; dock: ReactNode; /** From `useDock`, so whoever's standing there can stand above it. */ dockRef: Ref<HTMLDivElement>; storyRef?: Ref<HTMLDivElement>; children: ReactNode }) {
   return (
-    <div className="bc-stage mx-auto flex w-full max-w-reading flex-col text-shadow-woods">
+    <div className="bc-stage mx-auto flex w-full max-w-reading flex-col text-shadow-ground">
       {bar}
       <div ref={storyRef} tabIndex={-1} className="bc-story flex flex-col gap-3.5 outline-none">
         {children}
@@ -32,8 +32,8 @@ export function useDock(): [(el: HTMLDivElement | null) => (() => void) | undefi
   return [ref, height];
 }
 
-/** Under what's said by nobody in particular: dark enough to lift it off the woods, and not a card. */
-export const smoked = "rounded-card bg-wash-room px-4 py-3";
+/** Under what's said by nobody in particular: dark enough to lift it off the trees, and not a card. */
+export const smoked = "rounded-card bg-wash-behind px-4 py-3";
 
 /** The world talking: down the middle, on smoked glass, and it comes down from above. */
 export function Narration({ children }: { children: ReactNode }) {
@@ -49,9 +49,9 @@ export function Speech({ who, hue, children }: { who: "you" | (string & {}); /**
   const you = who === "you";
   return (
     <div
-      className={`max-w-[84%] rounded-card px-3.5 pt-2.5 pb-3 shadow-card ${you ? "bc-from-right self-end border border-felt-worn bg-felt-raised text-chalk text-shadow-none" : "bc-from-left self-start surface-vellum"}`}
+      className={`max-w-[84%] rounded-card px-3.5 pt-2.5 pb-3 shadow-card ${you ? "bc-from-right self-end border border-ground-faint bg-ground-raised text-words text-shadow-none" : "bc-from-left self-start surface-sheet"}`}
     >
-      <p className="mb-0.5 text-note font-semibold text-on-dim" style={{ color: hue === undefined ? undefined : voiceColor(hue, you ? "felt" : "vellum") }}>{you ? "You" : who}</p>
+      <p className="mb-0.5 text-note font-semibold text-on-dim" style={{ color: hue === undefined ? undefined : voiceColor(hue, you ? "ground" : "sheet") }}>{you ? "You" : who}</p>
       <p className="font-display text-said text-pretty wrap-anywhere">{children}</p>
     </div>
   );

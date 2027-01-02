@@ -27,7 +27,7 @@ export function Dialog({ label, onClose, className = "", style, children }: { la
       onMouseDown={(e) => {
         if (e.target === dialog.current) onClose();
       }}
-      style={{ "--bc-scrim": wash.room, ...style } as CSSProperties}
+      style={{ "--bc-scrim": wash.behind, ...style } as CSSProperties}
     >
       {children}
     </dialog>

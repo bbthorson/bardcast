@@ -1,15 +1,18 @@
-import { useReducedMotion, useViewport, WoodsBackdrop, type Ground, type Walk } from "@bardcast/app-kit";
+import { useReducedMotion, useViewport } from "@bardcast/app-kit";
 import { scene } from "@bardcast/brand";
 import { memo, useMemo } from "react";
+import { WoodsBackdrop, type Ground, type Walk } from "../lands/forest.js";
+import { useLook } from "../lands/look.js";
 import { Fire } from "./Fire.js";
 import { VoiceSmoke } from "./VoiceSmoke.js";
 
 /**
- * The woods behind every page here once you're signed in, so nothing after the
+ * What's behind every page here once you're signed in, so nothing after the
  * walk to the tavern is a different place. With `fire`, one is lit at the bottom.
  */
 export const Backdrop = memo(function Backdrop({ fire = false }: { fire?: boolean }) {
-  return fire ? <Camp /> : <WoodsBackdrop />;
+  const { Behind } = useLook();
+  return fire ? <Camp /> : <Behind />;
 });
 
 const HERE: Walk = { stops: [], length: 0 };

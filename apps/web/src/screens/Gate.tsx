@@ -43,11 +43,11 @@ export function Gate({ to, newHere, onOpenLogin }: { to: keyof typeof GATES; /**
       <LogoBar />
       <Page title={title} lede={body}>
         <div className="flex flex-wrap gap-3">
-          <Button look="candle" onClick={onOpenLogin}>
+          <Button look="next" onClick={onOpenLogin}>
             {cta}
           </Button>
           {newHere && (
-            <Button look="paper" href={newHere}>
+            <Button look="sheet" href={newHere}>
               I'm new here
             </Button>
           )}

@@ -91,7 +91,7 @@ export function Badge({ children, className = "" }: { children?: ReactNode; clas
     <span
       role={dot ? "img" : undefined}
       aria-label={dot ? "Something's waiting" : `${String(children)} waiting`}
-      className={`flex-none rounded-full bg-hearth-ink text-center font-mono text-tick leading-4.5 text-chalk ${dot ? "h-2.5 min-w-2.5" : "h-4.5 min-w-4.5 px-1.25"} ${className}`}
+      className={`flex-none rounded-full bg-sheet-bad text-center font-mono text-tick leading-4.5 text-words ${dot ? "h-2.5 min-w-2.5" : "h-4.5 min-w-4.5 px-1.25"} ${className}`}
     >
       {children}
     </span>

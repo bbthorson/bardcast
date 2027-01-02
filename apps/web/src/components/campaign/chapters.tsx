@@ -22,7 +22,7 @@ export function ToldChapter({ ch, partyList, share, isNew, onStart }: { ch: Chap
   const colorOfSpeaker = useCallback(
     (speaker: string) => {
       const member = partyList.find((p) => p.id === speaker);
-      return member ? voiceColor(member.hue, "vellum") : color.ink;
+      return member ? voiceColor(member.hue, "sheet") : color.sheetWords;
     },
     [partyList],
   );
@@ -88,11 +88,11 @@ export function ToldChapter({ ch, partyList, share, isNew, onStart }: { ch: Chap
       <div className="flex items-center gap-2.5">
         {/* No audio, no button: the waveform still shows who speaks when. */}
         {ch.audioRef && (
-          <HexKey size={44} background={playing ? color.candle : color.ink} label={playing ? `Pause ${ch.title}` : `Play ${ch.title}`} onClick={togglePlay}>
+          <HexKey size={44} background={playing ? color.next : color.sheetWords} label={playing ? `Pause ${ch.title}` : `Play ${ch.title}`} onClick={togglePlay}>
             {playing ? (
-              <span className="font-mono text-note font-bold text-felt">||</span>
+              <span className="font-mono text-note font-bold text-next-words">||</span>
             ) : (
-              <PlayGlyph size={40} fill={color.vellum} />
+              <PlayGlyph size={40} fill={color.sheet} />
             )}
           </HexKey>
         )}
@@ -113,7 +113,7 @@ export function ToldChapter({ ch, partyList, share, isNew, onStart }: { ch: Chap
           const who = partyList.find((p) => p.id === b.who);
           return (
             <li key={`${bi}-${b.text}`} className="flex items-start gap-2.5 text-label leading-[1.4] text-on-dim">
-              <span className="mt-1.75 size-1.5 flex-none rounded-full" style={{ background: who ? voiceColor(who.hue, "vellum") : color.ink }} />
+              <span className="mt-1.75 size-1.5 flex-none rounded-full" style={{ background: who ? voiceColor(who.hue, "sheet") : color.sheetWords }} />
               <span className="min-w-0 flex-1">
                 {b.text}
                 {b.decisionNode && (
@@ -122,7 +122,7 @@ export function ToldChapter({ ch, partyList, share, isNew, onStart }: { ch: Chap
                   </span>
                 )}
               </span>
-              {b.roll && <Die ground="vellum" {...b.roll} />}
+              {b.roll && <Die on="sheet" {...b.roll} />}
             </li>
           );
         })}
@@ -208,7 +208,7 @@ export function GatheringChapter({
       </span>
       <h2 className="type-h2">{ch.title}</h2>
       {ch.dmNote && (
-        <HandNote ground="vellum" rotate={-2} className="-mt-0.5 mb-0.5 ml-1.5">
+        <HandNote on="sheet" rotate={-2} className="-mt-0.5 mb-0.5 ml-1.5">
           {ch.dmNote}
         </HandNote>
       )}
@@ -237,7 +237,7 @@ export function GatheringChapter({
                 <span className="grid grid-cols-3 gap-1">
                   {r.axes.map((v, i) => (
                     <span key={i} className="relative h-1 overflow-hidden rounded-bar bg-on-line">
-                      <span className="absolute inset-y-0 left-0" style={{ width: `${Math.round(v * 100)}%`, background: voiceColor(p.hue, "vellum") }} />
+                      <span className="absolute inset-y-0 left-0" style={{ width: `${Math.round(v * 100)}%`, background: voiceColor(p.hue, "sheet") }} />
                     </span>
                   ))}
                 </span>

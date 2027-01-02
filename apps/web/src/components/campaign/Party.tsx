@@ -52,7 +52,7 @@ export function Party({ walkers, walking, speaking }: { walkers: Walker[]; walki
         const talking = w.id === speaking;
         return (
           <li key={w.id} className="flex w-14 flex-col items-center gap-0.5">
-            <span className={`max-w-full truncate rounded-chip border bg-wash-room px-1.5 text-note font-semibold ${talking ? "border-current" : "border-transparent"}`} style={{ color: colour }}>
+            <span className={`max-w-full truncate rounded-chip border bg-wash-behind px-1.5 text-note font-semibold ${talking ? "border-current" : "border-transparent"}`} style={{ color: colour }}>
               {w.name}
             </span>
             <svg aria-hidden width={44} height={52} viewBox="-29 -62 58 69">

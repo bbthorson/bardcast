@@ -108,7 +108,7 @@ export function Group({
             <Sheet key={c.id}>
               {c.role ? <RowLink href={path.campaign(c.id)} title={c.title} note={about(c)} /> : <RowText title={c.title} note={about(c)} />}
               {c.mayJoin && (
-                <Button look={next === c.id ? "candle" : "compact"} className="self-start" onClick={() => setOpen({ is: "join", campaign: c })}>
+                <Button look={next === c.id ? "next" : "compact"} className="self-start" onClick={() => setOpen({ is: "join", campaign: c })}>
                   Join
                 </Button>
               )}
@@ -116,7 +116,7 @@ export function Group({
             </Sheet>
           ))}
           {chat.start === "yes" ? (
-            <Button look={next === "start" ? "candle" : "paper"} className="self-start" href={path.createIn(chat.id)}>
+            <Button look={next === "start" ? "next" : "sheet"} className="self-start" href={path.createIn(chat.id)}>
               {running.length === 0 ? "Start a campaign" : "Start another"}
             </Button>
           ) : (
@@ -144,12 +144,12 @@ export function Group({
             (invite ? (
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-mono text-button tracking-code wrap-anywhere">{invite}</span>
-                <Button look="paper" onClick={() => void copy(invite)}>
+                <Button look="sheet" onClick={() => void copy(invite)}>
                   {copied ? "Copied link" : "Copy invite link"}
                 </Button>
               </div>
             ) : (
-              <Button look="paper" className="self-start" disabled={busy} onClick={() => void run(async () => setInvite(await createChatInviteApi(chat.id)))}>
+              <Button look="sheet" className="self-start" disabled={busy} onClick={() => void run(async () => setInvite(await createChatInviteApi(chat.id)))}>
                 Invite someone
               </Button>
             ))}

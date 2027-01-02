@@ -38,14 +38,14 @@ export function VoiceClone({
     <Page
       back={onBack}
       aside={
-        <div role="group" aria-label="How you play" className="flex rounded-well bg-felt p-1">
+        <div role="group" aria-label="How you play" className="flex rounded-well bg-ground p-1">
           {(["player", "dm"] as const).map((r) => (
             <Button
               key={r}
               look="bare"
               aria-pressed={role === r}
               onClick={() => setRole(r)}
-              className={`min-h-9 rounded-chip px-2.5 py-1 text-note text-shadow-none ${role === r ? "bg-chalk text-felt" : "bg-transparent text-chalk"}`}
+              className={`min-h-9 rounded-chip px-2.5 py-1 text-note text-shadow-none ${role === r ? "bg-words text-ground" : "bg-transparent text-words"}`}
             >
               {r === "player" ? "I'm a player" : "I'm the DM"}
             </Button>
@@ -137,7 +137,7 @@ function ConsentGate({ busy, onConsent }: { busy: boolean; onConsent: () => void
       <h2 className="type-h2">Before we clone your voice</h2>
       <p className="type-muted">Here is exactly what it takes.</p>
       <ConsentTerms />
-      <Button look="candle" className="self-start" disabled={busy} onClick={onConsent}>
+      <Button look="next" className="self-start" disabled={busy} onClick={onConsent}>
         {busy ? "Saving consent…" : "I consent — clone my voice"}
       </Button>
     </Sheet>
@@ -172,7 +172,7 @@ function DmOrientation({
           {(control) => <input {...control} type="text" value={linkInput} onChange={(e) => setLinkInput(e.target.value)} placeholder="https://elevenlabs.io/app/share/..." disabled={busy} className="field" />}
         </Field>
         <div className="flex flex-wrap gap-3">
-          <Button look="candle" onClick={() => onLink(linkInput)} disabled={!linkInput.trim() || busy}>
+          <Button look="next" onClick={() => onLink(linkInput)} disabled={!linkInput.trim() || busy}>
             {busy ? "Linking…" : "Link this voice"}
           </Button>
           <Button look="secondary" onClick={onRevoke} disabled={busy}>
@@ -206,7 +206,7 @@ function PlayerOrientation({
       </p>
 
       <div className="flex flex-wrap gap-3">
-        <Button look="candle" onClick={onTrainIvc} disabled={busy}>
+        <Button look="next" onClick={onTrainIvc} disabled={busy}>
           {busy ? "Building…" : "Build my voice"}
         </Button>
         <Button look="secondary" onClick={() => setShowOverride(!showOverride)} disabled={busy}>
@@ -278,7 +278,7 @@ function Ready({
         </div>
       ) : (
         <div className="flex flex-wrap gap-3">
-          <Button look="candle" onClick={onDone} disabled={busy}>
+          <Button look="next" onClick={onDone} disabled={busy}>
             Done
           </Button>
           <Button look="danger" onClick={() => setConfirming(true)} disabled={busy}>

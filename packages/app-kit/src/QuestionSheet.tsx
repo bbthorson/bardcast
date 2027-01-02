@@ -71,8 +71,8 @@ export function QuestionSheet({
 
 function Voicing() {
   return (
-    <span className="hex grid size-11 flex-none place-items-center bg-vellum-line" role="img" aria-label="Its voice is on the way">
-      <PlayGlyph size={40} fill={color.vellum} />
+    <span className="hex grid size-11 flex-none place-items-center bg-sheet-line" role="img" aria-label="Its voice is on the way">
+      <PlayGlyph size={40} fill={color.sheet} />
     </span>
   );
 }
@@ -97,8 +97,8 @@ function HearIt({ hear, onPlaying }: { hear: () => Promise<string>; onPlaying: (
 
   if (silent) return <p className="w-21 flex-none type-small">No audio for this one yet.</p>;
   return (
-    <HexKey size={44} background={color.ink} label="Hear the question" onClick={() => void play()}>
-      <PlayGlyph size={40} fill={color.vellum} />
+    <HexKey size={44} background={color.sheetWords} label="Hear the question" onClick={() => void play()}>
+      <PlayGlyph size={40} fill={color.sheet} />
     </HexKey>
   );
 }

@@ -24,7 +24,7 @@ import { SheetNumbers } from "../components/SheetNumbers.js";
 
 /**
  * The review at the tavern door (docs/character-creation.md, "The reveal"):
- * two pages of vellum, who they are and then their character sheet. Every line
+ * two pages of paper, who they are and then their character sheet. Every line
  * of the first has "not quite". On the second the player moves the scores (the
  * narrator only suggests) and picks the background's increases, watching hit
  * points, armor and attacks follow. It's the last place any of it can change.
@@ -72,7 +72,7 @@ export function RevealCard({
 
   return (
     <div ref={top} className="flex scroll-mt-3 flex-col gap-4">
-      <p className="type-meta text-on text-shadow-woods">{side === "front" ? "1 of 2 · Who they are" : "2 of 2 · Their character sheet"}</p>
+      <p className="type-meta text-on text-shadow-ground">{side === "front" ? "1 of 2 · Who they are" : "2 of 2 · Their character sheet"}</p>
       <Sheet className="gap-4.5 px-5.5 py-7">
         {side === "front" ? (
           <>
@@ -117,7 +117,7 @@ export function RevealCard({
                 </Line>
               ))}
             </Section>
-            <figure className="rounded-card bg-vellum-raised px-4 py-3.5">
+            <figure className="rounded-card bg-sheet-raised px-4 py-3.5">
               <Line action={notQuite({ field: "quote" })}>
                 <blockquote className="font-display text-quote italic">“{card.quote}”</blockquote>
               </Line>
@@ -127,7 +127,7 @@ export function RevealCard({
               <>
                 <p className="text-body">We've placed their scores too. These are set once {name} is kept, so change anything that's off now.</p>
                 <p className="text-body">{voice.savingIsPublic}</p>
-                <Button look="candle" className="self-start" disabled={busy !== null} onClick={() => onConfirm(placed(creation), firstIncreases(creation))}>
+                <Button look="next" className="self-start" disabled={busy !== null} onClick={() => onConfirm(placed(creation), firstIncreases(creation))}>
                   {busy === "confirm" ? "Going in…" : keep}
                 </Button>
               </>
@@ -139,11 +139,11 @@ export function RevealCard({
       </Sheet>
       <div className="flex flex-wrap gap-3">
         {side === "front" ? (
-          <Button look={suggested ? "quietWoods" : "candle"} onClick={() => turnTo("back")}>
+          <Button look={suggested ? "quietGround" : "next"} onClick={() => turnTo("back")}>
             Their character sheet
           </Button>
         ) : (
-          <Button look="quietWoods" onClick={() => turnTo("front")}>
+          <Button look="quietGround" onClick={() => turnTo("front")}>
             ‹ Back to their story
           </Button>
         )}
@@ -277,14 +277,14 @@ function Back({
               </select>
             </div>
           )}
-          {mode === "two-one" && plusTwo === plusOne && <span className="text-note text-ink-dim">Pick two different ones.</span>}
+          {mode === "two-one" && plusTwo === plusOne && <span className="text-note text-sheet-words-dim">Pick two different ones.</span>}
         </Section>
       )}
       </SheetNumbers>
 
       <p className="text-body">These are set once {name} is kept, so change anything that's off now.</p>
       <p className="text-body">{voice.savingIsPublic}</p>
-      <Button look="candle" className="self-start" disabled={busy || !ready} onClick={() => onConfirm(abilities, increases)}>
+      <Button look="next" className="self-start" disabled={busy || !ready} onClick={() => onConfirm(abilities, increases)}>
         {busy ? "Saving…" : keep}
       </Button>
     </>

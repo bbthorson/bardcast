@@ -15,7 +15,7 @@ export function WhoToBring({ mine, chosen, onChoose }: { mine: OwnCharacter[]; c
           aria-checked={c.id === chosen}
           onClick={() => onChoose(c.id)}
           className="card flex text-left"
-          style={{ border: `2px solid ${c.id === chosen ? color.ink : "transparent"}` }}
+          style={{ border: `2px solid ${c.id === chosen ? color.sheetWords : "transparent"}` }}
         >
           <RowText title={c.profile.displayName} note={`level ${c.level}${c.profile.concept ? ` · ${c.profile.concept}` : ""}`} />
         </Button>

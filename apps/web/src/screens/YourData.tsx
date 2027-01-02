@@ -153,7 +153,7 @@ export function YourData({ signedIn, onBack, onOpenLogin }: { signedIn: boolean;
       {!signedIn && (
         <div className="mt-10 flex flex-col items-start gap-3">
           <h2 className="type-h2">Who will you play?</h2>
-          <Button look="candle" onClick={onOpenLogin}>
+          <Button look="next" onClick={onOpenLogin}>
             {voice.cta}
           </Button>
         </div>

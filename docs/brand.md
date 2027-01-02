@@ -24,35 +24,40 @@ voices.
 
 ## Palette
 
-| Token | Hex | Role |
-| --- | --- | --- |
-| `felt` | `#111A16` | Page ground. |
-| `feltRaised` | `#18231E` | Cards on felt. |
-| `feltLine` | `#26352E` | Dividers, tracks, alternative buttons. |
-| `feltWorn` | `#4A5C53` | The path ahead; the edge of what you said in the chat. |
-| `chalk` | `#ECE7DB` | Text on felt; the DM; chalk handwriting. |
-| `chalkDim` | `#A2AA9E` | Secondary text on felt. |
-| `vellum` | `#EFE8D8` | Sheets, episodes. |
-| `ink` / `inkDim` | `#1E1A15` / `#605849` | Text on vellum. |
-| `pencil` | `#5A554C` | The DM's handwriting on vellum. |
-| `candle` | `#EBAA4C` | **The one next action. Nothing else.** |
-| `hearth` | `#C4543F` | Recording, danger, a failed roll (as text: `hearthSoft` `#E4826E` on felt, `hearthInk` `#A8432F` on vellum). |
-| `moss` | `#8DBE7A` | Ready; a natural 20 (as text on vellum: `mossInk` `#46683A`). |
+Each is named for what it's for, not what it looks like, so the story can go somewhere else and look like it
+([`lands.md`](lands.md)). These values are Forest's, and Bardcast's own. The last column is what we call it when talking
+about the look.
+
+| Name | Hex | For | Here it's |
+| --- | --- | --- | --- |
+| `ground` | `#111A16` | The page. | Felt |
+| `ground-raised` | `#18231E` | Cards on it. | |
+| `ground-line` | `#26352E` | Dividers, tracks, alternative buttons. | |
+| `ground-faint` | `#4A5C53` | What's barely there: a hint in a field, the edge of what you said in the chat. | |
+| `behind` | `#0B110E` | The dark over a page behind a dialog, and round words on a picture. | |
+| `words` / `words-dim` | `#ECE7DB` / `#A2AA9E` | Words on the ground. The DM, and their handwriting there. | Chalk |
+| `sheet` | `#EFE8D8` | Sheets, episodes. `sheet-raised` is set into one, and `sheet-line` divides it. | Vellum |
+| `sheet-words` / `sheet-words-dim` | `#1E1A15` / `#605849` | Words on a sheet. | Ink |
+| `sheet-hand` | `#5A554C` | The DM's handwriting on a sheet. | Pencil |
+| `next` | `#EBAA4C` | **The one next action. Nothing else.** `next-words` are the words on it. | The candle |
+| `alert` | `#C4543F` | Recording, danger. As words: `bad` `#E4826E` on the ground, `sheet-bad` `#A8432F` on a sheet. | Hearth red |
+| `good` | `#8DBE7A` | Ready; a natural 20. As words on a sheet: `sheet-good` `#46683A`. | Moss |
 
 **Voice colours** all use oklch lightness 0.76 and chroma 0.11, so no voice looks louder than another.
-Only the hue changes. On vellum they drop to 0.52 / 0.12 (`voiceColor(hue, "vellum")`). There are
+Only the hue changes. On a sheet they drop to 0.52 / 0.12 (`voiceColor(hue, "sheet")`). There are
 eight hues, one per player, so a party can have up to eight players: 35, 80, 130, 180, 220, 250, 290,
 320.
 
-**Things are drawn for what they're on.** Words, lines and fields use `on.text`, `on.dim`, `on.line`,
-`on.well`, `on.good` and `on.bad`. `surface-vellum` sets them, and felt is what
+**Things are drawn for what they're on.** Words, lines and fields use `text-on`, `text-on-dim`, `border-on-line`,
+`bg-on-well`, `text-on-good` and `text-on-bad`. `surface-sheet` sets them, and the ground is what
 you get otherwise. So a component is written once and reads on either; don't pass it a colour to suit
 where it's going. `Sheet` (`@bardcast/app-kit`) already does this.
 
-**The app is written in Tailwind classes**, from [`theme.css`](../packages/brand/theme.css): `bg-felt`, `text-on-dim`,
-`font-display`, `text-h2`, `rounded-card`, `surface-vellum`, `bevel-16`. Tailwind's own colours, faces and sizes are
+**The app is written in Tailwind classes**, from [`theme.css`](../packages/brand/theme.css): `bg-ground`, `text-on-dim`,
+`font-display`, `text-h2`, `rounded-card`, `surface-sheet`, `bevel-16`. Tailwind's own colours, faces and sizes are
 cleared, so a class can only name one of ours. `p-3` is 12px: one step is 4px. Whatever is worked out as it runs (a voice's hue, where
-somebody stands) stays inline. The values drawn in code are in `src/index.ts`, and a test holds the two together.
+somebody stands) stays inline. `color` in `src/index.ts` is for what's drawn in code, and points at
+the same values: only `theme.css` says what a colour is.
 
 **No raw colours in an app.** The linter rejects any hex, `rgb()`, `hsl()` or `oklch()` under
 `apps/*/src`, and any size made up in a class (`p-[13px]`). Shadows come from `shadow`, see-through washes from `wash`, and pictures from the paint
@@ -75,7 +80,7 @@ Apps load all four from Google Fonts in `index.html`.
   56px tall, `shape.bevel(13)` at 44px). Play keys, record keys, chapter stops and thrown dice are
   hexagons (`shape.hex`). Surfaces are near-square: 6px corners on cards, 3–4px on chips.
 - **Texture** is pure CSS. Felt is a two-layer dot weave at 9px. Vellum is a fine 5px grain
-  (the `surface-felt` and `surface-vellum` classes). Character sheets
+  (the `surface-ground` and `surface-sheet` classes). Character sheets
   have a torn top edge (`tornEdge(seed)`).
 - **Stains.** Allow at most one per screen, placed where nobody is reading: an ale ring on felt, a cup
   ring on sheets (`ringStain`).
@@ -152,7 +157,7 @@ reduced motion. A mistyped handle stays in the dialog and never sees it.
 ## Every page is in the woods
 
 Once you're signed in, every page is set in the same woods as the walk to the tavern
-(`WoodsBackdrop` in `@bardcast/app-kit`), so nothing after it feels like a different app. That goes
+(`WoodsBackdrop` in `apps/web/src/lands/forest.tsx`), so nothing after it feels like a different app. That goes
 for the DM console too: each job there is one sheet of vellum. The buttons, the logo and the page
 reset (`base.css`) come from `app-kit` as well, so pages can't drift apart.
 

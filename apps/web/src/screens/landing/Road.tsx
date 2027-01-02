@@ -1,9 +1,10 @@
-import { useReducedMotion, useViewport, WoodsBackdrop } from "@bardcast/app-kit";
+import { useReducedMotion, useViewport } from "@bardcast/app-kit";
 import { placeScene, voiceColor } from "@bardcast/brand";
 import { Daylight } from "../../components/Daylight.js";
 import { Fire } from "../../components/Fire.js";
 import { Fog } from "../../components/Fog.js";
 import { Figure } from "../../components/place/Figure.js";
+import { WoodsBackdrop } from "../../lands/forest.js";
 import { CAST, type Moment, type Who } from "./demo.js";
 
 type Spot = [x: number, fromBottom: number];

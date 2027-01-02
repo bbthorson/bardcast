@@ -70,7 +70,7 @@ export function Landing({ onAnswer, onOpenLogin, onHost }: { /** Into the mist, 
         bar={
           <FrontBar onOpenLogin={onOpenLogin} onHost={onHost}>
             {at === "camp" && (
-              <Button look="quietWoods" className="h-12 px-2.5" onClick={onOpenLogin}>
+              <Button look="quietGround" className="h-12 px-2.5" onClick={onOpenLogin}>
                 Sign in
               </Button>
             )}
@@ -80,12 +80,12 @@ export function Landing({ onAnswer, onOpenLogin, onHost }: { /** Into the mist, 
         dockRef={dockRef}
         dock={
           at === "camp" ? (
-            <Button look="candle" onClick={start}>
+            <Button look="next" onClick={start}>
               {CAMP.action}
             </Button>
           ) : at === "open" ? (
             // Holds its place until then, so nobody on the road moves when it comes.
-            <Button look="quietWoods" className={`h-12 self-center ${scene.now < SKIP_FROM ? "invisible" : ""}`} onClick={scene.skip}>
+            <Button look="quietGround" className={`h-12 self-center ${scene.now < SKIP_FROM ? "invisible" : ""}`} onClick={scene.skip}>
               Skip
             </Button>
           ) : at === "turn" ? (
@@ -94,7 +94,7 @@ export function Landing({ onAnswer, onOpenLogin, onHost }: { /** Into the mist, 
             ending && (
               <>
                 <Button
-                  look="paper"
+                  look="sheet"
                   onClick={() => {
                     scene.skip();
                     setPart({ at: "turn" });
@@ -102,7 +102,7 @@ export function Landing({ onAnswer, onOpenLogin, onHost }: { /** Into the mist, 
                 >
                   Try another choice
                 </Button>
-                <Button look="candle" onClick={() => onAnswer(ending.opener)}>
+                <Button look="next" onClick={() => onAnswer(ending.opener)}>
                   {ending.opener === "road" ? "Answer her out loud" : "Answer it out loud"}
                 </Button>
               </>
@@ -115,7 +115,7 @@ export function Landing({ onAnswer, onOpenLogin, onHost }: { /** Into the mist, 
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-center gap-x-3.5">
-              <h1 className="type-meta font-bold text-chalk">Chapter 2 · {CHAPTERS[1].title}</h1>
+              <h1 className="type-meta font-bold text-words">Chapter 2 · {CHAPTERS[1].title}</h1>
               {at !== "open" && (
                 <Button look="link" aria-haspopup="dialog" className="-my-3 px-0 py-3 text-note" onClick={() => setReading(true)}>
                   the story so far
@@ -186,7 +186,7 @@ function Choices({ first, onChoose }: { first: Ref<HTMLButtonElement>; onChoose:
           key={c.id}
           ref={i === 0 ? first : undefined}
           look="bare"
-          className="bc-choice flex min-h-14 w-full max-w-85 flex-col justify-center gap-px self-end rounded-card border border-chalk-dim bg-felt-raised px-3.5 py-2 text-chalk text-shadow-none"
+          className="bc-choice flex min-h-14 w-full max-w-85 flex-col justify-center gap-px self-end rounded-card border border-words-dim bg-ground-raised px-3.5 py-2 text-words text-shadow-none"
           onClick={() => onChoose(c)}
         >
           <span className="text-plain font-semibold">{c.label}</span>
@@ -204,7 +204,7 @@ function Result({ choice, die }: { choice: Choice; die: number }) {
   return (
     <div className={`bc-from-above flex items-center gap-2.5 self-center ${smoked}`}>
       <Die value={die} tone={made ? (die === 20 ? "crit" : "success") : "fail"} label="" rotate={-6} />
-      <p className="type-meta text-chalk">
+      <p className="type-meta text-words">
         <strong className="font-display text-quote font-normal">{made ? "Success" : "Setback"}</strong> · {choice.skill} {die} + {BONUS} = {total}, needed {DC}
       </p>
     </div>

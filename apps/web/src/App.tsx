@@ -1,6 +1,6 @@
 import { Page, shell, SpeakingAs } from "@bardcast/app-kit";
 import { voiceHues } from "@bardcast/brand";
-import { OpenerId, type Player } from "@bardcast/domain";
+import { FIRST_LAND, OpenerId, type Player } from "@bardcast/domain";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { stopAlertsForSignOut, useAlerts } from "./alerts.js";
 import { fetchMyCharacters, markHeardApi, type Joined } from "./api.js";
@@ -12,6 +12,7 @@ import { TopBar } from "./components/TopBar.js";
 import { creations } from "./creations.js";
 import { firstAnswer } from "./firstAnswer.js";
 import { campaign, characters, party } from "./fixtures/gawain.js";
+import { InLand } from "./lands/look.js";
 import { WatchCampaign } from "./live.js";
 import { useRouter } from "./router.js";
 import { path, placeOf, type Place } from "./routes.js";
@@ -438,53 +439,55 @@ function SignedIn({
 
   return (
     <MayHost value={mayHost}>
-      <main className={shell} onClick={router.follow}>
-        {/* The walk to the tavern brings its own woods. */}
-        {place.at !== "creation" && <Backdrop />}
-        <TopBar
-          wide={place.at === "dm"}
-          // Someone on the walk to the tavern has one thing to do, and they're doing it.
-          pending={place.at === "creation" ? 0 : pending}
-          youSeal={youSeal}
-          onYou={() => setMenu("you")}
-          onMenu={() => setMenu("places")}
-          note={
-            session.simulated && (
-              <span className="type-meta" title="No orchestrator reachable — signed in with a local stand-in session.">
-                demo session
-              </span>
-            )
-          }
-        />
-
-        <SpeakingAs value={youSeal}>{page()}</SpeakingAs>
-
-        {menu === "places" && (
-          <SideMenu
-            onClose={closeMenu}
-            tables={tables}
-            chats={chats}
-            loading={loading}
-            failed={tablesFailed}
-            onRetry={reloadTables}
-            pending={pending}
-            waiting={waiting}
-            here={place.at === "home" ? place.at : place.at === "group" ? place.chatId : campaignId}
+      <InLand value={FIRST_LAND}>
+        <main className={shell} onClick={router.follow}>
+          {/* The walk to the tavern brings its own woods. */}
+          {place.at !== "creation" && <Backdrop />}
+          <TopBar
+            wide={place.at === "dm"}
+            // Someone on the walk to the tavern has one thing to do, and they're doing it.
+            pending={place.at === "creation" ? 0 : pending}
+            youSeal={youSeal}
+            onYou={() => setMenu("you")}
+            onMenu={() => setMenu("places")}
+            note={
+              session.simulated && (
+                <span className="type-meta" title="No orchestrator reachable — signed in with a local stand-in session.">
+                  demo session
+                </span>
+              )
+            }
           />
-        )}
-        {menu === "you" && (
-          <YouMenu
-            player={player}
-            seal={youSeal}
-            voice={voice.loading ? "Loading…" : voiceStanding(voice)}
-            tables={tables}
-            here={router.path}
-            inCampaign={campaignId}
-            onSignOut={() => void signOut()}
-            onClose={closeMenu}
-          />
-        )}
-      </main>
+
+          <SpeakingAs value={youSeal}>{page()}</SpeakingAs>
+
+          {menu === "places" && (
+            <SideMenu
+              onClose={closeMenu}
+              tables={tables}
+              chats={chats}
+              loading={loading}
+              failed={tablesFailed}
+              onRetry={reloadTables}
+              pending={pending}
+              waiting={waiting}
+              here={place.at === "home" ? place.at : place.at === "group" ? place.chatId : campaignId}
+            />
+          )}
+          {menu === "you" && (
+            <YouMenu
+              player={player}
+              seal={youSeal}
+              voice={voice.loading ? "Loading…" : voiceStanding(voice)}
+              tables={tables}
+              here={router.path}
+              inCampaign={campaignId}
+              onSignOut={() => void signOut()}
+              onClose={closeMenu}
+            />
+          )}
+        </main>
+      </InLand>
     </MayHost>
   );
 }

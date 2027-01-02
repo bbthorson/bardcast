@@ -20,7 +20,7 @@ const modifier = (score: number) => {
 };
 
 /**
- * The part of a character sheet you play with, on vellum: the same at the
+ * The part of a character sheet you play with, on paper: the same at the
  * tavern door, where the scores can still move, and once they're inside.
  */
 export function SheetNumbers({
@@ -48,7 +48,7 @@ export function SheetNumbers({
         <p className="mt-1 font-display text-figure">
           {[species && optionLabel("species", species), optionLabel("class", played.class)].filter(Boolean).join(" ")}
         </p>
-        {background && <p className="mt-0.5 text-ink-dim">{optionLabel("background", background)}</p>}
+        {background && <p className="mt-0.5 text-sheet-words-dim">{optionLabel("background", background)}</p>}
       </div>
 
       <dl className="grid grid-cols-3 gap-2">
@@ -61,10 +61,10 @@ export function SheetNumbers({
         {abilitiesNote && <p className="type-small">{abilitiesNote}</p>}
         <div className="grid grid-cols-3 gap-2">
           {ABILITY_SCORES.map((a) => (
-            <div key={a} className="flex flex-col items-center gap-1 rounded-well border border-vellum-line px-2 pt-2 pb-2.5">
-              <span className="font-mono text-tick tracking-figure text-ink-dim">{SHORT[a]}</span>
+            <div key={a} className="flex flex-col items-center gap-1 rounded-well border border-sheet-line px-2 pt-2 pb-2.5">
+              <span className="font-mono text-tick tracking-figure text-sheet-words-dim">{SHORT[a]}</span>
               <span className="font-display text-figure">{modifier(played.abilities[a])}</span>
-              {score ? score(a) : <span className="font-mono text-meta text-ink-dim">{played.abilities[a]}</span>}
+              {score ? score(a) : <span className="font-mono text-meta text-sheet-words-dim">{played.abilities[a]}</span>}
             </div>
           ))}
         </div>
@@ -85,8 +85,8 @@ export function SheetNumbers({
 
 function Figure({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="flex flex-col-reverse items-center gap-0.5 rounded-well bg-vellum-raised px-1 py-2">
-      <dt className="text-meta text-ink-dim">{label}</dt>
+    <div className="flex flex-col-reverse items-center gap-0.5 rounded-well bg-sheet-raised px-1 py-2">
+      <dt className="text-meta text-sheet-words-dim">{label}</dt>
       <dd className="font-display text-figure-big leading-[1.1]">{value}</dd>
     </div>
   );

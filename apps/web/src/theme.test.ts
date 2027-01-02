@@ -1,35 +1,20 @@
-import { color, font, shadow, shape, wash } from "@bardcast/brand";
+import { color, font, on, shadow, shape, wash } from "@bardcast/brand";
 import theme from "@bardcast/brand/theme.css?raw";
 import { pageWidth } from "@bardcast/app-kit";
 import { describe, expect, it } from "vitest";
 
-/** Every `--name: value` in the theme, without its spaces and capitals. */
-const plain = (value: string) => value.replace(/\s+/g, "").replaceAll("'", '"').toLowerCase();
-const inTheme = Object.fromEntries([...theme.matchAll(/^ {2}--([\w-]+): ([^;]+);/gm)].map(([, name, value]) => [name!, plain(value!)]));
-const kebab = (name: string) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+const inTheme = Object.fromEntries([...theme.matchAll(/^ {2}--([\w-]+): ([^;]+);/gm)].map(([, name, value]) => [name!, value!]));
 
-const under = (prefix: string, values: Record<string, string>) => Object.entries(values).map(([name, value]) => [`${prefix}-${kebab(name)}`, plain(value)] as const);
-const px = (values: Record<string, number>) => Object.fromEntries(Object.entries(values).map(([name, n]) => [name, `${n}px`]));
-const { text: woods, ...cast } = shadow;
-const { scrim: _, ...washes } = wash;
-
-const inCode = [
-  ...under("color", { ...color }),
-  ...under("color-wash", washes),
-  ...under("font", { ...font }),
-  ...under("radius", px(shape.radius)),
-  ...under("shadow", cast),
-  ...under("text-shadow", { woods }),
-  ...under("container", px(pageWidth)),
-];
+const under = (prefix: string, values: Record<string, number>) => Object.entries(values).map(([name, n]) => [`${prefix}-${name}`, `${n}px`] as const);
 
 describe("the theme", () => {
-  it.each(inCode)("%s is the same in classes as in code", (name, value) => {
-    expect(inTheme[name]).toBe(value);
+  it("has everything code points to", () => {
+    const wanted = Object.values({ ...color, ...font, ...wash, ...shadow, ...on }).flatMap((value) => [...value.matchAll(/var\(--([\w-]+)\)/g)].map(([, name]) => name!));
+    expect(wanted.length).toBeGreaterThan(20);
+    expect(wanted.filter((name) => !(name in inTheme))).toEqual([]);
   });
 
-  it("has no colour that code doesn't", () => {
-    const known = new Set<string>(inCode.map(([name]) => name));
-    expect(Object.keys(inTheme).filter((name) => name.startsWith("color-") && !name.startsWith("color-on") && !known.has(name))).toEqual([]);
+  it.each([...under("radius", shape.radius), ...under("container", pageWidth)])("%s is the same in classes as in code", (name, value) => {
+    expect(inTheme[name]).toBe(value);
   });
 });

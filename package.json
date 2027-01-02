@@ -45,9 +45,16 @@
     "node": "26.15.1"
   },
   "//overrides.miniflare": "Cloudflare's miniflare pins exact versions with known security holes. It only runs in local dev and tests. Remove once wrangler ships a miniflare with ws >= 8.23.4.",
+  "//overrides.glob": "Pinakes and atproto's lex-builder ask for older glob and minimatch with known security holes. They only read our own files. Remove each once its package asks for a fixed one.",
   "overrides": {
     "miniflare": {
       "ws": "^8.23.4"
+    },
+    "@bbthorson/pinakes": {
+      "glob": "15.0.14"
+    },
+    "@ts-morph/common": {
+      "minimatch": "^11.0.8"
     }
   }
 }

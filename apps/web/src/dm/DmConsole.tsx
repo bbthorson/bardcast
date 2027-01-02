@@ -312,7 +312,7 @@ export default function DmConsole({
           <Sheet className="mt-6 items-start">
             <p className="type-muted">{mayHost ? "Host one, then come back here to invite your players." : "You don't run a campaign. Hosting is by invitation for now."}</p>
             {mayHost && (
-              <Button look="candle" href={path.create}>
+              <Button look="next" href={path.create}>
                 {voice.host}
               </Button>
             )}
@@ -324,20 +324,20 @@ export default function DmConsole({
             {campaignDetail && isOwner && inviteCode ? (
               <>
                 <span className="font-mono text-button tracking-code">{inviteCode}</span>
-                <Button look="paper" onClick={() => void handleCopyInvite()}>
+                <Button look="sheet" onClick={() => void handleCopyInvite()}>
                   {copiedInvite ? "Copied link" : "Copy invite link"}
                 </Button>
               </>
             ) : campaignDetail && isOwner && group?.admin ? (
-              <Button look="paper" onClick={() => void handleMintInvite()} disabled={isMintingInvite}>
+              <Button look="sheet" onClick={() => void handleMintInvite()} disabled={isMintingInvite}>
                 {isMintingInvite ? "Creating…" : "New invite link"}
               </Button>
             ) : null}
-            <Button look="paper" href={path.campaign(selectedCampaignId)}>
+            <Button look="sheet" href={path.campaign(selectedCampaignId)}>
               View campaign
             </Button>
             {group && (
-              <Button look="paper" href={path.group(group.id)}>
+              <Button look="sheet" href={path.group(group.id)}>
                 The group
               </Button>
             )}
@@ -348,7 +348,7 @@ export default function DmConsole({
         )}
 
         {status && (
-          <div role="status" className="sticky top-3 z-2 mt-5 flex items-center justify-between gap-3 rounded-card border border-felt-worn surface-felt py-1.5 pr-2 pl-4 text-button-small shadow-sheet">
+          <div role="status" className="sticky top-3 z-2 mt-5 flex items-center justify-between gap-3 rounded-card border border-ground-faint surface-ground py-1.5 pr-2 pl-4 text-button-small shadow-sheet">
             <span className="min-w-0 wrap-anywhere">{status}</span>
             <Button look="tinyQuiet" onClick={() => setStatus("")}>
               Close
@@ -386,7 +386,7 @@ export default function DmConsole({
               </Button>
               {/* The Candle: single lit action when the gate is ready */}
               <Button
-                look="candle"
+                look="next"
                 disabled={!readiness?.ready || isGenerating || !isOwner}
                 onClick={() => void handleGenerate()}
               >

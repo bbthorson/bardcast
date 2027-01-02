@@ -5,7 +5,7 @@ import { Button } from "./Button.js";
 export const pageWidth = { phone: 520, reading: 640, console: 960 } as const;
 const widths = { phone: "max-w-phone", reading: "max-w-reading", console: "max-w-console" } satisfies Record<keyof typeof pageWidth, string>;
 
-/** The column every page is set in: a 24px gutter, and words that read straight on the woods. */
+/** The column every page is set in: a 24px gutter, and words that read straight on what's behind. */
 export function Page({
   width = "phone",
   back,
@@ -54,7 +54,7 @@ export function Page({
   );
 }
 
-/** A small heading and what's under it, on the woods or on a sheet. */
+/** A small heading and what's under it, on the page or on a sheet. */
 export function Section({ title, aside, gap = 10, className = "", children }: { title: ReactNode; aside?: ReactNode; gap?: number; className?: string; children: ReactNode }) {
   return (
     <section className={`section ${className}`} style={{ gap }}>

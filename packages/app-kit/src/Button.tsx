@@ -1,7 +1,7 @@
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
 
 /** Every look a button has. What each is for, and what it looks like, is in base.css and docs/ui.md. */
-export const looks = ["candle", "candleSmall", "secondary", "compact", "paper", "quiet", "quietWoods", "danger", "tiny", "tinyQuiet", "link", "icon", "bare"] as const;
+export const looks = ["next", "nextSmall", "secondary", "compact", "sheet", "quiet", "quietGround", "danger", "tiny", "tinyQuiet", "link", "icon", "bare"] as const;
 export type ButtonLook = (typeof looks)[number];
 
 /** `className` places it. For another colour or shape, use another look. */

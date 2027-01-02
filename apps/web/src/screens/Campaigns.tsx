@@ -51,11 +51,11 @@ export function Campaigns({ tables, chats, deleted, waiting, loading, failed, on
           <Deleted key={gone.id} gone={gone} onRestored={onRetry} />
         ))}
         <div className="mt-2 flex flex-wrap gap-3">
-          <Button look={none ? "candle" : "paper"} href={path.join}>
+          <Button look={none ? "next" : "sheet"} href={path.join}>
             Join with a code
           </Button>
           {mayHost && (
-            <Button look="paper" href={path.create}>
+            <Button look="sheet" href={path.create}>
               {voice.host}
             </Button>
           )}

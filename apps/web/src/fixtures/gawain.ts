@@ -92,7 +92,7 @@ export interface ChapterView {
   statusNote?: string;
   /** Raw chapter pipeline status when backed by the orchestrator. */
   pipelineStatus?: ChapterStatus;
-  /** The DM's margin note, in chalk. */
+  /** The DM's margin note, by hand. */
   dmNote?: string;
 }
 

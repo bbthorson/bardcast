@@ -37,7 +37,7 @@ function hearsOf(t: Target, character: string | undefined, nameOf: (did: string)
 
 function Pick({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <Button look="bare" aria-pressed={on} onClick={onClick} className={`min-h-11 flex-none rounded-bubble px-3.5 text-label ${on ? "bg-chalk text-felt" : "border border-felt-worn text-chalk"}`}>
+    <Button look="bare" aria-pressed={on} onClick={onClick} className={`min-h-11 flex-none rounded-bubble px-3.5 text-label ${on ? "bg-words text-ground" : "border border-ground-faint text-words"}`}>
       {children}
     </Button>
   );
@@ -106,13 +106,13 @@ export function TalkDock({
   return (
     <section ref={ref} aria-label="Talk" className="pointer-events-none sticky bottom-0 z-2 flex flex-col">
       {below && !busy && (
-        <Button look="paper" className="pointer-events-auto mb-2 self-center" onClick={onBelow}>
+        <Button look="sheet" className="pointer-events-auto mb-2 self-center" onClick={onBelow}>
           New messages ↓
         </Button>
       )}
       {/* What they've scrolled back to goes dark behind the party, or its words would show through them. */}
-      {party && <div className="flex flex-col bg-linear-to-t from-felt to-transparent">{party}</div>}
-      <div className="surface-felt pointer-events-auto flex flex-col gap-2 border-t border-felt-line pt-2.5 bc-talk">
+      {party && <div className="flex flex-col bg-linear-to-t from-ground to-transparent">{party}</div>}
+      <div className="surface-ground pointer-events-auto flex flex-col gap-2 border-t border-ground-line pt-2.5 bc-talk">
         {pressed && !busy && (
           <div role="status" className="flex items-center gap-3 px-4">
             <SealMark seal={pressed} size={44} />

@@ -1,6 +1,6 @@
 /**
  * The paint box for illustrations: the hearth fire, the voices' smoke, places
- * (`placeScene`) and the walk on the home page (`walkScene`). See docs/brand.md,
+ * (`placeScene`) and each land (`forestScene`). See docs/brand.md,
  * "Home" and "Places". These are illustration colours, not UI tokens: nothing
  * else on a screen should reach for them.
  */
@@ -10,7 +10,7 @@ export const scene = {
   flame: ["oklch(0.5 0.16 32)", "oklch(0.66 0.17 48)", "oklch(0.86 0.11 85)"],
   ember: "#F2D9A0",
   logs: ["#3B2A1D", "#4A3424"],
-  /** The DM's smoke is bone; each player's is their voice hue, a little brighter than on felt. */
+  /** The DM's smoke is bone; each player's is their voice hue, a little brighter than in the app. */
   smokeBone: "#CFC4AA",
   smoke: (hue: number) => `oklch(0.68 0.13 ${hue})`,
   /** The smoke you sign in through: what's behind it, and its uncoloured banks. */
@@ -21,7 +21,6 @@ export const scene = {
 /** What places are painted in: the tavern, the camp and whatever comes after (docs/brand.md, "Places"). */
 export const placeScene = {
   indoor: { wall: "#1B2620", floor: "#2B231A", seam: "#1C1712", edge: "#14100C" },
-  outdoor: { sky: "#0E1714", trees: "#14201A", ground: "#1D2A22", grass: "#2C3D33" },
   wood: { light: "#8A6238", mid: "#5A4028", dark: "#3A2A1A", post: "#3A3226" },
   stone: "#3B453F",
   soot: "#0F0D0A",
@@ -63,9 +62,12 @@ export const daylight = {
   dawn: "#C4743F",
 } as const;
 
-/** The home page's trail, in the same woods as `placeScene.outdoor`. */
-export const walkScene = {
+/** What Forest is drawn in (docs/lands.md): behind the chat, going by on the path, and outdoors in a place. */
+export const forestScene = {
   ground: "#17231C",
+  grass: "#2C3D33",
   trail: { edge: "#2A2C20", path: "#3A3828", stone: "#4E4A36" },
   trees: ["#22342A", "#1B2A22"],
+  /** Further off, in a place: what's over the clearing and round it. */
+  clearing: { sky: "#0E1714", trees: "#14201A", ground: "#1D2A22" },
 } as const;

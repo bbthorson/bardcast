@@ -1,8 +1,9 @@
-import { useReducedMotion, useViewport, clamp, ease, trailX, Woods, type Ground } from "@bardcast/app-kit";
-import { color, font, placeScene, scene, voiceColor, walkScene } from "@bardcast/brand";
+import { useReducedMotion, useViewport } from "@bardcast/app-kit";
+import { color, font, forestScene, placeScene, scene, voiceColor } from "@bardcast/brand";
 import { placeTemplate, type Creation } from "@bardcast/domain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pose } from "../components/place/Figure.js";
+import { clamp, ease, trailX, Woods, type Ground } from "../lands/forest.js";
 import { TRAIL, walked } from "./walkProgress.js";
 import { Fire } from "../components/Fire.js";
 import { VoiceSmoke } from "../components/VoiceSmoke.js";
@@ -62,7 +63,7 @@ export function CreationWalk({ id, creation, hue, entering }: { id: string; crea
   };
 
   return (
-    <div aria-hidden className="fixed inset-0 -z-1 overflow-hidden" style={{ background: walkScene.ground }}>
+    <div aria-hidden className="fixed inset-0 -z-1 overflow-hidden" style={{ background: forestScene.ground }}>
       <div className="absolute inset-0 will-change-transform" style={{ transform: `translate3d(0,${view.toFixed(1)}px,0)` }}>
         <Woods ground={ground} />
         <VoiceSmoke ground={ground} lane={-0.35} tint={scene.smokeBone} from={90} heard />
@@ -117,7 +118,7 @@ function TavernOutside({ open }: { open: boolean }) {
       <path d="M-21 0V-58q21 -21 42 0V0z" fill={open ? lit : soot} className="transition-[fill] duration-700 ease-[ease]" />
       {!open && <circle cx={13} cy={-28} r={2.5} fill={brass} />}
       <path d="M-52 -108H52V-88H-52z" fill={wood.light} />
-      <text y={-93} textAnchor="middle" fontFamily={font.display} fontSize={14} fill={color.ink}>
+      <text y={-93} textAnchor="middle" fontFamily={font.display} fontSize={14} fill={color.sheetWords}>
         {placeTemplate("tavern").name}
       </text>
     </>

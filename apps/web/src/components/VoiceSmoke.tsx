@@ -1,4 +1,4 @@
-import { dealer, trailX, WoodsLayer, type Ground } from "@bardcast/app-kit";
+import { dealer, trailX, WoodsLayer, type Ground } from "../lands/forest.js";
 import { memo } from "react";
 
 /**
