@@ -98,6 +98,8 @@ export const CampaignDetail = CampaignSummary.extend({
   dmImprint: SealImprint.nullish(),
   /** The last chapter (by index) the signed-in player has played; 0 for none. */
   heardThrough: z.number().int().optional(),
+  /** For a player: whether they've said anything here yet. One they've only just answered may not count until it's read. */
+  spoken: z.boolean().optional(),
 });
 export type CampaignDetail = z.infer<typeof CampaignDetail>;
 

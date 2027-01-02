@@ -1,6 +1,6 @@
 # Onboarding: hide, or join them
 
-**Status: steps 1 to 3 are built (2027-01-02), but for the stranger at the door. The rest is a plan.** What's under "Agreed" came from talking it through. Everything
+**Status: steps 1 to 4 are built (2027-01-02), but for the stranger at the door. The rest is a plan.** What's under "Agreed" came from talking it through. Everything
 marked *proposed* is still to agree.
 It builds on [`arrival.md`](arrival.md), which describes what's there today, and replaces the parts listed at the end.
 
@@ -141,13 +141,18 @@ above the wax, what's quoted.
 
 ## Walking in
 
+**Built** (`takeSeat` tells the others, `use-cases/chat.ts` puts it in the chat, `screens/CampaignProgress.tsx`).
+
 They're not done when the character is finished. They're done when they've said something and somebody has answered.
 
-- **The chat says it:** "Bramble Thorne came in out of the rain." The others get an alert, once (*proposed*).
-- **One easy line to answer,** from the story, held above the wax: "They've all turned to look at you. Say something." It's in character, like anything
-  else on the path. If a question from the DM is already waiting, that comes first instead.
-- **They can listen first.** What was said before they came plays through, and nothing hurries them.
-- **Alerts are offered after their first line,** not before. That's when there's something to hear back.
+- **The chat says it:** "Bramble Thorne came in out of the rain." The others get an alert, once: "Bramble Thorne just walked in". It's under "When a campaign
+  starts, ends or is deleted, or someone joins or leaves". Coming back after leaving isn't news. When they came in is when they took their seat, so it isn't kept anywhere else.
+- **One easy line to answer,** from the story, held above the wax: "They've all turned to look at you. Say something." With one other there, it's them who's turned. It's in character, like anything
+  else on the path. If a question from the DM is already waiting, that comes first instead. It goes once
+  they've said or answered anything, and no lesson shows while it's there. Where the party has stopped somewhere, there's only what there is to do there.
+- **They can listen first.** What was said before they came plays through from "Listen to them first", and nothing hurries them.
+- **Alerts are offered after their first line,** not before. That's when there's something to hear back. The Lantern doesn't offer them sooner either.
+- **A group with nothing running has no chat to walk into** until step 5, so they arrive on the group's page.
 
 ## What it replaces
 
@@ -170,7 +175,7 @@ Each step ships by itself.
 2. **Built: the fire with your friends at it.** The two buttons, the sentence saying what this is, what a link shows, and saying yes to being there. Everyone
    sits quietly.
 3. **Built: lines at the fire.** Recording one, playing it, taking it down.
-4. **Walking in.** It needs the chat as it is, and nothing more.
+4. **Built: walking in.** The chat says they came in, the others are told, and there's one line to answer.
 5. **"Who's coming with you?"** After The Lantern ([`group-chat.md`](group-chat.md), step 2) and the trail ([`play.md`](play.md)).
 
 ## How we'll know it works

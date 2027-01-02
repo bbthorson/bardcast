@@ -229,7 +229,7 @@ export async function fetchAnswers(campaignId: string, promptUri: string): Promi
 
 /** The campaign as a chat: its newest page, or the one before `before`. The links in it expire, as above. */
 export function fetchChat(campaignId: string, before?: string): Promise<ChatPage> {
-  return request(campaignPath(campaignId, `/chat?stream=1${before ? `&before=${encodeURIComponent(before)}` : ""}`), ChatPage, { failed: "We couldn't load that. Try again." });
+  return request(campaignPath(campaignId, `/chat?stream=1&arrivals=1${before ? `&before=${encodeURIComponent(before)}` : ""}`), ChatPage, { failed: "We couldn't load that. Try again." });
 }
 
 /** Say something under a post: as yourself, or on the path as your character. */

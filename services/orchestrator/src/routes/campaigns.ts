@@ -34,6 +34,7 @@ import {
   leaveCampaign,
   letBackIn,
   fireFor,
+  hasSpoken,
   hearLine,
   makeInvite,
   mayHost,
@@ -159,6 +160,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
     // Signing in is the only time a handle is known, and only its owner's: keep it here for the rest to see.
     const me = access.player;
     if (me.handle && handles.get(me.did) !== me.handle) handles.set(me.did, await svc.store.keepHandle(me.did, me.handle, me.createdAt));
+    const mine = members.find((m) => m.player === me.did);
     const shown = (did: string) => handles.get(did);
     const party = await Promise.all(
       members.map(async ({ player, id, profile }) => ({
@@ -178,6 +180,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
       dmHandle: shown(dm),
       dmImprint,
       heardThrough,
+      ...(mine ? { spoken: await hasSpoken(svc, campaignId, mine) } : {}),
       ...(chat ? { chat } : {}),
       ...(removed.length > 0 ? { removed } : {}),
     });
@@ -328,6 +331,7 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
       const campaign = await svc.store.getCampaign(campaignId);
       const joined = campaign && (await joinFromChat(svc, { campaignId, did: player.did as `did:${string}`, characterId: parsed.data.characterId }));
       if (!joined) return c.json({ error: "not_found", message: "That campaign isn't there, or you're not in its group." }, 404);
+      afterAnswering(c, changed(svc, campaignId));
       return respond(c, JoinResponse, { ...joined, campaignId });
     } catch (err) {
       return refusal(c, err);
@@ -375,7 +379,9 @@ export function campaignsRoutes(app: Hono, svc: CoreServices): void {
       return c.json({ error: "forbidden", message: "Join this table with an invite first." }, 403);
     }
     try {
-      return c.json(await takeSeat(svc, { campaignId, did: player.did as `did:${string}`, characterId: parsed.data.characterId }), 201);
+      const seated = await takeSeat(svc, { campaignId, did: player.did as `did:${string}`, characterId: parsed.data.characterId });
+      afterAnswering(c, changed(svc, campaignId));
+      return c.json(seated, 201);
     } catch (err) {
       return refusal(c, err);
     }

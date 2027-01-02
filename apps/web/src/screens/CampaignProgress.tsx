@@ -1,4 +1,4 @@
-import { Button, Dialog, Page, RowLink, SealMark, SpeakingAs } from "@bardcast/app-kit";
+import { Button, Dialog, Page, RowLink, SealMark, Sheet, SpeakingAs } from "@bardcast/app-kit";
 import { voiceHues } from "@bardcast/brand";
 import {
   lessonInChat,
@@ -6,6 +6,7 @@ import {
   answersOf,
   chapterPost,
   episodeMessage,
+  firstLineFor,
   isAnswered,
   myQuestions,
   placeTemplate,
@@ -25,13 +26,15 @@ import {
   type RpgActorSpriteView,
 } from "@bardcast/domain";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Alerts } from "../alerts.js";
 import { fetchCampaignDetail, fetchCampaignPrompts, fetchMyRpgActor, fetchPartyReadiness, fetchPlace, moveToTableApi, sayOnPathApi, submitPromptReplyApi, talkApi, tellSecretApi } from "../api.js";
+import { AlertsControl } from "../components/AlertsControl.js";
 import { AskForVoice, voiceWanted } from "../components/campaign/AskForVoice.js";
 import { chapterViews } from "../components/campaign/chapterView.js";
 import { GatheringChapter, ToldChapter } from "../components/campaign/chapters.js";
 import { LeaveDialog } from "../components/campaign/LeaveDialog.js";
 import { notesIn, useChat } from "../components/campaign/chat.js";
-import { PlayThrough } from "../components/campaign/notes.js";
+import { ListenFrom, PlayThrough } from "../components/campaign/notes.js";
 import { Party, useWalk, WALK_MS } from "../components/campaign/Party.js";
 import { QuestionPost, SaidPost, WidePost, World, type Speaker } from "../components/campaign/Post.js";
 import { TalkDock, type Target } from "../components/campaign/TalkDock.js";
@@ -43,7 +46,7 @@ import { useLiveCampaign } from "../live.js";
 import { memberName, memberShortName } from "../names.js";
 import { path } from "../routes.js";
 import { imprintFrom, playerSeal, type MySeal } from "../seal.js";
-import { answerCount } from "../tables.js";
+import { answerCount, isNewHere } from "../tables.js";
 import { LoadFailed, Stop } from "../ui.js";
 import type { useVoiceClone } from "../voice.js";
 
@@ -84,6 +87,7 @@ export function CampaignProgress({
   onAnswered,
   mySeal,
   voice,
+  alerts,
   heard,
   onHeard,
   episode,
@@ -99,6 +103,8 @@ export function CampaignProgress({
   mySeal: MySeal;
   /** Theirs, asked for here when an episode needs it. */
   voice: ReturnType<typeof useVoiceClone>;
+  /** Offered once they've said their first line, when there's something to hear back. */
+  alerts: Alerts;
   /** The last chapter played here since the page loaded; 0 for none. */
   heard: number;
   onHeard: (campaignId: string, chapter: number) => void;
@@ -133,6 +139,7 @@ export function CampaignProgress({
   /** What they're saying right now: a newer message mustn't take its place. */
   const [pinned, setPinned] = useState<Target | null>(null);
   const [round, setRound] = useState(0);
+  const [offeringAlerts, setOfferingAlerts] = useState(false);
   const [sealPressed, setSealPressed] = useState(false);
   const [seeingParty, setSeeingParty] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -273,11 +280,14 @@ export function CampaignProgress({
   /** On the path, and there's somebody for them to say it as. A DM who isn't playing speaks as the DM. */
   const canSpeak = !ended && (Boolean(mySeat?.profile) || (isDm && !mySeat));
   const onPath = road !== undefined && canSpeak;
-  const starter = onPath ? road?.starter : undefined;
+  /** They've walked in and not said a word. */
+  const newHere = !ended && mySeat?.profile ? isNewHere(campaignData?.spoken, prompts, mySeat.id, sent) : false;
+  // Somebody new has one thing to answer, above the wax.
+  const starter = onPath && !newHere ? road?.starter : undefined;
 
-  /** On the path they're talking to each other, so a question waits to be picked, unless that's what they came for. */
+  /** On the path they're talking to each other, so a question waits to be picked, unless that's what they came for or it's the first thing they'll say. */
   const everyone: Target = onPath ? { is: "path" } : { is: "table" };
-  const target = pinned ?? chosen ?? ((!onPath || question ? waiting : null) ?? everyone);
+  const target = pinned ?? chosen ?? ((!onPath || question || newHere ? waiting : null) ?? everyone);
   const turn = target.is === "turn" ? target.prompt : null;
 
   const [hearing, setHearing] = useState<string | null>(null);
@@ -368,8 +378,9 @@ export function CampaignProgress({
     } else if (atEnd.current) toEnd();
     else if (lastSeen.current !== undefined && lastKey !== lastSeen.current) setBelow(true);
     lastSeen.current = lastKey;
+    // The offer of alerts goes under what they've just said.
     // A question is only drawn once `prompts` has it, and a chapter once `chapterList` does.
-  }, [ready, chat.posts, prompts, chapterList, lastKey, wants, earlier, toEnd]);
+  }, [ready, chat.posts, prompts, chapterList, lastKey, wants, earlier, toEnd, offeringAlerts]);
 
   // The dock grows while they record. The last message shouldn't slide under it.
   const dock = useCallback(
@@ -393,8 +404,12 @@ export function CampaignProgress({
   };
 
   const myName = mySeat?.profile ? memberShortName(mySeat) : undefined;
+  /** The other characters here. */
+  const others = partyList.flatMap((p) => (p.player && p.player !== player.did && campaignData?.party.some((m) => m.id === p.id && m.profile) ? [{ did: p.player, name: p.shortName }] : []));
+  /** What's going on when they walk in. Whatever there is to learn can wait until they've answered it. */
+  const opening = newHere && target.is === "path" && !target.asks ? firstLineFor(others.map((o) => o.name)) : null;
   const lesson =
-    lessons.learned && !ended
+    lessons.learned && !ended && !opening
       ? lessonInChat({ learned: lessons.learned, saying: target.is, hasCharacter: myName !== undefined, othersSpoke: posts?.some((p) => p.thread && p.note && p.note.player !== player.did) ?? false })
       : null;
 
@@ -415,6 +430,7 @@ export function CampaignProgress({
       await talkApi(liveCampaignId, { under: to.under, to: to.to, inCharacter: !to.self, audio });
     }
     if (lesson) lessons.learn(lesson);
+    if (newHere) setOfferingAlerts(true);
     // Nobody who's just replied needs telling how.
     if (to.is === "reply") lessons.learn("reply");
     // Sent, whatever happens to the page after this.
@@ -482,6 +498,18 @@ export function CampaignProgress({
       const about = answering && posts![i - 1]?.key !== answering.key ? { name: nameOfPost(answering), words: wordsOf(answering.key) } : undefined;
       return <SaidPost key={p.key} post={p} whoIs={whoIs} about={about} onMove={move} onReply={replyTo(p, by, by === player.did ? "yourself" : nameFor(by))} />;
     }
+    if (p.kind === "arrival") {
+      // Whoever came in together is one line.
+      if (posts![i - 1]?.kind === "arrival") return null;
+      const end = posts!.findIndex((x, n) => n > i && x.kind !== "arrival");
+      const names = posts!.slice(i, end < 0 ? undefined : end).flatMap((x) => {
+        const member = partyList.find((m) => m.player === x.arrived?.player);
+        return member ? [member.player === player.did ? "you" : member.name] : [];
+      });
+      if (names.length === 0) return null;
+      const all = new Intl.ListFormat("en").format(names);
+      return <World key={p.key} id={p.key}>{p.arrived!.line.replace("{name}", () => all.charAt(0).toUpperCase() + all.slice(1))}</World>;
+    }
     if (p.kind === "place") {
       // Only the place they're in now is drawn. The ones before it are part of the story.
       const here = room && p.place === room.name && p.key === posts!.filter((x) => x.kind === "place").at(-1)?.key;
@@ -537,6 +565,8 @@ export function CampaignProgress({
       />
     );
   };
+  /** What was said before they came, as far back as is here. */
+  const missed = notesIn(posts ?? []).find((n) => n.player !== player.did);
   const coming = ended ? undefined : chapterList.find((c) => c.state === "gathering");
   const making = coming?.pipelineStatus && PROCESSING_STATUSES.has(coming.pipelineStatus) ? coming : undefined;
 
@@ -587,6 +617,16 @@ export function CampaignProgress({
             {starter && (
               <World about="On the path">{starter.line}</World>
             )}
+            {newHere && missed && <ListenFrom note={missed}>Listen to them first</ListenFrom>}
+            {offeringAlerts && (alerts.state === "off" || alerts.state === "install") && (
+              <Sheet>
+                <h2 className="type-h2">Want to know when they answer?</h2>
+                <AlertsControl alerts={alerts} />
+                <Button look="quiet" className="self-start" onClick={() => setOfferingAlerts(false)}>
+                  Not now
+                </Button>
+              </Sheet>
+            )}
             {!isSample && !ended && myName && voiceWanted(readiness, mySeat?.id) && <AskForVoice name={myName} voice={voice} />}
           </div>
 
@@ -604,7 +644,8 @@ export function CampaignProgress({
               about={target.is === "reply" ? wordsOf(target.to ?? target.under) : undefined}
               character={isSample ? partyList.find((p) => p.id === campaign.prompt.to)?.shortName : myName}
               lesson={lesson && myName ? LESSONS[lesson].chat(myName) : null}
-              companions={partyList.flatMap((p) => (p.player && p.player !== player.did && campaignData?.party.some((m) => m.id === p.id && m.profile) ? [{ did: p.player, name: p.shortName }] : []))}
+              opening={opening}
+              companions={others}
               onPath={onPath}
               mayTell={mySeat !== null && !isDm}
               pressed={(sealPressed && mySeat && seals[mySeat.id]) || null}

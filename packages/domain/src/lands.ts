@@ -9,10 +9,13 @@ interface LandWords {
    * Each land needs at least one that names nobody, and one with only a `{name}`.
    */
   starters: readonly string[];
+  /** Somebody new has sat down. `{name}` is them, or everyone who came in together. */
+  arrival: string;
 }
 
 export const LANDS = {
   forest: {
+    arrival: "{name} came in out of the rain.",
     starters: [
       "{name} hasn't said a word since {place}.",
       "{name} has been walking a little way off from the others.",

@@ -33,7 +33,7 @@ export type ChatNote = z.infer<typeof ChatNote>;
 export const ChatPost = z.object({
   /** What replies name it by: a question's or a recording's uri, `chapterPost`, or `TABLE_POST`. */
   key: z.string(),
-  kind: z.enum(["question", "answer", "secret", "chapter", "place", "table"]),
+  kind: z.enum(["question", "answer", "secret", "chapter", "place", "table", "arrival"]),
   at: z.string(),
   /** An answer or a secret. */
   note: ChatNote.optional(),
@@ -45,6 +45,8 @@ export const ChatPost = z.object({
    */
   path: z.object({ asks: z.string().optional() }).optional(),
   chapter: z.number().int().optional(),
+  /** Who came in, and what's said of it, with `{name}` for them. */
+  arrived: z.object({ player: z.string(), line: z.string() }).optional(),
   /** What a place was called. */
   place: z.string().optional(),
   /** A question whose answers couldn't be read just now. */
@@ -94,4 +96,11 @@ export interface TalkNote {
   /** In their own account, rather than with Antiphony. */
   kept: boolean;
   createdAt: string;
+}
+
+/** Said above the wax to somebody who's just walked in, until they've said something (docs/onboarding.md). Null if there's nobody to turn round. */
+export function firstLineFor(others: readonly string[]): string | null {
+  const [only, ...more] = others;
+  if (only === undefined) return null;
+  return more.length > 0 ? "They've all turned to look at you. Say something." : `${only} has turned to look at you. Say something.`;
 }
