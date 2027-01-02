@@ -1,6 +1,7 @@
 import { groupPath, MAX_RUNNING, type Campaign, type CampaignDetail, type ChatSummary } from "@bardcast/domain";
 import type { Chat, ChatWithCampaigns, CoreServices } from "../ports/index.js";
 import { reportFailure } from "./failures.js";
+import { fireIn } from "./fire.js";
 import { mayHost } from "./hosts.js";
 import { seatOf, whyNotJoin } from "./seats.js";
 import { campaignRole } from "./space-access.js";
@@ -128,9 +129,10 @@ export async function chatsOf(svc: CoreServices, did: string): Promise<ChatSumma
   const handles = await svc.store.getHandles([...new Set(chats.flatMap((c) => c.members.map((m) => m.did)))]);
   return Promise.all(
     chats.map(async (chat): Promise<ChatSummary> => {
-      const [campaigns, start, members] = await Promise.all([
+      const [campaigns, start, fire, members] = await Promise.all([
         campaignsIn(svc, chat),
         mayStartIn(svc, chat, did),
+        fireIn(svc, chat, did),
         Promise.all(
           chat.members.map(async ({ did: who, admin, character }) => {
             const name = character && (await svc.store.getCharacter(character))?.displayName;
@@ -157,6 +159,7 @@ export async function chatsOf(svc: CoreServices, did: string): Promise<ChatSumma
             };
           }),
         start,
+        fire,
       };
     }),
   );

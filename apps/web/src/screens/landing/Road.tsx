@@ -1,10 +1,12 @@
 import { useReducedMotion, useViewport } from "@bardcast/app-kit";
-import { placeScene, voiceColor } from "@bardcast/brand";
+import { placeScene, voiceColor, voiceHues } from "@bardcast/brand";
+import type { AtTheFire } from "@bardcast/domain";
 import { Daylight } from "../../components/Daylight.js";
 import { Fire } from "../../components/Fire.js";
 import { Fog } from "../../components/Fog.js";
 import { Figure } from "../../components/place/Figure.js";
 import { WoodsBackdrop } from "../../lands/forest.js";
+import { SIDEWAYS } from "./Camp.js";
 import { CAST, type Moment, type Who } from "./demo.js";
 
 type Spot = [x: number, fromBottom: number];
@@ -14,13 +16,13 @@ const SPOTS: Record<"mara" | "tomas" | "third", { camp: Spot; ahead: Spot; after
   mara: { camp: [-22, 200], ahead: [-14, 268], after: [58, 54] },
   tomas: { camp: [118, 190], ahead: [14, 234], after: [104, 88] },
 };
+/** Where friends sit: nearest first. */
+const SEATS = ["mara", "tomas", "third"] as const;
 /** On your own, a good way short of the fire; behind the rocks; and on the road after them. */
 const YOU: Record<"camp" | "hidden" | "road", Spot> = { camp: [-34, 44], hidden: [-92, 44], road: [0, 40] };
 const FIRE: Spot = [50, 176];
 const ROCKS: Spot = [-94, 30];
-/** On a phone held sideways the camp is off to one side, or it would be behind the words. */
-const SHORT = 480;
-const aside = ([x, up]: Spot): Spot => [x + 100, up * 0.5];
+const aside = ([x, up]: Spot): Spot => [x + 150, up * 0.5];
 /** How long they walk, how far the camp falls behind, and how long you take to hide. */
 const WALK_MS = 7000;
 const WALKED = 120;
@@ -35,6 +37,7 @@ export function Road({
   speaking,
   lantern = sight.length > 0,
   closing = false,
+  friends,
   lift,
 }: {
   moment: Moment;
@@ -45,13 +48,16 @@ export function Road({
   lantern?: boolean;
   /** The mist comes in as you watch. */
   closing?: boolean;
+  /** Who's at the fire, when it isn't the three strangers. They look as they do in their campaign. */
+  friends?: AtTheFire["friends"] | undefined;
   /** How much of the bottom of the screen is taken: they all stand above it. */
   lift: number;
 }) {
   const still = useReducedMotion();
   const { vh } = useViewport();
-  const camp = (spot: Spot) => (vh < SHORT ? aside(spot) : spot);
+  const camp = (spot: Spot) => (vh < SIDEWAYS ? aside(spot) : spot);
   const fire = camp(FIRE);
+  const rocks = camp(ROCKS);
   const atCamp = moment === "idle_camp" || moment === "break_camp";
   const walking = moment === "follow_party" || moment === "mist_roll";
   const after = moment === "roll_result" || moment === "mist_held";
@@ -76,8 +82,9 @@ export function Road({
           </div>
           <svg width={1} height={1} className="absolute top-0 left-1/2 overflow-visible">
             {(["third", "mara", "tomas"] as const).map((who) => {
-              const { hue, look } = CAST[who];
-              const seen = clear || (after && sight.includes(who));
+              const friend = friends?.[SEATS.indexOf(who)];
+              const { hue, look } = friend ? { hue: voiceHues[friend.place % voiceHues.length]!, look: friend.place } : CAST[who];
+              const seen = friends ? Boolean(friend) : clear || (after && sight.includes(who));
               return (
                 <g key={who} className={seen ? "opacity-100" : "opacity-0"} style={{ ...place(atCamp ? camp(SPOTS[who].camp) : SPOTS[who][after ? "after" : "ahead"], WALK_MS) }}>
                   <Figure look={look} cloak={voiceColor(hue)} edge={speaking === who ? voiceColor(hue) : placeScene.cutout.party} resting={moment === "idle_camp"} walking={walking && !still} back={walking} />
@@ -85,11 +92,11 @@ export function Road({
               );
             })}
             {/* You catch your breath behind the rocks, then follow. */}
-            <g style={place(YOU[moment === "idle_camp" ? "camp" : moment === "break_camp" ? "hidden" : "road"], moment === "break_camp" ? HIDE_MS : 1400)}>
+            <g style={place(atCamp ? camp(YOU[moment === "idle_camp" ? "camp" : "hidden"]) : YOU.road, moment === "break_camp" ? HIDE_MS : 1400)}>
               <Figure look="ghost" edge={placeScene.cutout.me} walking={walking && !still} back={!after} />
             </g>
             <g className={clear ? "opacity-100" : "opacity-0"} style={{ ...behind, transition: still ? "none" : `${passing}, opacity 1200ms ease` }}>
-              <Rocks at={[ROCKS[0], vh - ROCKS[1]]} />
+              <Rocks at={[rocks[0], vh - rocks[1]]} />
             </g>
           </svg>
         </div>

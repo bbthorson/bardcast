@@ -1,6 +1,6 @@
 # Onboarding: hide, or join them
 
-**Status: step 1 is built (2027-01-02), but for the stranger at the door. The rest is a plan.** What's under "Agreed" came from talking it through. Everything
+**Status: steps 1 and 2 are built (2027-01-02), but for the stranger at the door. The rest is a plan.** What's under "Agreed" came from talking it through. Everything
 marked *proposed* is still to agree.
 It builds on [`arrival.md`](arrival.md), which describes what's there today, and replaces the parts listed at the end.
 
@@ -85,11 +85,14 @@ voice and reaches no episode.
 
 ## What a link shows before you sign in
 
-Today it shows nothing, on purpose. It would show the group's name, who sent it, and the characters who've said yes with their lines. **Not** how
-many people are in it, the campaign, its DM, or anything that was said.
+**Built** (`use-cases/fire.ts`, `screens/Friends.tsx`), but for the lines. It shows the group's name, the handle of whoever sent it while they're still in the
+group, and up to three characters who've said yes: their names, and how they look. **Not** how many people are in it, the campaign, its DM, or anything that was said.
 
-- Codes are 16 random characters, so they can't be guessed. Looking them up without signing in still needs a limit on how often.
+- **How they look is how they look in their campaign,** which goes by their place in its party. So a code can hint that a party has at least so many people in it, and no more.
+
+- Codes are 16 random characters, so they can't be guessed. Each address can look up 30 a minute (`INVITE_LOOKUPS` in `wrangler.jsonc`).
 - Whoever makes an invite is told what the link shows, beside the copy button.
+- **Saying yes** is on the group's page, for anyone with a character there, and can be changed. After three days somebody who hasn't said is asked once, on the home page.
 - A group can have a name you wouldn't show a stranger. The same note covers that.
 
 ## The questions teach the chat
@@ -161,7 +164,7 @@ Each step ships by itself.
 
 1. **Built, but for the stranger: making a character looks and works like the chat,** with the lessons, and the chat teaches whatever they skipped. Needs nothing else, and helps everyone who
    arrives.
-2. **The fire with your friends at it.** The two buttons, the sentence saying what this is, what a link shows, and saying yes to being there. Everyone
+2. **Built: the fire with your friends at it.** The two buttons, the sentence saying what this is, what a link shows, and saying yes to being there. Everyone
    sits quietly.
 3. **Lines at the fire.** Recording one, playing it, taking it down.
 4. **Walking in.** It needs the chat as it is, and nothing more.

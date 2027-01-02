@@ -164,6 +164,10 @@ export class InMemoryStore implements Store {
     const member = this.chats.get(chatId)?.members.find((m) => m.did === did);
     if (member) member.admin = admin;
   }
+  async setAtFire(chatId: string, did: string, atFire: boolean) {
+    const member = this.chats.get(chatId)?.members.find((m) => m.did === did);
+    if (member) member.atFire = atFire;
+  }
   async renameChat(chatId: string, name: string) {
     const chat = this.chats.get(chatId);
     if (chat) chat.name = name;

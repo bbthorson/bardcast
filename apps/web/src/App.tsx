@@ -21,6 +21,7 @@ import { Campaigns } from "./screens/Campaigns.js";
 import { Characters } from "./screens/Characters.js";
 import { CharacterSheet } from "./screens/CharacterSheet.js";
 import { CreateCampaign } from "./screens/CreateCampaign.js";
+import { Friends } from "./screens/Friends.js";
 import { Gate } from "./screens/Gate.js";
 import { Group } from "./screens/Group.js";
 import { answeredNotes, Home, upNextActions } from "./screens/Home.js";
@@ -41,6 +42,13 @@ import { useVoiceClone, voiceStanding } from "./voice.js";
 
 const DmConsole = lazy(() => import("./dm/DmConsole.js"));
 
+/** What somebody's signing in for, and where to go after if it isn't back here. */
+interface Purpose {
+  goal?: string;
+  title?: string;
+  note?: string;
+}
+
 /** Away for longer than this, and there may be something new. */
 const REFRESH_AFTER_MS = 5 * 60 * 1000;
 
@@ -57,8 +65,8 @@ export function App() {
   const router = useRouter();
   const [showLogin, setShowLogin] = useState(false);
   // What they're signing in for, when it isn't only to come in.
-  const [purpose, setPurpose] = useState<{ goal: string; title?: string }>();
-  const openLogin = (to?: { goal: string; title?: string }) => {
+  const [purpose, setPurpose] = useState<Purpose>();
+  const openLogin = (to?: Purpose) => {
     setPurpose(to);
     setShowLogin(true);
   };
@@ -92,22 +100,26 @@ export function App() {
   if (!session.player) {
     const place = placeOf(router.path);
     const shared = new URLSearchParams(window.location.search);
-    const invite = shared.get("invite");
     const host = () => openLogin({ goal: path.create, title: "Sign in to host a campaign" });
     return (
       <main className={shell} onClick={router.follow}>
         {place.at === "data" ? (
           <YourData signedIn={false} onBack={router.back} onOpenLogin={() => openLogin()} />
         ) : place.at === "join" ? (
-          <Gate to="invite" newHere={path.mist({ invite: shared.get("code") ?? undefined })} onOpenLogin={() => openLogin()} />
+          <Friends
+            code={shared.get("code")?.trim().toUpperCase() || null}
+            onCode={(code) => router.navigate(path.joinWith(code))}
+            // Signing in comes back here, and goes on to choosing who to bring.
+            onSignIn={openLogin}
+            onHost={host}
+          />
         ) : place.at === "campaign" || place.at === "character" || place.at === "group" ? (
           <Gate to={shared.has("question") ? "question" : shared.has("episode") ? "episode" : "campaign"} onOpenLogin={() => openLogin()} />
         ) : place.at === "mist" ? (
           <SpeakingAs value={unpressed}>
             <Mist
-              invited={invite !== null}
               asked={OpenerId.safeParse(shared.get("asked")).data}
-              onSignIn={(keeping) => openLogin({ goal: invite ? path.joinWith(invite) : path.home, ...(keeping ? { title: "Sign in to keep your answer" } : {}) })}
+              onSignIn={(keeping) => openLogin({ goal: path.home, ...(keeping ? { title: "Sign in to keep your answer" } : {}) })}
               onHost={host}
               onLeave={() => void firstAnswer.drop()}
             />
@@ -116,7 +128,7 @@ export function App() {
           // The landing page and the mist bring their own bar, and the menu behind it.
           <Landing
             onAnswer={(asked) => {
-              router.navigate(path.mist({ asked }));
+              router.navigate(path.mist(asked));
               window.scrollTo({ top: 0 });
             }}
             onOpenLogin={() => openLogin()}
@@ -126,8 +138,9 @@ export function App() {
         {loginOpen && (
           <LoginDialog
             title={purpose?.title}
+            note={purpose?.note}
             onSignIn={async (handle) => {
-              if ((await session.signIn(handle, purpose?.goal)) === "simulated" && purpose) router.navigate(purpose.goal);
+              if ((await session.signIn(handle, purpose?.goal)) === "simulated" && purpose?.goal) router.navigate(purpose.goal);
             }}
             onSignUp={() => session.signUp(purpose?.goal)}
             error={errorSeen ? null : session.error}

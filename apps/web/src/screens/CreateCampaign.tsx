@@ -5,6 +5,7 @@ import { useState } from "react";
 import { SUPPORT_EMAIL } from "../operator.js";
 import { path } from "../routes.js";
 import { createCampaignApi, createInviteApi } from "../api.js";
+import { INVITE_SHOWS } from "../components/InviteShows.js";
 
 /**
  * Create-a-campaign form. Persists the campaign on the orchestrator via
@@ -113,6 +114,7 @@ export function CreateCampaign({
             <p className="type-label">Invite code</p>
             <p className="font-mono text-headline tracking-code wrap-anywhere">{inviteCode}</p>
             <p className="type-meta wrap-anywhere">{window.location.origin + path.joinWith(inviteCode)}</p>
+            <p className="type-muted">{INVITE_SHOWS}</p>
           </Sheet>
         )}
         {/* Only hosts are asked, when they sign in, to let Bardcast keep a campaign in their account. */}

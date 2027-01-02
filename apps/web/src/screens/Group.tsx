@@ -3,6 +3,7 @@ import { MAX_RUNNING, type ChatSummary, type OwnCharacter } from "@bardcast/doma
 import { useEffect, useState } from "react";
 import { createChatInviteApi, deleteChatApi, fetchMyCharacters, joinFromGroupApi, renameChatApi, setAdminApi, type Joined } from "../api.js";
 import { LeaveDialog } from "../components/campaign/LeaveDialog.js";
+import { InviteShows } from "../components/InviteShows.js";
 import { WhoToBring } from "../components/WhoToBring.js";
 import { path } from "../routes.js";
 import { LoadFailed } from "../ui.js";
@@ -153,6 +154,7 @@ export function Group({
                 Invite someone
               </Button>
             ))}
+          <InviteShows did={did} chat={chat} onChanged={onChanged} />
         </Section>
 
         {past.length > 0 && (

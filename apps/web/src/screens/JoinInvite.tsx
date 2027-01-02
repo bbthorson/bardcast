@@ -41,7 +41,7 @@ export function JoinInvite({
     try {
       const [found, characters] = await Promise.all([fetchInvite(clean, player.did), fetchMyCharacters(player.did)]);
       if (!found) {
-        setError("We don't recognize that code. Check it with whoever sent it.");
+        setError("That invite has run out, or the code isn't quite right. Ask your friend for a new one.");
         return;
       }
       setInvite({ ...found, code: clean });
@@ -63,7 +63,7 @@ export function JoinInvite({
       .then(([found, characters]) => {
         if (cancelled) return;
         if (!found) {
-          setError("We don't recognize that code. Check it with whoever sent it.");
+          setError("That invite has run out, or the code isn't quite right. Ask your friend for a new one.");
           return;
         }
         setInvite({ ...found, code: clean });

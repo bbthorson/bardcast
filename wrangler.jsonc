@@ -59,6 +59,8 @@
   "ai": {
     "binding": "AI"
   },
+  // Looking up an invite needs no sign-in, so each address gets 30 a minute (worker.ts).
+  "ratelimits": [{ "name": "INVITE_LOOKUPS", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
   // Which version of the Worker is answering, for the check after a deploy.
   "version_metadata": { "binding": "VERSION" },
   // Sign-in's refresh lock: one AuthLock instance per player DID, so two

@@ -259,6 +259,14 @@ CREATE TABLE IF NOT EXISTS chat_members (
 
 CREATE INDEX IF NOT EXISTS idx_chat_members_did ON chat_members (did);
 
+-- Who's said whether they may be seen at the fire.
+CREATE TABLE IF NOT EXISTS chat_fire (
+    chat_id VARCHAR(128) NOT NULL,
+    did VARCHAR(256) NOT NULL,
+    there BOOLEAN NOT NULL,
+    PRIMARY KEY (chat_id, did)
+);
+
 CREATE TABLE IF NOT EXISTS chat_campaigns (
     campaign_id VARCHAR(128) PRIMARY KEY,
     chat_id VARCHAR(128) NOT NULL

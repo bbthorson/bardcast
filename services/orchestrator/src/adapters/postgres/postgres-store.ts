@@ -159,8 +159,8 @@ export class PostgresStore implements Store {
     const iso = (at: string | Date) => new Date(at).toISOString();
     const [chats, members, campaigns] = await Promise.all([
       this.sql.query<{ id: string; name: string; startedBy: string; createdAt: string | Date }>(`SELECT id, name, started_by AS "startedBy", created_at AS "createdAt" FROM chats WHERE id IN (${which}) ORDER BY created_at DESC, id`, [value]),
-      this.sql.query<{ chatId: string; did: string; admin: boolean; character: string | null; joinedAt: string | Date }>(
-        `SELECT chat_id AS "chatId", did, admin, character_id AS "character", joined_at AS "joinedAt" FROM chat_members WHERE chat_id IN (${which}) ORDER BY admin DESC, joined_at, did`,
+      this.sql.query<{ chatId: string; did: string; admin: boolean; character: string | null; joinedAt: string | Date; there: boolean | null }>(
+        `SELECT chat_id AS "chatId", did, admin, character_id AS "character", joined_at AS "joinedAt", there FROM chat_members LEFT JOIN chat_fire USING (chat_id, did) WHERE chat_id IN (${which}) ORDER BY admin DESC, joined_at, did`,
         [value],
       ),
       this.sql.query<{ chatId: string; id: string }>(`SELECT chat_id AS "chatId", campaign_id AS id FROM chat_campaigns WHERE chat_id IN (${which}) ORDER BY campaign_id`, [value]),
@@ -168,7 +168,7 @@ export class PostgresStore implements Store {
     return chats.map((chat) => ({
       ...chat,
       createdAt: iso(chat.createdAt),
-      members: members.filter((m) => m.chatId === chat.id).map((m) => ({ did: m.did, admin: m.admin, joinedAt: iso(m.joinedAt), ...(m.character ? { character: m.character } : {}) })),
+      members: members.filter((m) => m.chatId === chat.id).map((m) => ({ did: m.did, admin: m.admin, joinedAt: iso(m.joinedAt), ...(m.character ? { character: m.character } : {}), ...(m.there === null ? {} : { atFire: m.there }) })),
       campaigns: campaigns.filter((c) => c.chatId === chat.id).map((c) => c.id),
     }));
   }
@@ -182,11 +182,20 @@ export class PostgresStore implements Store {
   }
 
   async deleteChatMember(chatId: string, did: string): Promise<void> {
-    await this.sql.query("DELETE FROM chat_members WHERE chat_id = $1 AND did = $2", [chatId, did]);
+    await this.sql.query("WITH fire AS (DELETE FROM chat_fire WHERE chat_id = $1 AND did = $2) DELETE FROM chat_members WHERE chat_id = $1 AND did = $2", [chatId, did]);
   }
 
   async setChatAdmin(chatId: string, did: string, admin: boolean): Promise<void> {
     await this.sql.query("UPDATE chat_members SET admin = $3 WHERE chat_id = $1 AND did = $2", [chatId, did, admin]);
+  }
+
+  async setAtFire(chatId: string, did: string, atFire: boolean): Promise<void> {
+    // Only somebody who's in it: they may have just left.
+    await this.sql.query(
+      `INSERT INTO chat_fire (chat_id, did, there) SELECT chat_id, did, $3 FROM chat_members WHERE chat_id = $1 AND did = $2
+       ON CONFLICT (chat_id, did) DO UPDATE SET there = EXCLUDED.there`,
+      [chatId, did, atFire],
+    );
   }
 
   async renameChat(chatId: string, name: string): Promise<void> {
@@ -194,7 +203,7 @@ export class PostgresStore implements Store {
   }
 
   async deleteChat(chatId: string): Promise<void> {
-    await this.sql.query("WITH invites AS (DELETE FROM chat_invites WHERE chat_id = $1), people AS (DELETE FROM chat_members WHERE chat_id = $1) DELETE FROM chats WHERE id = $1", [chatId]);
+    await this.sql.query("WITH invites AS (DELETE FROM chat_invites WHERE chat_id = $1), fire AS (DELETE FROM chat_fire WHERE chat_id = $1), people AS (DELETE FROM chat_members WHERE chat_id = $1) DELETE FROM chats WHERE id = $1", [chatId]);
   }
 
   async listCampaignsWithoutChat(limit: number): Promise<Array<{ id: string; campaign: Campaign }>> {

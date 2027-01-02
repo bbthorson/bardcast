@@ -2,11 +2,12 @@ import { ChatsResponse, InviteResponse, LeavingPreview } from "@bardcast/domain"
 import type { Context, Hono } from "hono";
 import { z } from "zod";
 import type { CoreServices } from "../ports/index.js";
-import { chatsOf, chatWith, deleteChat, leaveChat, makeInvite, previewLeavingChat, renameChat, setAdmin } from "../use-cases/index.js";
+import { chatsOf, chatWith, deleteChat, leaveChat, makeInvite, previewLeavingChat, renameChat, setAdmin, sitAtTheFire } from "../use-cases/index.js";
 import { respond } from "./respond.js";
 import { LeaveSchema, refusal, resolvePlayer, seeItThrough } from "./shared.js";
 
 const RenameSchema = z.object({ name: z.string().trim().min(1).max(200) });
+const FireSchema = z.object({ there: z.boolean() });
 const AdminSchema = z.object({ admin: z.boolean() });
 
 /** A group of friends and what they play (docs/chats.md). To anyone who isn't in one, it isn't there. */
@@ -48,6 +49,14 @@ export function chatsRoutes(app: Hono, svc: CoreServices): void {
       const chat = await chatWith(svc, c.req.param("chatId"), by, { admin: true });
       const code = await makeInvite(svc, chat.id, by);
       return code ? respond(c, InviteResponse, { code }, 201) : c.json({ error: "forbidden", message: "Only the group's admin can invite people." }, 403);
+    }),
+  );
+
+  // Whether your own character may be seen by whoever opens an invite.
+  app.put("/api/chats/:chatId/fire", (c) =>
+    sent(c, FireSchema, async (did, { there }) => {
+      await sitAtTheFire(svc, { chatId: c.req.param("chatId"), did, there });
+      return c.body(null, 204);
     }),
   );
 

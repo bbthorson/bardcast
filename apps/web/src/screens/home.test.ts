@@ -43,7 +43,7 @@ it("asks nothing of you in a campaign that's ended, but still tells you of an ep
 it("points you to a campaign your friends are playing, until you're in one with them", () => {
   const me = { did: "did:plc:me" } as Player;
   const campaign = { id: "campaign.a", title: "A", dm: "did:plc:dm", players: [], role: null, mayJoin: true };
-  const keys = (...campaigns: object[]) => upNextActions(me, [], new Set(), new Map(), [{ id: "chat.1", name: "Friends", members: [], start: "yes", campaigns } as unknown as ChatSummary]).map((a) => a.key);
+  const keys = (...campaigns: object[]) => upNextActions(me, [], new Set(), new Map(), [{ id: "chat.1", name: "Friends", members: [], start: "yes", fire: { ask: false, there: [] }, campaigns } as unknown as ChatSummary]).map((a) => a.key);
   expect(keys(campaign)).toEqual(["join:chat.1"]);
   expect(keys({ ...campaign, mayJoin: false })).toEqual([]);
   expect(keys(campaign, { ...campaign, id: "campaign.b", role: "member", mayJoin: false })).toEqual([]);

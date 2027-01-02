@@ -1,5 +1,5 @@
 import type { Campaign } from "@bardcast/domain";
-import type { Chat, CoreServices } from "../ports/index.js";
+import type { Chat, ChatWithCampaigns, CoreServices } from "../ports/index.js";
 import { chatRole, inChat, runningIn } from "./chats.js";
 import { joinParty, SeatError, takeSeat, whyNotJoin } from "./seats.js";
 import { campaignRole } from "./space-access.js";
@@ -35,12 +35,19 @@ interface Opened {
   joins: { campaignId: string; campaign: Campaign } | null;
 }
 
-/** What an invite lets somebody into, as they typed it. Null if it's unknown or has run out. */
-export async function openInvite(svc: CoreServices, code: string, did: string): Promise<Opened | null> {
+/** The chat an invite is to, and who made it. Null if it's unknown, as somebody typed it, or has run out. */
+export async function invitedBy(svc: CoreServices, code: string): Promise<{ chat: ChatWithCampaigns; by: string } | null> {
   const invite = await svc.store.getInvite(code.trim().toUpperCase());
   if (!invite || svc.clock().getTime() - Date.parse(invite.createdAt) > LASTS_MS) return null;
   const chat = await svc.store.getChat(invite.chatId);
-  if (!chat) return null;
+  return chat && { chat, by: invite.createdBy };
+}
+
+/** What an invite lets somebody into. Null if it doesn't work. */
+export async function openInvite(svc: CoreServices, code: string, did: string): Promise<Opened | null> {
+  const invited = await invitedBy(svc, code);
+  if (!invited) return null;
+  const { chat } = invited;
   const [only, ...more] = await runningIn(svc, chat);
   const joins = only && more.length === 0 && (campaignRole(only.campaign, did) || !whyNotJoin(only.campaign, did));
   return { chat, joins: joins ? { campaignId: only.id, campaign: only.campaign } : null };

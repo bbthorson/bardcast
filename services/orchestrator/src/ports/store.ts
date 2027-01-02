@@ -62,6 +62,8 @@ export interface ChatMember {
   admin: boolean;
   /** The character they came as, if they've chosen one. */
   character?: string;
+  /** Whether that character may be seen by whoever opens an invite (use-cases/fire.ts). Missing until they've said. */
+  atFire?: boolean;
   joinedAt: string;
 }
 
@@ -129,6 +131,8 @@ export interface Store {
   addChatMember(chatId: string, member: ChatMember): Promise<void>;
   deleteChatMember(chatId: string, did: string): Promise<void>;
   setChatAdmin(chatId: string, did: string, admin: boolean): Promise<void>;
+  /** Forgotten when they leave, so coming back they're asked again. */
+  setAtFire(chatId: string, did: string, atFire: boolean): Promise<void>;
   renameChat(chatId: string, name: string): Promise<void>;
   /** The chat, its members and its invites. The caller has checked there are no campaigns in it. */
   deleteChat(chatId: string): Promise<void>;

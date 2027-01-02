@@ -219,6 +219,9 @@ export async function testWorld(opts: TestUsersOptions): Promise<TestWorld> {
     const inviteCode = (await as(dana)<{ code: string }>("POST", `${table}/invites`)).code;
     await as(wren)("POST", "/api/campaigns/join", { code: inviteCode, characterId: wrenId });
     await as(bram)("POST", "/api/campaigns/join", { code: inviteCode, characterId: bramId });
+    // Wren's said yes to being seen at the fire. Bram's been there four days, and hasn't said.
+    const [group] = (await as(wren)<{ chats: Array<{ id: string }> }>("GET", "/api/chats")).chats;
+    await as(wren)("PUT", `/api/chats/${encodeURIComponent(group!.id)}/fire`, { there: true });
 
     const askAll = async (title: string, scene: string, heardBy: "party" | "dm") =>
       (await as(dana)<{ antiphonyPromptUri: string }>("POST", `${table}/prompts`, { title, scene, heardBy })).antiphonyPromptUri;
