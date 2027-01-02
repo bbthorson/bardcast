@@ -1,6 +1,7 @@
 # Arriving: the mist and the tavern
 
-**Status: the tavern as home (build order, step 1) is built. The rest is a script to react to, 2026-12-23.** How someone new gets from the home
+**Status: the tavern as home (build order, step 1) is built. The rest is a script to react to, 2026-12-23.** **What happens next is planned in
+[`onboarding.md`](onboarding.md)**, which changes how somebody with an invite arrives, and where it ends. How someone new gets from the home
 page to a character, and where everyone lands after signing in.
 
 ## What we decided
