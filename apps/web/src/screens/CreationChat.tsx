@@ -29,7 +29,7 @@ export function CreationChat({
   hue,
   dock,
   learned,
-  extra,
+  action,
   error,
   busy,
   hear,
@@ -48,7 +48,7 @@ export function CreationChat({
   /** Lessons they've had. Null when we don't know. */
   learned: ReadonlySet<string> | null;
   /** Beside who hears it, over the wax. */
-  extra?: { voice?: string | undefined; action?: ReactNode };
+  action: ReactNode;
   error: string | null;
   busy: boolean;
   /** A link to hear question `turn` asked. */
@@ -148,7 +148,7 @@ export function CreationChat({
               )}
             </div>
           ) : (
-            <Ask key={dock.key} dock={dock} name={name} nth={followUp(asked, asked.length - 1)} learned={learned} ink={voiceColor(hue)} extra={extra} onAnswer={onAnswer} />
+            <Ask key={dock.key} dock={dock} name={name} nth={followUp(asked, asked.length - 1)} learned={learned} ink={voiceColor(hue)} action={action} onAnswer={onAnswer} />
           )}
         </Dock>
       )}
@@ -163,7 +163,7 @@ function Ask({
   nth,
   learned,
   ink,
-  extra,
+  action,
   onAnswer,
 }: {
   dock: Extract<DockState, { is: "ask" }>;
@@ -172,7 +172,7 @@ function Ask({
   nth: ReturnType<typeof followUp>;
   learned: ReadonlySet<string> | null;
   ink: string;
-  extra: { voice?: string | undefined; action?: ReactNode } | undefined;
+  action: ReactNode;
   onAnswer: (answer: Answer) => Promise<void>;
 }) {
   const turn = nth?.shows === "your_turn";
@@ -187,9 +187,9 @@ function Ask({
       <div className="flex min-h-11 items-center gap-3 px-4">
         <div className="flex min-w-0 flex-1 flex-col">
           {turn && <p className="line-clamp-2 font-display text-plain text-pretty">{question.question}</p>}
-          <p className="type-small text-note">Only you can hear this. {question.kind === "opener" ? "It doesn't have to be true yet." : extra?.voice}</p>
+          <p className="type-small text-note">Only you can hear this.{question.kind === "opener" && " It doesn't have to be true yet."}</p>
         </div>
-        {extra?.action}
+        {action}
       </div>
       {turn && (
         <div className="flex px-4">
@@ -199,7 +199,7 @@ function Ask({
       <div className="flex flex-col px-4">
         <AnswerRecorder
           label={!name ? voice.talkAsYourself : turn ? voice.answerAs(name) : voice.talkAs(name)}
-          typing={{ ink, ready: unheard, hint: extra?.voice ? "Typed answers count for who they are, but not for your voice." : undefined }}
+          typing={{ ink, ready: unheard }}
           onSend={onAnswer}
         />
       </div>

@@ -2,6 +2,7 @@ import { inSpaceOf, type TrainVoiceResponse, type VoiceProfile } from "@bardcast
 import type { CoreServices } from "../ports/index.js";
 import { reportFailure } from "./failures.js";
 import { readFromAccount } from "./own-space.js";
+import { changed } from "./watching.js";
 
 /**
  * Voice clone lifecycle (docs/character-creation.md, docs/hosting.md).
@@ -40,6 +41,16 @@ export async function creationSamples(svc: CoreServices, did: string): Promise<s
   const uris = [...new Set(spoken.map((s) => s.uri))].slice(0, MAX_VOICE_SAMPLES);
   const link = async (uri: string) => (inSpaceOf(uri, did) ? (await readFromAccount(svc, uri))?.audioUrl : svc.antiphony.playbackUrl(uri));
   const urls = await Promise.all(uris.map((uri) => link(uri).catch(() => undefined)));
+  return urls.filter((u): u is string => Boolean(u));
+}
+
+/** What they've said in campaigns since, newest first. What's been deleted, or went when they left, has no link to give. */
+async function campaignSamples(svc: CoreServices, did: string, most: number): Promise<string[]> {
+  if (most <= 0) return [];
+  const theirs = (await svc.store.listCreations(did)).flatMap(({ creation }) => creation.character ?? []);
+  const models = await Promise.all(theirs.map((id) => svc.store.getBehavior(id)));
+  const uris = [...new Set(models.flatMap((b) => b?.sourceReplies ?? []).reverse())].slice(0, most);
+  const urls = await Promise.all(uris.map(async (uri) => (await readFromAccount(svc, uri).catch(() => null))?.audioUrl ?? (await svc.antiphony.playbackUrl(uri).catch(() => undefined))));
   return urls.filter((u): u is string => Boolean(u));
 }
 
@@ -120,9 +131,10 @@ export async function linkVoicePvc(
 }
 
 /**
- * Train an Instant Voice Clone from the player's own Session Zero recordings
- * (if any exist in Antiphony). If the player hasn't recorded audio yet, leaves
- * consent active with status "unlinked" so their first campaign reply triggers
+ * Train an Instant Voice Clone from what the player said making characters, and
+ * in campaigns since. They're asked when an episode is next, so there's usually
+ * plenty. If there's no recording at all, leaves
+ * consent active with status "unlinked" so their next campaign reply triggers
  * IVC creation automatically.
  */
 export async function trainVoiceIvc(
@@ -137,7 +149,8 @@ export async function trainVoiceIvc(
     return { profile: existing, trained: true, sampleCount: 0 };
   }
 
-  const sampleAudioUrls = await creationSamples(svc, input.did);
+  const making = await creationSamples(svc, input.did);
+  const sampleAudioUrls = [...making, ...(await campaignSamples(svc, input.did, MAX_VOICE_SAMPLES - making.length))];
   if (sampleAudioUrls.length === 0) {
     return { profile: existing, trained: false, sampleCount: 0 };
   }
@@ -158,6 +171,8 @@ export async function trainVoiceIvc(
     createdAt: existing.createdAt,
   };
   await svc.store.putVoice(input.did, next);
+  // It may have been all an episode was waiting for.
+  await Promise.all((await svc.store.listCampaigns({ did: input.did })).map(({ id }) => changed(svc, id)));
   return { profile: next, trained: true, sampleCount: sampleAudioUrls.length };
 }
 

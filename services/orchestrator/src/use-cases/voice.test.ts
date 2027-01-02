@@ -36,6 +36,17 @@ describe("building a voice from the walk", () => {
     expect(await store.getVoice(ALICE)).toMatchObject({ status: "ivc", modelRef: "voice-1" });
   });
 
+  it("makes up what's missing from what they've said in campaigns, without what's been deleted", async () => {
+    let used: string[] = [];
+    const { svc, store } = await setup([typed, spoken(1, 5)], async (urls) => ((used = urls), "voice-1"));
+    await store.putCreation("creation.2", { player: ALICE, status: "confirmed", character: "char.a", turns: [], settled: {}, name: {}, createdAt: now, updatedAt: now });
+    await store.putBehavior("char.a", { modelRef: null, exemplars: [], sourceReplies: ["at://older", "at://gone", "at://newer"], updatedAt: now });
+    const link = svc.antiphony.playbackUrl;
+    svc.antiphony.playbackUrl = async (uri) => (uri === "at://gone" ? undefined : link(uri));
+    await trainVoiceIvc(svc, { did: ALICE });
+    expect(used).toEqual(["https://signed/at://r/1", "https://signed/at://newer", "https://signed/at://older"]);
+  });
+
   it("tells whoever runs Bardcast when it fails, and can be tried again", async () => {
     const { svc, store } = await setup([spoken(1, 100)], async () => {
       throw new Error("ElevenLabs is down");

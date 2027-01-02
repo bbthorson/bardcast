@@ -26,6 +26,7 @@ import {
 } from "@bardcast/domain";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fetchCampaignDetail, fetchCampaignPrompts, fetchMyRpgActor, fetchPartyReadiness, fetchPlace, moveToTableApi, sayOnPathApi, submitPromptReplyApi, talkApi, tellSecretApi } from "../api.js";
+import { AskForVoice, voiceWanted } from "../components/campaign/AskForVoice.js";
 import { chapterViews } from "../components/campaign/chapterView.js";
 import { GatheringChapter, ToldChapter } from "../components/campaign/chapters.js";
 import { LeaveDialog } from "../components/campaign/LeaveDialog.js";
@@ -44,6 +45,7 @@ import { path } from "../routes.js";
 import { imprintFrom, playerSeal, type MySeal } from "../seal.js";
 import { answerCount } from "../tables.js";
 import { LoadFailed, Stop } from "../ui.js";
+import type { useVoiceClone } from "../voice.js";
 
 const EMPTY_PROMPTS: PromptWithAnswers[] = [];
 /** How far back a link to one post is followed. */
@@ -81,6 +83,7 @@ export function CampaignProgress({
   sent,
   onAnswered,
   mySeal,
+  voice,
   heard,
   onHeard,
   episode,
@@ -94,6 +97,8 @@ export function CampaignProgress({
   sent: ReadonlySet<string>;
   onAnswered: (promptUri: string) => void;
   mySeal: MySeal;
+  /** Theirs, asked for here when an episode needs it. */
+  voice: ReturnType<typeof useVoiceClone>;
   /** The last chapter played here since the page loaded; 0 for none. */
   heard: number;
   onHeard: (campaignId: string, chapter: number) => void;
@@ -171,7 +176,8 @@ export function CampaignProgress({
     return () => {
       cancelled = true;
     };
-  }, [cId, attempt, player.did]);
+    // Once they have a voice, the episode may be ready to make.
+  }, [cId, attempt, player.did, voice.profile?.status]);
 
   // Their own rpg.actor sprite walks the room if they have one; otherwise a drawn figure does.
   const [mySprite, setMySprite] = useState<RpgActorSpriteView>();
@@ -581,6 +587,7 @@ export function CampaignProgress({
             {starter && (
               <World about="On the path">{starter.line}</World>
             )}
+            {!isSample && !ended && myName && voiceWanted(readiness, mySeat?.id) && <AskForVoice name={myName} voice={voice} />}
           </div>
 
           {ended ? (

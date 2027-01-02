@@ -270,7 +270,7 @@ function SignedIn({
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [reloadTables]);
   useArrival({ player, simulated: session.simulated, here: place.at === "home" ? path.home : router.path, loading, failed: tablesFailed, hasCampaign: tables.length + chats.length > 0, navigate });
-  const actions = upNextActions(player, tables, sent, heard, voice.loading || voice.loadFailed ? "unknown" : voice.profile, chats);
+  const actions = upNextActions(player, tables, sent, heard, chats);
   const pending = loading ? 0 : actions.length;
   // The left one says where you are, the right one who.
   const [menu, setMenu] = useState<"places" | "you" | null>(null);
@@ -300,7 +300,6 @@ function SignedIn({
             did={player.did}
             id={place.creationId}
             hue={35}
-            voice={voice}
             inviteCode={query.get("invite") ?? undefined}
             onBack={() => navigate(path.characters)}
             onStartedOver={(id) => navigate(path.creation(id, query.get("invite") ?? undefined))}
@@ -334,6 +333,7 @@ function SignedIn({
             sent={sent}
             onAnswered={onAnswered}
             mySeal={mySeal}
+            voice={voice}
             heard={heard.get(place.campaignId) ?? 0}
             onHeard={onHeard}
             episode={Number(query.get("episode")) || undefined}

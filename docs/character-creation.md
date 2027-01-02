@@ -287,8 +287,8 @@ Your characters opens it.
 on the answers, and the player confirms or swaps them. Nothing is set without the player
 (decision 8).
 
-**Pressing the seal.** The answers are the first voice samples (see "Their voice, on the way"). If
-the player says yes to a clone, the creation recordings train it, and their seal
+**Pressing the seal.** The answers are the first voice samples (see "Their voice, when there's an episode to make"). If
+the player says yes to a clone then, the creation recordings help train it, and their seal
 is pressed from the loudness of those recordings. This is where the `TODO(bardcast)` in
 `packages/brand/src/marks.ts` gets real data. If they say no, the character is still saved, and the
 seal stays unpressed.
@@ -474,19 +474,18 @@ Decided 2026-12-22. Session zero is drawn as a walk from the campfire to the tav
 - With an invite, going in is joining that campaign. Without one, they're in The Lantern, and can
   read their sheet, host a campaign, or wait for an invite.
 
-### Their voice, on the way
+### Their voice, when there's an episode to make
 
-Decided 2026-12-22. The same spoken answers make the character sheet and the player's voice.
+Decided 2027-01-02. It replaces being asked on the walk: until there's an episode, what somebody says is only recordings, and there's nothing to
+clone a voice for.
 
-- **Asked once, on the walk**, as soon as the character has a name: "Should Bramble sound like you?"
-  Asked then so everything after it is worth saying out loud. It takes the place of the question, so
-  it's never missed, and says what happens to a recording. Nothing is cloned without a yes, and
-  someone who said not now can say yes in the tavern. Someone who took their voice back isn't asked.
-- **They can see it grow.** Recordings carry no length, so it's worked out from the words
-  (`spokenSeconds`). A minute is the goal. Typed answers count for the character, not for the voice.
-- **Built at the door**, while they look over the character. It uses their longest answers, up to
-  eight (`creationSamples`). With under 20 seconds it waits: their first recorded answer in a
-  campaign finishes it, along with everything they said on the walk.
+- **Asked in the campaign's chat** (`components/campaign/AskForVoice.tsx`), once everyone's sheet and answers are ready and voices are all the episode is
+  waiting for. Only whoever hasn't got one is asked. Nothing is cloned without a yes.
+- **Everyone still needs one before an episode** (`ROADMAP.md`, choice 3), and the question says so. "Not now" is asked again next time they open the chat.
+  Somebody who took their voice back isn't asked. They can change their mind under You.
+- **Built as soon as they say yes,** from what they've already said: their longest answers from making characters, then their newest from campaigns, eight
+  at most (`trainVoiceIvc`). If they've only ever typed, the next answer they record finishes it.
+- **The DM sees whose is missing, and why,** beside each character in the console.
 
 ## Navigation
 

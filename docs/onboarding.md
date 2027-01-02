@@ -108,7 +108,6 @@ above the wax, what's quoted.
 | The first question | "Hold the wax while you talk, or tap it." Their words come up in a bubble | How to talk, and that it's out loud |
 | Above the wax, every time | "Only you can hear this" | To look there for who hears, because it always says |
 | The name | "Talk as yourself" turns into **"Talk as Bramble"**, and the wax takes their colour | From here on you're them. That's the whole idea |
-| "Should Bramble sound like you?" | "Episodes are made from what you say, in your voice." | Where episodes come from |
 | The next question, which already picks up what they said | Their own words quoted above it | Replying, and that people answer what you said |
 | One that puts them somewhere ("You find them asleep by their fire.") | It waits as **"Your turn"** | What a DM's question looks like, and that it waits for you |
 | "Sounds like a paladin, or maybe a ranger. Which is it?" | They choose | You have the last word on who you are |
@@ -131,6 +130,7 @@ above the wax, what's quoted.
 - **In the chat** a lesson shows when it's useful: the first two as they talk to everyone, the third when a question from the DM is up.
 - **Bardcast keeps which ones somebody has had** (`lessons`), so they don't come back on another device or with a second character.
 - **Somebody hiding gives their first answer in the fog, before signing in,** and that screen still looks as it did. The chat starts with their answer in it.
+- **Cloning their voice isn't asked about here.** That waits until there's an episode to make ([`character-creation.md`](character-creation.md)).
 - **Not built: the stranger.** In the chat, "Only your DM" already says who hears it.
 
 ## Walking in

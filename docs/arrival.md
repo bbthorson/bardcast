@@ -105,8 +105,8 @@ Then the moment the whole thing is for: **something they said, and what it says 
 
 ### 5. The road
 
-Character creation as it is now: a question at a time, clothes with the class, a face with the name, and
-"Should Bramble sound like you?" once there's a name. Leave whenever; it waits.
+Character creation as it is now: a question at a time, clothes with the class, a face with the name.
+Leave whenever; it waits. Cloning their voice isn't asked about until there's an episode to make.
 
 If their account already has an rpg.actor character, somebody passes with a lantern before the second
 question:

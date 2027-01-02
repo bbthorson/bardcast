@@ -107,7 +107,7 @@ Things we decided by reasoning. Each has a gate that can prove it wrong.
 | --- | --- | --- | --- | --- |
 | 1 | Cloned voices are the point | It's *them* in the story | They wince, or it sounds like nobody. Try the same chapter in stock voices | 1 |
 | 2 | Players answer out loud, in 90 seconds | Voice carries character | How many tap "Type instead", and why | 1, 2 |
-| 3 | Everyone needs a cloned voice before a chapter. **Confirmed 2026-12-23**, no stock voices for players | Your friends should hear you, not a stranger | Anyone who'd play but not be cloned, and whether they knew before joining | 2 |
+| 3 | Everyone needs a cloned voice before a chapter. **Confirmed 2026-12-23**, no stock voices for players | Your friends should hear you, not a stranger | Anyone who'd play but not be cloned, and whether they knew before joining. Since 2027-01-02 they're asked when an episode is next, not while making a character | 2 |
 | 4 | One answer each is enough to start ("Quick start") | A quick first episode beats a good one | Chapter 1 characters who could be anybody | 1, 2 |
 | 5 | Sign-in is an AT Protocol account. **Confirmed 2026-12-23** | It's an AT Protocol product: your character is saved to your own account | Where friends without one get stuck, so we can help them make one | 2, 3 |
 | 6 | Try it before signing in: the chapter, then the mist | They've already begun | Whether they finish the chapter, and come back after signing in | 3 |

@@ -121,8 +121,12 @@ export function evaluateCharacter(
     progress: voiceReady ? 1 : 0,
     detail: thresholds.requireVoice
       ? voiceReady
-        ? `voice clone active (${signal.voice?.status})`
-        : `voice ${signal.voice?.status ?? "missing"}${signal.voice && !signal.voice?.consent ? " (no consent)" : ""}`
+        ? "voice ready"
+        : !signal.voice
+          ? "hasn't said yet"
+          : signal.voice.consent
+            ? "needs one more recorded answer"
+            : "said no to a cloned voice"
       : "voice not required",
   };
 

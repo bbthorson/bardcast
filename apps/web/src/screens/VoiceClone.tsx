@@ -11,10 +11,10 @@ interface VoiceActions {
   busy: boolean;
   error: string | null;
   notice: string | null;
-  startClone: () => Promise<void>;
-  trainIvc: () => Promise<void>;
-  linkPvc: (sharingLink: string) => Promise<void>;
-  revoke: () => Promise<void>;
+  startClone: () => Promise<boolean>;
+  trainIvc: () => Promise<boolean>;
+  linkPvc: (sharingLink: string) => Promise<boolean>;
+  revoke: () => Promise<boolean>;
 }
 
 export function VoiceClone({

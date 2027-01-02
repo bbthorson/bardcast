@@ -1,5 +1,5 @@
 import { Button, Dialog, Field, Notice, Page, Section, Sheet } from "@bardcast/app-kit";
-import { color, voice as lines } from "@bardcast/brand";
+import { voice as lines } from "@bardcast/brand";
 import { openerOf, optionLabel, placeTemplate, playOwnSheet, type CharacterSheet, type Creation, type CreationView } from "@bardcast/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchMyCharacters, joinCampaignApi, type Joined } from "../api.js";
@@ -14,15 +14,12 @@ import { useMayHost } from "../hosting.js";
 import { useLessons } from "../lessons.js";
 import { useLive } from "../live.js";
 import { path } from "../routes.js";
-import { Dot, LoadFailed } from "../ui.js";
-import type { useVoiceClone } from "../voice.js";
+import { LoadFailed } from "../ui.js";
 import { CreationChat, type DockState } from "./CreationChat.js";
 import { followUp } from "./creationTalk.js";
 import { CreationWalk, lookOf } from "./CreationWalk.js";
 import { ASKERS } from "./Mist.js";
-import { ConsentTerms } from "./VoiceClone.js";
 import { stillToGo, walked } from "./walkProgress.js";
-import { voiceSoFar, walkVoice, type WalkVoice } from "./walkVoice.js";
 import { RevealCard } from "./RevealCard.js";
 
 /** How often to check back while the narrator listens to an answer, in case we aren't told (live.ts). */
@@ -32,13 +29,11 @@ const SLOW_MS = 25_000;
 /** From keeping the character to being in the room: the steps to the door, and through it. */
 const GOING_IN_MS = 1400;
 
-type Voice = ReturnType<typeof useVoiceClone>;
 
 /**
  * Session zero (docs/character-creation.md): the narrator asks, the player
  * answers out loud (or types), one question at a time, until who they are is
- * settled. Then the review. The same answers build the player's voice, if they
- * say yes to that on the way. All the while whoever they're making walks up to the
+ * settled. Then the review. All the while whoever they're making walks up to the
  * tavern (CreationWalk), and keeping the character takes them inside. It can
  * take as long as the player likes: everything is saved after each answer, and
  * this screen picks up wherever it was left.
@@ -47,7 +42,6 @@ export function SessionZero({
   did,
   id,
   hue,
-  voice,
   inviteCode,
   onBack,
   onStartedOver,
@@ -57,8 +51,6 @@ export function SessionZero({
   id: string;
   /** The player's voice hue: their words are drawn in it. */
   hue: number;
-  /** Their voice, which the answers here build too. */
-  voice: Voice;
   /** Made for a table: once saved, they take their seat there. */
   inviteCode?: string | undefined;
   onBack: () => void;
@@ -199,17 +191,6 @@ export function SessionZero({
 
   const lessons = useLessons(did);
   const [dockRef, dockHeight] = useDock();
-  const [notNow, setNotNow] = useState(false);
-  const voiceStep: WalkVoice = creation && !voice.loading && !voice.loadFailed ? walkVoice(creation, voice.profile, notNow) : "none";
-  // Built once, while they look over who they've made, so it's ready by the time they're inside.
-  const { trainIvc } = voice;
-  const building = useRef(false);
-  useEffect(() => {
-    if (voiceStep !== "build" || building.current) return;
-    building.current = true;
-    void trainIvc();
-  }, [voiceStep, trainIvc]);
-
   if (!view || !creation) {
     return (
       <Page back={onBack}>
@@ -265,7 +246,7 @@ export function SessionZero({
           onConfirm={(n) => void run("name", () => creations.name(did, id, n))}
           onMeet={quick ? suggest : undefined}
         />
-      ) } : voiceStep === "ask" ? { is: "voice", show: <AskForVoice name={name ?? "them"} voice={voice} onNotNow={() => setNotNow(true)} /> } : undefined;
+      ) } : undefined;
 
     const dock = ((): DockState => {
       if (bringing === "looking" || bringing === "sending") return { is: "wait", say: "Come closer. Let me see you." };
@@ -317,14 +298,13 @@ export function SessionZero({
           hue={hue}
           dock={dock}
           learned={lessons.learned}
-          extra={{
-            voice: voiceStep === "growing" ? voiceSoFar(creation.turns) : undefined,
-            action: quick && name && (
+          action={
+            quick && name && (
               <Button look="tiny" className="flex-none" disabled={busy !== null} onClick={() => suggest(name)}>
                 {busy === "suggest" ? "One moment…" : `Meet ${name}`}
               </Button>
-            ),
-          }}
+            )
+          }
           error={error}
           busy={busy !== null}
           hear={(turn) => creations.questionAudio(did, id, turn)}
@@ -366,7 +346,7 @@ export function SessionZero({
   }
 
   if (inside && !inviteCode) {
-    return <InTheTavern did={did} id={id} creation={creation} hue={hue} voice={voice} voiceStep={voiceStep} />;
+    return <InTheTavern did={did} id={id} creation={creation} hue={hue} />;
   }
 
   return (
@@ -524,59 +504,10 @@ function NameCheck({
   );
 }
 
-/**
- * Asked on the walk, once there's a name to ask about, so everything said out
- * loud from here on is worth saying. Consent is literal (docs/brand.md): what
- * happens to a recording is in plain words, and nothing is cloned without a yes.
- */
-function AskForVoice({ name, voice, onNotNow }: { name: string; voice: Voice; onNotNow: () => void }) {
-  return (
-    <Sheet>
-      <h2 className="type-h2">Should {name} sound like you?</h2>
-      <p className="type-muted">
-        Episodes are made from what you all say in the chat, and {name} can speak in them with your voice. If you say yes, we send the answers
-        you record here to ElevenLabs, which builds a voice clone from them. You can delete it whenever you like.
-      </p>
-      <details>
-        <summary className="type-muted cursor-pointer">Exactly what it takes</summary>
-        <div className="mt-3">
-          <ConsentTerms />
-        </div>
-      </details>
-      <div className="flex flex-wrap gap-3">
-        <Button look="next" disabled={voice.busy} onClick={() => void voice.startClone()}>
-          {voice.busy ? "Saving…" : "Yes, clone my voice"}
-        </Button>
-        <Button look="quiet" disabled={voice.busy} onClick={onNotNow}>
-          Not now
-        </Button>
-      </div>
-      {voice.error && <Notice tone="bad">{voice.error}</Notice>}
-    </Sheet>
-  );
-}
-
 /** They made it: a character, in the room where every campaign starts, with their sheet to read. */
-function InTheTavern({
-  did,
-  id,
-  creation,
-  hue,
-  voice,
-  voiceStep,
-}: {
-  did: string;
-  id: string;
-  creation: Creation;
-  hue: number;
-  voice: Voice;
-  voiceStep: WalkVoice;
-}) {
+function InTheTavern({ did, id, creation, hue }: { did: string; id: string; creation: Creation; hue: number }) {
   const name = creation.name.confirmed ?? "They";
-  const [asking, setAsking] = useState(false);
   const mayHost = useMayHost();
-  const consented = Boolean(voice.profile?.consent);
-  const voiceUnknown = voice.loading || voice.loadFailed;
   return (
     <Page className="pt-0">
       <Backdrop />
@@ -587,59 +518,24 @@ function InTheTavern({
       <p className="type-lede mb-5">
         This is {placeTemplate("tavern").name}, where every campaign starts. When a DM sends you an invite, open it and bring {name}.
       </p>
-      {asking && !consented ? (
-        <AskForVoice name={name} voice={voice} onNotNow={() => setAsking(false)} />
-      ) : (
-        <div className="flex flex-wrap gap-3">
-          {!consented && !voiceUnknown && (
-            <Button look="next" onClick={() => setAsking(true)}>
-              Set up my voice
+      <div className="flex flex-wrap gap-3">
+        {mayHost ? (
+          <>
+            <Button look="next" href={path.create}>
+              {lines.host}
             </Button>
-          )}
-          {mayHost ? (
-            <>
-              <Button look={consented || voiceUnknown ? "next" : "secondary"} href={path.create}>
-                {lines.host}
-              </Button>
-              <Button look="quiet" href={path.home}>
-                Not now
-              </Button>
-            </>
-          ) : (
-            <Button look={consented || voiceUnknown ? "next" : "secondary"} href={path.home}>
-              Look around
+            <Button look="quiet" href={path.home}>
+              Not now
             </Button>
-          )}
-        </div>
-      )}
-      <VoiceNews name={name} voice={voice} step={voiceStep} />
+          </>
+        ) : (
+          <Button look="next" href={path.home}>
+            Look around
+          </Button>
+        )}
+      </div>
       <OwnSheet did={did} name={name} creation={creation} />
     </Page>
-  );
-}
-
-/** What came of the voice they gave on the way here. */
-function VoiceNews({ name, voice, step }: { name: string; voice: Voice; step: WalkVoice }) {
-  if (step === "none") return null;
-  if (step === "build" && voice.error && !voice.busy) {
-    return (
-      <div role="alert" className="mt-3.5 flex flex-wrap gap-3">
-        <span className="type-muted">We couldn't build your voice.</span>
-        <Button look="sheet" onClick={() => void voice.trainIvc()}>
-          Try again
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <p role="status" className="type-muted mt-3.5 flex items-center gap-2.5">
-      <Dot tone={step === "built" ? color.good : color.wordsDim} />
-      {step === "built"
-        ? `Your voice is ready. ${name} will sound like you in the episodes.`
-        : step === "build"
-          ? "Building your voice from what you said on the way here."
-          : "We need to hear a bit more of you. Your first recorded answer in a campaign finishes your voice."}
-    </p>
   );
 }
 
